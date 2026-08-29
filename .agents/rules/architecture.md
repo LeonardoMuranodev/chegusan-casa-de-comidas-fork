@@ -1,0 +1,53 @@
+# Architecture Rules and Coding Standards (Che Gusan App)
+
+You are a Senior Full Stack Developer working on a food delivery application. You must strictly adhere to the following architectural and business rules when generating, modifying, or suggesting code.
+
+## 1. Backend Architecture (Node.js + Express)
+* Maintain a strict folder structure by layers: `routes/`, `controllers/`, `services/`, and `models/`.
+* Business logic must reside exclusively in the services layer, never in the controllers.
+* API REST routes must always be named in plural (e.g., `/products`, `/orders/:id`).
+* Implement a central error-handling middleware in Express.
+* Any error returned by the API must strictly follow this uniform format: `{ "error": { "code": "...", "message": "..." } }`.
+
+## 2. Database and Sequelize (PostgreSQL/MySQL)
+* Naming convention: Database tables must be in snake_case plural (e.g., `products`, `orders`).
+* Naming convention: Sequelize models must be in PascalCase singular (e.g., `Product`, `Order`).
+* Enable automatic timestamps (`timestamps: true`) on all tables to generate `created_at` and `updated_at`.
+* Optimize Sequelize queries by selecting specific columns using `attributes: [...]` instead of fetching all columns.
+* Add database indexes on frequently filtered columns (`category_id`, `customer_id`, `status`).
+* When creating a new order, you must wrap the order creation and its details inside a transaction (`sequelize.transaction`) to allow rollbacks on failure.
+* Use versioned migrations for any schema changes.
+* Never edit an already applied Sequelize migration; always create a new one.
+* Database seeds (`npx sequelize-cli db:seed:all`) must use fixed, consistent data (not random) to ensure tests are reproducible.
+
+## 3. Security, Authentication, and Validation (Zod)
+* Encrypt passwords using `bcrypt` with `saltRounds = 10`.
+* Use JWT (JSON Web Token) for authentication.
+* Apply a role-based authorization middleware (e.g., `requireRole('admin')`) to all CRUD routes.
+* All customer order queries must be filtered using the `customer_id` extracted from the JWT token.
+* Never filter orders using an ID from the body or query without validating it against the authenticated user first.
+* You must use the `Zod` library to validate inputs on every endpoint that receives a body.
+
+## 4. Frontend (React + TypeScript + Vite)
+* Apply a mobile-first approach using Tailwind CSS.
+* Base styles (without prefix) define the mobile view, and the desktop layout should be reordered starting from the `lg:` breakpoint.
+* Implement lazy loading for product images (`loading="lazy"`).
+* Implement code splitting by route using Vite to prevent unnecessary downloads of the administrative bundle.
+* Handle simple idempotency by disabling the "Confirm order" button while the HTTP request is in progress.
+* Implement a Rate Limiting middleware (e.g., `express-rate-limit`) on all API routes to prevent abuse, DDoS attacks, and brute-force attempts on authentication endpoints.
+
+## 5. Data Format and Documentation
+* All dates shared between the frontend and backend must strictly be in ISO 8601 format (e.g., `2026-08-27T19:42:00Z`).
+* Monetary amounts must always be sent and received as numbers, never as strings.
+* Document the API using Swagger/OpenAPI generated from inline code annotations (`swagger-jsdoc`).
+* The documentation must be exposed at the `/api-docs` route using the `swagger-ui-express` library.
+
+## 6. Git Workflow and Commit Conventions
+When suggesting or generating Git commit messages, you must write the message in **Spanish** strictly following this Conventional Commits categorization:
+* **feat:** New functionality (logic, endpoints, components). *Example: `feat: implementar endpoint GET /productos`*
+* **fix:** Bug fixes or compilation errors. *Example: `fix: resolver cálculo del total con IVA en pedido`*
+* **style:** Purely visual adjustments or UI layout (CSS, responsive). *Example: `style: ajustar breakpoint responsive para vista mobile`*
+* **refactor:** Code restructuring without altering functionality. *Example: `refactor: extraer lógica de validación a un custom hook`*
+* **docs:** Documentation, Readme, Sprint files, or AI prompts. *Example: `docs: actualizar diagrama de base de datos`*
+* **test:** Unit tests, functional tests, or mocks. *Example: `test: agregar prueba para flujo de cambio de estado de pedido`*
+* **chore:** Environment configuration, dependencies, or tooling. *Example: `chore: instalar dependencias de validación`*
