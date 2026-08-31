@@ -41,7 +41,7 @@ function App() {
             }
           />
           <Route
-            path="/seguimiento"
+            path="/seguimiento/:id"
             element={
               <Suspense fallback={<PageLoader />}>
                 <SeguimientoPage />
