@@ -1,61 +1,10 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { CartItem } from '../types/cart'
+import { useCart } from '../context/CartContext'
 
-const initialItems: CartItem[] = [
-  {
-    id: 1,
-    name: 'Doble Chegusan',
-    description: 'Doble carne, cheddar y salsa',
-    price: 8400,
-    image: 'https://images.unsplash.com/photo-1568909344668-6f14a07b56a0?auto=format&fit=crop&w=200&q=80',
-    quantity: 2
-  },
-  {
-    id: 2,
-    name: 'Papas Chegusan',
-    description: 'Cheddar y verdeo',
-    price: 3200,
-    image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=200&q=80',
-    quantity: 1
-  },
-  {
-    id: 3,
-    name: 'Coca-Cola 500ml',
-    description: 'Bien fría',
-    price: 1800,
-    image: 'https://images.unsplash.com/photo-1554866585-cd94860890b7?auto=format&fit=crop&w=200&q=80',
-    quantity: 2
-  }
-]
+const formatPrice = (price: number) => price.toLocaleString('es-AR')
 
 function Cart() {
-  const [items, setItems] = useState<CartItem[]>(initialItems)
-
-  const formatPrice = (price: number) => price.toLocaleString('es-AR')
-
-  const getTotal = () => items.reduce((sum, item) => sum + item.price * item.quantity, 0)
-
-  const getTotalItems = () => items.reduce((sum, item) => sum + item.quantity, 0)
-
-  const updateQuantity = (id: number, delta: number) => {
-    setItems(prev => prev.map(item => {
-      if (item.id === id) {
-        const newQty = item.quantity + delta
-        if (newQty < 1) return item
-        return { ...item, quantity: newQty }
-      }
-      return item
-    }))
-  }
-
-  const removeItem = (id: number) => {
-    setItems(prev => prev.filter(item => item.id !== id))
-  }
-
-  const clearCart = () => {
-    setItems([])
-  }
+  const { items, updateQuantity, removeItem, clearCart, getTotal, getTotalItems } = useCart()
 
   if (items.length === 0) {
     return (
@@ -80,25 +29,31 @@ function Cart() {
         <div className="space-y-4">
           <h1 className="font-display font-extrabold text-[32px] tracking-tight mb-2">Tu carrito</h1>
 
-          {items.map(item => (
-            <div key={item.id} className="bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-cream rounded-[24px] border-[1.5px] border-[rgba(255,251,234,0.13)] p-4 flex gap-4">
-              <img
-                src={item.image}
-                alt={item.name}
-                className="w-24 h-24 rounded-2xl object-cover"
-                loading="lazy"
-              />
+          {items.map(({ product, quantity }) => (
+            <div key={product.id} className="bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-cream rounded-[24px] border-[1.5px] border-[rgba(255,251,234,0.13)] p-4 flex gap-4">
+              <div className="w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
+                {product.imageUrl ? (
+                  <img
+                    src={product.imageUrl}
+                    alt={product.name}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="w-full h-full grid place-items-center font-display font-extrabold text-white/25">CG</div>
+                )}
+              </div>
               <div className="flex-1">
                 <div className="flex justify-between">
                   <div>
-                    <div className="font-display font-bold">{item.name}</div>
-                    <div className="text-xs text-white/60">{item.description}</div>
-                    <div className="text-xs font-bold mt-1">AR$ {formatPrice(item.price)}</div>
+                    <div className="font-display font-bold">{product.name}</div>
+                    <div className="text-xs text-white/60">{product.description}</div>
+                    <div className="text-xs font-bold mt-1">AR$ {formatPrice(product.price)}</div>
                   </div>
                   <button
-                    onClick={() => removeItem(item.id)}
+                    onClick={() => removeItem(product.id)}
                     className="w-8 h-8 rounded-full bg-zinc-100 text-ink grid place-items-center hover:bg-red-50"
-                    aria-label={`Eliminar ${item.name}`}
+                    aria-label={`Eliminar ${product.name}`}
                   >
                     <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
@@ -109,22 +64,22 @@ function Cart() {
                 <div className="mt-3 flex items-center justify-between">
                   <div className="flex items-center bg-zinc-100 text-ink rounded-full p-1">
                     <button
-                      onClick={() => updateQuantity(item.id, -1)}
+                      onClick={() => updateQuantity(product.id, -1)}
                       className="w-8 h-8 rounded-full bg-white text-ink shadow-sm grid place-items-center"
                       aria-label="Reducir cantidad"
                     >
                       <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14"/></svg>
                     </button>
-                    <span className="w-10 text-center font-body font-bold">{item.quantity}</span>
+                    <span className="w-10 text-center font-body font-bold">{quantity}</span>
                     <button
-                      onClick={() => updateQuantity(item.id, 1)}
+                      onClick={() => updateQuantity(product.id, 1)}
                       className="w-8 h-8 rounded-full bg-white text-ink shadow-sm grid place-items-center"
                       aria-label="Aumentar cantidad"
                     >
                       <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>
                     </button>
                   </div>
-                  <div className="font-body font-bold text-lg">AR$ <span>{formatPrice(item.price * item.quantity)}</span></div>
+                  <div className="font-body font-bold text-lg">AR$ <span>{formatPrice(product.price * quantity)}</span></div>
                 </div>
               </div>
             </div>

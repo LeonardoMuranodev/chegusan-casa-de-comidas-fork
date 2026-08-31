@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useCart } from '../context/CartContext'
 
 function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const { getTotalItems } = useCart()
+  const totalItems = getTotalItems()
 
   const isActive = (path: string) => location.pathname === path
 
@@ -43,6 +46,11 @@ function Header() {
                 <path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.1a2 2 0 0 0 2-1.6L21 8H6"/>
               </svg>
               Carrito
+              {totalItems > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-sun text-ink text-[11px] font-extrabold grid place-items-center">
+                  {totalItems}
+                </span>
+              )}
             </Link>
             <button
               className="md:hidden w-10 h-10 rounded-full border-[1.5px] border-[rgba(255,251,234,0.13)] bg-[rgba(255,251,234,0.06)] text-cream flex items-center justify-center"
