@@ -1,15 +1,28 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const location = useLocation()
 
-  const isActive = (path: string) => location.pathname === path
+  const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/')
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 16)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    onScroll()
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   return (
     <>
-      <header className="sticky top-0 z-50 bg-[rgba(15,15,15,0.92)] backdrop-blur-xl border-b border-[rgba(255,251,234,0.13)]">
+      <header
+        id="siteHeader"
+        className={`sticky top-0 z-50 transition-colors duration-300 ${
+          scrolled ? 'bg-[rgba(15,15,15,0.92)] backdrop-blur-xl border-b border-[rgba(255,251,234,0.13)]' : 'bg-transparent'
+        }`}
+      >
         <div className="max-w-[1280px] mx-auto px-4 h-[72px] flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-brand text-white grid place-items-center">
