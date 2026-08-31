@@ -72,6 +72,13 @@ function App() {
               </Suspense>
             }
           />
+           <Route path="/catalogo" element={<CatalogoPage />} />
+          <Route path="/carrito" element={<CartPage />} />
+          <Route path="/seguimiento" element={<SeguimientoPage />} />
+          <Route path="/seguimiento/:id" element={<SeguimientoPage />} />
+          <Route path="/pedidos" element={<PedidosPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/registro" element={<RegistroPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
