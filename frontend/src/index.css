@@ -1,5 +1,26 @@
-/* Global Styles */
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #E31B24;
+  --color-brand-hover: #B80F16;
+  --color-ink: #131313;
+  --color-cream: #FFFBEA;
+  --color-blush: #FFF2D8;
+  --color-sun: #FFE600;
+  --color-cyan: #00E5CC;
+
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'Instrument Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
 body {
-  margin: 0;
-  font-family: sans-serif;
+  background: #0F0F0F;
+  color: #FFFBEA;
+  font-family: var(--font-body);
+}
+
+:focus-visible {
+  outline: 2px solid #00E5CC;
+  outline-offset: 2px;
 }
