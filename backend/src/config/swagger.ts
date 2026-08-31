@@ -1,0 +1,26 @@
+import swaggerJsdoc from 'swagger-jsdoc';
+
+const options: swaggerJsdoc.Options = {
+  definition: {
+    openapi: '3.0.0',
+    info: {
+      title: 'Che Gusan App API',
+      version: '1.0.0',
+      description: 'API REST de la plataforma de delivery Che Gusan App',
+    },
+    servers: [{ url: '/api' }],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+        },
+      },
+    },
+    tags: [{ name: 'Products', description: 'Gestion del catalogo de productos' }],
+  },
+  apis: ['./src/routes/*.ts', './src/schemas/*.ts'],
+};
+
+export const swaggerSpec = swaggerJsdoc(options);

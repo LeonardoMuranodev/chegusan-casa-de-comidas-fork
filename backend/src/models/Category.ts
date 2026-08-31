@@ -1,0 +1,38 @@
+import { DataTypes, Model } from 'sequelize';
+import { sequelize } from '../config/database';
+
+export class Category extends Model {
+  declare id: string;
+  declare name: string;
+  declare isActive: boolean;
+  declare readonly createdAt: Date;
+  declare readonly updatedAt: Date;
+}
+
+Category.init(
+  {
+    id: {
+      type: DataTypes.UUID,
+      defaultValue: DataTypes.UUIDV4,
+      primaryKey: true,
+      allowNull: false,
+    },
+    name: {
+      type: DataTypes.STRING(120),
+      allowNull: false,
+      unique: true,
+    },
+    isActive: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+    },
+  },
+  {
+    sequelize,
+    modelName: 'Category',
+    tableName: 'categories',
+    underscored: true,
+    timestamps: true,
+  },
+);
