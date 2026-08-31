@@ -1,8 +1,6 @@
+import type { Product } from './product'
+
 export interface CartItem {
-  id: number
-  name: string
-  description: string
-  price: number
-  image: string
+  product: Product
   quantity: number
 }
