@@ -1,0 +1,127 @@
+import { Order, OrderDetail, StatusHistory, Product, sequelize } from '../models';
+import { CreateOrderInput, ListOrdersQuery } from '../schemas/order.schema';
+import { ApiError } from '../utils/ApiError';
+
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'currentStatus', 'total', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
+
+const ORDER_DETAIL_INCLUDE = {
+  model: OrderDetail,
+  as: 'orderDetails',
+  attributes: ['id', 'quantity', 'unitPrice', 'observations'],
+  include: [{ model: Product, as: 'product', attributes: ['id', 'name', 'price'] }],
+};
+
+const STATUS_INCLUDE = {
+  model: StatusHistory,
+  as: 'statusHistories',
+  attributes: ['id', 'status', 'dateTime'],
+};
+
+export const createOrder = async (input: CreateOrderInput) => {
+  return sequelize.transaction(async (t) => {
+    const productIds = input.items.map((i) => i.productId);
+    const products = await Product.findAll({
+      where: { id: productIds },
+      attributes: ['id', 'price', 'isAvailable'],
+      transaction: t,
+    });
+
+    const productMap = new Map(products.map((p) => [p.id, p]));
+
+    for (const item of input.items) {
+      const product = productMap.get(item.productId);
+      if (!product) {
+        throw new ApiError('PRODUCT_NOT_FOUND', `Producto ${item.productId} no encontrado.`, 404);
+      }
+      if (!product.isAvailable) {
+        throw new ApiError('PRODUCT_UNAVAILABLE', `Producto ${product.id} no disponible.`, 400);
+      }
+    }
+
+    const total = input.items.reduce((sum, item) => {
+      const product = productMap.get(item.productId)!;
+      return sum + Number(product.price) * item.quantity;
+    }, 0);
+
+    const order = await Order.create(
+      {
+        userId: input.userId ?? null,
+        branchId: input.branchId ?? null,
+        addressId: input.addressId ?? null,
+        currentStatus: 'Pendiente',
+        total: Number(total.toFixed(2)),
+        paymentMethod: input.paymentMethod ?? null,
+        creationDate: new Date(),
+      },
+      { transaction: t },
+    );
+
+    await OrderDetail.bulkCreate(
+      input.items.map((item) => {
+        const product = productMap.get(item.productId)!;
+        return {
+          orderId: order.id,
+          productId: item.productId,
+          quantity: item.quantity,
+          unitPrice: Number(product.price),
+          observations: item.observations ?? null,
+        };
+      }),
+      { transaction: t },
+    );
+
+    const now = new Date();
+    await StatusHistory.bulkCreate(
+      [
+        { orderId: order.id, status: 'Pendiente', dateTime: now },
+        { orderId: order.id, status: 'Confirmado', dateTime: new Date(now.getTime() + 1000) },
+      ],
+      { transaction: t },
+    );
+
+    await order.update({ currentStatus: 'Confirmado' }, { transaction: t });
+
+    return Order.findByPk(order.id, {
+      attributes: ORDER_ATTRIBUTES,
+      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
+      transaction: t,
+    });
+  });
+};
+
+export const getOrderById = async (id: string) => {
+  const order = await Order.findByPk(id, {
+    attributes: ORDER_ATTRIBUTES,
+    include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
+  });
+  if (!order) {
+    throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
+  }
+  return order;
+};
+
+export const listOrders = async (query: ListOrdersQuery) => {
+  const { page = 1, limit = 20, status } = query;
+
+  const where: Record<string, unknown> = {};
+  if (status) where.currentStatus = status;
+
+  const { rows, count } = await Order.findAndCountAll({
+    where,
+    attributes: ORDER_ATTRIBUTES,
+    include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
+    order: [['creationDate', 'DESC']],
+    limit,
+    offset: (page - 1) * limit,
+  });
+
+  return {
+    data: rows,
+    pagination: {
+      page,
+      limit,
+      total: count,
+      totalPages: Math.ceil(count / limit),
+    },
+  };
+};

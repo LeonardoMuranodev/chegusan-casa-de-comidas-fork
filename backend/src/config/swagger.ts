@@ -1,6 +1,6 @@
 import swaggerJsdoc from 'swagger-jsdoc';
 
-const options: swaggerJsdoc.Options = {
+const options: any = {
   definition: {
     openapi: '3.0.0',
     info: {
@@ -18,7 +18,10 @@ const options: swaggerJsdoc.Options = {
         },
       },
     },
-    tags: [{ name: 'Products', description: 'Gestion del catalogo de productos' }],
+    tags: [
+      { name: 'Products', description: 'Gestion del catalogo de productos' },
+      { name: 'Orders', description: 'Gestion de pedidos e historial' },
+    ],
   },
   apis: ['./src/routes/*.ts', './src/schemas/*.ts'],
 };

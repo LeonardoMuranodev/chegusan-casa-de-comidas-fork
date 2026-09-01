@@ -6,6 +6,7 @@ import { swaggerSpec } from './config/swagger';
 import { errorHandler } from './middlewares/errorHandler';
 import { sequelize } from './models';
 import productRoutes from './routes/product.routes';
+import orderRoutes from './routes/order.routes';
 
 dotenv.config();
 
@@ -21,6 +22,7 @@ app.get('/', (_req: Request, res: Response) => {
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use('/api/products', productRoutes);
+app.use('/api/orders', orderRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Ruta no encontrada.' } });

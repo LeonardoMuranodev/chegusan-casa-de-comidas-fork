@@ -28,6 +28,7 @@ services:
       - "3000:3000"
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@db:5432/app_pizza
+      - TS_NODE_TRANSPILE_ONLY=1
     depends_on:
       db:
         condition: service_healthy
