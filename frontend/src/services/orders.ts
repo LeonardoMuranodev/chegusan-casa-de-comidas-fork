@@ -1,0 +1,37 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { api } from './api'
+
+export interface OrderDto {
+  id: string
+  total: number
+  currentStatus: string
+  paymentMethod: string | null
+  creationDate: string
+}
+
+export function useCreateOrder() {
+  return useMutation({
+    mutationFn: (payload: {
+      items: { productId: string; quantity: number; observations?: string | null }[]
+      paymentMethod?: string | null
+      branchId?: string | null
+      addressId?: string | null
+      userId?: string | null
+    }) => api.post<{ data: OrderDto }>('/orders', payload).then((r) => r.data.data),
+  })
+}
+
+export function useOrders(page = 1, limit = 20, status?: string) {
+  return useQuery({
+    queryKey: ['orders', page, limit, status],
+    queryFn: () => api.get<{ data: OrderDto[]; pagination: unknown }>('/orders', { params: { page, limit, status } }).then((r) => r.data),
+  })
+}
+
+export function useOrder(id: string) {
+  return useQuery({
+    queryKey: ['order', id],
+    queryFn: () => api.get<{ data: OrderDto }>(`/orders/${id}`).then((r) => r.data.data),
+    enabled: Boolean(id),
+  })
+}

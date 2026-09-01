@@ -1,10 +1,29 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import { useCreateOrder } from '../services/orders'
+import { getErrorMessage } from '../services/api'
 
 const formatPrice = (price: number) => price.toLocaleString('es-AR')
 
 function Cart() {
   const { items, updateQuantity, removeItem, clearCart, getTotal, getTotalItems } = useCart()
+  const navigate = useNavigate()
+  const { mutate: createOrder, isPending, error } = useCreateOrder()
+
+  const handleConfirm = () => {
+    createOrder(
+      {
+        items: items.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+        paymentMethod: 'Efectivo',
+      },
+      {
+        onSuccess: (order) => {
+          clearCart()
+          navigate(`/seguimiento/${order.id}`)
+        },
+      },
+    )
+  }
 
   if (items.length === 0) {
     return (
@@ -125,13 +144,15 @@ function Cart() {
                 <span className="font-display font-bold text-lg">Total</span>
                 <span className="font-body font-extrabold text-2xl">AR$ {formatPrice(getTotal())}</span>
               </div>
-              <Link
-                to="/seguimiento"
-                className="bg-brand text-white rounded-full py-3 font-bold text-center flex items-center justify-center gap-2 hover:bg-brand-hover transition"
+              <button
+                onClick={handleConfirm}
+                disabled={isPending || items.length === 0}
+                className="bg-brand text-white rounded-full py-3 font-bold text-center flex items-center justify-center gap-2 hover:bg-brand-hover transition disabled:opacity-50 disabled:cursor-not-allowed w-full"
               >
-                Confirmar pedido
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-              </Link>
+                {isPending ? 'Confirmando...' : 'Confirmar pedido'}
+                {!isPending && <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>}
+              </button>
+              {error && <p className="text-xs text-red-400 text-center">{getErrorMessage(error)}</p>}
               <p className="text-[11px] text-white/60">Al confirmar se genera el pedido Pendiente → Confirmado.</p>
             </div>
           </div>
