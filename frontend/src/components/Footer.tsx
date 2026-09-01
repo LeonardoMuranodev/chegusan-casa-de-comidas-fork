@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom'
+import logo from '../assets/logo-solid-small.svg'
 
 function Footer() {
   return (
     <footer className="bg-ink text-white mt-auto">
-      <div className="max-w-[1280px] mx-auto px-4 py-10 grid md:grid-cols-4 gap-8">
+      <div className="max-w-[1280px] mx-auto px-4 py-10 grid md:grid-cols-3 gap-8">
         <div>
-          <div className="flex items-center gap-2 font-display font-extrabold text-xl">
-            <span className="bg-brand rounded-xl px-2 py-1 text-white text-sm">CG</span>
-          </div>
+          <Link to="/" className="flex items-center gap-2">
+            <img src={logo} alt="Chegusan" className="w-10 h-10 rounded-2xl object-contain" />
+          </Link>
           <p className="text-sm opacity-70 mt-2">Sabor callejero desde 2019. Palermo — CABA.</p>
           <div className="flex gap-2 mt-4">
             <a href="#" className="w-9 h-9 bg-white/10 rounded-full grid place-items-center hover:bg-white/20">
@@ -42,15 +43,6 @@ function Footer() {
           </ul>
         </div>
 
-        <div className="bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-cream rounded-[24px] p-5">
-          <div className="font-display font-bold">¿Hablamos?</div>
-          <p className="text-sm text-white/70">Honduras 5800, Palermo. 11:00–00:00</p>
-          <Link to="/catalogo" className="mt-3 inline-flex bg-brand text-white rounded-full px-4 py-2 text-xs font-bold">Pedir ahora</Link>
-        </div>
-      </div>
-
-      <div className="border-t border-white/10 text-center text-xs py-4 opacity-60">
-        © 2026 Chegusan · Template frontend · Rojo #E31B24 · Tailwind · Soft UI
       </div>
     </footer>
   )

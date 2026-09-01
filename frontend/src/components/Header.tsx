@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import logo from '../assets/logo-solid-small.svg'
 
 function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -28,9 +29,7 @@ function Header() {
       >
         <div className="max-w-[1280px] mx-auto px-4 h-[72px] flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-brand text-white grid place-items-center">
-              <span className="font-display font-extrabold text-[18px] tracking-wide">CG</span>
-            </div>
+            <img src={logo} alt="Chegusan" className="w-10 h-10 rounded-2xl object-contain" />
           </Link>
 
           <nav className="hidden md:flex gap-1 items-center" aria-label="Principal">
@@ -82,7 +81,7 @@ function Header() {
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 bg-[#0F0F0F] text-cream z-[100] p-5 flex flex-col gap-5 overflow-y-auto">
           <div className="flex justify-between items-center">
-            <div className="font-display font-extrabold text-xl"><b>CG</b></div>
+            <img src={logo} alt="Chegusan" className="w-10 h-10 rounded-2xl object-contain" />
             <button
               className="w-10 h-10 rounded-full border-[1.5px] border-[rgba(255,251,234,0.13)] bg-[rgba(255,251,234,0.06)] text-cream flex items-center justify-center"
               onClick={() => setMobileOpen(false)}

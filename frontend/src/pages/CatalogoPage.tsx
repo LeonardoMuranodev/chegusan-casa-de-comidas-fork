@@ -6,12 +6,9 @@ import type { CategoryRef } from '../types/product'
 
 function CatalogSkeleton() {
   return (
-    <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <div
-          key={i}
-          className="animate-pulse bg-[rgba(255,251,234,0.06)] rounded-[24px] aspect-[3/4]"
-        />
+    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div key={i} className="animate-pulse bg-[rgba(255,251,234,0.06)] rounded-[24px] h-[340px]" />
       ))}
     </div>
   )
@@ -119,7 +116,7 @@ function CatalogoPage() {
 
       {!isLoading && !isError && products.length > 0 && (
         <>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {products.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
