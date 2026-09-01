@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { Product } from '../types/product'
 import { useCart } from '../context/CartContext'
 
@@ -14,40 +15,68 @@ function ProductCard({ product }: { product: Product }) {
     window.setTimeout(() => setAdded(false), 1200)
   }
 
-  return (
-    <article className="flex flex-col bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-cream rounded-[24px] border-[1.5px] border-[rgba(255,251,234,0.13)] overflow-hidden hover:border-brand/50 transition">
-      <div className="aspect-[4/3] bg-zinc-900 overflow-hidden">
-        {product.imageUrl ? (
-          <img
-            src={product.imageUrl}
-            alt={product.name}
-            className="w-full h-full object-cover"
-            loading="lazy"
-          />
-        ) : (
-          <div className="w-full h-full grid place-items-center bg-gradient-to-br from-brand/30 to-zinc-900">
-            <span className="font-display font-extrabold text-4xl text-white/30">CG</span>
-          </div>
-        )}
-      </div>
+  const theme = product.category?.name === 'Combos' ? '45 100% 50%' : '0 85% 55%'
+  const badge = product.isAvailable ? (product.category?.name ?? 'Disponible') : 'No disponible'
 
-      <div className="p-4 flex flex-col flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-display font-bold text-lg leading-tight">{product.name}</h3>
-          <span className="shrink-0 font-body font-extrabold text-brand text-lg">
-            AR$ {formatPrice(product.price)}
-          </span>
-        </div>
-        {product.description && (
-          <p className="text-xs text-white/60 mt-1 line-clamp-2">{product.description}</p>
+  return (
+    <article className="group w-full h-full" style={{ ['--theme-color' as string]: theme }}>
+      <div className="relative block w-full h-[340px] rounded-[24px] overflow-hidden border-[1.5px] border-ink transition-all duration-500 ease-in-out">
+        {product.imageUrl ? (
+          <>
+            <div
+              className="absolute inset-0 bg-cover bg-center transition-transform duration-500 ease-in-out group-hover:scale-110"
+              style={{ backgroundImage: `url('${product.imageUrl}')` }}
+            />
+            <div className="absolute inset-0 bg-black/15" />
+          </>
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-brand/40 to-zinc-900" />
         )}
-        <button
-          onClick={handleAdd}
-          disabled={added}
-          className="mt-4 w-full bg-brand text-white rounded-full py-2.5 font-bold text-xs hover:bg-brand-hover transition disabled:opacity-70"
-        >
-          {added ? 'Agregado ✓' : 'Agregar al carrito'}
-        </button>
+        <div
+          className="absolute inset-0"
+          style={{ background: `linear-gradient(to top, hsl(var(--theme-color) / 0.95), hsl(var(--theme-color) / 0.70) 22%, transparent 40%)` }}
+        />
+        <div className="absolute inset-x-0 bottom-0 h-[52%] bg-gradient-to-t from-black/55 via-black/25 to-transparent pointer-events-none" />
+        <div className="relative flex flex-col justify-end h-full p-5 text-white">
+          <span className="inline-flex w-fit bg-white text-ink rounded-full px-2.5 py-1 text-[11px] font-bold border border-black/5">{badge}</span>
+          <h3
+            className="text-[22px] font-extrabold tracking-tight mt-2 drop-shadow break-words [overflow-wrap:anywhere] leading-[1.1]"
+            style={{ fontFamily: 'Syne, sans-serif' }}
+          >
+            {product.name}
+          </h3>
+          {product.description && (
+            <p className="text-sm text-white font-medium drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)] break-words [overflow-wrap:anywhere] line-clamp-2 mt-1">{product.description}</p>
+          )}
+          <p className="inline-flex w-fit mt-2 bg-black/35 backdrop-blur-sm border border-white/15 rounded-full px-2.5 py-1 text-sm font-body font-bold text-white shadow-sm">
+            ${formatPrice(product.price)}
+          </p>
+          <div className="mt-4 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleAdd}
+              disabled={added}
+              className="flex-1 flex items-center justify-between bg-[hsl(var(--theme-color)/0.18)] backdrop-blur-md border border-[hsl(var(--theme-color)/0.28)] rounded-full px-4 py-2.5 transition-colors hover:bg-[hsl(var(--theme-color)/0.32)] disabled:opacity-70 text-white"
+            >
+              <span className="text-sm font-bold">{added ? 'Agregado ✓' : 'Agregar'}</span>
+              {!added && (
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              )}
+            </button>
+            <Link
+              to={`/catalogo#${product.id}`}
+              className="flex items-center gap-1 bg-white/90 text-ink rounded-full px-3.5 py-2.5 text-xs font-bold hover:bg-white transition"
+            >
+              Ver
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 12h14" />
+                <path d="M12 5l7 7-7 7" />
+              </svg>
+            </Link>
+          </div>
+        </div>
       </div>
     </article>
   )

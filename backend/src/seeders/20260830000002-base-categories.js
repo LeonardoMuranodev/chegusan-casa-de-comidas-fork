@@ -41,7 +41,19 @@ module.exports = {
       created_at: now,
       updated_at: now,
     }));
-    await queryInterface.bulkInsert('categories', rows, {});
+    const existing = await queryInterface.sequelize.query(
+      `SELECT id FROM categories WHERE id IN ('${baseCategories.map((c) => c.id).join("','")}')`,
+      { type: queryInterface.sequelize.QueryTypes.SELECT },
+    );
+    if (existing.length === 0) {
+      await queryInterface.bulkInsert('categories', rows, {});
+    } else {
+      const existingIds = new Set(existing.map((r) => r.id));
+      const missing = rows.filter((r) => !existingIds.has(r.id));
+      if (missing.length > 0) {
+        await queryInterface.bulkInsert('categories', missing, {});
+      }
+    }
   },
 
   async down(queryInterface) {
