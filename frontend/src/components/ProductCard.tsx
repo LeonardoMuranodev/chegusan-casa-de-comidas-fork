@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import type { Product } from '../types/product'
 import { useCart } from '../context/CartContext'
+import Pill from './ui/Pill'
+import ActionButton from './ui/ActionButton'
 
 const formatPrice = (price: number) => price.toLocaleString('es-AR')
 
@@ -16,7 +17,7 @@ function ProductCard({ product }: { product: Product }) {
   }
 
   const theme = product.category?.name === 'Combos' ? '45 100% 50%' : '0 85% 55%'
-  const badge = product.isAvailable ? (product.category?.name ?? 'Disponible') : 'No disponible'
+  const badge = product.category?.name ?? 'Disponible'
 
   return (
     <article className="group w-full h-full" style={{ ['--theme-color' as string]: theme }}>
@@ -38,7 +39,9 @@ function ProductCard({ product }: { product: Product }) {
         />
         <div className="absolute inset-x-0 bottom-0 h-[52%] bg-gradient-to-t from-black/55 via-black/25 to-transparent pointer-events-none" />
         <div className="relative flex flex-col justify-end h-full p-5 text-white">
-          <span className="inline-flex w-fit bg-white text-ink rounded-full px-2.5 py-1 text-[11px] font-bold border border-black/5">{badge}</span>
+          <Pill size="md" className="w-fit text-[11px] border-black/5">
+            {badge}
+          </Pill>
           <h3
             className="text-[22px] font-extrabold tracking-tight mt-2 drop-shadow break-words [overflow-wrap:anywhere] leading-[1.1]"
             style={{ fontFamily: 'Syne, sans-serif' }}
@@ -46,17 +49,20 @@ function ProductCard({ product }: { product: Product }) {
             {product.name}
           </h3>
           {product.description && (
-            <p className="text-sm text-white font-medium drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)] break-words [overflow-wrap:anywhere] line-clamp-2 mt-1">{product.description}</p>
+            <p className="text-sm text-white font-medium drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)] break-words [overflow-wrap:anywhere] line-clamp-2 mt-1">
+              {product.description}
+            </p>
           )}
-          <p className="inline-flex w-fit mt-2 bg-black/35 backdrop-blur-sm border border-white/15 rounded-full px-2.5 py-1 text-sm font-body font-bold text-white shadow-sm">
+          <Pill className="mt-2 w-fit !bg-black/35 backdrop-blur-sm !border-white/15 !text-white shadow-sm text-sm font-body !px-2.5 !py-1">
             ${formatPrice(product.price)}
-          </p>
+          </Pill>
           <div className="mt-4 flex items-center gap-2">
-            <button
-              type="button"
+            <ActionButton
               onClick={handleAdd}
               disabled={added}
-              className="flex-1 flex items-center justify-between bg-[hsl(var(--theme-color)/0.18)] backdrop-blur-md border border-[hsl(var(--theme-color)/0.28)] rounded-full px-4 py-2.5 transition-colors hover:bg-[hsl(var(--theme-color)/0.32)] disabled:opacity-70 text-white"
+              variant="ghost"
+              size="md"
+              className="flex-1 !bg-[hsl(var(--theme-color)/0.18)] !border-[hsl(var(--theme-color)/0.28)] backdrop-blur-md hover:!bg-[hsl(var(--theme-color)/0.32)] !text-white !justify-between"
             >
               <span className="text-sm font-bold">{added ? 'Agregado ✓' : 'Agregar'}</span>
               {!added && (
@@ -64,17 +70,14 @@ function ProductCard({ product }: { product: Product }) {
                   <path d="M12 5v14M5 12h14" />
                 </svg>
               )}
-            </button>
-            <Link
-              to={`/catalogo#${product.id}`}
-              className="flex items-center gap-1 bg-white/90 text-ink rounded-full px-3.5 py-2.5 text-xs font-bold hover:bg-white transition"
-            >
+            </ActionButton>
+            <ActionButton to={`/catalogo#${product.id}`} variant="secondary" size="sm" className="!bg-white/90 !px-3.5 hover:!bg-white !border-0">
               Ver
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M5 12h14" />
                 <path d="M12 5l7 7-7 7" />
               </svg>
-            </Link>
+            </ActionButton>
           </div>
         </div>
       </div>

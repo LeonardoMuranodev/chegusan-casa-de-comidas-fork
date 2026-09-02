@@ -1,28 +1,51 @@
-import { Link } from 'react-router-dom'
+import Pill from '../ui/Pill'
+import ActionButton from '../ui/ActionButton'
+import type { OrderDto } from '../../services/orders'
 
 type Props = {
-  pedidoId: string | number
+  order?: OrderDto
 }
 
-export default function OrderSummaryCard({ pedidoId }: Props) {
+function formatPrice(n: number) {
+  return Number(n).toLocaleString('es-AR')
+}
+
+export default function OrderSummaryCard({ order }: Props) {
+  if (!order) {
+    return (
+      <div className="bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-cream rounded-[24px] border-[1.5px] border-[rgba(255,251,234,0.13)] p-5">
+        <p className="text-sm text-white/60">Cargando resumen...</p>
+      </div>
+    )
+  }
+
   return (
-    <div className="bg-white text-ink rounded-[24px] border-[1.5px] border-[#1A1A1A] p-5">
+    <div className="bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-cream rounded-[24px] border-[1.5px] border-[rgba(255,251,234,0.13)] p-5">
       <div className="flex justify-between items-center">
-        <span className="font-display font-bold">Pedido #{pedidoId}</span>
-        <span className="text-xs font-bold bg-ink text-white rounded-full px-2.5 py-1">Confirmado</span>
+        <span className="font-display font-bold">Pedido #{order.id.slice(0, 8).toUpperCase()}</span>
+        <Pill>{order.currentStatus}</Pill>
       </div>
       <div className="mt-3 grid gap-2 text-sm">
-        <div className="flex justify-between"><span className="opacity-60">Doble Chegusan x2</span><span className="font-bold">AR$ 16.800</span></div>
-        <div className="flex justify-between"><span className="opacity-60">Papas Chegusan</span><span className="font-bold">AR$ 3.200</span></div>
-        <div className="flex justify-between"><span className="opacity-60">Coca-Cola 500ml x2</span><span className="font-bold">AR$ 3.600</span></div>
-        <div className="border-t border-zinc-200 pt-3 flex justify-between items-center">
+        {order.orderDetails?.map((d) => (
+          <div key={d.id} className="flex justify-between">
+            <span className="text-white/90">
+              {d.product?.name ?? 'Producto'} x{d.quantity}
+            </span>
+            <span className="font-bold text-white">AR$ {formatPrice(Number(d.unitPrice) * d.quantity)}</span>
+          </div>
+        ))}
+        <div className="border-t border-white/10 pt-3 flex justify-between items-center">
           <span className="font-display font-bold">Total</span>
-          <span className="font-extrabold text-xl">AR$ 23.600</span>
+          <span className="font-extrabold text-xl">AR$ {formatPrice(order.total)}</span>
         </div>
       </div>
       <div className="mt-4 flex gap-2">
-        <Link to="/pedidos" className="flex-1 bg-ink text-white rounded-full py-2.5 font-bold text-sm text-center">Ver historial</Link>
-        <Link to="/catalogo" className="flex-1 bg-white text-ink border-[1.5px] border-ink rounded-full py-2.5 font-bold text-sm text-center">Volver al menú</Link>
+        <ActionButton to="/pedidos" variant="primary" className="flex-1">
+          Ver historial
+        </ActionButton>
+        <ActionButton to="/catalogo" variant="secondary" className="flex-1">
+          Volver al menú
+        </ActionButton>
       </div>
     </div>
   )
