@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import ActionButton from '../ui/ActionButton'
 
 export default function HeroVideo() {
   return (
@@ -29,22 +29,16 @@ export default function HeroVideo() {
             Hamburguesas smash jugosas, papas doradas y salsas caseras que invitan a compartir. Chegusan es barrio y fuego lento — pedí para retirar o te lo llevamos calentito.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              to="/catalogo"
-              className="inline-flex items-center gap-2 bg-brand text-white rounded-full px-7 h-[52px] font-bold hover:bg-brand-hover transition shadow-lg"
-            >
+            <ActionButton to="/catalogo" variant="brand" size="lg" className="shadow-lg">
               Pedir ahora
               <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M5 12h14" />
                 <path d="M12 5l7 7-7 7" />
               </svg>
-            </Link>
-            <Link
-              to="/catalogo#combos"
-              className="inline-flex items-center gap-2 bg-white text-ink border-[1.5px] border-ink rounded-full px-7 h-[52px] font-bold hover:bg-zinc-50 transition"
-            >
-              Ver combos -20%
-            </Link>
+            </ActionButton>
+            <ActionButton to="/catalogo#combos" variant="secondary" size="lg">
+              Ver combos
+            </ActionButton>
           </div>
         </div>
       </div>

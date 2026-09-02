@@ -7,6 +7,10 @@ export interface OrderDto {
   currentStatus: string
   paymentMethod: string | null
   creationDate: string
+  createdAt: string
+  updatedAt: string
+  orderDetails?: { id: string; quantity: number; unitPrice: number; observations: string | null; product?: { id: string; name: string; price: number } }[]
+  statusHistories?: { id: string; status: string; dateTime: string }[]
 }
 
 export function useCreateOrder() {

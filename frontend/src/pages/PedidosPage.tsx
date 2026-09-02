@@ -1,26 +1,73 @@
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import ActionButton from '../components/ui/ActionButton'
 import StatsGrid from '../components/pedidos/StatsGrid'
 import OrdersTable from '../components/pedidos/OrdersTable'
+import { useOrders } from '../services/orders'
+import { getErrorMessage } from '../services/api'
 
 export default function PedidosPage() {
+  const [page, setPage] = useState(1)
+  const limit = 20
+  const { data, isLoading, isError, error, refetch } = useOrders(page, limit)
+
+  const orders = data?.data ?? []
+  const pagination = data?.pagination as { total: number; totalPages: number } | undefined
+
   return (
     <div className="max-w-[1280px] mx-auto px-4 py-8 w-full">
       <div className="flex justify-between items-end">
         <div>
           <h1 className="font-display font-extrabold text-[32px] tracking-tight">Pedidos</h1>
-          <p className="text-sm text-white/60 mt-1">Historial completo — como en el template historial.html</p>
+          <p className="text-sm text-white/60 mt-1">Consultá el detalle y el estado de tus pedidos</p>
         </div>
-        <Link to="/catalogo" className="hidden md:inline-flex bg-brand text-white rounded-full px-5 py-2.5 text-sm font-bold hover:bg-brand-hover transition">
+        <ActionButton to="/catalogo" variant="brand" size="md" className="hidden md:inline-flex">
           Pedir de nuevo
-        </Link>
+        </ActionButton>
       </div>
 
       <StatsGrid />
-      <OrdersTable />
 
-      <div className="mt-6 text-center">
-        <p className="text-xs text-white/40">Mostrando 4 de 14 pedidos — Mock estático</p>
-      </div>
+      {isLoading && (
+        <div className="mt-6 bg-[rgba(255,251,234,0.08)] rounded-[28px] p-10 text-center">Cargando pedidos...</div>
+      )}
+      {isError && (
+        <div className="mt-6 bg-[rgba(255,251,234,0.08)] rounded-[24px] p-6 text-center">
+          <p className="text-sm text-white/60">{getErrorMessage(error)}</p>
+          <ActionButton onClick={() => refetch()} variant="brand" size="sm" className="mt-3 px-6">
+            Reintentar
+          </ActionButton>
+        </div>
+      )}
+      {!isLoading && !isError && <OrdersTable orders={orders} />}
+
+      {!isLoading && !isError && pagination && (
+        <div className="mt-6 flex flex-col items-center gap-3">
+          <p className="text-xs text-white/40">
+            Mostrando {orders.length} de {pagination.total} pedidos
+          </p>
+          <div className="flex gap-2">
+            <ActionButton
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              variant="secondary"
+              size="sm"
+            >
+              Anterior
+            </ActionButton>
+            <span className="text-xs text-white/60 py-2">
+              Página {page} de {pagination.totalPages}
+            </span>
+            <ActionButton
+              disabled={page >= pagination.totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              variant="secondary"
+              size="sm"
+            >
+              Siguiente
+            </ActionButton>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

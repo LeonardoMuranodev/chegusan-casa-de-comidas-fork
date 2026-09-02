@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useProducts } from '../services/products'
 import ProductCard from '../components/ProductCard'
 import { getErrorMessage } from '../services/api'
+import ActionButton from '../components/ui/ActionButton'
 import type { CategoryRef } from '../types/product'
 
 function CatalogSkeleton() {
@@ -64,30 +65,22 @@ function CatalogoPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
+          <ActionButton
             onClick={() => setSelectedCategory(undefined)}
-            className={`rounded-full px-4 py-2 text-xs font-bold transition ${
-              selectedCategory === undefined
-                ? 'bg-brand text-white'
-                : 'bg-white text-ink border-[1.5px] border-[#1A1A1A] hover:bg-zinc-50'
-            }`}
+            variant={selectedCategory === undefined ? 'brand' : 'secondary'}
+            size="sm"
           >
             Todas
-          </button>
+          </ActionButton>
           {categories.map((category) => (
-            <button
+            <ActionButton
               key={category.id}
-              onClick={() =>
-                setSelectedCategory((prev) => (prev === category.id ? undefined : category.id))
-              }
-              className={`rounded-full px-4 py-2 text-xs font-bold transition ${
-                selectedCategory === category.id
-                  ? 'bg-brand text-white'
-                  : 'bg-white text-ink border-[1.5px] border-[#1A1A1A] hover:bg-zinc-50'
-              }`}
+              onClick={() => setSelectedCategory((prev) => (prev === category.id ? undefined : category.id))}
+              variant={selectedCategory === category.id ? 'brand' : 'secondary'}
+              size="sm"
             >
               {category.name}
-            </button>
+            </ActionButton>
           ))}
         </div>
       </div>
@@ -98,12 +91,9 @@ function CatalogoPage() {
         <div className="bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-cream rounded-[24px] border-[1.5px] border-[rgba(255,251,234,0.13)] p-10 text-center">
           <div className="font-display font-bold text-xl mb-2">No pudimos cargar el menú</div>
           <p className="text-sm text-white/60 mb-4">{getErrorMessage(error)}</p>
-          <button
-            onClick={() => refetch()}
-            className="inline-flex bg-brand text-white rounded-full px-6 py-2 text-xs font-bold hover:bg-brand-hover transition"
-          >
+          <ActionButton onClick={() => refetch()} variant="brand" size="sm" className="px-6">
             Reintentar
-          </button>
+          </ActionButton>
         </div>
       )}
 
@@ -124,13 +114,9 @@ function CatalogoPage() {
 
           {hasNextPage && (
             <div className="flex justify-center mt-8">
-              <button
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                className="bg-white text-ink border-[1.5px] border-[#1A1A1A] rounded-full px-8 py-3 font-bold text-sm hover:bg-zinc-50 transition disabled:opacity-60"
-              >
+              <ActionButton onClick={() => fetchNextPage()} disabled={isFetchingNextPage} variant="secondary" size="md" className="px-8 py-3">
                 {isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-              </button>
+              </ActionButton>
             </div>
           )}
         </>

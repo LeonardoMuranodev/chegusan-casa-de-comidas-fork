@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import ActionButton from './ui/ActionButton'
+import Pill from './ui/Pill'
 import logo from '../assets/logo-solid-small.svg'
 
 function Header() {
@@ -35,23 +37,16 @@ function Header() {
           <nav className="hidden md:flex gap-1 items-center" aria-label="Principal">
             <Link to="/" className={`nav-link ${isActive('/') ? 'active' : ''}`}>Inicio</Link>
             <Link to="/catalogo" className={`nav-link ${isActive('/catalogo') ? 'active' : ''}`}>Menú</Link>
-            <Link to="/seguimiento" className={`nav-link ${isActive('/seguimiento') ? 'active' : ''}`}>Seguimiento</Link>
             <Link to="/pedidos" className={`nav-link ${isActive('/pedidos') ? 'active' : ''}`}>Pedidos</Link>
           </nav>
 
           <div className="flex items-center gap-2">
-            <Link to="/catalogo" className="hidden md:inline-flex items-center gap-2 h-10 px-4 rounded-full bg-zinc-900 text-white font-bold text-sm hover:bg-black transition">
-              Buscar
-              <svg className="w-4 h-4 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-              </svg>
-            </Link>
             <Link to="/login" className="w-10 h-10 rounded-full bg-white text-ink border-[1.5px] border-[#1A1A1A] grid place-items-center hover:bg-zinc-50 transition" aria-label="Cuenta">
               <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
               </svg>
             </Link>
-            <Link to="/carrito" className="relative h-10 inline-flex items-center gap-2 bg-brand text-white rounded-full px-5 font-bold text-sm hover:bg-brand-hover transition">
+            <ActionButton to="/carrito" variant="brand" size="md" className="relative h-10">
               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="9" cy="20" r="1.4" fill="currentColor" stroke="none"/>
                 <circle cx="18" cy="20" r="1.4" fill="currentColor" stroke="none"/>
@@ -59,11 +54,11 @@ function Header() {
               </svg>
               Carrito
               {totalItems > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-sun text-ink text-[11px] font-extrabold grid place-items-center">
+                <Pill variant="sun" size="sm" className="absolute -top-1 -right-1 min-w-5 h-5 px-1 text-[11px] grid place-items-center">
                   {totalItems}
-                </span>
+                </Pill>
               )}
-            </Link>
+            </ActionButton>
             <button
               className="md:hidden w-10 h-10 rounded-full border-[1.5px] border-[rgba(255,251,234,0.13)] bg-[rgba(255,251,234,0.06)] text-cream flex items-center justify-center"
               onClick={() => setMobileOpen(!mobileOpen)}
@@ -95,7 +90,6 @@ function Header() {
           <Link to="/" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Inicio</Link>
           <Link to="/catalogo" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Menú</Link>
           <Link to="/carrito" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Carrito</Link>
-          <Link to="/seguimiento" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Seguimiento</Link>
           <Link to="/pedidos" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Pedidos</Link>
           <Link to="/login" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Ingresar</Link>
         </div>

@@ -72,7 +72,6 @@ function App() {
               </Suspense>
             }
           />
-          <Route path="/seguimiento" element={<SeguimientoPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

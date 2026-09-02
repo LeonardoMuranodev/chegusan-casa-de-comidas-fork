@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useProducts } from '../../services/products'
+import Pill from '../ui/Pill'
 
 const CATEGORY_IMAGES: Record<string, string> = {
   Hamburguesas: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=500&q=80',
@@ -74,13 +75,13 @@ export default function CategoryGrid() {
             <br />
             el menú
           </div>
-          <span className="mt-4 inline-flex items-center gap-2 bg-white text-ink rounded-full px-3 py-2 text-xs font-bold w-fit">
+          <Pill className="mt-4 inline-flex items-center gap-2 w-fit">
             Explorar
             <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M5 12h14" />
               <path d="M12 5l7 7-7 7" />
             </svg>
-          </span>
+          </Pill>
         </Link>
       </div>
     </section>
