@@ -38,6 +38,7 @@ function Header() {
             <Link to="/" className={`nav-link ${isActive('/') ? 'active' : ''}`}>Inicio</Link>
             <Link to="/catalogo" className={`nav-link ${isActive('/catalogo') ? 'active' : ''}`}>Menú</Link>
             <Link to="/pedidos" className={`nav-link ${isActive('/pedidos') ? 'active' : ''}`}>Pedidos</Link>
+            <Link to="/nosotros" className={`nav-link ${isActive('/nosotros') ? 'active' : ''}`}>Nosotros</Link>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -91,6 +92,7 @@ function Header() {
           <Link to="/catalogo" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Menú</Link>
           <Link to="/carrito" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Carrito</Link>
           <Link to="/pedidos" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Pedidos</Link>
+          <Link to="/nosotros" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Nosotros</Link>
           <Link to="/login" className="font-display font-extrabold text-[34px] uppercase tracking-tight" onClick={() => setMobileOpen(false)}>Ingresar</Link>
         </div>
       )}
