@@ -75,14 +75,21 @@ function App() {
             }
           />
           <Route
+            path="/nosotros"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AboutPage />
+              </Suspense>
+            }
+          />
+          <Route
             path="*"
             element={
               <Suspense fallback={<PageLoader />}>
                 <NotFoundPage />
               </Suspense>
             }
-          />
-        </Route>
+            />
       </Routes>
     </BrowserRouter>
   )
