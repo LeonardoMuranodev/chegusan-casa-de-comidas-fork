@@ -10,6 +10,7 @@ const PedidosPage = lazy(() => import('./pages/PedidosPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const RegistroPage = lazy(() => import('./pages/RegistroPage'))
 const AboutPage = lazy(() => import('./pages/AboutPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 function PageLoader() {
   return (
@@ -74,10 +75,10 @@ function App() {
             }
           />
           <Route
-            path="/nosotros"
+            path="*"
             element={
               <Suspense fallback={<PageLoader />}>
-                <AboutPage />
+                <NotFoundPage />
               </Suspense>
             }
           />
