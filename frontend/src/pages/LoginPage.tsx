@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { LogIn, UserPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { api } from '../services/api'
 
 // Esquema base para validaciones de contraseñas compartidas
 const passwordSchema = z
@@ -51,10 +52,22 @@ function LoginPage() {
     mode: 'onTouched'
   })
 
-  const onSubmit = (data: any) => {
-    // Simula lógica de Auth para JWT con un success mockeado.
-    authenticateUser({ email: data.email, name: data.name || 'Usuario' })
-    navigate('/')
+  const onSubmit = async (data: any) => {
+    try {
+      if (isLogin) {
+        // Golpear a Backend
+        const response = await api.post('/auth/login', { email: data.email, password: data.password });
+        authenticateUser(response.data); // data es {id, first_name, email, rol}
+        navigate('/');
+      } else {
+        // Lógica de registro para después; mock
+        authenticateUser({ id: 'tmp', first_name: data.name, email: data.email, rol: 'usuario' });
+        navigate('/');
+      }
+    } catch (err: any) {
+      console.error("Fallo de Autenticación:", err.message);
+      // Añadir Toast en el futuro
+    }
   }
 
   const toggleMode = (e: React.MouseEvent) => {

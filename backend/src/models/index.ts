@@ -5,6 +5,8 @@ import { Order } from './Order';
 import { OrderDetail } from './OrderDetail';
 import { StatusHistory } from './StatusHistory';
 
+import { User } from './User';
+
 Category.hasMany(Product, { foreignKey: 'categoryId', as: 'products' });
 Product.belongsTo(Category, { foreignKey: 'categoryId', as: 'category' });
 
@@ -17,4 +19,4 @@ OrderDetail.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
 Order.hasMany(StatusHistory, { foreignKey: 'orderId', as: 'statusHistories' });
 StatusHistory.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
 
-export { sequelize, Category, Product, Order, OrderDetail, StatusHistory };
+export { sequelize, Category, Product, Order, OrderDetail, StatusHistory, User };

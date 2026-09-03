@@ -70,3 +70,70 @@ Se valida también el "Confirmar contraseña".
 Borré los mensajes que indicaban que era un template sin backend.
 Los íconos son ahora componentes nativos de lucide-react.
 ¿Te gustaría probar los cambios por tu cuenta o hay algo más relacionado con el front que deba pulir?
+
+## PROMPT 3
+
+Modifica el form de registro agregando los campos Numero de Telefono, Nombre, apellido ya que en el DER pusimos eso
+
+Luego comitia esos pequeños cambios en la rama actual
+
+En ell input nro de telefono solo se permiten numeros
+En lkos otros valida que no se puedan poner caracteres raros para evitar inyecciones o fallos criticos de seguridad
+
+## PROMPT 4
+
+Actúa como Desarrollador Full-Stack. Implementa un sistema de Autenticación y Control de Acceso Basado en Roles (RBAC) para la aplicación que vaya de la mano con el login que acabamos de hacer, y con los diagramas realizados en la carpeta @diagrams.
+
+BASE DE DATOS Y AUTENTICACIÓN (Backend)
+
+Crea la tabla 'usuarios' con los campos mínimos: id (UUID), first_name, last_name, phone, email (único), password (un hash con bcrypt), rol y timestamps.
+
+Implementa un sistema con JSON Web Token (jsonwebtoken). Tiene que haber un refresh token (expira en 7 días) y un access token (expira en 15 minutos).
+
+Crea los schemas y validaciones correspondientes.
+
+La clave privada para firmar los tokens debe estar en una variable de entorno .env.
+
+Los tokens NUNCA deben viajar en el cuerpo de la respuesta. El backend debe configurarlos e instalarlos directamente en el navegador del usuario utilizando cookies HTTP Only, Secure y SameSite.
+
+Implementa endpoints de autenticación necesarios para las buenas prácticas:
+
+POST '/api/auth/login': Valida credenciales con hash seguro, setea las cookies HTTP Only con los tokens y devuelve un JSON solo con los datos del usuario (id, nombre, email, rol).
+
+GET '/api/auth/me': Retorna los datos del usuario autenticado leyendo la cookie del access token.
+
+POST '/api/auth/logout': Cierra sesión limpiando/destruyendo las cookies HTTP Only.
+
+POST '/api/auth/refresh': Lee la cookie del refresh token y, si es válida, genera un nuevo access token y actualiza la cookie correspondiente.
+
+Configura middlewares de seguridad:
+
+'requireAuth': Verifica la validez del token JWT leyendo las cookies en las peticiones.
+
+'requireRole([...roles])': Protege las rutas bloqueando acciones según el rol.
+
+Los roles por el momento son 'usuario' y 'administrador'. Por ahora tienen los mismos permisos, luego los modificaremos.
+
+GESTIÓN DE SESIÓN Y VISTA DE LOGIN (Frontend)
+
+Crea/modifica el store de autenticación (Zustand, Context, etc.). Este store SOLO debe guardar en memoria la información no sensible del usuario (id, nombre, email, rol) que devuelve el JSON de '/login' y '/me'. No debe gestionar los tokens directamente.
+
+Configura un interceptor de peticiones (Axios o Fetch). Si una petición al backend falla con un error 401 (token expirado), el interceptor debe llamar automáticamente a '/api/auth/refresh' en segundo plano y reintentar la petición original sin que el usuario lo note.
+
+En el Header tiene que haber un componente que identifique al usuario (nombre y rol), manteniendo el estilo de la aplicación, y un botón para cerrar sesión.
+
+Al tocar el botón de cerrar sesión, debe salir un modal con dos botones: 'Cerrar sesión' y 'Cancelar', respetando el diseño actual. Si confirma, el frontend debe llamar al endpoint '/api/auth/logout', limpiar el store en memoria y redirigir a la vista de login.
+
+Realiza un plan de lo que vas a hacer asi lo puedo revisar, no toque nada de codigo todavia
+
+### Resultado
+
+Me dio el plan @directivas/pagina-log-backend.md
+
+### Prompt 5
+
+Perfecto el plan, procede con el mismo
+
+### Resultado
+
+Me dio el plan @directivas/walkthrough-auth-backend.md

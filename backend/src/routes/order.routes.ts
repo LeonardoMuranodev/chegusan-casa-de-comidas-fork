@@ -3,6 +3,7 @@ import * as orderController from '../controllers/order.controller';
 import { validate } from '../middlewares/validate';
 import { createOrderSchema, orderParamsSchema, orderQuerySchema } from '../schemas/order.schema';
 import { asyncHandler } from '../utils/asyncHandler';
+import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 
 const router = Router();
 
@@ -40,7 +41,7 @@ const router = Router();
  *       400:
  *         description: Error de validacion o producto no disponible
  */
-router.post('/', validate(createOrderSchema), asyncHandler(orderController.createOrder));
+router.post('/', requireAuth, requireRole(['usuario', 'administrador']), validate(createOrderSchema), asyncHandler(orderController.createOrder));
 
 /**
  * @swagger
