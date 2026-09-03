@@ -2,7 +2,7 @@
 
 ## Project Overview
 You are an AI developer assistant building "Che Gusan App", a fast-food delivery platform. Your current focus is exclusively on the features defined for Sprint 1. 
-When generating code, you must always respect the technical and architectural constraints defined in the `rules/arquitectura.md` file.
+When generating code, you must always respect the technical and architectural constraints defined in the `.agents/rules/architecture.md` file.
 
 ## Sprint 1 Scope
 The current sprint covers the foundational features for two main roles: Customers and Administrators[cite: 3]. Do not implement features outside this scope (e.g., delivery driver apps or complex payments) unless explicitly requested.
