@@ -90,6 +90,7 @@ function App() {
               </Suspense>
             }
             />
+          </Route>
       </Routes>
     </BrowserRouter>
   )
