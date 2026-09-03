@@ -1,14 +1,12 @@
 import ActionButton from '../ui/ActionButton'
 import Pill from '../ui/Pill'
-import logo from '../../assets/logo-solid-small.svg'
+import Logo from '../../assets/logo-solid-small.svg?react'
 
 export default function AboutHero() {
   return (
     <section className="relative overflow-hidden w-full -mt-[72px] pt-[calc(72px+3rem)] pb-12 lg:pb-16">
       <div className="absolute inset-0 bg-gradient-to-b from-[rgba(227,27,36,0.12)] via-transparent to-transparent" aria-hidden="true" />
-      <img
-        src={logo}
-        alt=""
+      <Logo
         aria-hidden="true"
         className="absolute -right-10 top-16 w-64 h-64 sm:w-96 sm:h-96 object-contain opacity-10 rotate-12 pointer-events-none select-none"
       />

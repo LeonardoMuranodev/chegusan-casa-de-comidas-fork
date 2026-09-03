@@ -1,11 +1,11 @@
 import Pill from '../ui/Pill'
-import logo from '../../assets/logo-solid-small.svg'
+import Logo from '../../assets/logo-solid-small.svg?react'
 
 export default function AboutTeam() {
   return (
     <section id="equipo" className="border-t-[1.5px] border-[rgba(255,251,234,0.13)] scroll-mt-20">
       <div className="max-w-[1280px] mx-auto px-4 py-12 text-center">
-        <img src={logo} alt="che Gusán!" className="w-16 h-16 object-contain mx-auto" />
+        <Logo className="w-16 h-16 object-contain mx-auto" />
         <h2 className="mt-4 font-display font-extrabold text-[28px] sm:text-[36px] tracking-tight">
           Hecho por gente de barrio.
         </h2>

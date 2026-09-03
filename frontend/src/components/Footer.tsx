@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import logo from '../assets/logo-solid-small.svg'
+import Logo from '../assets/logo-solid-small.svg?react'
 
 function Footer() {
   return (
@@ -7,7 +7,8 @@ function Footer() {
       <div className="max-w-[1280px] mx-auto px-4 py-10 grid md:grid-cols-3 gap-8">
         <div>
           <Link to="/" className="flex items-center gap-2">
-            <img src={logo} alt="Chegusan" className="w-10 h-10 rounded-2xl object-contain" />
+            <Logo className="w-10 h-10 object-contain" />
+            <p className='font-display text-xl'>che Gusán!</p>
           </Link>
           <p className="text-sm opacity-70 mt-2">Sabor callejero desde 2019.</p>
           <div className="flex gap-2 mt-4">
