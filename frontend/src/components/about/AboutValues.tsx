@@ -5,7 +5,7 @@ const values = [
   },
   {
     title: 'Hecho a fuego, no apurado.',
-    desc: 'Carne hecha a la parrila, con ese gustito ahumado que tanto te gusta.',
+    desc: 'Carne hecha a la parrilla, con ese gustito ahumado que tanto te gusta.',
   },
   {
     title: 'Precio justo, porción real.',

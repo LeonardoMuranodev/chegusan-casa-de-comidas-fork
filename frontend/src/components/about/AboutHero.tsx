@@ -23,7 +23,7 @@ export default function AboutHero() {
             <span className="bg-brand text-white px-3 rounded-2xl inline-block">pero mejor.</span>
           </h1>
           <p className="mt-4 text-[17px] leading-7 text-white/70 max-w-[540px]">
-            COn carne vacuna 100% argentina, pan siempre fresco, y las mejores papas estilo rústico de toda CABA. En <span className='text-brand font-extrabold'>che Gusán!</span> creemos que 
+            Con carne vacuna 100% argentina, pan siempre fresco, y las mejores papas estilo rústico de toda CABA. En <span className='text-brand font-extrabold'>che Gusán!</span> creemos que un buen sánguche no necesita ser complicado para ser bueno.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <ActionButton to="/catalogo" variant="brand" size="lg">
