@@ -30,6 +30,7 @@ function Footer() {
             <li><Link to="/catalogo" className="text-white/70 hover:text-white transition-colors">Catálogo</Link></li>
             <li><Link to="/carrito" className="text-white/70 hover:text-white transition-colors">Carrito</Link></li>
             <li><Link to="/pedidos" className="text-white/70 hover:text-white transition-colors">Pedidos</Link></li>
+            <li><Link to="/nosotros" className="text-white/70 hover:text-white transition-colors">Nosotros</Link></li>
           </ul>
         </div>
 
