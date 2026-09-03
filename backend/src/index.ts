@@ -7,20 +7,24 @@ import { errorHandler } from './middlewares/errorHandler';
 import { sequelize } from './models';
 import productRoutes from './routes/product.routes';
 import orderRoutes from './routes/order.routes';
+import authRoutes from './routes/auth.routes';
+import cookieParser from 'cookie-parser';
 
 dotenv.config();
 
 const app: Express = express();
 const port = process.env.PORT || 3000;
 
-app.use(cors());
+app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
 app.use(express.json());
+app.use(cookieParser());
 
 app.get('/', (_req: Request, res: Response) => {
   res.send('API Backend (TypeScript, Express) funcionando.');
 });
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 
