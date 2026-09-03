@@ -21,6 +21,8 @@ const loginSchema = z.object({
 
 const registerSchema = z.object({
   name: z.string().min(3, { message: 'Mínimo 3 letras' }).regex(/^[a-zA-Z\s]*$/, { message: 'Solo letras permitidas' }),
+  lastName: z.string().min(3, { message: 'Mínimo 3 letras' }).regex(/^[a-zA-Z\s]*$/, { message: 'Solo letras permitidas' }),
+  phone: z.string().min(6, { message: 'Teléfono no válido' }).regex(/^[0-9]+$/, { message: 'Solo números' }),
   email: z.string().email({ message: 'Email inválido, utiliza el formato correcto.' }),
   password: passwordSchema,
   confirmPassword: z.string().min(1, 'Requerido')
@@ -67,6 +69,16 @@ function LoginPage() {
     setValue('name', val, { shouldValidate: true })
   }
 
+  const handleLastNameInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value.replace(/[^a-zA-Z\s]/g, '')
+    setValue('lastName', val, { shouldValidate: true })
+  }
+
+  const handlePhoneInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value.replace(/[^0-9]/g, '')
+    setValue('phone', val, { shouldValidate: true })
+  }
+
   return (
     <div className="flex-1 max-w-[640px] mx-auto w-full px-4 py-8 mt-12">
       <div className="bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-[#FFFBEA] rounded-[28px] border-[1.5px] border-[#1A1A1A] overflow-hidden">
@@ -79,17 +91,45 @@ function LoginPage() {
         <form className="p-6 grid gap-4" onSubmit={handleSubmit(onSubmit)}>
 
           {!isLogin && (
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">NOMBRE *</span>
-              <input
-                type="text"
-                placeholder="Juan Pérez"
-                {...register('name')}
-                onChange={handleNameInput} // Intercepción en tiempo real
-                className={`h-11 bg-zinc-50 border-[1.5px] rounded-full px-4 text-sm focus:bg-white text-[#131313] outline-none ${errors.name ? 'border-brand' : 'border-[#1A1A1A]'}`}
-              />
-              {errors.name && <span className="text-[10px] text-brand font-bold">{errors.name.message as string}</span>}
-            </label>
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <label className="grid gap-1.5">
+                  <span className="text-xs font-bold tracking-widest opacity-60">NOMBRE *</span>
+                  <input
+                    type="text"
+                    placeholder="Juan"
+                    {...register('name')}
+                    onChange={handleNameInput} // Intercepción en tiempo real
+                    className={`h-11 bg-zinc-50 border-[1.5px] rounded-full px-4 text-sm focus:bg-white text-[#131313] outline-none ${errors.name ? 'border-brand' : 'border-[#1A1A1A]'}`}
+                  />
+                  {errors.name && <span className="text-[10px] text-brand font-bold">{errors.name.message as string}</span>}
+                </label>
+
+                <label className="grid gap-1.5">
+                  <span className="text-xs font-bold tracking-widest opacity-60">APELLIDO *</span>
+                  <input
+                    type="text"
+                    placeholder="Pérez"
+                    {...register('lastName')}
+                    onChange={handleLastNameInput} // Intercepción en tiempo real
+                    className={`h-11 bg-zinc-50 border-[1.5px] rounded-full px-4 text-sm focus:bg-white text-[#131313] outline-none ${errors.lastName ? 'border-brand' : 'border-[#1A1A1A]'}`}
+                  />
+                  {errors.lastName && <span className="text-[10px] text-brand font-bold">{errors.lastName.message as string}</span>}
+                </label>
+              </div>
+
+              <label className="grid gap-1.5">
+                <span className="text-xs font-bold tracking-widest opacity-60">NRO DE TELÉFONO *</span>
+                <input
+                  type="text"
+                  placeholder="1145678900"
+                  {...register('phone')}
+                  onChange={handlePhoneInput} // Solo números
+                  className={`h-11 bg-zinc-50 border-[1.5px] rounded-full px-4 text-sm focus:bg-white text-[#131313] outline-none ${errors.phone ? 'border-brand' : 'border-[#1A1A1A]'}`}
+                />
+                {errors.phone && <span className="text-[10px] text-brand font-bold">{errors.phone.message as string}</span>}
+              </label>
+            </>
           )}
 
           <label className="grid gap-1.5">
