@@ -12,12 +12,14 @@ export const api = axios.create({
 })
 
 export class ApiError extends Error {
-  code: string
+  code: string;
+  issues?: any[];
 
-  constructor(code: string, message: string) {
+  constructor(code: string, message: string, issues?: any[]) {
     super(message)
     this.name = 'ApiError'
-    this.code = code
+    this.code = code;
+    this.issues = issues;
   }
 }
 
@@ -43,7 +45,8 @@ api.interceptors.response.use(
     const payload = data?.error
     const message = payload?.message ?? 'Ocurrió un error inesperado.'
     const code = payload?.code ?? 'UNKNOWN_ERROR'
-    return Promise.reject(new ApiError(code, message))
+    const issues = (payload as any)?.issues
+    return Promise.reject(new ApiError(code, message, issues))
   },
 )
 

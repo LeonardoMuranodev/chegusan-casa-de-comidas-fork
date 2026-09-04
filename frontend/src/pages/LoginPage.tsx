@@ -5,7 +5,8 @@ import { z } from 'zod'
 import { LogIn, UserPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { api } from '../services/api'
+import * as authService from '../services/auth'
+import { ApiError } from '../services/api'
 
 // Esquema base para validaciones de contraseñas compartidas
 const passwordSchema = z
@@ -37,6 +38,7 @@ type RegisterFormData = z.infer<typeof registerSchema>
 
 function LoginPage() {
   const [isLogin, setIsLogin] = useState(true)
+  const [serverError, setServerError] = useState<string | null>(null)
   const navigate = useNavigate()
   const { login: authenticateUser } = useAuth()
 
@@ -45,6 +47,7 @@ function LoginPage() {
     register,
     handleSubmit,
     setValue,
+    setError,
     formState: { errors },
     reset
   } = useForm<any>({
@@ -53,26 +56,41 @@ function LoginPage() {
   })
 
   const onSubmit = async (data: any) => {
+    setServerError(null)
     try {
       if (isLogin) {
-        // Golpear a Backend
-        const response = await api.post('/auth/login', { email: data.email, password: data.password });
-        authenticateUser(response.data); // data es {id, first_name, email, rol}
+        const responseData = await authService.login({ email: data.email, password: data.password });
+        authenticateUser(responseData);
         navigate('/');
       } else {
-        // Lógica de registro para después; mock
-        authenticateUser({ id: 'tmp', first_name: data.name, email: data.email, rol: 'usuario' });
+        const responseData = await authService.register(data);
+        authenticateUser(responseData);
         navigate('/');
       }
     } catch (err: any) {
-      console.error("Fallo de Autenticación:", err.message);
-      // Añadir Toast en el futuro
+      console.error("Fallo de Autenticación:", err);
+
+      if (err instanceof ApiError) {
+        if (err.code === 'VALIDATION_ERROR' && err.issues) {
+          err.issues.forEach((issue: any) => {
+            const fieldMap: any = { first_name: 'name', last_name: 'lastName' };
+            const targetField = fieldMap[issue.field] || issue.field;
+            setError(targetField, { type: 'server', message: issue.message });
+          });
+          setServerError("Por favor, revisa los campos marcados en rojo.");
+        } else {
+          setServerError(err.message);
+        }
+      } else {
+        setServerError("Error interno del servidor");
+      }
     }
   }
 
   const toggleMode = (e: React.MouseEvent) => {
     e.preventDefault()
     setIsLogin(!isLogin)
+    setServerError(null)
     reset()
   }
 
@@ -102,6 +120,12 @@ function LoginPage() {
         </div>
 
         <form className="p-6 grid gap-4" onSubmit={handleSubmit(onSubmit)}>
+
+          {serverError && (
+            <div className="bg-[#1A1A1A]/80 border-[1.5px] border-brand text-[#FFFBEA] flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+              {serverError}
+            </div>
+          )}
 
           {!isLogin && (
             <>
