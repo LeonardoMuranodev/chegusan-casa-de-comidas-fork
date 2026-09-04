@@ -24,13 +24,13 @@ services:
     volumes:
       # Montar solo lo necesario en vez de toda la raíz
       - ./backend/src:/usr/src/app/src
-      - ./backend/.env:/usr/src/app/.env
       # Se asume que package.json no requiere montaje constante, pero sí node_modules aislando.
       - /usr/src/app/node_modules
     ports:
       - "3000:3000"
+    env_file:
+      - .env
     environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/app_pizza
       - TS_NODE_TRANSPILE_ONLY=1
     depends_on:
       db:
@@ -58,8 +58,8 @@ services:
       - /usr/src/app/node_modules
     ports:
       - "5173:5173"
-    environment:
-      - VITE_API_URL=http://localhost:3000
+    env_file:
+      - .env
     depends_on:
       backend:
         # Levantar interfaz antes de que el backend termine sus migraciones/healthchecks

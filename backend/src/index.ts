@@ -10,7 +10,9 @@ import orderRoutes from './routes/order.routes';
 import authRoutes from './routes/auth.routes';
 import cookieParser from 'cookie-parser';
 
-dotenv.config();
+import path from 'path';
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const app: Express = express();
 const port = process.env.PORT || 3000;
