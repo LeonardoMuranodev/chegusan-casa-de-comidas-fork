@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
-import { verifyAccessToken } from '../utils/jwt';
+import { verifyAccessToken, verifyRefreshToken } from '../utils/jwt';
+import * as authService from '../services/auth.service';
 
 export interface AuthRequest extends Request {
     user?: { id: string; rol: string };
@@ -28,4 +29,49 @@ export const requireRole = (roles: string[]) => {
         }
         next();
     };
+};
+
+export const checkDuplicateEmail = async (req: Request, res: Response, next: NextFunction) => {
+    const { email } = req.body;
+    const existingUser = await authService.findUserByEmail(email);
+    if (existingUser) {
+        return res.status(409).json({ error: { message: 'El correo electrónico ya está en uso' } });
+    }
+    next();
+};
+
+export const verifyLoginCredentials = async (req: Request, res: Response, next: NextFunction) => {
+    const { email, password } = req.body;
+    const user = await authService.findUserByEmail(email);
+    if (!user) {
+        return res.status(401).json({ error: { message: 'Credenciales inválidas' } });
+    }
+    const isMatch = await authService.validateCredentials(password, user.password);
+    if (!isMatch) {
+        return res.status(401).json({ error: { message: 'Credenciales inválidas' } });
+    }
+    res.locals.user = user;
+    next();
+};
+
+export const checkUserExistsById = async (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (!req.user) return res.status(401).json({ error: { message: 'Inautorizado' } });
+    const user = await authService.findUserByIdWithoutPassword(req.user.id);
+    if (!user) return res.status(404).json({ error: { message: 'Usuario no encontrado' } });
+    res.locals.user = user;
+    next();
+};
+
+export const requireRefreshToken = async (req: Request, res: Response, next: NextFunction) => {
+    const refreshToken = req.cookies?.refreshToken;
+    if (!refreshToken) return res.status(401).json({ error: { message: 'Refresh token ausente' } });
+    try {
+        const payload = verifyRefreshToken(refreshToken);
+        res.locals.payload = payload;
+        next();
+    } catch (err) {
+        res.clearCookie('accessToken');
+        res.clearCookie('refreshToken');
+        return res.status(401).json({ error: { message: 'Refresh token expirado. Vuelva a iniciar sesión.' } });
+    }
 };
