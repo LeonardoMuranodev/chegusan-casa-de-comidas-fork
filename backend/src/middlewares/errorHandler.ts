@@ -17,10 +17,11 @@ export const errorHandler = (
   _next: NextFunction,
 ): void => {
   if (err instanceof ZodError) {
-    const message = err.issues
-      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-      .join('; ');
-    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message } });
+    const issues = err.issues.map((issue) => ({
+      field: issue.path.join('.'),
+      message: issue.message
+    }));
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Datos inválidos', issues } });
     return;
   }
 
