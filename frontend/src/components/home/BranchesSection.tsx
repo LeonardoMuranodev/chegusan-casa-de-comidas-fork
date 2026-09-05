@@ -1,3 +1,5 @@
+import Carousel from '../ui/Carousel'
+
 type Branch = {
   name: string
   address: string
@@ -39,11 +41,11 @@ export default function BranchesSection() {
         <h3 className="font-display font-extrabold text-[28px] tracking-tight">Visitanos en nuestras sucursales</h3>
         <p className="text-sm text-white/60 mt-1">Elegí la más cercana a vos</p>
       </div>
-      <div className="flex items-stretch gap-2 h-[260px] sm:h-[320px] lg:h-[380px] w-full mt-6">
+      <div className="hidden md:flex items-stretch gap-2 h-[320px] lg:h-[380px] w-full mt-6">
         {branches.map((b) => (
           <div
             key={b.name}
-            className="group relative flex-grow w-24 sm:w-40 lg:w-56 h-full rounded-[20px] overflow-hidden border-[1.5px] border-ink transition-all duration-[1000ms] ease-in-out hover:w-full"
+            className="group relative flex-grow w-40 lg:w-56 h-full rounded-[20px] overflow-hidden border-[1.5px] border-ink transition-all duration-[1000ms] ease-in-out hover:w-full"
           >
             <img src={b.image} className="w-full h-full object-cover" alt={b.alt} loading="lazy" />
             <div className="absolute inset-0 bg-black/25 group-hover:bg-black/55 transition-colors duration-[1000ms] flex flex-col justify-end p-5">
@@ -53,6 +55,28 @@ export default function BranchesSection() {
             </div>
           </div>
         ))}
+      </div>
+      <div className="md:hidden mt-6">
+        <Carousel
+          label="Nuestras sucursales"
+          prevLabel="Sucursal anterior"
+          nextLabel="Sucursal siguiente"
+          getDotLabel={(i) => `Ir a la sucursal ${branches[i].name}`}
+        >
+          {branches.map((b) => (
+            <article
+              key={b.name}
+              className="relative h-[320px] w-full overflow-hidden rounded-[20px] border-[1.5px] border-ink"
+            >
+              <img src={b.image} className="absolute inset-0 h-full w-full object-cover" alt={b.alt} loading="lazy" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent flex flex-col justify-end p-5">
+                <div className="font-display font-extrabold text-2xl text-white">{b.name}</div>
+                <p className="font-body text-base text-white/80 mt-1">{b.address}</p>
+                <p className="font-body text-sm text-white/60 mt-0.5">11:00 – 00:00</p>
+              </div>
+            </article>
+          ))}
+        </Carousel>
       </div>
     </section>
   )
