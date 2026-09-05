@@ -5,29 +5,48 @@ const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
 export const api = axios.create({
   baseURL: `${API_BASE}/api`,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 })
 
 export class ApiError extends Error {
-  code: string
+  code: string;
+  issues?: any[];
 
-  constructor(code: string, message: string) {
+  constructor(code: string, message: string, issues?: any[]) {
     super(message)
     this.name = 'ApiError'
-    this.code = code
+    this.code = code;
+    this.issues = issues;
   }
 }
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const originalRequest = error.config;
+
+    // Retry con rotación de cookies en 401
+    if (error.response?.status === 401 && !originalRequest._retry && originalRequest.url !== '/auth/login' && originalRequest.url !== '/auth/refresh') {
+      originalRequest._retry = true;
+      try {
+        await axios.post(`${API_BASE}/api/auth/refresh`, {}, { withCredentials: true });
+        return api(originalRequest);
+      } catch (err) {
+        // Redirigir si caducó el refresh token
+        window.location.href = '/login';
+        return Promise.reject(err);
+      }
+    }
+
     const data = error?.response?.data as ApiErrorResponse | undefined
     const payload = data?.error
     const message = payload?.message ?? 'Ocurrió un error inesperado.'
     const code = payload?.code ?? 'UNKNOWN_ERROR'
-    return Promise.reject(new ApiError(code, message))
+    const issues = (payload as any)?.issues
+    return Promise.reject(new ApiError(code, message, issues))
   },
 )
 

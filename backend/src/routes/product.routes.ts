@@ -8,6 +8,7 @@ import {
   updateProductSchema,
 } from '../schemas/product.schema';
 import { asyncHandler } from '../utils/asyncHandler';
+import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 
 const router = Router();
 
@@ -96,6 +97,8 @@ router.get(
  */
 router.post(
   '/',
+  requireAuth,
+  requireRole(['usuario', 'administrador']),
   validate(createProductSchema),
   asyncHandler(productController.createProduct),
 );
@@ -134,6 +137,8 @@ router.post(
  */
 router.patch(
   '/:id',
+  requireAuth,
+  requireRole(['usuario', 'administrador']),
   validate(productParamsSchema, 'params'),
   validate(updateProductSchema),
   asyncHandler(productController.updateProduct),
@@ -158,6 +163,8 @@ router.patch(
  */
 router.delete(
   '/:id',
+  requireAuth,
+  requireRole(['usuario', 'administrador']),
   validate(productParamsSchema, 'params'),
   asyncHandler(productController.deleteProduct),
 );
