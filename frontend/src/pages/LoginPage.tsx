@@ -119,7 +119,7 @@ function LoginPage() {
           </span>
         </div>
 
-        <form className="p-6 grid gap-4" onSubmit={handleSubmit(onSubmit)}>
+        <form className="p-6 grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
 
           {serverError && (
             <div className="bg-[#1A1A1A]/80 border-[1.5px] border-brand text-[#FFFBEA] flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
