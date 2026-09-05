@@ -1,4 +1,4 @@
-import { Children, useCallback, useRef, useState } from 'react'
+import { Children, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, TouchEvent } from 'react'
 
 type CarouselProps = {
@@ -8,6 +8,7 @@ type CarouselProps = {
   loop?: boolean
   showArrows?: boolean
   showDots?: boolean
+  hint?: boolean
   className?: string
   slideClassName?: string
   prevLabel?: string
@@ -17,6 +18,7 @@ type CarouselProps = {
 }
 
 const SWIPE_THRESHOLD_PX = 50
+const HINT_NUDGE_PX = 28
 
 export default function Carousel({
   label,
@@ -25,6 +27,7 @@ export default function Carousel({
   loop = true,
   showArrows = true,
   showDots = true,
+  hint = true,
   className = '',
   slideClassName = '',
   prevLabel = 'Anterior',
@@ -37,7 +40,19 @@ export default function Carousel({
   const [index, setIndex] = useState(() =>
     count === 0 ? 0 : Math.min(Math.max(defaultIndex, 0), count - 1),
   )
+  const [nudge, setNudge] = useState(false)
   const touchStartX = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!hint || count <= 1) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const t1 = window.setTimeout(() => setNudge(true), 400)
+    const t2 = window.setTimeout(() => setNudge(false), 1100)
+    return () => {
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+    }
+  }, [hint, count])
 
   const goTo = useCallback(
     (next: number) => {
@@ -80,13 +95,15 @@ export default function Carousel({
       className={className}
     >
       <div
-        className="overflow-hidden rounded-[20px]"
+        className="relative overflow-hidden rounded-[20px]"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
         <div
           className="flex transition-transform duration-500 ease-in-out motion-reduce:transition-none"
-          style={{ transform: `translateX(-${index * 100}%)` }}
+          style={{
+            transform: `translateX(calc(-${index * 100}% - ${nudge ? HINT_NUDGE_PX : 0}px))`,
+          }}
         >
           {slides.map((slide, i) => (
             <div
@@ -101,43 +118,41 @@ export default function Carousel({
             </div>
           ))}
         </div>
-      </div>
 
-      {showControls && (
-        <div className="mt-4 flex items-center justify-between gap-3">
-          {showArrows ? (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => goTo(index - 1)}
-                disabled={prevDisabled}
-                aria-label={prevLabel}
-                className="grid h-11 w-11 place-items-center rounded-full border-[1.5px] border-ink bg-white text-ink transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M15 18l-6-6 6-6" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                onClick={() => goTo(index + 1)}
-                disabled={nextDisabled}
-                aria-label={nextLabel}
-                className="grid h-11 w-11 place-items-center rounded-full border-[1.5px] border-ink bg-white text-ink transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M9 6l6 6-6 6" />
-                </svg>
-              </button>
-            </div>
-          ) : (
-            <span aria-live="polite" className="text-sm font-bold text-white/60">
-              {index + 1} / {count}
-            </span>
-          )}
+        {showControls && showArrows && (
+          <>
+            <button
+              type="button"
+              onClick={() => goTo(index - 1)}
+              disabled={prevDisabled}
+              aria-label={prevLabel}
+              className="absolute left-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/30 text-white shadow-lg backdrop-blur-md transition hover:bg-black/50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => goTo(index + 1)}
+              disabled={nextDisabled}
+              aria-label={nextLabel}
+              className="absolute right-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/30 text-white shadow-lg backdrop-blur-md transition hover:bg-black/50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" />
+              </svg>
+            </button>
+          </>
+        )}
 
-          {showDots ? (
-            <div className="flex items-center gap-2" role="tablist" aria-label={label}>
+        {showControls && showDots && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center">
+            <div
+              className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-white/20 bg-black/30 px-2 shadow-lg backdrop-blur-md"
+              role="tablist"
+              aria-label={label}
+            >
               {slides.map((_, i) => (
                 <button
                   key={i}
@@ -145,19 +160,28 @@ export default function Carousel({
                   onClick={() => goTo(i)}
                   aria-label={getDotLabel(i)}
                   aria-current={i === index}
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    i === index ? 'w-6 bg-cream' : 'w-2 bg-white/30 hover:bg-white/50'
-                  }`}
-                />
+                  className="flex h-7 w-7 touch-manipulation items-center justify-center"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-2.5 rounded-full transition-all duration-300 ${
+                      i === index ? 'w-8 bg-cream shadow' : 'w-2.5 bg-white/50 hover:bg-white/80'
+                    }`}
+                  />
+                </button>
               ))}
             </div>
-          ) : (
-            <span aria-live="polite" className="text-sm font-bold text-white/60">
-              {index + 1} / {count}
-            </span>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+        {showControls && !showDots && (
+          <span
+            aria-live="polite"
+            className="absolute bottom-3 right-3 z-10 rounded-full border border-white/20 bg-black/30 px-3 py-1 text-xs font-bold text-white shadow-lg backdrop-blur-md"
+          >
+            {index + 1} / {count}
+          </span>
+        )}
+      </div>
     </div>
   )
 }

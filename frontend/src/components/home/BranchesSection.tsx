@@ -69,7 +69,7 @@ export default function BranchesSection() {
               className="relative h-[320px] w-full overflow-hidden rounded-[20px] border-[1.5px] border-ink"
             >
               <img src={b.image} className="absolute inset-0 h-full w-full object-cover" alt={b.alt} loading="lazy" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent flex flex-col justify-end p-5">
+              <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/50  flex flex-col justify-baseline p-5">
                 <div className="font-display font-extrabold text-2xl text-white">{b.name}</div>
                 <p className="font-body text-base text-white/80 mt-1">{b.address}</p>
                 <p className="font-body text-sm text-white/60 mt-0.5">11:00 – 00:00</p>
