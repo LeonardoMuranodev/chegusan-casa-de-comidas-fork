@@ -4,7 +4,7 @@ export default function HeroVideo() {
   return (
     <section className="relative overflow-hidden w-full min-h-[720px] flex items-center -mt-[72px]">
       <video
-        autoPlay
+        autoplay = "autoplay"
         muted
         loop
         playsInline
