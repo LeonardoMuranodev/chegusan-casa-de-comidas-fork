@@ -27,7 +27,7 @@ export default function CategoryGrid() {
   const showSkeleton = isLoading && topCategories.length === 0
 
   return (
-    <section className="max-w-7xl mx-auto px-4 py-10">
+    <section className="max-w-7xl mx-auto px-4 py-12">
       <div className="flex items-end justify-between gap-4">
         <h2 className="font-display font-extrabold text-32 tracking-tight">Elegí tu antojo</h2>
       </div>

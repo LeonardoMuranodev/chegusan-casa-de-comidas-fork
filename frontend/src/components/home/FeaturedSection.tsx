@@ -12,7 +12,7 @@ export default function FeaturedSection() {
   if (isLoading) {
     return (
       <section className="bg-transparent border-y-1.5 border-cream/13">
-        <div className="max-w-7xl mx-auto px-4 py-10">
+        <div className="max-w-7xl mx-auto px-4 py-12">
           <h3 className="font-display font-extrabold text-26">Los más pedidos</h3>
           <div className="grid md:grid-cols-3 gap-6 mt-6">
             {Array.from({ length: 3 }).map((_, i) => (
@@ -27,7 +27,7 @@ export default function FeaturedSection() {
   if (isError) {
     return (
       <section className="bg-transparent border-y-1.5 border-cream/13">
-        <div className="max-w-7xl mx-auto px-4 py-10">
+        <div className="max-w-7xl mx-auto px-4 py-12">
           <h3 className="font-display font-extrabold text-26">Los más pedidos</h3>
           <div className="bg-cream/8 rounded-3xl p-6 text-center mt-6">
             <p className="text-sm text-white/60">{getErrorMessage(error)}</p>
@@ -44,7 +44,7 @@ export default function FeaturedSection() {
 
   return (
     <section className="bg-transparent border-y-1.5 border-cream/13">
-      <div className="max-w-7xl mx-auto px-4 py-10">
+      <div className="max-w-7xl mx-auto px-4 py-12">
         <div className="flex items-center justify-between">
           <h3 className="font-display font-extrabold text-26">Los más pedidos</h3>
         </div>

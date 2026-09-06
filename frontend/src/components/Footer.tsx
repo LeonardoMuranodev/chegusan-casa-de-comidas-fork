@@ -7,23 +7,28 @@ function Footer() {
   const { isAuthenticated } = useAuth();
   return (
     <footer className="bg-ink text-white mt-auto">
-      <div className="max-w-7xl mx-auto px-4 py-10 grid md:grid-cols-3 gap-8">
+      <div className="max-w-7xl mx-auto px-4 py-12 grid md:grid-cols-3 gap-8">
         <div>
           <Brand />
           <p className="text-sm opacity-70 mt-2">Sabor callejero desde 2019.</p>
           <div className="flex gap-2 mt-4">
             <a
               href="#"
-              className="w-9 h-9 bg-white/10 rounded-full grid place-items-center hover:bg-white/20 cursor-pointer"
+              aria-label="Instagram - Che Gusán"
+              title="Seguinos en Instagram"
+              className="w-9 h-9 bg-white/10 rounded-full grid place-items-center hover:bg-white/20 cursor-pointer border border-white/10 hover:border-white/20 transition"
             >
               <Instagram className="w-4 h-4" />
             </a>
             <a
               href="#"
-              className="w-9 h-9 bg-white/10 rounded-full grid place-items-center hover:bg-white/20 cursor-pointer"
+              aria-label="Ubicación - Palermo"
+              title="Ver ubicación en mapa"
+              className="w-9 h-9 bg-white/10 rounded-full grid place-items-center hover:bg-white/20 cursor-pointer border border-white/10 hover:border-white/20 transition"
             >
               <MapPin className="w-4 h-4" />
             </a>
+            <span className="ml-1 self-center text-xs font-bold text-white/60 hidden sm:inline">Seguinos</span>
           </div>
         </div>
 
