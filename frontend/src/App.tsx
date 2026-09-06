@@ -14,8 +14,8 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 function PageLoader() {
   return (
-    <div className="max-w-[1280px] mx-auto px-4 py-8">
-      <div className="animate-pulse bg-[rgba(255,251,234,0.06)] rounded-[24px] h-64" />
+    <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="animate-pulse bg-cream/6 rounded-3xl h-64" />
     </div>
   )
 }

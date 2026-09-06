@@ -63,7 +63,7 @@ router.post('/', requireAuth, requireRole(['usuario', 'administrador']), validat
  *       200:
  *         description: Lista de pedidos
  */
-router.get('/', validate(orderQuerySchema, 'query'), asyncHandler(orderController.listOrders));
+router.get('/', requireAuth, validate(orderQuerySchema, 'query'), asyncHandler(orderController.listOrders));
 
 /**
  * @swagger
@@ -82,6 +82,6 @@ router.get('/', validate(orderQuerySchema, 'query'), asyncHandler(orderControlle
  *       404:
  *         description: Pedido no encontrado
  */
-router.get('/:id', validate(orderParamsSchema, 'params'), asyncHandler(orderController.getOrder));
+router.get('/:id', requireAuth, validate(orderParamsSchema, 'params'), asyncHandler(orderController.getOrder));
 
 export default router;

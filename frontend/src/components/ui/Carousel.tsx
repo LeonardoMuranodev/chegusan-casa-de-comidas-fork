@@ -1,5 +1,6 @@
 import { Children, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, TouchEvent } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 type CarouselProps = {
   label: string
@@ -95,7 +96,7 @@ export default function Carousel({
       className={className}
     >
       <div
-        className="relative overflow-hidden rounded-[20px]"
+        className="relative overflow-hidden rounded-20"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
@@ -126,22 +127,18 @@ export default function Carousel({
               onClick={() => goTo(index - 1)}
               disabled={prevDisabled}
               aria-label={prevLabel}
-              className="absolute left-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/30 text-white shadow-lg backdrop-blur-md transition hover:bg-black/50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="absolute left-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/30 text-white shadow-lg backdrop-blur-md transition hover:bg-black/50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M15 18l-6-6 6-6" />
-              </svg>
+              <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => goTo(index + 1)}
               disabled={nextDisabled}
               aria-label={nextLabel}
-              className="absolute right-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/30 text-white shadow-lg backdrop-blur-md transition hover:bg-black/50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="absolute right-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/30 text-white shadow-lg backdrop-blur-md transition hover:bg-black/50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 6l6 6-6 6" />
-              </svg>
+              <ChevronRight className="h-4 w-4" />
             </button>
           </>
         )}
@@ -160,7 +157,7 @@ export default function Carousel({
                   onClick={() => goTo(i)}
                   aria-label={getDotLabel(i)}
                   aria-current={i === index}
-                  className="flex h-7 w-7 touch-manipulation items-center justify-center"
+                  className="flex h-7 w-7 touch-manipulation items-center justify-center cursor-pointer"
                 >
                   <span
                     aria-hidden="true"

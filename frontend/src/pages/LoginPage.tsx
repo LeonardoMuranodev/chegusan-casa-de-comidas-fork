@@ -33,9 +33,6 @@ const registerSchema = z.object({
   path: ["confirmPassword"],
 })
 
-type LoginFormData = z.infer<typeof loginSchema>
-type RegisterFormData = z.infer<typeof registerSchema>
-
 function LoginPage() {
   const [isLogin, setIsLogin] = useState(true)
   const [serverError, setServerError] = useState<string | null>(null)
@@ -111,9 +108,9 @@ function LoginPage() {
   }
 
   return (
-    <div className="flex-1 max-w-[640px] mx-auto w-full px-4 py-8 mt-12">
-      <div className="bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-[#FFFBEA] rounded-[28px] border-[1.5px] border-[#1A1A1A] overflow-hidden">
-        <div className="bg-ink text-white px-6 py-5 flex justify-between items-center border-b border-[#1A1A1A]">
+    <div className="flex-1 max-w-2xl mx-auto w-full px-4 py-8 mt-12">
+      <div className="bg-cream/8 backdrop-blur-xl text-cream rounded-28 border-1.5 border-ink-light overflow-hidden">
+        <div className="bg-ink text-white px-6 py-5 flex justify-between items-center border-b border-ink-light">
           <span className="font-display font-bold text-xl uppercase tracking-wider">
             {isLogin ? 'Ingresar' : 'Registrarse'}
           </span>
@@ -122,7 +119,7 @@ function LoginPage() {
         <form className="p-6 grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
 
           {serverError && (
-            <div className="bg-[#1A1A1A]/80 border-[1.5px] border-brand text-[#FFFBEA] flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+            <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
               {serverError}
             </div>
           )}
@@ -137,9 +134,9 @@ function LoginPage() {
                     placeholder="Juan"
                     {...register('name')}
                     onChange={handleNameInput} // Intercepción en tiempo real
-                    className={`h-11 bg-zinc-50 border-[1.5px] rounded-full px-4 text-sm focus:bg-white text-[#131313] outline-none ${errors.name ? 'border-brand' : 'border-[#1A1A1A]'}`}
+                    className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.name ? 'border-brand' : 'border-ink-light'}`}
                   />
-                  {errors.name && <span className="text-[10px] text-brand font-bold">{errors.name.message as string}</span>}
+                  {errors.name && <span className="text-10 text-brand font-bold">{errors.name.message as string}</span>}
                 </label>
 
                 <label className="grid gap-1.5">
@@ -149,9 +146,9 @@ function LoginPage() {
                     placeholder="Pérez"
                     {...register('lastName')}
                     onChange={handleLastNameInput} // Intercepción en tiempo real
-                    className={`h-11 bg-zinc-50 border-[1.5px] rounded-full px-4 text-sm focus:bg-white text-[#131313] outline-none ${errors.lastName ? 'border-brand' : 'border-[#1A1A1A]'}`}
+                    className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.lastName ? 'border-brand' : 'border-ink-light'}`}
                   />
-                  {errors.lastName && <span className="text-[10px] text-brand font-bold">{errors.lastName.message as string}</span>}
+                  {errors.lastName && <span className="text-10 text-brand font-bold">{errors.lastName.message as string}</span>}
                 </label>
               </div>
 
@@ -162,9 +159,9 @@ function LoginPage() {
                   placeholder="1145678900"
                   {...register('phone')}
                   onChange={handlePhoneInput} // Solo números
-                  className={`h-11 bg-zinc-50 border-[1.5px] rounded-full px-4 text-sm focus:bg-white text-[#131313] outline-none ${errors.phone ? 'border-brand' : 'border-[#1A1A1A]'}`}
+                  className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.phone ? 'border-brand' : 'border-ink-light'}`}
                 />
-                {errors.phone && <span className="text-[10px] text-brand font-bold">{errors.phone.message as string}</span>}
+                {errors.phone && <span className="text-10 text-brand font-bold">{errors.phone.message as string}</span>}
               </label>
             </>
           )}
@@ -175,9 +172,9 @@ function LoginPage() {
               type="email"
               placeholder="juan@ejemplo.com"
               {...register('email')}
-              className={`h-11 bg-zinc-50 border-[1.5px] rounded-full px-4 text-sm focus:bg-white text-[#131313] outline-none ${errors.email ? 'border-brand' : 'border-[#1A1A1A]'}`}
+              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.email ? 'border-brand' : 'border-ink-light'}`}
             />
-            {errors.email && <span className="text-[10px] text-brand font-bold">{errors.email.message as string}</span>}
+            {errors.email && <span className="text-10 text-brand font-bold">{errors.email.message as string}</span>}
           </label>
 
           <label className="grid gap-1.5">
@@ -186,9 +183,9 @@ function LoginPage() {
               type="password"
               placeholder="Tu contraseña"
               {...register('password')}
-              className={`h-11 bg-zinc-50 border-[1.5px] rounded-full px-4 text-sm outline-none focus:bg-white text-[#131313] ${errors.password ? 'border-brand' : 'border-[#1A1A1A]'}`}
+              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.password ? 'border-brand' : 'border-ink-light'}`}
             />
-            {errors.password && <span className="text-[10px] text-brand font-bold">{errors.password.message as string}</span>}
+            {errors.password && <span className="text-10 text-brand font-bold">{errors.password.message as string}</span>}
           </label>
 
           {!isLogin && (
@@ -198,19 +195,13 @@ function LoginPage() {
                 type="password"
                 placeholder="Confirmar"
                 {...register('confirmPassword')}
-                className={`h-11 bg-zinc-50 border-[1.5px] rounded-full px-4 text-sm outline-none focus:bg-white text-[#131313] ${errors.confirmPassword ? 'border-brand' : 'border-[#1A1A1A]'}`}
+                className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.confirmPassword ? 'border-brand' : 'border-ink-light'}`}
               />
-              {errors.confirmPassword && <span className="text-[10px] text-brand font-bold">{errors.confirmPassword.message as string}</span>}
+              {errors.confirmPassword && <span className="text-10 text-brand font-bold">{errors.confirmPassword.message as string}</span>}
             </label>
           )}
 
-          {isLogin && (
-            <a href="#" className="text-xs font-bold underline text-right opacity-80 hover:opacity-100">
-              ¿Olvidaste tu contraseña?
-            </a>
-          )}
-
-          <button type="submit" className="bg-brand text-white rounded-full py-3 mt-2 font-bold flex items-center justify-center gap-2 hover:opacity-90">
+          <button type="submit" className="bg-brand text-white rounded-full py-3 mt-2 font-bold flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer">
             {isLogin ? (
               <>Ingresar <LogIn className="w-4 h-4" /></>
             ) : (
@@ -220,7 +211,7 @@ function LoginPage() {
 
           <div className="text-center text-xs font-bold mt-2">
             {isLogin ? '¿No tenés cuenta? ' : '¿Ya tienes una cuenta? '}
-            <a href="#" onClick={toggleMode} className="underline hover:text-sun">
+            <a href="#" onClick={toggleMode} className="underline hover:text-sun cursor-pointer">
               {isLogin ? 'Creá una acá' : 'Ingresa acá'}
             </a>
           </div>

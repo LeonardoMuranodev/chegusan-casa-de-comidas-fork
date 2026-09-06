@@ -17,27 +17,19 @@ const faqs = [
   },
 ]
 
+import { ChevronDown } from 'lucide-react'
+
 export default function FaqSection() {
   return (
-    <section className="bg-transparent border-y-[1.5px] border-[rgba(255,251,234,0.13)]">
-      <div className="max-w-[1280px] mx-auto px-4 py-12">
-        <h3 className="font-display font-extrabold text-[28px] tracking-tight text-center">Preguntas frecuentes</h3>
-        <div className="max-w-[760px] mx-auto mt-8 grid gap-3">
+    <section className="bg-transparent border-y-1.5 border-cream/13">
+      <div className="max-w-7xl mx-auto px-4 py-12">
+        <h3 className="font-display font-extrabold text-28 tracking-tight text-center">Preguntas frecuentes</h3>
+        <div className="max-w-760 mx-auto mt-8 grid gap-3">
           {faqs.map((f) => (
-            <details key={f.q} className="group bg-[rgba(255,251,234,0.08)] backdrop-blur-xl rounded-[20px] border-[1.5px] border-[rgba(255,251,234,0.13)] px-5 py-4">
+            <details key={f.q} className="group bg-cream/10 backdrop-blur-xl rounded-20 border-1.5 border-cream/15 px-5 py-4">
               <summary className="flex items-center justify-between cursor-pointer font-display font-bold list-none">
                 {f.q}
-                <svg
-                  className="w-5 h-5 transition-transform group-open:rotate-180"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
+                <ChevronDown className="w-5 h-5 transition-transform group-open:rotate-180" />
               </summary>
               <p className="text-sm text-white/70 mt-3">{f.a}</p>
             </details>

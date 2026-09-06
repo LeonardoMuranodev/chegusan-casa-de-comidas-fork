@@ -17,7 +17,7 @@ const STATUS_INCLUDE = {
   attributes: ['id', 'status', 'dateTime'],
 };
 
-export const createOrder = async (input: CreateOrderInput) => {
+export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
   return sequelize.transaction(async (t) => {
     const productIds = input.items.map((i) => i.productId);
     const products = await Product.findAll({
@@ -45,7 +45,7 @@ export const createOrder = async (input: CreateOrderInput) => {
 
     const order = await Order.create(
       {
-        userId: input.userId ?? null,
+        userId: authUserId ?? input.userId ?? null,
         branchId: input.branchId ?? null,
         addressId: input.addressId ?? null,
         currentStatus: 'Pendiente',
@@ -89,7 +89,7 @@ export const createOrder = async (input: CreateOrderInput) => {
   });
 };
 
-export const getOrderById = async (id: string) => {
+export const getOrderById = async (id: string, authUserId?: string, isAdmin?: boolean) => {
   const order = await Order.findByPk(id, {
     attributes: ORDER_ATTRIBUTES,
     include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
@@ -97,23 +97,30 @@ export const getOrderById = async (id: string) => {
   if (!order) {
     throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
   }
+  if (authUserId && !isAdmin && (order as unknown as { userId: string | null }).userId && (order as unknown as { userId: string | null }).userId !== authUserId) {
+    throw new ApiError('FORBIDDEN', 'No tenés permiso para ver este pedido.', 403);
+  }
   return order;
 };
 
-export const listOrders = async (query: ListOrdersQuery) => {
+export const listOrders = async (query: ListOrdersQuery, authUserId?: string, isAdmin?: boolean) => {
   const { page = 1, limit = 20, status } = query;
 
   const where: Record<string, unknown> = {};
   if (status) where.currentStatus = status;
+  if (authUserId && !isAdmin) where.userId = authUserId;
 
-  const { rows, count } = await Order.findAndCountAll({
-    where,
-    attributes: ORDER_ATTRIBUTES,
-    include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
-    order: [['creationDate', 'DESC']],
-    limit,
-    offset: (page - 1) * limit,
-  });
+  const [rows, count] = await Promise.all([
+    Order.findAll({
+      where,
+      attributes: ORDER_ATTRIBUTES,
+      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
+      order: [['creationDate', 'DESC']],
+      limit,
+      offset: (page - 1) * limit,
+    }),
+    Order.count({ where }),
+  ]);
 
   return {
     data: rows,

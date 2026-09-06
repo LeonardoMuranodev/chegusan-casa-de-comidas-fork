@@ -3,16 +3,21 @@ import { ListOrdersQuery } from '../schemas/order.schema';
 import * as orderService from '../services/order.service';
 
 export const createOrder = async (req: Request, res: Response) => {
-  const order = await orderService.createOrder(req.body);
+  const userId = (req as unknown as { user?: { id: string } }).user?.id;
+  const order = await orderService.createOrder(req.body, userId);
   res.status(201).json({ data: order });
 };
 
 export const listOrders = async (req: Request, res: Response) => {
-  const result = await orderService.listOrders(req.query as unknown as ListOrdersQuery);
+  const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
+  const isAdmin = user?.rol === 'administrador';
+  const result = await orderService.listOrders(req.query as unknown as ListOrdersQuery, user?.id, isAdmin);
   res.json(result);
 };
 
 export const getOrder = async (req: Request, res: Response) => {
-  const order = await orderService.getOrderById(req.params.id);
+  const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
+  const isAdmin = user?.rol === 'administrador';
+  const order = await orderService.getOrderById(req.params.id, user?.id, isAdmin);
   res.json({ data: order });
 };

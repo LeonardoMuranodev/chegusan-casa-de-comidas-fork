@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Search } from 'lucide-react'
 import { useProducts } from '../services/products'
 import ProductCard from '../components/ProductCard'
 import { getErrorMessage } from '../services/api'
@@ -9,7 +10,7 @@ function CatalogSkeleton() {
   return (
     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
       {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="animate-pulse bg-[rgba(255,251,234,0.06)] rounded-[24px] h-[340px]" />
+        <div key={i} className="animate-pulse bg-cream/6 rounded-3xl h-85" />
       ))}
     </div>
   )
@@ -39,8 +40,8 @@ function CatalogoPage() {
   }, [products])
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 py-8 w-full">
-      <h1 className="font-display font-extrabold text-[32px] tracking-tight mb-6">Menú</h1>
+    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
+      <h1 className="font-display font-extrabold text-32 tracking-tight mb-6">Menú</h1>
 
       <div className="flex flex-col md:flex-row md:items-center gap-3 mb-6">
         <div className="relative flex-1 max-w-sm">
@@ -48,20 +49,9 @@ function CatalogoPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar producto…"
-            className="w-full h-11 bg-zinc-900 text-cream border-[1.5px] border-[rgba(255,251,234,0.13)] rounded-full px-4 pr-10 text-sm placeholder:text-white/40"
+            className="w-full h-11 bg-zinc-900 text-cream border-1.5 border-cream/13 rounded-full px-4 pr-10 text-sm placeholder:text-white/40"
           />
-          <svg
-            className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 opacity-50"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
+          <Search className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 opacity-50" />
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -88,7 +78,7 @@ function CatalogoPage() {
       {isLoading && <CatalogSkeleton />}
 
       {isError && (
-        <div className="bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-cream rounded-[24px] border-[1.5px] border-[rgba(255,251,234,0.13)] p-10 text-center">
+        <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-10 text-center">
           <div className="font-display font-bold text-xl mb-2">No pudimos cargar el menú</div>
           <p className="text-sm text-white/60 mb-4">{getErrorMessage(error)}</p>
           <ActionButton onClick={() => refetch()} variant="brand" size="sm" className="px-6">
@@ -98,7 +88,7 @@ function CatalogoPage() {
       )}
 
       {!isLoading && !isError && products.length === 0 && (
-        <div className="bg-[rgba(255,251,234,0.08)] backdrop-blur-xl text-cream rounded-[24px] border-[1.5px] border-dashed border-[rgba(255,251,234,0.13)] p-10 text-center">
+        <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-dashed border-cream/15 p-10 text-center">
           <div className="font-display font-bold text-xl">No hay productos que mostrar</div>
           <p className="text-sm text-white/60 mt-1">Probá con otro filtro o buscá otro término.</p>
         </div>

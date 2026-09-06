@@ -1,9 +1,9 @@
-import ActionButton from '../components/ui/ActionButton'
+import ActionButton from "../components/ui/ActionButton";
 
 function NotFoundPage() {
   return (
     <div className="min-h-[calc(100vh-200px)] flex flex-col items-center justify-center px-4 text-center">
-      <span className="font-display font-extrabold text-[120px] sm:text-[160px] leading-none text-brand select-none">
+      <span className="font-display font-extrabold text-120 sm:text-160 leading-none text-brand select-none">
         404
       </span>
       <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-cream mt-4">
@@ -16,7 +16,7 @@ function NotFoundPage() {
         Volver al menú
       </ActionButton>
     </div>
-  )
+  );
 }
 
-export default NotFoundPage
+export default NotFoundPage;

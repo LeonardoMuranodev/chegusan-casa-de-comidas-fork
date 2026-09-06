@@ -1,3 +1,5 @@
+import { twMerge } from 'tailwind-merge'
+
 type PillProps = {
   children: React.ReactNode
   variant?: 'default' | 'dark' | 'brand' | 'cyan' | 'sun' | 'emerald'
@@ -20,5 +22,5 @@ const sizeStyles: Record<NonNullable<PillProps['size']>, string> = {
 }
 
 export default function Pill({ children, variant = 'default', size = 'sm', className = '' }: PillProps) {
-  return <span className={`font-bold rounded-full ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}>{children}</span>
+  return <span className={twMerge('font-bold rounded-full', sizeStyles[size], variantStyles[variant], className)}>{children}</span>
 }

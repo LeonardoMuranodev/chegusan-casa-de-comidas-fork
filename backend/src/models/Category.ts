@@ -4,6 +4,7 @@ import { sequelize } from '../config/database';
 export class Category extends Model {
   declare id: string;
   declare name: string;
+  declare imageUrl: string | null;
   declare isActive: boolean;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
@@ -21,6 +22,11 @@ Category.init(
       type: DataTypes.STRING(120),
       allowNull: false,
       unique: true,
+    },
+    imageUrl: {
+      type: DataTypes.STRING(500),
+      allowNull: true,
+      field: 'image_url',
     },
     isActive: {
       type: DataTypes.BOOLEAN,
