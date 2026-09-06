@@ -87,13 +87,15 @@ function Header() {
                 </button>
               </div>
             ) : (
-              <Link
+              <ActionButton
                 to="/login"
-                className="hidden md:grid w-10 h-10 rounded-full bg-white text-ink border-1.5 border-ink-light place-items-center hover:bg-zinc-50 transition cursor-pointer"
-                aria-label="Cuenta"
+                variant="secondary"
+                size="sm"
+                className="hidden md:inline-flex text-[13px] tracking-[0.02em]"
               >
-                <User className="w-5 h-5" />
-              </Link>
+                <User className="w-4 h-4" />
+                Ingresar
+              </ActionButton>
             )}
             {isAuthenticated && (
               <ActionButton
@@ -108,7 +110,7 @@ function Header() {
                   <Pill
                     variant="sun"
                     size="sm"
-                    className="absolute -top-2 -right-2 px-2 grid place-items-center text-ink"
+                    className="absolute -top-2 -right-2 px-2.5 grid place-items-center text-ink"
                   >
                     {totalItems}
                   </Pill>

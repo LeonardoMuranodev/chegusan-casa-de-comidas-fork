@@ -48,10 +48,12 @@ export default function BranchesSection() {
             className="group relative grow w-40 lg:w-56 h-full rounded-20 overflow-hidden border-1.5 border-ink transition-all duration-1000 ease-in-out hover:w-full"
           >
             <img src={b.image} className="w-full h-full object-cover" alt={b.alt} loading="lazy" />
-            <div className="absolute inset-0 bg-black/25 group-hover:bg-black/55 transition-colors duration-1000 flex flex-col justify-end p-5">
-              <div className="font-display font-extrabold text-2xl sm:text-3xl text-white opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150">{b.name}</div>
-              <p className="font-body text-base text-white/80 mt-1 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150">{b.address}</p>
-              <p className="font-body text-sm text-white/60 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150">11:00 – 00:00</p>
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent group-hover:from-black/80 group-hover:via-black/50 transition-colors duration-1000 flex flex-col justify-end items-start p-5">
+              <div className="bg-black/30 backdrop-blur-[2px] rounded-2xl p-4 w-fit max-w-[90%] opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150">
+                <div className="font-display font-extrabold text-2xl sm:text-3xl text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">{b.name}</div>
+                <p className="font-body text-base text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] mt-1">{b.address}</p>
+                <p className="font-body text-sm text-white/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] mt-0.5">11:00 – 00:00</p>
+              </div>
             </div>
           </div>
         ))}
@@ -66,13 +68,17 @@ export default function BranchesSection() {
           {branches.map((b) => (
             <article
               key={b.name}
-              className="relative h-80 w-full overflow-hidden rounded-20 border-1.5 border-ink"
+              className="relative h-80 w-full overflow-hidden rounded-20 border border-ink"
             >
               <img src={b.image} className="absolute inset-0 h-full w-full object-cover" alt={b.alt} loading="lazy" />
-              <div className="absolute inset-0 bg-linear-to-b from-black/70 via-transparent to-black/50  flex flex-col justify-baseline p-5">
-                <div className="font-display font-extrabold text-2xl text-white">{b.name}</div>
-                <p className="font-body text-base text-white/80 mt-1">{b.address}</p>
-                <p className="font-body text-sm text-white/60 mt-0.5">11:00 – 00:00</p>
+              <div className="absolute inset-0 bg-linear-to-b from-black/60 via-black/20 to-transparent flex flex-col justify-start items-center px-2 pt-6">
+                <div className="bg-black/30 backdrop-blur-[2px] rounded-xl px-2 py-2 w-full flex flex-row items-center justify-center gap-1 flex-nowrap text-center mx-auto whitespace-nowrap overflow-hidden">
+                  <span className="font-display font-extrabold text-base text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">{b.name}</span>
+                  <span className="hidden sm:inline w-1 h-1 rounded-full bg-white/60"></span>
+                  <span className="font-body text-sm text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">{b.address}</span>
+                  <span className="hidden sm:inline w-1 h-1 rounded-full bg-white/60"></span>
+                  <span className="font-body text-sm text-white/90">11:00 – 00:00</span>
+                </div>
               </div>
             </article>
           ))}

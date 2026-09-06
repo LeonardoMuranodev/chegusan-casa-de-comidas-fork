@@ -59,6 +59,7 @@ function CatalogoPage() {
             onClick={() => setSelectedCategory(undefined)}
             variant={selectedCategory === undefined ? 'brand' : 'secondary'}
             size="sm"
+            aria-pressed={selectedCategory === undefined}
           >
             Todas
           </ActionButton>
@@ -68,6 +69,7 @@ function CatalogoPage() {
               onClick={() => setSelectedCategory((prev) => (prev === category.id ? undefined : category.id))}
               variant={selectedCategory === category.id ? 'brand' : 'secondary'}
               size="sm"
+              aria-pressed={selectedCategory === category.id}
             >
               {category.name}
             </ActionButton>

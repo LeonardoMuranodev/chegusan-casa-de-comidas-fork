@@ -127,26 +127,26 @@ export default function Carousel({
               onClick={() => goTo(index - 1)}
               disabled={prevDisabled}
               aria-label={prevLabel}
-              className="absolute left-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/30 text-white shadow-lg backdrop-blur-md transition hover:bg-black/50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+              className="absolute left-2 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/30 text-white shadow-md backdrop-blur-md transition hover:bg-black/50 hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => goTo(index + 1)}
               disabled={nextDisabled}
               aria-label={nextLabel}
-              className="absolute right-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/30 text-white shadow-lg backdrop-blur-md transition hover:bg-black/50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+              className="absolute right-2 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/30 text-white shadow-md backdrop-blur-md transition hover:bg-black/50 hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </>
         )}
 
         {showControls && showDots && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center">
             <div
-              className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-white/20 bg-black/30 px-2 shadow-lg backdrop-blur-md"
+              className="pointer-events-auto flex items-center gap-0 rounded-full border border-white/20 bg-black/40 px-1.5 py-1 shadow-lg backdrop-blur-md"
               role="tablist"
               aria-label={label}
             >
@@ -157,12 +157,12 @@ export default function Carousel({
                   onClick={() => goTo(i)}
                   aria-label={getDotLabel(i)}
                   aria-current={i === index}
-                  className="flex h-7 w-7 touch-manipulation items-center justify-center cursor-pointer"
+                  className="flex h-5 w-5 touch-manipulation items-center justify-center cursor-pointer"
                 >
                   <span
                     aria-hidden="true"
-                    className={`h-2.5 rounded-full transition-all duration-300 ${
-                      i === index ? 'w-8 bg-cream shadow' : 'w-2.5 bg-white/50 hover:bg-white/80'
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      i === index ? 'w-5 bg-cream shadow' : 'w-1.5 bg-white/50 hover:bg-white/80'
                     }`}
                   />
                 </button>

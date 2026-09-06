@@ -33,8 +33,8 @@ const registerSchema = z.object({
   path: ["confirmPassword"],
 })
 
-function LoginPage() {
-  const [isLogin, setIsLogin] = useState(true)
+function LoginPage({ initialIsLogin = true }: { initialIsLogin?: boolean } = {}) {
+  const [isLogin, setIsLogin] = useState(initialIsLogin)
   const [serverError, setServerError] = useState<string | null>(null)
   const navigate = useNavigate()
   const { login: authenticateUser } = useAuth()
@@ -126,7 +126,7 @@ function LoginPage() {
 
           {!isLogin && (
             <>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="grid gap-1.5">
                   <span className="text-xs font-bold tracking-widest opacity-60">NOMBRE *</span>
                   <input
