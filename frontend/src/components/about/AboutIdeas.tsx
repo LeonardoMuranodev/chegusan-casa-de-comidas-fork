@@ -15,12 +15,12 @@ const ideas = [
 
 export default function AboutIdeas() {
   return (
-    <section id="ideas" className="border-y-[1.5px] border-[rgba(255,251,234,0.13)] scroll-mt-20">
-      <div className="max-w-[1280px] mx-auto px-4 py-12">
-        <h2 className="font-display font-extrabold text-[28px] sm:text-[36px] tracking-tight text-center">
+    <section id="ideas" className="border-y-1.5 border-cream/13 scroll-mt-20">
+      <div className="max-w-7xl mx-auto px-4 py-12">
+        <h2 className="font-display font-extrabold text-28 sm:text-36 tracking-tight text-center">
           Nuestros ideales
         </h2>
-        <div className="max-w-[760px] mx-auto mt-8 grid gap-8">
+        <div className="max-w-760 mx-auto mt-8 grid gap-8">
           {ideas.map((idea) => (
             <div key={idea.title}>
               <h3 className="font-display font-bold text-xl">{idea.title}</h3>

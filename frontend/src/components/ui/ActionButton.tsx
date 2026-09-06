@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { twMerge } from 'tailwind-merge'
 
 import type { ButtonHTMLAttributes } from 'react'
 
@@ -7,7 +8,7 @@ type Size = 'sm' | 'md' | 'lg' | 'icon' | 'iconSm'
 
 const variantStyles: Record<Variant, string> = {
   primary: 'bg-ink text-white hover:bg-black border border-ink',
-  secondary: 'bg-white text-ink border-[1.5px] border-ink hover:bg-zinc-50',
+  secondary: 'bg-white text-ink border-1.5 border-ink hover:bg-zinc-50',
   brand: 'bg-brand text-white hover:bg-brand-hover border border-brand shadow-sm',
   ghost: 'bg-zinc-900 text-white hover:bg-black border border-transparent',
 }
@@ -32,8 +33,8 @@ type ButtonProps = BaseProps & { to?: never; onClick?: ButtonHTMLAttributes<HTML
 
 export default function ActionButton(props: LinkProps | ButtonProps) {
   const { variant = 'secondary', size = 'md', className = '', children } = props as BaseProps & { to?: string; onClick?: unknown; disabled?: boolean }
-  const base = 'rounded-full font-bold text-center transition inline-flex items-center justify-center gap-2'
-  const styles = `${base} ${variantStyles[variant]} ${sizeStyles[size]} ${className}`
+  const base = 'rounded-full font-bold text-center transition inline-flex items-center justify-center gap-2 cursor-pointer'
+  const styles = twMerge(base, variantStyles[variant], sizeStyles[size], className)
 
   if ('to' in props && props.to) {
     const { to } = props as LinkProps

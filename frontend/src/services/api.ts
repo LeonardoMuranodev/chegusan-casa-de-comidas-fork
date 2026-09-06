@@ -28,8 +28,8 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // Retry con rotación de cookies en 401
-    if (error.response?.status === 401 && !originalRequest._retry && originalRequest.url !== '/auth/login' && originalRequest.url !== '/auth/refresh') {
+    // Retry con rotación de cookies en 401 (excluir /auth/me para evitar loop en incógnito)
+    if (error.response?.status === 401 && !originalRequest._retry && originalRequest.url !== '/auth/login' && originalRequest.url !== '/auth/refresh' && originalRequest.url !== '/auth/me') {
       originalRequest._retry = true;
       try {
         await axios.post(`${API_BASE}/api/auth/refresh`, {}, { withCredentials: true });

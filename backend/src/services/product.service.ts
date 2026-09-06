@@ -22,7 +22,7 @@ const PRODUCT_ATTRIBUTES = [
 const CATEGORY_INCLUDE = {
   model: Category,
   as: 'category',
-  attributes: ['id', 'name'],
+  attributes: ['id', 'name', 'imageUrl'],
 };
 
 const assertCategoryActive = async (categoryId: string): Promise<void> => {

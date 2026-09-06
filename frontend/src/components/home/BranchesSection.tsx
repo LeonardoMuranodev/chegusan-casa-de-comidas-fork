@@ -36,19 +36,19 @@ const branches: Branch[] = [
 
 export default function BranchesSection() {
   return (
-    <section className="max-w-[1280px] mx-auto px-4 py-12">
+    <section className="max-w-7xl mx-auto px-4 py-12">
       <div>
-        <h3 className="font-display font-extrabold text-[28px] tracking-tight">Visitanos en nuestras sucursales</h3>
+        <h3 className="font-display font-extrabold text-28 tracking-tight">Visitanos en nuestras sucursales</h3>
         <p className="text-sm text-white/60 mt-1">Elegí la más cercana a vos</p>
       </div>
-      <div className="hidden md:flex items-stretch gap-2 h-[320px] lg:h-[380px] w-full mt-6">
+      <div className="hidden md:flex items-stretch gap-2 h-80 lg:h-95 w-full mt-6">
         {branches.map((b) => (
           <div
             key={b.name}
-            className="group relative flex-grow w-40 lg:w-56 h-full rounded-[20px] overflow-hidden border-[1.5px] border-ink transition-all duration-[1000ms] ease-in-out hover:w-full"
+            className="group relative grow w-40 lg:w-56 h-full rounded-20 overflow-hidden border-1.5 border-ink transition-all duration-1000 ease-in-out hover:w-full"
           >
             <img src={b.image} className="w-full h-full object-cover" alt={b.alt} loading="lazy" />
-            <div className="absolute inset-0 bg-black/25 group-hover:bg-black/55 transition-colors duration-[1000ms] flex flex-col justify-end p-5">
+            <div className="absolute inset-0 bg-black/25 group-hover:bg-black/55 transition-colors duration-1000 flex flex-col justify-end p-5">
               <div className="font-display font-extrabold text-2xl sm:text-3xl text-white opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150">{b.name}</div>
               <p className="font-body text-base text-white/80 mt-1 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150">{b.address}</p>
               <p className="font-body text-sm text-white/60 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-150">11:00 – 00:00</p>
@@ -66,10 +66,10 @@ export default function BranchesSection() {
           {branches.map((b) => (
             <article
               key={b.name}
-              className="relative h-[320px] w-full overflow-hidden rounded-[20px] border-[1.5px] border-ink"
+              className="relative h-80 w-full overflow-hidden rounded-20 border-1.5 border-ink"
             >
               <img src={b.image} className="absolute inset-0 h-full w-full object-cover" alt={b.alt} loading="lazy" />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/50  flex flex-col justify-baseline p-5">
+              <div className="absolute inset-0 bg-linear-to-b from-black/70 via-transparent to-black/50  flex flex-col justify-baseline p-5">
                 <div className="font-display font-extrabold text-2xl text-white">{b.name}</div>
                 <p className="font-body text-base text-white/80 mt-1">{b.address}</p>
                 <p className="font-body text-sm text-white/60 mt-0.5">11:00 – 00:00</p>
