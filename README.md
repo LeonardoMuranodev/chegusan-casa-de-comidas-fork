@@ -10,8 +10,18 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 ---
 
 ## Capturas de pantalla
+![Hero final - Che Gusán](diseño/hero-final.png)
+*Hero final con video + navbar integrado*
 
-[Completar]
+![Cards final - Categorías y destacados](diseño/cards-final.png)
+*“Elegí tu antojo” + “Los más pedidos” con ProductCard final*
+
+![Sucursales final - Galería adaptada](diseño/sucursales-final.png)
+*Sucursales desktop expand + mobile carousel*
+
+> 📄 Proceso completo de diseño UI: ver [diseño/deciciones-diseño.md](diseño/deciciones-diseño.md)
+
+---
 
 ## Alcance funcional
 
@@ -22,6 +32,12 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 | **Carrito y pedido** | Agregar, modificar cantidades y quitar productos; cálculo del total en tiempo real; confirmación que persiste el pedido en la base de datos. |
 | **Pedidos y seguimiento** | Estados contemplados: `Pendiente → Confirmado`. El cliente puede consultar el estado actual de un pedido y su línea de tiempo. |
 | **Historial de pedidos** | Listado de los pedidos realizados por el cliente autenticado, con paginación. |
+
+**Fuera de alcance Sprint 1 (explícitamente):**
+- Gestión de `Branch`/`Address` y selector de sucursal/dirección en `Cart` (hardcode `Honduras 5800` en `DeliveryInfo`/`BranchesSection`).
+- Selector de método de pago (`MercadoPago/Tarjeta`) — se guarda `"Efectivo"` fijo.
+- Panel admin de ABM de categorías/productos (solo `seed` 12 productos).
+- Paginación infinita, websockets de tracking, push notifications.
 
 ---
 
