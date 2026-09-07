@@ -260,4 +260,4 @@ Los archivos fuente en formato editable se encuentran en [`diagrams/`](diagrams/
 
 - **API**: definición interactiva en `/api-docs` (Swagger) del backend.
 - **Directivas del equipo**: documentación de arquitectura y procedimientos en [`directivas/`](directivas/).
-- ** Enunciado del trabajo**: enunciado que debe ser respaldado por la app [`directivas/`](directivas/enunciado.pdf).
+- ** Enunciado del trabajo**: enunciado que debe ser respaldado por la app [`directivas/enunciado.pdf`](directivas/enunciado.pdf).
