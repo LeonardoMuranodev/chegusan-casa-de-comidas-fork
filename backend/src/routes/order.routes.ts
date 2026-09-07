@@ -1,0 +1,87 @@
+import { Router } from 'express';
+import * as orderController from '../controllers/order.controller';
+import { validate } from '../middlewares/validate';
+import { createOrderSchema, orderParamsSchema, orderQuerySchema } from '../schemas/order.schema';
+import { asyncHandler } from '../utils/asyncHandler';
+import { requireAuth, requireRole } from '../middlewares/auth.middleware';
+
+const router = Router();
+
+/**
+ * @swagger
+ * /orders:
+ *   post:
+ *     tags: [Orders]
+ *     summary: Crear un pedido (transacción Pendiente -> Confirmado)
+ *     description: Recibe el carrito simulado con pago y lo guarda atómico en orders, order_details y status_histories
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [items]
+ *             properties:
+ *               items:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   required: [productId, quantity]
+ *                   properties:
+ *                     productId: { type: string, format: uuid }
+ *                     quantity: { type: integer, minimum: 1 }
+ *                     observations: { type: string, maxLength: 500, nullable: true }
+ *               paymentMethod: { type: string, maxLength: 100, nullable: true, example: "Efectivo" }
+ *               branchId: { type: string, format: uuid, nullable: true }
+ *               addressId: { type: string, format: uuid, nullable: true }
+ *               userId: { type: string, format: uuid, nullable: true }
+ *     responses:
+ *       201:
+ *         description: Pedido creado con estado Confirmado
+ *       400:
+ *         description: Error de validacion o producto no disponible
+ */
+router.post('/', requireAuth, requireRole(['usuario', 'administrador']), validate(createOrderSchema), asyncHandler(orderController.createOrder));
+
+/**
+ * @swagger
+ * /orders:
+ *   get:
+ *     tags: [Orders]
+ *     summary: Listar pedidos (historial paginado)
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+ *       - in: query
+ *         name: status
+ *         schema: { type: string, enum: [Pendiente, Confirmado] }
+ *     responses:
+ *       200:
+ *         description: Lista de pedidos
+ */
+router.get('/', requireAuth, validate(orderQuerySchema, 'query'), asyncHandler(orderController.listOrders));
+
+/**
+ * @swagger
+ * /orders/{id}:
+ *   get:
+ *     tags: [Orders]
+ *     summary: Obtener un pedido por id (seguimiento)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Pedido encontrado
+ *       404:
+ *         description: Pedido no encontrado
+ */
+router.get('/:id', requireAuth, validate(orderParamsSchema, 'params'), asyncHandler(orderController.getOrder));
+
+export default router;

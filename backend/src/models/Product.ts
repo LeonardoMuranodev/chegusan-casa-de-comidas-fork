@@ -1,0 +1,62 @@
+import { DataTypes, Model } from 'sequelize';
+import { sequelize } from '../config/database';
+
+export class Product extends Model {
+  declare id: string;
+  declare categoryId: string;
+  declare name: string;
+  declare description: string | null;
+  declare price: number;
+  declare imageUrl: string | null;
+  declare isAvailable: boolean;
+  declare readonly createdAt: Date;
+  declare readonly updatedAt: Date;
+}
+
+Product.init(
+  {
+    id: {
+      type: DataTypes.UUID,
+      defaultValue: DataTypes.UUIDV4,
+      primaryKey: true,
+      allowNull: false,
+    },
+    categoryId: {
+      type: DataTypes.UUID,
+      allowNull: false,
+    },
+    name: {
+      type: DataTypes.STRING(200),
+      allowNull: false,
+    },
+    description: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    price: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: false,
+      get() {
+        const value = this.getDataValue('price');
+        return value === null ? null : Number(value);
+      },
+    },
+    imageUrl: {
+      type: DataTypes.STRING(500),
+      allowNull: true,
+    },
+    isAvailable: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+    },
+  },
+  {
+    sequelize,
+    modelName: 'Product',
+    tableName: 'products',
+    underscored: true,
+    timestamps: true,
+    indexes: [{ fields: ['category_id'] }],
+  },
+);

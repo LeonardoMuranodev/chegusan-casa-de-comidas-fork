@@ -1,8 +1,118 @@
-function CatalogoPage() {
+import { useEffect, useMemo, useState } from 'react'
+import { Search } from 'lucide-react'
+import { useProducts } from '../services/products'
+import ProductCard from '../components/ProductCard'
+import { getErrorMessage } from '../services/api'
+import ActionButton from '../components/ui/ActionButton'
+import type { CategoryRef } from '../types/product'
+
+function CatalogSkeleton() {
   return (
-    <div className="max-w-[1280px] mx-auto px-4 py-8">
-      <h1 className="font-display font-extrabold text-[32px] tracking-tight mb-6">Menú</h1>
-      <p className="text-white/60">Catálogo de productos — Próximamente.</p>
+    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div key={i} className="animate-pulse bg-cream/6 rounded-3xl h-85" />
+      ))}
+    </div>
+  )
+}
+
+function CatalogoPage() {
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState<string | undefined>()
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+  const { data, isLoading, isError, error, hasNextPage, fetchNextPage, isFetchingNextPage, refetch } =
+    useProducts({ isAvailable: true, search: debouncedSearch || undefined, categoryId: selectedCategory })
+
+  const products = useMemo(() => data?.pages.flatMap((page) => page.data) ?? [], [data])
+
+  const categories = useMemo(() => {
+    const map = new Map<string, CategoryRef>()
+    products.forEach((product) => {
+      if (product.category) map.set(product.category.id, product.category)
+    })
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name))
+  }, [products])
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
+      <h1 className="font-display font-extrabold text-32 tracking-tight mb-6">Menú</h1>
+
+      <div className="flex flex-col md:flex-row md:items-center gap-3 mb-6">
+        <div className="relative flex-1 max-w-sm">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar producto…"
+            className="w-full h-11 bg-zinc-900 text-cream border-1.5 border-cream/13 rounded-full px-4 pr-10 text-sm placeholder:text-white/40"
+          />
+          <Search className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 opacity-50" />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <ActionButton
+            onClick={() => setSelectedCategory(undefined)}
+            variant={selectedCategory === undefined ? 'brand' : 'secondary'}
+            size="sm"
+            aria-pressed={selectedCategory === undefined}
+          >
+            Todas
+          </ActionButton>
+          {categories.map((category) => (
+            <ActionButton
+              key={category.id}
+              onClick={() => setSelectedCategory((prev) => (prev === category.id ? undefined : category.id))}
+              variant={selectedCategory === category.id ? 'brand' : 'secondary'}
+              size="sm"
+              aria-pressed={selectedCategory === category.id}
+            >
+              {category.name}
+            </ActionButton>
+          ))}
+        </div>
+      </div>
+
+      {isLoading && <CatalogSkeleton />}
+
+      {isError && (
+        <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-10 text-center">
+          <div className="font-display font-bold text-xl mb-2">No pudimos cargar el menú</div>
+          <p className="text-sm text-white/60 mb-4">{getErrorMessage(error)}</p>
+          <ActionButton onClick={() => refetch()} variant="brand" size="sm" className="px-6">
+            Reintentar
+          </ActionButton>
+        </div>
+      )}
+
+      {!isLoading && !isError && products.length === 0 && (
+        <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-dashed border-cream/15 p-10 text-center">
+          <div className="font-display font-bold text-xl">No hay productos que mostrar</div>
+          <p className="text-sm text-white/60 mt-1">Probá con otro filtro o buscá otro término.</p>
+        </div>
+      )}
+
+      {!isLoading && !isError && products.length > 0 && (
+        <>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+
+          {hasNextPage && (
+            <div className="flex justify-center mt-8">
+              <ActionButton onClick={() => fetchNextPage()} disabled={isFetchingNextPage} variant="secondary" size="md" className="px-8 py-3">
+                {isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
+              </ActionButton>
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }

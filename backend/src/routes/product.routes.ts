@@ -1,0 +1,172 @@
+import { Router } from 'express';
+import * as productController from '../controllers/product.controller';
+import { validate } from '../middlewares/validate';
+import {
+  createProductSchema,
+  productParamsSchema,
+  productQuerySchema,
+  updateProductSchema,
+} from '../schemas/product.schema';
+import { asyncHandler } from '../utils/asyncHandler';
+import { requireAuth, requireRole } from '../middlewares/auth.middleware';
+
+const router = Router();
+
+/**
+ * @swagger
+ * /products:
+ *   get:
+ *     tags: [Products]
+ *     summary: Listar productos (paginado y con filtros)
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+ *       - in: query
+ *         name: categoryId
+ *         schema: { type: string, format: uuid }
+ *       - in: query
+ *         name: isAvailable
+ *         schema: { type: boolean }
+ *       - in: query
+ *         name: search
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Lista de productos
+ *       400:
+ *         description: Error de validacion
+ */
+router.get(
+  '/',
+  validate(productQuerySchema, 'query'),
+  asyncHandler(productController.listProducts),
+);
+
+/**
+ * @swagger
+ * /products/{id}:
+ *   get:
+ *     tags: [Products]
+ *     summary: Obtener un producto por id
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Producto encontrado
+ *       404:
+ *         description: Producto no encontrado
+ */
+router.get(
+  '/:id',
+  validate(productParamsSchema, 'params'),
+  asyncHandler(productController.getProduct),
+);
+
+/**
+ * @swagger
+ * /products:
+ *   post:
+ *     tags: [Products]
+ *     summary: Crear un producto
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, price, categoryId]
+ *             properties:
+ *               name: { type: string, maxLength: 200 }
+ *               description: { type: string, nullable: true }
+ *               price: { type: number, minimum: 0.01 }
+ *               categoryId: { type: string, format: uuid }
+ *               imageUrl: { type: string, format: uri, nullable: true }
+ *               isAvailable: { type: boolean, default: true }
+ *     responses:
+ *       201:
+ *         description: Producto creado
+ *       400:
+ *         description: Error de validacion o categoria invalida
+ */
+router.post(
+  '/',
+  requireAuth,
+  requireRole(['administrador']),
+  validate(createProductSchema),
+  asyncHandler(productController.createProduct),
+);
+
+/**
+ * @swagger
+ * /products/{id}:
+ *   patch:
+ *     tags: [Products]
+ *     summary: Actualizar parcialmente un producto
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name: { type: string, maxLength: 200 }
+ *               description: { type: string, nullable: true }
+ *               price: { type: number, minimum: 0.01 }
+ *               categoryId: { type: string, format: uuid }
+ *               imageUrl: { type: string, format: uri, nullable: true }
+ *               isAvailable: { type: boolean }
+ *     responses:
+ *       200:
+ *         description: Producto actualizado
+ *       400:
+ *         description: Error de validacion o categoria invalida
+ *       404:
+ *         description: Producto no encontrado
+ */
+router.patch(
+  '/:id',
+  requireAuth,
+  requireRole(['administrador']),
+  validate(productParamsSchema, 'params'),
+  validate(updateProductSchema),
+  asyncHandler(productController.updateProduct),
+);
+
+/**
+ * @swagger
+ * /products/{id}:
+ *   delete:
+ *     tags: [Products]
+ *     summary: Eliminar un producto
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       204:
+ *         description: Producto eliminado
+ *       404:
+ *         description: Producto no encontrado
+ */
+router.delete(
+  '/:id',
+  requireAuth,
+  requireRole(['administrador']),
+  validate(productParamsSchema, 'params'),
+  asyncHandler(productController.deleteProduct),
+);
+
+export default router;

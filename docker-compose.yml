@@ -2,7 +2,7 @@ name: app-pizza
 services:
   db:
     image: postgres:15-alpine
-    restart: always
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -20,39 +20,58 @@ services:
   backend:
     build:
       context: ./backend
-    restart: always
+    restart: unless-stopped
     volumes:
-      - ./backend:/usr/src/app
+      # Montar solo lo necesario en vez de toda la raíz
+      - ./backend/src:/usr/src/app/src
+      # Se asume que package.json no requiere montaje constante, pero sí node_modules aislando.
       - /usr/src/app/node_modules
     ports:
       - "3000:3000"
+    env_file:
+      - .env
     environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/app_pizza
+      - TS_NODE_TRANSPILE_ONLY=1
     depends_on:
       db:
-        condition: service_healthy
-    command: npm run dev
+        # Arranque más rápido, solo espera que el contenedor inicie (service_started)
+        condition: service_started
+    command: sh -c "npx sequelize-cli db:migrate && npx sequelize-cli db:seed:all && npm run dev"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/api-docs"] # O endpoint que expongas
-      interval: 10s
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/products').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s # Ampliado para no recargar si tarda
       timeout: 5s
       retries: 3
+      start_period: 15s
 
   frontend:
     build:
       context: ./frontend
-    restart: always
+    restart: unless-stopped
     volumes:
-      - ./frontend:/usr/src/app
+      # Optimizando la sincronización de archivos para Windows (Vite)
+      - ./frontend/src:/usr/src/app/src
+      - ./frontend/public:/usr/src/app/public
+      - ./frontend/index.html:/usr/src/app/index.html
+      - ./frontend/vite.config.ts:/usr/src/app/vite.config.ts
+      # Aislar módulos
       - /usr/src/app/node_modules
     ports:
       - "5173:5173"
-    environment:
-      - VITE_API_URL=http://localhost:3000
+    env_file:
+      - .env
     depends_on:
       backend:
+        # Levantar interfaz antes de que el backend termine sus migraciones/healthchecks
         condition: service_started
     command: npm run dev
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5173').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
 volumes:
   postgres_data:
+    driver: local

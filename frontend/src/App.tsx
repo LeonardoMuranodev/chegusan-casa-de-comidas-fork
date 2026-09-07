@@ -1,12 +1,24 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './components/Layout'
 import HomePage from './pages/HomePage'
-import CatalogoPage from './pages/CatalogoPage'
-import CartPage from './pages/CartPage'
-import SeguimientoPage from './pages/SeguimientoPage'
-import PedidosPage from './pages/PedidosPage'
-import LoginPage from './pages/LoginPage'
-import RegistroPage from './pages/RegistroPage'
+
+const CatalogoPage = lazy(() => import('./pages/CatalogoPage'))
+const CartPage = lazy(() => import('./pages/CartPage'))
+const SeguimientoPage = lazy(() => import('./pages/SeguimientoPage'))
+const PedidosPage = lazy(() => import('./pages/PedidosPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const RegistroPage = lazy(() => import('./pages/RegistroPage'))
+const AboutPage = lazy(() => import('./pages/AboutPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+
+function PageLoader() {
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="animate-pulse bg-cream/6 rounded-3xl h-64" />
+    </div>
+  )
+}
 
 function App() {
   return (
@@ -14,13 +26,71 @@ function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/catalogo" element={<CatalogoPage />} />
-          <Route path="/carrito" element={<CartPage />} />
-          <Route path="/seguimiento" element={<SeguimientoPage />} />
-          <Route path="/pedidos" element={<PedidosPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/registro" element={<RegistroPage />} />
-        </Route>
+          <Route
+            path="/catalogo"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <CatalogoPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/carrito"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <CartPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/seguimiento/:id"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <SeguimientoPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/pedidos"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <PedidosPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <LoginPage />
+              </Suspense>
+            }
+          />
+            <Route
+            path="/registro"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <RegistroPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/nosotros"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AboutPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="*"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <NotFoundPage />
+              </Suspense>
+            }
+            />
+          </Route>
       </Routes>
     </BrowserRouter>
   )
