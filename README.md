@@ -9,6 +9,20 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 
 ---
 
+## Capturas de pantalla
+![Hero final - Che Gusán](diseño/hero-final.png)
+*Hero final con video + navbar integrado*
+
+![Cards final - Categorías y destacados](diseño/cards-final.png)
+*“Elegí tu antojo” + “Los más pedidos” con ProductCard final*
+
+![Sucursales final - Galería adaptada](diseño/sucursales-final.png)
+*Sucursales desktop expand + mobile carousel*
+
+> 📄 Proceso completo de diseño UI: ver [diseño/deciciones-diseño.md](diseño/deciciones-diseño.md)
+
+---
+
 ## Alcance funcional
 
 | Módulo | Funcionalidad |
@@ -18,6 +32,12 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 | **Carrito y pedido** | Agregar, modificar cantidades y quitar productos; cálculo del total en tiempo real; confirmación que persiste el pedido en la base de datos. |
 | **Pedidos y seguimiento** | Estados contemplados: `Pendiente → Confirmado`. El cliente puede consultar el estado actual de un pedido y su línea de tiempo. |
 | **Historial de pedidos** | Listado de los pedidos realizados por el cliente autenticado, con paginación. |
+
+**Fuera de alcance Sprint 1 (explícitamente):**
+- Gestión de `Branch`/`Address` y selector de sucursal/dirección en `Cart` (hardcode `Honduras 5800` en `DeliveryInfo`/`BranchesSection`).
+- Selector de método de pago (`MercadoPago/Tarjeta`) — se guarda `"Efectivo"` fijo.
+- Panel admin de ABM de categorías/productos (solo `seed` 12 productos).
+- Paginación infinita, websockets de tracking, push notifications.
 
 ---
 
@@ -238,15 +258,15 @@ PostgreSQL ni aplica migraciones. Para usarlo:
 
 ### Modelo Entidad-Relación (MER)
 
-<img src="diagrams/MER.jpeg" alt="MER" width="700"/>
+<img src="diagrams/MER.jpg" alt="MER" width="700"/>
 
 ### Diagrama de Entidad-Relación (DER)
 
-<img src="diagrams/DER-DesApp-Grupo-6.png" alt="DER" width="700"/>
+<img src="diagrams/DER.jpg" alt="DER" width="700"/>
 
 ### Diagrama de clases
 
-<img src="diagrams/D-CLASES-Des-App-Grupo-6.png" alt="Diagrama de clases" width="700"/>
+<img src="diagrams/D-CLASES.jpg" alt="Diagrama de clases" width="700"/>
 
 Los archivos fuente en formato editable se encuentran en [`diagrams/`](diagrams/) (compatibles con draw.io).
 
@@ -256,3 +276,4 @@ Los archivos fuente en formato editable se encuentran en [`diagrams/`](diagrams/
 
 - **API**: definición interactiva en `/api-docs` (Swagger) del backend.
 - **Directivas del equipo**: documentación de arquitectura y procedimientos en [`directivas/`](directivas/).
+- ** Enunciado del trabajo**: enunciado que debe ser respaldado por la app [`directivas/enunciado.pdf`](directivas/enunciado.pdf).
