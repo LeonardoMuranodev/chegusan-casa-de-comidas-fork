@@ -258,15 +258,15 @@ PostgreSQL ni aplica migraciones. Para usarlo:
 
 ### Modelo Entidad-Relación (MER)
 
-<img src="diagrams/MER.jpeg" alt="MER" width="700"/>
+<img src="diagrams/MER.jpg" alt="MER" width="700"/>
 
 ### Diagrama de Entidad-Relación (DER)
 
-<img src="diagrams/DER-DesApp-Grupo-6.png" alt="DER" width="700"/>
+<img src="diagrams/DER.jpg" alt="DER" width="700"/>
 
 ### Diagrama de clases
 
-<img src="diagrams/D-CLASES-Des-App-Grupo-6.png" alt="Diagrama de clases" width="700"/>
+<img src="diagrams/D-CLASES.jpg" alt="Diagrama de clases" width="700"/>
 
 Los archivos fuente en formato editable se encuentran en [`diagrams/`](diagrams/) (compatibles con draw.io).
 
