@@ -154,9 +154,26 @@ Luego editar `.env` reemplazando al menos:
 El archivo `.env` está excluido de Git (`.gitignore`), por lo que las credenciales
 no se comparten con el repositorio.
 
-### 3. Levantar la aplicación
+### 3. Instalar dependencias
+
+Antes de levantar la app con docker tenes que instalar las dependencias del entorno de JavaScript tanto en la carpeta frontend/ como en la carpeta backend/
 
 ```bash
+cd frontend/
+npm install
+```
+Esperar hasta que finalice...
+
+```bash
+cd ../backend/
+npm install
+```
+NOTA: Si tenes otro inbstalador diferente, tenes que reemplazar los comandos de instalacion
+
+### 4. Levantar la aplicacion
+
+```bash
+cd ../
 docker compose up --build
 ```
 
@@ -170,7 +187,7 @@ Para ejecutar en segundo plano y liberar la terminal:
 docker compose up --build -d
 ```
 
-### 4. Acceso
+### 5. Acceso
 
 | Servicio | URL |
 |---|---|
@@ -178,7 +195,7 @@ docker compose up --build -d
 | Backend (API) | http://localhost:3000/api |
 | Documentación Swagger | http://localhost:3000/api-docs |
 
-### 5. Credenciales de acceso
+### 6. Credenciales de acceso
 
 | Rol | Credencial | Origen |
 |---|---|---|
