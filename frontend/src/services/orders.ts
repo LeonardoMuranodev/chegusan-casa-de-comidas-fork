@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
 
 export interface OrderDto {
@@ -14,6 +14,7 @@ export interface OrderDto {
 }
 
 export function useCreateOrder() {
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: (payload: {
       items: { productId: string; quantity: number; observations?: string | null }[]
@@ -22,6 +23,9 @@ export function useCreateOrder() {
       addressId?: string | null
       userId?: string | null
     }) => api.post<{ data: OrderDto }>('/orders', payload).then((r) => r.data.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['orders'] })
+    },
   })
 }
 
@@ -29,6 +33,7 @@ export function useOrders(page = 1, limit = 20, status?: string) {
   return useQuery({
     queryKey: ['orders', page, limit, status],
     queryFn: () => api.get<{ data: OrderDto[]; pagination: unknown }>('/orders', { params: { page, limit, status } }).then((r) => r.data),
+    staleTime: 0,
   })
 }
 
