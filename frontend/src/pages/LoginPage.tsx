@@ -136,7 +136,7 @@ function LoginPage({ initialIsLogin = true }: { initialIsLogin?: boolean } = {})
                     onChange={handleNameInput} // Intercepción en tiempo real
                     className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.name ? 'border-brand' : 'border-ink-light'}`}
                   />
-                  {errors.name && <span className="text-10 text-brand font-bold">{errors.name.message as string}</span>}
+                  {errors.name && <span className="text-12 text-brand font-bold">{errors.name.message as string}</span>}
                 </label>
 
                 <label className="grid gap-1.5">
@@ -148,7 +148,7 @@ function LoginPage({ initialIsLogin = true }: { initialIsLogin?: boolean } = {})
                     onChange={handleLastNameInput} // Intercepción en tiempo real
                     className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.lastName ? 'border-brand' : 'border-ink-light'}`}
                   />
-                  {errors.lastName && <span className="text-10 text-brand font-bold">{errors.lastName.message as string}</span>}
+                  {errors.lastName && <span className="text-12 text-brand font-bold">{errors.lastName.message as string}</span>}
                 </label>
               </div>
 
@@ -161,7 +161,7 @@ function LoginPage({ initialIsLogin = true }: { initialIsLogin?: boolean } = {})
                   onChange={handlePhoneInput} // Solo números
                   className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.phone ? 'border-brand' : 'border-ink-light'}`}
                 />
-                {errors.phone && <span className="text-10 text-brand font-bold">{errors.phone.message as string}</span>}
+                {errors.phone && <span className="text-12 text-brand font-bold">{errors.phone.message as string}</span>}
               </label>
             </>
           )}
@@ -174,7 +174,7 @@ function LoginPage({ initialIsLogin = true }: { initialIsLogin?: boolean } = {})
               {...register('email')}
               className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.email ? 'border-brand' : 'border-ink-light'}`}
             />
-            {errors.email && <span className="text-10 text-brand font-bold">{errors.email.message as string}</span>}
+            {errors.email && <span className="text-12 text-brand font-bold">{errors.email.message as string}</span>}
           </label>
 
           <label className="grid gap-1.5">
@@ -185,7 +185,7 @@ function LoginPage({ initialIsLogin = true }: { initialIsLogin?: boolean } = {})
               {...register('password')}
               className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.password ? 'border-brand' : 'border-ink-light'}`}
             />
-            {errors.password && <span className="text-10 text-brand font-bold">{errors.password.message as string}</span>}
+            {errors.password && <span className="text-12 text-brand font-bold">{errors.password.message as string}</span>}
           </label>
 
           {!isLogin && (
@@ -197,7 +197,7 @@ function LoginPage({ initialIsLogin = true }: { initialIsLogin?: boolean } = {})
                 {...register('confirmPassword')}
                 className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.confirmPassword ? 'border-brand' : 'border-ink-light'}`}
               />
-              {errors.confirmPassword && <span className="text-10 text-brand font-bold">{errors.confirmPassword.message as string}</span>}
+              {errors.confirmPassword && <span className="text-12 text-brand font-bold">{errors.confirmPassword.message as string}</span>}
             </label>
           )}
 

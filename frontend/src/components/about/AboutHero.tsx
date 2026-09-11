@@ -29,9 +29,6 @@ export default function AboutHero() {
               Pedir ahora
               <ArrowRight className="w-5 h-5" />
             </ActionButton>
-            <ActionButton to="/nosotros#ideas" variant="secondary" size="lg">
-              Nuestra historia
-            </ActionButton>
           </div>
         </div>
       </div>
