@@ -1,10 +1,24 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Instagram, MapPin } from "lucide-react";
 import Brand from "./Brand";
 import { useAuth } from "../context/AuthContext";
+import { api } from "../services/api";
 
 function Footer() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // si falla, limpiamos igual
+    } finally {
+      logout();
+      navigate("/login");
+    }
+  };
+
   return (
     <footer className="bg-ink text-white mt-auto">
       <div className="max-w-7xl mx-auto px-4 py-12 grid md:grid-cols-3 gap-8">
@@ -86,22 +100,36 @@ function Footer() {
             CUENTA
           </div>
           <ul className="mt-3 grid gap-2">
-            <li>
-              <Link
-                to="/login"
-                className="text-white/70 hover:text-white transition-colors cursor-pointer"
-              >
-                Iniciar sesión
-              </Link>
-            </li>
-            <li>
-              <Link
-                to="/registro"
-                className="text-white/70 hover:text-white transition-colors cursor-pointer"
-              >
-                Crear cuenta
-              </Link>
-            </li>
+            {!isAuthenticated && (
+              <>
+                <li>
+                  <Link
+                    to="/login"
+                    className="text-white/70 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Iniciar sesión
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/registro"
+                    className="text-white/70 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Crear cuenta
+                  </Link>
+                </li>
+              </>
+            )}
+            {isAuthenticated && (
+              <li>
+                <button
+                  onClick={handleLogout}
+                  className="text-white/70 hover:text-white transition-colors cursor-pointer"
+                >
+                  Cerrar sesión
+                </button>
+              </li>
+            )}
           </ul>
         </div>
       </div>
