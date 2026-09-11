@@ -1,5 +1,5 @@
-import Pill from '../ui/Pill'
-import Logo from '../../assets/logo-solid-small.svg?react'
+import Pill from "../ui/Pill";
+import Logo from "../../assets/logo-solid-small.svg?react";
 
 export default function AboutTeam() {
   return (
@@ -9,9 +9,13 @@ export default function AboutTeam() {
         <h2 className="mt-4 font-display font-extrabold text-28 sm:text-36 tracking-tight">
           Hecho por gente de barrio.
         </h2>
-        <p className="font-display font-extrabold text-white/70 mt-1">Un equipo chico que ama la cocina.</p>
+        <p className="font-display font-extrabold text-white/70 mt-1">
+          Un equipo chico que ama la cocina.
+        </p>
         <p className="max-w-760 mx-auto mt-4 text-sm font-medium text-white/70 leading-6">
-          Nuestro inicio humilde como kiosco nos enseñó que lo importante es la atención personalizada y un buen sánguche. No vendemos humo, ofrecemos el verdadero sabor argentino.
+          Nuestro inicio humilde como kiosco nos enseñó que lo importante es la
+          atención personalizada y un buen sánguche. No vendemos humo, ofrecemos
+          el verdadero sabor argentino.
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Pill variant="brand" size="sm">
@@ -23,5 +27,5 @@ export default function AboutTeam() {
         </div>
       </div>
     </section>
-  )
+  );
 }

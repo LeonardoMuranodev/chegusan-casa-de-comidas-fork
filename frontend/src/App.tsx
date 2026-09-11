@@ -1,24 +1,25 @@
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import Layout from './components/Layout'
-import ScrollToTop from './components/ScrollToTop'
-import HomePage from './pages/HomePage'
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import Layout from "./components/Layout";
+import ScrollToTop from "./components/ScrollToTop";
+import HomePage from "./pages/HomePage";
 
-const CatalogoPage = lazy(() => import('./pages/CatalogoPage'))
-const CartPage = lazy(() => import('./pages/CartPage'))
-const SeguimientoPage = lazy(() => import('./pages/SeguimientoPage'))
-const PedidosPage = lazy(() => import('./pages/PedidosPage'))
-const LoginPage = lazy(() => import('./pages/LoginPage'))
-const RegistroPage = lazy(() => import('./pages/RegistroPage'))
-const AboutPage = lazy(() => import('./pages/AboutPage'))
-const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+const CatalogoPage = lazy(() => import("./pages/CatalogoPage"));
+const ProductoPage = lazy(() => import("./pages/ProductoPage"));
+const CartPage = lazy(() => import("./pages/CartPage"));
+const SeguimientoPage = lazy(() => import("./pages/SeguimientoPage"));
+const PedidosPage = lazy(() => import("./pages/PedidosPage"));
+const LoginPage = lazy(() => import("./pages/LoginPage"));
+const RegistroPage = lazy(() => import("./pages/RegistroPage"));
+const AboutPage = lazy(() => import("./pages/AboutPage"));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function PageLoader() {
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="animate-pulse bg-cream/6 rounded-3xl h-64" />
     </div>
-  )
+  );
 }
 
 function App() {
@@ -33,6 +34,14 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <CatalogoPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/producto/:id"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <ProductoPage />
               </Suspense>
             }
           />
@@ -68,7 +77,7 @@ function App() {
               </Suspense>
             }
           />
-            <Route
+          <Route
             path="/registro"
             element={
               <Suspense fallback={<PageLoader />}>
@@ -91,11 +100,11 @@ function App() {
                 <NotFoundPage />
               </Suspense>
             }
-            />
-          </Route>
+          />
+        </Route>
       </Routes>
     </BrowserRouter>
-  )
+  );
 }
 
-export default App
+export default App;

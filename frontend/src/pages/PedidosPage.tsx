@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import ActionButton from "../components/ui/ActionButton";
+import Card from "../components/ui/Card";
+import { Skeleton } from "../components/ui/Skeleton";
 import StatsGrid from "../components/pedidos/StatsGrid";
 import OrdersTable from "../components/pedidos/OrdersTable";
 import { useOrders } from "../services/orders";
@@ -16,7 +18,7 @@ export default function PedidosPage() {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-        <div className="animate-pulse bg-cream/6 rounded-28 h-64" />
+        <Skeleton variant="page" className="rounded-28" />
       </div>
     );
   }
@@ -51,12 +53,12 @@ export default function PedidosPage() {
       <StatsGrid />
 
       {isLoading && (
-        <div className="mt-6 bg-cream/8 rounded-28 p-10 text-center">
+        <Card className="mt-6 bg-cream/8 rounded-28 p-10 text-center" padding="p-10">
           Cargando pedidos...
-        </div>
+        </Card>
       )}
       {isError && (
-        <div className="mt-6 bg-cream/8 rounded-3xl p-6 text-center">
+        <Card className="mt-6 bg-cream/8 p-6 text-center" padding="p-6">
           <p className="text-sm text-white/60">{getErrorMessage(error)}</p>
           <ActionButton
             onClick={() => refetch()}
@@ -66,7 +68,7 @@ export default function PedidosPage() {
           >
             Reintentar
           </ActionButton>
-        </div>
+        </Card>
       )}
       {!isLoading && !isError && <OrdersTable orders={orders} />}
 
