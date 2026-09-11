@@ -25,6 +25,7 @@ export function useCreateOrder() {
     }) => api.post<{ data: OrderDto }>('/orders', payload).then((r) => r.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['orders'] })
+      qc.invalidateQueries({ queryKey: ['orderStats'] })
     },
   })
 }
