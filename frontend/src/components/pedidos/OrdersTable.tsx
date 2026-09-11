@@ -1,4 +1,5 @@
 import type { OrderDto } from "../../services/orders";
+import Card from "../ui/Card";
 import OrderRow from "./OrderRow";
 
 function toPedido(order: OrderDto) {
@@ -38,7 +39,7 @@ export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
   }
 
   return (
-    <div className="mt-6 bg-cream/10 backdrop-blur-xl text-cream rounded-28 border-1.5 border-cream/15 overflow-hidden">
+    <Card className="mt-6 rounded-28 overflow-hidden p-0" padding="p-0">
       <div className="hidden md:grid grid-cols-[1.2fr_1fr_1fr_0.9fr_0.9fr] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85">
         <span>Pedido</span>
         <span>Fecha</span>
@@ -57,6 +58,6 @@ export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 }

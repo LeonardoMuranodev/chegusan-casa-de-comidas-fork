@@ -6,8 +6,7 @@ import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import Pill from "./ui/Pill";
 import ActionButton from "./ui/ActionButton";
-
-const formatPrice = (price: number) => price.toLocaleString("es-AR");
+import { formatPrice } from "../utils/format";
 
 function ProductCard({ product }: { product: Product }) {
   const { addItem } = useCart();
@@ -54,7 +53,10 @@ function ProductCard({ product }: { product: Product }) {
         />
         <div className="absolute inset-x-0 bottom-0 h-[52%] bg-linear-to-t from-black/55 via-black/25 to-transparent pointer-events-none" />
         <div className="relative flex flex-col justify-end h-full p-5 text-white">
-          <Pill size="sm" className="w-fit bg-white text-ink border-ink/15 shadow-sm">
+          <Pill
+            size="sm"
+            className="w-fit bg-white text-ink border-ink/15 shadow-sm"
+          >
             {badge}
           </Pill>
           <h3
@@ -85,7 +87,7 @@ function ProductCard({ product }: { product: Product }) {
               {!added && <Plus className="h-4 w-4" />}
             </ActionButton>
             <ActionButton
-              to={`/catalogo#${product.id}`}
+              to={`/producto/${product.id}`}
               variant="secondary"
               size="sm"
               className="bg-white/90 px-3.5 hover:bg-white border-0"

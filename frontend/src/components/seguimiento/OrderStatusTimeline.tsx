@@ -37,12 +37,17 @@ export default function OrderStatusTimeline({
 
   const timeline: EstadoItem[] = statusHistories
     .slice()
-    .sort((a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime())
+    .sort(
+      (a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime(),
+    )
     .map((h) => {
       const isActive = h.status === currentStatus;
       return {
         label: h.status,
-        time: new Date(h.dateTime).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }),
+        time: new Date(h.dateTime).toLocaleTimeString("es-AR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
         desc: isActive ? "Estado actual" : "Completado",
         variant: isActive ? ("active" as const) : ("done" as const),
       };

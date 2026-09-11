@@ -1,12 +1,15 @@
-import { Link } from 'react-router-dom'
-import Logo from '../assets/logo-solid-small.svg?react'
+import { Link } from "react-router-dom";
+import Logo from "../assets/logo-solid-small.svg?react";
 
 type Props = {
-  className?: string
-  onClick?: () => void
-}
+  className?: string;
+  onClick?: () => void;
+};
 
-export default function Brand({ className = 'flex items-center gap-2 cursor-pointer', onClick }: Props) {
+export default function Brand({
+  className = "flex items-center gap-2 cursor-pointer",
+  onClick,
+}: Props) {
   return (
     <Link to="/" className={className} onClick={onClick}>
       <Logo className="w-10 h-10 object-contain" />
@@ -14,5 +17,5 @@ export default function Brand({ className = 'flex items-center gap-2 cursor-poin
         Che, <span className="-mt-2">Gusán!</span>
       </p>
     </Link>
-  )
+  );
 }

@@ -6,8 +6,9 @@ import { useCreateOrder } from "../services/orders";
 import { getErrorMessage } from "../services/api";
 import Pill from "./ui/Pill";
 import ActionButton from "./ui/ActionButton";
-
-const formatPrice = (price: number) => price.toLocaleString("es-AR");
+import Card from "./ui/Card";
+import { Skeleton } from "./ui/Skeleton";
+import { formatPrice } from "../utils/format";
 
 function Cart() {
   const {
@@ -25,7 +26,7 @@ function Cart() {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-        <div className="animate-pulse bg-cream/6 rounded-3xl h-64" />
+        <Skeleton variant="page" />
       </div>
     );
   }
@@ -61,7 +62,7 @@ function Cart() {
         <h1 className="font-display font-extrabold text-32 tracking-tight mb-6">
           Tu carrito
         </h1>
-        <div className="bg-cream/10 backdrop-blur-xl text-cream border-1.5 border-dashed border-cream/15 rounded-3xl p-10 text-center">
+        <Card className="border-dashed p-10 text-center">
           <ShoppingCart className="w-12 h-12 mx-auto opacity-20" />
           <div className="font-display font-bold text-xl mt-2">
             Tu carrito está vacío
@@ -74,7 +75,7 @@ function Cart() {
           >
             Ir al menú
           </ActionButton>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -87,10 +88,7 @@ function Cart() {
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div className="space-y-4">
           {items.map(({ product, quantity }) => (
-            <div
-              key={product.id}
-              className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-4 flex gap-4"
-            >
+            <Card key={product.id} className="p-4 flex gap-4">
               <div className="w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
                 {product.imageUrl ? (
                   <img
@@ -155,7 +153,7 @@ function Cart() {
                   </div>
                 </div>
               </div>
-            </div>
+            </Card>
           ))}
 
           <div className="flex gap-2">
@@ -175,7 +173,7 @@ function Cart() {
         </div>
 
         <aside className="lg:sticky lg:top-21 h-fit">
-          <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-28 border-1.5 border-cream/15 overflow-hidden">
+          <Card className="rounded-28 p-0 overflow-hidden" padding="p-0">
             <div className="bg-ink text-white px-5 py-4 flex justify-between items-center">
               <span className="font-display font-bold">Resumen</span>
               <Pill>{getTotalItems()} ítems</Pill>
@@ -211,7 +209,7 @@ function Cart() {
                 </p>
               )}
             </div>
-          </div>
+          </Card>
         </aside>
       </div>
     </div>
