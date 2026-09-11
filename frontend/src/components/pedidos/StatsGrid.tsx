@@ -1,35 +1,24 @@
-import type { OrderDto } from "../../services/orders";
-
-type Props = {
-  orders: OrderDto[];
-  total: number;
-};
+import { useOrderStats } from "../../services/orders";
 
 function formatPrice(n: number) {
   return n.toLocaleString("es-AR");
 }
 
-export default function StatsGrid({ orders, total }: Props) {
-  const totalPedidos = total;
-  const gastoTotal = orders.reduce((sum, o) => sum + Number(o.total), 0);
-  const ticketPromedio =
-    totalPedidos > 0 ? Math.round(gastoTotal / totalPedidos) : 0;
+export default function StatsGrid() {
+  const { data: stats, isLoading } = useOrderStats();
 
-  const favoritoMap = new Map<string, number>();
-  orders.forEach((o) => {
-    o.orderDetails?.forEach((d) => {
-      const name = d.product?.name ?? "Producto";
-      favoritoMap.set(name, (favoritoMap.get(name) ?? 0) + d.quantity);
-    });
-  });
-  let favorito = "—";
-  let maxQty = 0;
-  favoritoMap.forEach((qty, name) => {
-    if (qty > maxQty) {
-      maxQty = qty;
-      favorito = `${name} (${qty}×)`;
-    }
-  });
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="bg-cream/10 backdrop-blur-xl text-cream rounded-20 border-1.5 border-cream/15 px-5 py-4 animate-pulse">
+            <div className="h-3 w-24 bg-cream/20 rounded" />
+            <div className="h-6 w-16 bg-cream/20 rounded mt-2" />
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
@@ -38,7 +27,7 @@ export default function StatsGrid({ orders, total }: Props) {
           TOTAL PEDIDOS
         </div>
         <div className="font-body font-extrabold text-2xl mt-1 text-white">
-          {totalPedidos}
+          {stats?.totalOrders ?? 0}
         </div>
       </div>
       <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-20 border-1.5 border-cream/15 px-5 py-4">
@@ -46,7 +35,7 @@ export default function StatsGrid({ orders, total }: Props) {
           GASTO TOTAL
         </div>
         <div className="font-body font-extrabold text-2xl mt-1 text-white">
-          AR$ {formatPrice(gastoTotal)}
+          AR$ {formatPrice(stats?.totalSpent ?? 0)}
         </div>
       </div>
       <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-20 border-1.5 border-cream/15 px-5 py-4">
@@ -54,14 +43,14 @@ export default function StatsGrid({ orders, total }: Props) {
           TICKET PROMEDIO
         </div>
         <div className="font-body font-extrabold text-2xl mt-1 text-white">
-          AR$ {formatPrice(ticketPromedio)}
+          AR$ {formatPrice(stats?.averageTicket ?? 0)}
         </div>
       </div>
       <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-20 border-1.5 border-cream/15 px-5 py-4">
         <div className="text-xs font-bold tracking-widest text-cream">
           FAVORITO
         </div>
-        <div className="font-body font-bold mt-1 text-white">{favorito}</div>
+        <div className="font-body font-bold mt-1 text-white">{stats?.favoriteProduct ?? "—"}</div>
       </div>
     </div>
   );

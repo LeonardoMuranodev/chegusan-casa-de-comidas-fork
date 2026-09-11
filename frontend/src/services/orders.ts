@@ -37,6 +37,13 @@ export function useOrders(page = 1, limit = 20, status?: string) {
   })
 }
 
+export function useOrderStats() {
+  return useQuery({
+    queryKey: ['orderStats'],
+    queryFn: () => api.get<{ data: { totalOrders: number; totalSpent: number; averageTicket: number; favoriteProduct: string } }>('/orders/stats').then((r) => r.data.data),
+  })
+}
+
 export function useOrder(id: string) {
   return useQuery({
     queryKey: ['order', id],

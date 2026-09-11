@@ -103,6 +103,50 @@ export const getOrderById = async (id: string, authUserId?: string, isAdmin?: bo
   return order;
 };
 
+export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
+  const orderWhere: Record<string, unknown> = {};
+  if (authUserId && !isAdmin) orderWhere.userId = authUserId;
+
+  const [totalOrders, totalSpent, favoriteRaw] = await Promise.all([
+    Order.count({ where: orderWhere }),
+    Order.sum('total', { where: orderWhere }),
+    OrderDetail.findAll({
+      attributes: [
+        'productId',
+        [sequelize.fn('SUM', sequelize.col('quantity')), 'totalQty'],
+      ],
+      include: [{
+        model: Order,
+        as: 'order',
+        attributes: [],
+        where: orderWhere,
+      }],
+      group: ['productId'],
+      order: [[sequelize.fn('SUM', sequelize.col('quantity')), 'DESC']],
+      limit: 1,
+      raw: true,
+    }),
+  ]);
+
+  const favoriteProduct = (favoriteRaw as unknown as { productId: string; totalQty: number }[])?.[0];
+
+  let favoriteName = '—';
+  if (favoriteProduct) {
+    const product = await Product.findByPk(favoriteProduct.productId, { attributes: ['name'] });
+    favoriteName = product ? `${(product as unknown as { name: string }).name} (${favoriteProduct.totalQty}×)` : '—';
+  }
+
+  const spent = totalSpent ?? 0;
+  const count = totalOrders ?? 0;
+
+  return {
+    totalOrders: count,
+    totalSpent: spent,
+    averageTicket: count > 0 ? Math.round(spent / count) : 0,
+    favoriteProduct: favoriteName,
+  };
+};
+
 export const listOrders = async (query: ListOrdersQuery, authUserId?: string, isAdmin?: boolean) => {
   const { page = 1, limit = 20, status } = query;
 

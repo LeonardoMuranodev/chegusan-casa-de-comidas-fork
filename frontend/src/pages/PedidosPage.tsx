@@ -48,7 +48,7 @@ export default function PedidosPage() {
         </ActionButton>
       </div>
 
-      <StatsGrid orders={orders} total={pagination?.total ?? orders.length} />
+      <StatsGrid />
 
       {isLoading && (
         <div className="mt-6 bg-cream/8 rounded-28 p-10 text-center">
