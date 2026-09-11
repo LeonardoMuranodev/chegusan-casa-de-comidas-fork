@@ -1,3 +1,5 @@
+import Card from "../ui/Card";
+
 export default function StepsSection() {
   const steps = [
     {
@@ -23,16 +25,13 @@ export default function StepsSection() {
       </h3>
       <div className="grid md:grid-cols-3 gap-6 mt-8">
         {steps.map((s) => (
-          <div
-            key={s.n}
-            className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-6 text-center"
-          >
+          <Card key={s.n} className="p-6 text-center">
             <div className="w-10 h-10 rounded-2xl bg-white text-ink border-1.5 border-ink/10 grid place-items-center font-body font-extrabold mx-auto select-none cursor-default">
               {s.n}
             </div>
             <div className="font-display font-bold mt-3">{s.title}</div>
             <p className="text-sm text-white/70">{s.desc}</p>
-          </div>
+          </Card>
         ))}
       </div>
     </section>

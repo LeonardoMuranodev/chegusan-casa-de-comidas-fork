@@ -5,7 +5,6 @@
   --color-brand-hover: #B80F16;
   --color-ink: #131313;
   --color-cream: #FFFBEA;
-  --color-blush: #FFF2D8;
   --color-sun: #FFE600;
   --color-cyan: #00E5CC;
   --color-surface: #0F0F0F;
@@ -20,8 +19,6 @@
 
   --text-10: 10px;
   --text-10--line-height: 1.4;
-  --text-11: 11px;
-  --text-11--line-height: 1.4;
   --text-17: 17px;
   --text-17--line-height: 1.75rem;
   --text-22: 22px;
@@ -48,7 +45,6 @@
   --text-160--line-height: 1;
 
   --container-540: 540px;
-  --container-640: 640px;
   --container-760: 760px;
 
   --leading-90: 0.9;

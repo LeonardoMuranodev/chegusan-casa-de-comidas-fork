@@ -28,7 +28,9 @@ function Footer() {
             >
               <MapPin className="w-4 h-4" />
             </a>
-            <span className="ml-1 self-center text-xs font-bold text-white/60 hidden sm:inline">Seguinos</span>
+            <span className="ml-1 self-center text-xs font-bold text-white/60 hidden sm:inline">
+              Seguinos
+            </span>
           </div>
         </div>
 
@@ -38,7 +40,10 @@ function Footer() {
           </div>
           <ul className="mt-3 grid gap-2">
             <li>
-              <Link to="/" className="text-white/70 hover:text-white transition-colors cursor-pointer">
+              <Link
+                to="/"
+                className="text-white/70 hover:text-white transition-colors cursor-pointer"
+              >
                 Inicio
               </Link>
             </li>

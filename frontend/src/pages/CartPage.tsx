@@ -1,7 +1,7 @@
-import Cart from '../components/Cart'
+import Cart from "../components/Cart";
 
 function CartPage() {
-  return <Cart />
+  return <Cart />;
 }
 
-export default CartPage
+export default CartPage;
