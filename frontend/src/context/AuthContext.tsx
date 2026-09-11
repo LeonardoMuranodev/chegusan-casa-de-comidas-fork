@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { api } from '../services/api'
 
+const SESSION_STORAGE_KEY = 'chegusan_session'
+
 interface User {
     id: string
     first_name: string
@@ -25,12 +27,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         let cancelled = false
+
+        const hasSessionFlag = localStorage.getItem(SESSION_STORAGE_KEY) === 'true'
+
+        if (!hasSessionFlag) {
+            setLoading(false)
+            return
+        }
+
         api.get<{ id: string; first_name: string; last_name?: string; email: string; rol: 'usuario' | 'administrador' }>('/auth/me')
             .then((res) => {
                 if (!cancelled) setUser(res.data as unknown as User)
             })
             .catch(() => {
-                if (!cancelled) setUser(null)
+                if (!cancelled) {
+                    setUser(null)
+                    localStorage.removeItem(SESSION_STORAGE_KEY)
+                }
             })
             .finally(() => {
                 if (!cancelled) setLoading(false)
@@ -43,10 +56,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const login = (userData: User) => {
         setUser(userData)
         setLoading(false)
+        localStorage.setItem(SESSION_STORAGE_KEY, 'true')
     }
 
     const logout = () => {
         setUser(null)
+        localStorage.removeItem(SESSION_STORAGE_KEY)
     }
 
     return (
