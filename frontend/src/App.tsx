@@ -5,11 +5,12 @@ import ScrollToTop from './components/ScrollToTop'
 import HomePage from './pages/HomePage'
 
 const CatalogoPage = lazy(() => import('./pages/CatalogoPage'))
+const ProductoPage = lazy(() => import('./pages/ProductoPage'))
 const CartPage = lazy(() => import('./pages/CartPage'))
 const SeguimientoPage = lazy(() => import('./pages/SeguimientoPage'))
 const PedidosPage = lazy(() => import('./pages/PedidosPage'))
-const LoginPage = lazy(() => import('./pages/LoginPage'))
-const RegistroPage = lazy(() => import('./pages/RegistroPage'))
+const SignInPage = lazy(() => import('./pages/SignInPage'))
+const SignUpPage = lazy(() => import('./pages/SignUpPage'))
 const AboutPage = lazy(() => import('./pages/AboutPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
@@ -33,6 +34,14 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <CatalogoPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/producto/:id"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <ProductoPage />
               </Suspense>
             }
           />
@@ -64,15 +73,15 @@ function App() {
             path="/login"
             element={
               <Suspense fallback={<PageLoader />}>
-                <LoginPage />
+                <SignInPage />
               </Suspense>
             }
           />
-            <Route
-            path="/registro"
+          <Route
+            path="/signup"
             element={
               <Suspense fallback={<PageLoader />}>
-                <RegistroPage />
+                <SignUpPage />
               </Suspense>
             }
           />

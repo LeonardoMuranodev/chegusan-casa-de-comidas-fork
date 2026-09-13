@@ -112,7 +112,7 @@ function Footer() {
                 </li>
                 <li>
                   <Link
-                    to="/registro"
+                    to="/signup"
                     className="text-white/70 hover:text-white transition-colors cursor-pointer"
                   >
                     Crear cuenta
