@@ -6,6 +6,8 @@ import {
   UpdateProductInput,
 } from '../schemas/product.schema';
 import { ApiError } from '../utils/ApiError';
+import { buildPaginatedResponse } from '../utils/pagination';
+import { findOrThrow } from '../utils/findOrThrow';
 
 const PRODUCT_ATTRIBUTES = [
   'id',
@@ -54,26 +56,12 @@ export const listProducts = async (query: ListProductsQuery) => {
     offset: (page - 1) * limit,
   });
 
-  return {
-    data: rows,
-    pagination: {
-      page,
-      limit,
-      total: count,
-      totalPages: Math.ceil(count / limit),
-    },
-  };
+  return buildPaginatedResponse(rows, page, limit, count);
 };
 
 export const getProductById = async (id: string) => {
-  const product = await Product.findByPk(id, {
-    attributes: PRODUCT_ATTRIBUTES,
-    include: [CATEGORY_INCLUDE],
-  });
-  if (!product) {
-    throw new ApiError('NOT_FOUND', 'Producto no encontrado.', 404);
-  }
-  return product;
+  const product = await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
+  return product.reload({ attributes: PRODUCT_ATTRIBUTES, include: [CATEGORY_INCLUDE] });
 };
 
 export const createProduct = async (input: CreateProductInput) => {
@@ -83,10 +71,7 @@ export const createProduct = async (input: CreateProductInput) => {
 };
 
 export const updateProduct = async (id: string, input: UpdateProductInput) => {
-  const product = await Product.findByPk(id);
-  if (!product) {
-    throw new ApiError('NOT_FOUND', 'Producto no encontrado.', 404);
-  }
+  const product = await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
   if (input.categoryId) {
     await assertCategoryActive(input.categoryId);
   }
@@ -95,9 +80,6 @@ export const updateProduct = async (id: string, input: UpdateProductInput) => {
 };
 
 export const removeProduct = async (id: string): Promise<void> => {
-  const product = await Product.findByPk(id);
-  if (!product) {
-    throw new ApiError('NOT_FOUND', 'Producto no encontrado.', 404);
-  }
+  const product = await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
   await product.destroy();
 };

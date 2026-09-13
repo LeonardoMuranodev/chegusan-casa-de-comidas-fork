@@ -3,6 +3,22 @@ import * as authService from '../services/auth.service';
 import { generateTokens } from '../utils/jwt';
 import { AuthRequest } from '../middlewares/auth.middleware';
 
+function setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
+    res.cookie('accessToken', accessToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 15 * 60 * 1000
+    });
+
+    res.cookie('refreshToken', refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+}
+
 export const register = async (req: Request, res: Response) => {
     const { first_name, last_name, phone, email, password } = req.body;
 
@@ -10,20 +26,7 @@ export const register = async (req: Request, res: Response) => {
 
     const { accessToken, refreshToken } = generateTokens({ id: newUser.id, rol: newUser.rol });
 
-    // Set Cookies HTTP Only
-    res.cookie('accessToken', accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 15 * 60 * 1000 // 15 mins
-    });
-
-    res.cookie('refreshToken', refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 dias
-    });
+    setAuthCookies(res, accessToken, refreshToken);
 
     return res.status(201).json({
         id: newUser.id,
@@ -40,20 +43,7 @@ export const login = async (_req: Request, res: Response) => {
 
     const { accessToken, refreshToken } = generateTokens({ id: user.id, rol: user.rol });
 
-    // Set Cookies HTTP Only
-    res.cookie('accessToken', accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 15 * 60 * 1000 // 15 mins
-    });
-
-    res.cookie('refreshToken', refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 dias
-    });
+    setAuthCookies(res, accessToken, refreshToken);
 
     return res.json({
         id: user.id,
@@ -83,19 +73,7 @@ export const refresh = async (_req: Request, res: Response) => {
     // Rotar ambas llaves y refrescar duración en frontend
     const tokens = generateTokens({ id: payload.id, rol: payload.rol });
 
-    res.cookie('accessToken', tokens.accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 15 * 60 * 1000
-    });
-
-    res.cookie('refreshToken', tokens.refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+    setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
 
     return res.json({ message: 'Token de acceso renovado exitosamente.' });
 };
