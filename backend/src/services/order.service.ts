@@ -1,6 +1,7 @@
 import { Order, OrderDetail, StatusHistory, Product, sequelize } from '../models';
 import { CreateOrderInput, ListOrdersQuery } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
+import { buildPaginatedResponse } from '../utils/pagination';
 
 const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'currentStatus', 'total', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
 
@@ -166,13 +167,5 @@ export const listOrders = async (query: ListOrdersQuery, authUserId?: string, is
     Order.count({ where }),
   ]);
 
-  return {
-    data: rows,
-    pagination: {
-      page,
-      limit,
-      total: count,
-      totalPages: Math.ceil(count / limit),
-    },
-  };
+  return buildPaginatedResponse(rows, page, limit, count);
 };

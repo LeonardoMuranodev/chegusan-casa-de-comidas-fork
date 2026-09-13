@@ -1,5 +1,6 @@
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../config/database';
+import { decimalGetter } from '../utils/decimalGetter';
 
 export class Order extends Model {
   declare id: string;
@@ -45,8 +46,7 @@ Order.init(
       allowNull: false,
       defaultValue: 0,
       get() {
-        const value = this.getDataValue('total');
-        return value === null ? null : Number(value);
+        return decimalGetter.call(this, 'total');
       },
     },
     paymentMethod: {
