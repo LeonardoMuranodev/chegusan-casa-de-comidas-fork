@@ -1,9 +1,11 @@
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 import { useNavigate } from 'react-router-dom';
 
 export default function LogoutModal({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
     const { logout } = useAuth();
+    const { clearCart } = useCart();
     const navigate = useNavigate();
 
     if (!isOpen) return null;
@@ -14,8 +16,8 @@ export default function LogoutModal({ isOpen, onClose }: { isOpen: boolean, onCl
         } catch (err) {
             console.error('Error durante el cierre de sesión:', err);
         } finally {
-            // Siempre borramos local store y enviamos a login
             logout();
+            clearCart();
             onClose();
             navigate('/login');
         }
