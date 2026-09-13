@@ -1,5 +1,6 @@
 import { api } from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { useCart } from "../context/CartContext";
 import { useNavigate } from "react-router-dom";
 
 export default function LogoutModal({
@@ -10,6 +11,7 @@ export default function LogoutModal({
   onClose: () => void;
 }) {
   const { logout } = useAuth();
+  const { clearCart } = useCart();
   const navigate = useNavigate();
 
   if (!isOpen) return null;
@@ -20,8 +22,8 @@ export default function LogoutModal({
     } catch {
       // logout silencioso: igual limpiamos estado local
     } finally {
-      // Siempre borramos local store y enviamos a login
       logout();
+      clearCart();
       onClose();
       navigate("/login");
     }
