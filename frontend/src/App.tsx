@@ -9,8 +9,8 @@ const ProductoPage = lazy(() => import("./pages/ProductoPage"));
 const CartPage = lazy(() => import("./pages/CartPage"));
 const SeguimientoPage = lazy(() => import("./pages/SeguimientoPage"));
 const PedidosPage = lazy(() => import("./pages/PedidosPage"));
-const LoginPage = lazy(() => import("./pages/LoginPage"));
-const RegistroPage = lazy(() => import("./pages/RegistroPage"));
+const SignInPage = lazy(() => import("./pages/SignInPage"));
+const SignUpPage = lazy(() => import("./pages/SignUpPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
@@ -73,15 +73,15 @@ function App() {
             path="/login"
             element={
               <Suspense fallback={<PageLoader />}>
-                <LoginPage />
+                <SignInPage />
               </Suspense>
             }
           />
           <Route
-            path="/registro"
+            path="/signup"
             element={
               <Suspense fallback={<PageLoader />}>
-                <RegistroPage />
+                <SignUpPage />
               </Suspense>
             }
           />

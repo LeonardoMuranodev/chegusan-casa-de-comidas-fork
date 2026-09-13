@@ -2,26 +2,18 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { LogIn, UserPlus } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { UserPlus } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import * as authService from "../services/auth";
 import { ApiError, getErrorMessage } from "../services/api";
 
-// Esquema base para validaciones de contraseñas compartidas
 const passwordSchema = z
   .string()
   .min(5, { message: "Mínimo 5 caracteres" })
   .regex(/[a-z]/, { message: "Debe contener al menos una minúscula" })
   .regex(/[A-Z]/, { message: "Debe contener al menos una mayúscula" })
   .regex(/[0-9]/, { message: "Debe contener un número" });
-
-const loginSchema = z.object({
-  email: z
-    .string()
-    .email({ message: "Email inválido, utiliza el formato correcto." }),
-  password: passwordSchema,
-});
 
 const registerSchema = z
   .object({
@@ -48,42 +40,30 @@ const registerSchema = z
     path: ["confirmPassword"],
   });
 
-function LoginPage({
-  initialIsLogin = true,
-}: { initialIsLogin?: boolean } = {}) {
-  const [isLogin, setIsLogin] = useState(initialIsLogin);
+type RegisterFormData = z.infer<typeof registerSchema>;
+
+export default function SignUpPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { login: authenticateUser } = useAuth();
 
-  // Formulario de uso dinámico. TypeScript se queja menos si usamos any o dividimos. Lo adaptamos con Object para simplificar.
   const {
     register,
     handleSubmit,
     setValue,
     setError,
     formState: { errors },
-    reset,
-  } = useForm<any>({
-    resolver: zodResolver(isLogin ? loginSchema : registerSchema),
+  } = useForm<RegisterFormData>({
+    resolver: zodResolver(registerSchema),
     mode: "onTouched",
   });
 
-  const onSubmit = async (data: any) => {
+  const onSubmit = async (data: RegisterFormData) => {
     setServerError(null);
     try {
-      if (isLogin) {
-        const responseData = await authService.login({
-          email: data.email,
-          password: data.password,
-        });
-        authenticateUser(responseData);
-        navigate("/");
-      } else {
-        const responseData = await authService.register(data);
-        authenticateUser(responseData);
-        navigate("/");
-      }
+      const responseData = await authService.register(data);
+      authenticateUser(responseData);
+      navigate("/");
     } catch (err: any) {
       if (err instanceof ApiError) {
         if (err.code === "VALIDATION_ERROR" && err.issues) {
@@ -102,14 +82,6 @@ function LoginPage({
     }
   };
 
-  const toggleMode = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsLogin(!isLogin);
-    setServerError(null);
-    reset();
-  };
-
-  // Sanitizado en tiempo real para Nombre
   const handleNameInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value.replace(/[^a-zA-Z\s]/g, "");
     setValue("name", val, { shouldValidate: true });
@@ -130,7 +102,7 @@ function LoginPage({
       <div className="bg-cream/8 backdrop-blur-xl text-cream rounded-28 border-1.5 border-ink-light overflow-hidden">
         <div className="bg-ink text-white px-6 py-5 flex justify-between items-center border-b border-ink-light">
           <span className="font-display font-bold text-xl uppercase tracking-wider">
-            {isLogin ? "Ingresar" : "Registrarse"}
+            Registrarse
           </span>
         </div>
 
@@ -145,65 +117,61 @@ function LoginPage({
             </div>
           )}
 
-          {!isLogin && (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="grid gap-1.5">
-                  <span className="text-xs font-bold tracking-widest opacity-60">
-                    NOMBRE *
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="Juan"
-                    {...register("name")}
-                    onChange={handleNameInput} // Intercepción en tiempo real
-                    className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.name ? "border-brand" : "border-ink-light"}`}
-                  />
-                  {errors.name && (
-                    <span className="text-12 text-brand font-bold">
-                      {errors.name.message as string}
-                    </span>
-                  )}
-                </label>
-
-                <label className="grid gap-1.5">
-                  <span className="text-xs font-bold tracking-widest opacity-60">
-                    APELLIDO *
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="Pérez"
-                    {...register("lastName")}
-                    onChange={handleLastNameInput} // Intercepción en tiempo real
-                    className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.lastName ? "border-brand" : "border-ink-light"}`}
-                  />
-                  {errors.lastName && (
-                    <span className="text-12 text-brand font-bold">
-                      {errors.lastName.message as string}
-                    </span>
-                  )}
-                </label>
-              </div>
-
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold tracking-widest opacity-60">
-                  NRO DE TELÉFONO *
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                NOMBRE *
+              </span>
+              <input
+                type="text"
+                placeholder="Juan"
+                {...register("name")}
+                onChange={handleNameInput}
+                className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.name ? "border-brand" : "border-ink-light"}`}
+              />
+              {errors.name && (
+                <span className="text-12 text-brand font-bold">
+                  {errors.name.message as string}
                 </span>
-                <input
-                  type="text"
-                  placeholder="1145678900"
-                  {...register("phone")}
-                  onChange={handlePhoneInput} // Solo números
-                  className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.phone ? "border-brand" : "border-ink-light"}`}
-                />
-                {errors.phone && (
-                  <span className="text-12 text-brand font-bold">
-                    {errors.phone.message as string}
-                  </span>
-                )}
-              </label>
-            </>
-          )}
+              )}
+            </label>
+
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                APELLIDO *
+              </span>
+              <input
+                type="text"
+                placeholder="Pérez"
+                {...register("lastName")}
+                onChange={handleLastNameInput}
+                className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.lastName ? "border-brand" : "border-ink-light"}`}
+              />
+              {errors.lastName && (
+                <span className="text-12 text-brand font-bold">
+                  {errors.lastName.message as string}
+                </span>
+              )}
+            </label>
+          </div>
+
+          <label className="grid gap-1.5">
+            <span className="text-xs font-bold tracking-widest opacity-60">
+              NRO DE TELÉFONO *
+            </span>
+            <input
+              type="text"
+              placeholder="1145678900"
+              {...register("phone")}
+              onChange={handlePhoneInput}
+              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.phone ? "border-brand" : "border-ink-light"}`}
+            />
+            {errors.phone && (
+              <span className="text-12 text-brand font-bold">
+                {errors.phone.message as string}
+              </span>
+            )}
+          </label>
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">
@@ -239,54 +207,38 @@ function LoginPage({
             )}
           </label>
 
-          {!isLogin && (
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
-                CONFIRMAR CONTRASEÑA *
+          <label className="grid gap-1.5">
+            <span className="text-xs font-bold tracking-widest opacity-60">
+              CONFIRMAR CONTRASEÑA *
+            </span>
+            <input
+              type="password"
+              placeholder="Confirmar"
+              {...register("confirmPassword")}
+              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.confirmPassword ? "border-brand" : "border-ink-light"}`}
+            />
+            {errors.confirmPassword && (
+              <span className="text-12 text-brand font-bold">
+                {errors.confirmPassword.message as string}
               </span>
-              <input
-                type="password"
-                placeholder="Confirmar"
-                {...register("confirmPassword")}
-                className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.confirmPassword ? "border-brand" : "border-ink-light"}`}
-              />
-              {errors.confirmPassword && (
-                <span className="text-12 text-brand font-bold">
-                  {errors.confirmPassword.message as string}
-                </span>
-              )}
-            </label>
-          )}
+            )}
+          </label>
 
           <button
             type="submit"
             className="bg-brand text-white rounded-full py-3 mt-2 font-bold flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
           >
-            {isLogin ? (
-              <>
-                Ingresar <LogIn className="w-4 h-4" />
-              </>
-            ) : (
-              <>
-                Crear Cuenta <UserPlus className="w-4 h-4" />
-              </>
-            )}
+            Crear Cuenta <UserPlus className="w-4 h-4" />
           </button>
 
           <div className="text-center text-xs font-bold mt-2">
-            {isLogin ? "¿No tenés cuenta? " : "¿Ya tienes una cuenta? "}
-            <a
-              href="#"
-              onClick={toggleMode}
-              className="underline hover:text-sun cursor-pointer"
-            >
-              {isLogin ? "Creá una acá" : "Ingresa acá"}
-            </a>
+            ¿Ya tienes una cuenta?{" "}
+            <Link to="/login" className="underline hover:text-sun cursor-pointer">
+              Ingresa acá
+            </Link>
           </div>
         </form>
       </div>
     </div>
   );
 }
-
-export default LoginPage;
