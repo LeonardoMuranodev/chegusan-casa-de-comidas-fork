@@ -35,7 +35,7 @@ export const checkDuplicateEmail = async (req: Request, res: Response, next: Nex
     const { email } = req.body;
     const existingUser = await authService.findUserByEmail(email);
     if (existingUser) {
-        return res.status(409).json({ error: { message: 'El correo electrónico ya está en uso' } });
+        return res.status(409).json({ error: { code: 'EMAIL_ALREADY_EXISTS', message: 'Este correo ya está registrado' } });
     }
     next();
 };
