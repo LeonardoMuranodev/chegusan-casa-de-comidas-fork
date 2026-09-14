@@ -73,6 +73,9 @@ export default function SignUpPage() {
             setError(targetField, { type: "server", message: issue.message });
           });
           setServerError("Por favor, revisa los campos marcados en rojo.");
+        } else if (err.code === "EMAIL_ALREADY_EXISTS") {
+          setError("email", { type: "server", message: err.message });
+          setServerError("Por favor, revisa los campos marcados en rojo.");
         } else {
           setServerError(err.message);
         }
