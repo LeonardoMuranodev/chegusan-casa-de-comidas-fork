@@ -14,6 +14,7 @@ function Header() {
   const location = useLocation();
   const { getTotalItems } = useCart();
   const { user, isAuthenticated } = useAuth();
+  const isAdmin = user?.rol === "administrador";
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const totalItems = getTotalItems();
 
@@ -62,6 +63,14 @@ function Header() {
                 className={`nav-link ${isActive("/pedidos") ? "active" : ""}`}
               >
                 Pedidos
+              </Link>
+            )}
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className={`nav-link ${isActive("/admin") ? "active" : ""}`}
+              >
+                Dashboard
               </Link>
             )}
             <Link
@@ -183,6 +192,15 @@ function Header() {
               >
                 Pedidos
               </Link>
+              {isAdmin && (
+                <Link
+                  to="/admin"
+                  className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Dashboard
+                </Link>
+              )}
             </>
           )}
           <Link
