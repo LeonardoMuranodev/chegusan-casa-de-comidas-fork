@@ -9,12 +9,12 @@ import { api } from "../services/api";
 
 const SESSION_STORAGE_KEY = 'chegusan_session'
 
-interface User {
+export interface User {
   id: string;
   first_name: string;
   last_name?: string;
   email: string;
-  rol: "usuario" | "administrador";
+  rol: string;
 }
 
 interface AuthContextType {
@@ -42,15 +42,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     api
-      .get<{
-        id: string;
-        first_name: string;
-        last_name?: string;
-        email: string;
-        rol: "usuario" | "administrador";
-      }>("/auth/me")
+      .get<User>("/auth/me")
       .then((res) => {
-        if (!cancelled) setUser(res.data as unknown as User);
+        if (!cancelled) setUser(res.data);
       })
       .catch(() => {
         if (!cancelled) {

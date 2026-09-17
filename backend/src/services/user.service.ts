@@ -14,6 +14,8 @@ const USER_ATTRIBUTES = [
     'email',
     'roleId',
     'branchId',
+    'isActive',
+    'address',
     'createdAt',
     'updatedAt',
 ];
@@ -58,11 +60,12 @@ const assertNotLastAdmin = async (excludeUserId: string): Promise<void> => {
 };
 
 export const listUsers = async (query: ListUsersQuery) => {
-    const { page = 1, limit = 20, roleId, branchId, search } = query;
+    const { page = 1, limit = 20, roleId, branchId, isActive, search } = query;
 
     const where: Record<string | symbol, unknown> = {};
     if (roleId) where.roleId = roleId;
     if (branchId) where.branchId = branchId;
+    if (typeof isActive === 'boolean') where.isActive = isActive;
     if (search) {
         where[Op.or] = [
             { first_name: { [Op.iLike]: `%${search}%` } },

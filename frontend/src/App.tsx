@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import AdminRoute from "./components/AdminRoute";
+import AdminLayout from "./components/admin/AdminLayout";
 import ScrollToTop from "./components/ScrollToTop";
 import HomePage from "./pages/HomePage";
 
@@ -14,6 +15,9 @@ const SignInPage = lazy(() => import("./pages/SignInPage"));
 const SignUpPage = lazy(() => import("./pages/SignUpPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
+const AdminUsuariosPage = lazy(() => import("./pages/admin/AdminUsuariosPage"));
+const AdminUsuarioFormPage = lazy(() => import("./pages/admin/AdminUsuarioFormPage"));
+const AdminRolesPage = lazy(() => import("./pages/admin/AdminRolesPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function PageLoader() {
@@ -99,12 +103,51 @@ function App() {
             path="/admin"
             element={
               <AdminRoute>
+                <AdminLayout />
+              </AdminRoute>
+            }
+          >
+            <Route
+              index
+              element={
                 <Suspense fallback={<PageLoader />}>
                   <AdminDashboardPage />
                 </Suspense>
-              </AdminRoute>
-            }
-          />
+              }
+            />
+            <Route
+              path="usuarios"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminUsuariosPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="usuarios/nuevo"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminUsuarioFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="usuarios/:id/editar"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminUsuarioFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="roles"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminRolesPage />
+                </Suspense>
+              }
+            />
+          </Route>
           <Route
             path="*"
             element={

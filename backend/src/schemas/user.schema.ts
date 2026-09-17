@@ -11,6 +11,8 @@ export const createUserSchema = z.object({
     password: passwordValidation,
     roleId: z.string().uuid(uuidMessage),
     branchId: z.string().uuid(uuidMessage).optional().nullable(),
+    isActive: z.boolean().optional().default(true),
+    address: z.string().trim().max(255).optional().nullable(),
 });
 
 export const updateUserSchema = z.object({
@@ -21,6 +23,8 @@ export const updateUserSchema = z.object({
     password: passwordValidation.optional(),
     roleId: z.string().uuid(uuidMessage).optional(),
     branchId: z.string().uuid(uuidMessage).optional().nullable(),
+    isActive: z.boolean().optional(),
+    address: z.string().trim().max(255).optional().nullable(),
 });
 
 export const userParamsSchema = z.object({
@@ -32,6 +36,7 @@ export const userQuerySchema = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(20),
     roleId: z.string().uuid(uuidMessage).optional(),
     branchId: z.string().uuid(uuidMessage).optional(),
+    isActive: z.coerce.boolean().optional(),
     search: z.string().trim().max(200).optional(),
 });
 

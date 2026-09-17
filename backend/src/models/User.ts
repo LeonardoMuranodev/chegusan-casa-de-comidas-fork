@@ -11,6 +11,8 @@ export class User extends Model {
     declare password: string;
     declare roleId: string;
     declare branchId: string | null;
+    declare isActive: boolean;
+    declare address: string | null;
     declare readonly role?: Role;
     declare readonly createdAt: Date;
     declare readonly updatedAt: Date;
@@ -56,6 +58,16 @@ User.init(
             type: DataTypes.UUID,
             allowNull: true,
             field: 'branch_id',
+        },
+        isActive: {
+            type: DataTypes.BOOLEAN,
+            allowNull: false,
+            defaultValue: true,
+            field: 'is_active',
+        },
+        address: {
+            type: DataTypes.STRING(255),
+            allowNull: true,
         },
     },
     {

@@ -1,6 +1,7 @@
 import Card from "../components/ui/Card";
 import StatsGrid from "../components/pedidos/StatsGrid";
 import { useAuth } from "../context/AuthContext";
+import { Link } from "react-router-dom";
 import {
   LayoutDashboard,
   Utensils,
@@ -12,12 +13,12 @@ import {
 } from "lucide-react";
 
 const MODULES = [
-  { icon: Utensils, label: "Productos", description: "ABM del menú" },
-  { icon: LayoutGrid, label: "Categorías", description: "Organización del catálogo" },
-  { icon: Tag, label: "Promociones", description: "Ofertas y descuentos" },
-  { icon: Store, label: "Sucursales", description: "Puntos de venta" },
-  { icon: ShoppingCart, label: "Órdenes", description: "Gestión de pedidos" },
-  { icon: ShieldCheck, label: "Administradores", description: "Usuarios con acceso al panel" },
+  { icon: Utensils, label: "Productos", description: "ABM del menú", to: "" },
+  { icon: LayoutGrid, label: "Categorías", description: "Organización del catálogo", to: "" },
+  { icon: Tag, label: "Promociones", description: "Ofertas y descuentos", to: "" },
+  { icon: Store, label: "Sucursales", description: "Puntos de venta", to: "" },
+  { icon: ShoppingCart, label: "Órdenes", description: "Gestión de pedidos", to: "" },
+  { icon: ShieldCheck, label: "Administradores", description: "Usuarios con acceso al panel", to: "/admin/usuarios" },
 ];
 
 function AdminDashboardPage() {
@@ -43,28 +44,48 @@ function AdminDashboardPage() {
           Módulos del panel
         </h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-          {MODULES.map(({ icon: Icon, label, description }) => (
-            <Card
-              key={label}
-              className="rounded-20 p-5 hover:border-brand/40 transition-colors"
-              padding="p-5"
-            >
-              <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-xl bg-brand/15 border-1.5 border-brand/25 text-brand flex items-center justify-center">
-                  <Icon className="w-5 h-5" />
-                </span>
-                <div>
-                  <div className="font-body font-extrabold text-sm text-white">
-                    {label}
+          {MODULES.map(({ icon: Icon, label, description, to }) => {
+            const cardContent = (
+              <>
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-brand/15 border-1.5 border-brand/25 text-brand flex items-center justify-center">
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <div className="font-body font-extrabold text-sm text-white">
+                      {label}
+                    </div>
+                    <div className="text-xs text-white/50">{description}</div>
                   </div>
-                  <div className="text-xs text-white/50">{description}</div>
                 </div>
-              </div>
-              <div className="mt-3 text-[11px] font-bold tracking-widest uppercase text-sun/80">
-                Próximamente
-              </div>
-            </Card>
-          ))}
+                <div className="mt-3 text-[11px] font-bold tracking-widest uppercase text-sun/80">
+                  {to ? "Ir →" : "Próximamente"}
+                </div>
+              </>
+            );
+
+            if (to) {
+              return (
+                <Link
+                  key={label}
+                  to={to}
+                  className="block rounded-20 p-5 hover:border-brand/40 transition-colors bg-cream/5 backdrop-blur-xl border border-cream/13"
+                >
+                  {cardContent}
+                </Link>
+              );
+            }
+
+            return (
+              <Card
+                key={label}
+                className="rounded-20 p-5 hover:border-brand/40 transition-colors"
+                padding="p-5"
+              >
+                {cardContent}
+              </Card>
+            );
+          })}
         </div>
       </div>
 
