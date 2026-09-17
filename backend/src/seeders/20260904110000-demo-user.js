@@ -18,6 +18,10 @@ module.exports = {
 
         if (existing.length === 0) {
             const passwordHash = await bcrypt.hash(adminPassword, 10);
+            const adminRole = await queryInterface.sequelize.query(
+                'SELECT id FROM roles WHERE name = :name',
+                { type: queryInterface.sequelize.QueryTypes.SELECT, replacements: { name: 'administrador' } },
+            );
             await queryInterface.bulkInsert('usuarios', [{
                 id: crypto.randomUUID(),
                 first_name: 'Admin',
@@ -25,7 +29,7 @@ module.exports = {
                 phone: process.env.ADMIN_PHONE || '1100000000',
                 email: adminEmail,
                 password: passwordHash,
-                rol: 'administrador',
+                role_id: adminRole[0] ? adminRole[0].id : null,
                 createdAt: new Date(),
                 updatedAt: new Date()
             }], {});
