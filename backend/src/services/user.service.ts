@@ -84,8 +84,11 @@ export const listUsers = async (query: ListUsersQuery) => {
 };
 
 export const getUserById = async (id: string) => {
-    const user = await findOrThrow(User, id, 'USER_NOT_FOUND', 'Usuario no encontrado.');
-    return user.reload({ attributes: USER_ATTRIBUTES, include: [ROLE_INCLUDE] });
+    const user = await User.findByPk(id, { attributes: USER_ATTRIBUTES, include: [ROLE_INCLUDE] });
+    if (!user) {
+        throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.');
+    }
+    return user;
 };
 
 export const createUser = async (input: CreateUserInput) => {
