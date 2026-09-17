@@ -9,8 +9,7 @@ export class User extends Model {
     declare phone: string;
     declare email: string;
     declare password: string;
-    declare rol: 'usuario' | 'administrador';
-    declare roleId: string | null;
+    declare roleId: string;
     declare branchId: string | null;
     declare readonly role?: Role;
     declare readonly createdAt: Date;
@@ -48,14 +47,9 @@ User.init(
             type: DataTypes.STRING,
             allowNull: false,
         },
-        rol: {
-            type: DataTypes.ENUM('usuario', 'administrador'),
-            allowNull: false,
-            defaultValue: 'usuario',
-        },
         roleId: {
             type: DataTypes.UUID,
-            allowNull: true,
+            allowNull: false,
             field: 'role_id',
         },
         branchId: {

@@ -29,7 +29,6 @@ module.exports = {
                 phone: process.env.ADMIN_PHONE || '1100000000',
                 email: adminEmail,
                 password: passwordHash,
-                rol: 'administrador',
                 role_id: adminRole[0] ? adminRole[0].id : null,
                 createdAt: new Date(),
                 updatedAt: new Date()

@@ -24,7 +24,7 @@ export const register = async (req: Request, res: Response) => {
 
     const newUser = await authService.createUser({ first_name, last_name, phone, email, password });
 
-    const { accessToken, refreshToken } = generateTokens({ id: newUser.id, rol: newUser.rol });
+    const { accessToken, refreshToken } = generateTokens({ id: newUser.id, rol: newUser.role?.name ?? 'usuario' });
 
     setAuthCookies(res, accessToken, refreshToken);
 
@@ -33,7 +33,9 @@ export const register = async (req: Request, res: Response) => {
         first_name: newUser.first_name,
         last_name: newUser.last_name,
         email: newUser.email,
-        rol: newUser.rol
+        rol: newUser.role?.name ?? 'usuario',
+        roleId: newUser.roleId,
+        branchId: newUser.branchId
     });
 };
 
@@ -41,7 +43,7 @@ export const login = async (_req: Request, res: Response) => {
     // El middleware se encargó de verificar login y setear req.locals.user
     const user = res.locals.user;
 
-    const { accessToken, refreshToken } = generateTokens({ id: user.id, rol: user.rol });
+    const { accessToken, refreshToken } = generateTokens({ id: user.id, rol: user.role?.name ?? 'usuario' });
 
     setAuthCookies(res, accessToken, refreshToken);
 
@@ -50,7 +52,9 @@ export const login = async (_req: Request, res: Response) => {
         first_name: user.first_name,
         last_name: user.last_name,
         email: user.email,
-        rol: user.rol
+        rol: user.role?.name ?? 'usuario',
+        roleId: user.roleId,
+        branchId: user.branchId
     });
 };
 
@@ -64,7 +68,18 @@ export const me = async (_req: AuthRequest, res: Response) => {
     // El middleware garantizó que el usuario existe
     const user = res.locals.user;
 
-    return res.json(user);
+    return res.json({
+        id: user.id,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        phone: user.phone,
+        email: user.email,
+        rol: user.role?.name ?? 'usuario',
+        roleId: user.roleId,
+        branchId: user.branchId,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt
+    });
 };
 
 export const refresh = async (_req: Request, res: Response) => {
