@@ -85,8 +85,12 @@ export const me = async (_req: AuthRequest, res: Response) => {
 export const refresh = async (_req: Request, res: Response) => {
     const payload = res.locals.payload;
 
-    // Rotar ambas llaves y refrescar duración en frontend
-    const tokens = generateTokens({ id: payload.id, rol: payload.rol });
+    const user = await authService.findUserByIdWithoutPassword(payload.id);
+    if (!user) {
+        return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Usuario no encontrado.' } });
+    }
+
+    const tokens = generateTokens({ id: payload.id, rol: user.role?.name ?? 'usuario' });
 
     setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
 
