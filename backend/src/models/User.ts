@@ -1,5 +1,6 @@
 import { Model, DataTypes } from 'sequelize';
 import { sequelize } from '../config/database';
+import { Role } from './Role';
 
 export class User extends Model {
     declare id: string;
@@ -9,6 +10,9 @@ export class User extends Model {
     declare email: string;
     declare password: string;
     declare rol: 'usuario' | 'administrador';
+    declare roleId: string | null;
+    declare branchId: string | null;
+    declare readonly role?: Role;
     declare readonly createdAt: Date;
     declare readonly updatedAt: Date;
 }
@@ -48,6 +52,16 @@ User.init(
             type: DataTypes.ENUM('usuario', 'administrador'),
             allowNull: false,
             defaultValue: 'usuario',
+        },
+        roleId: {
+            type: DataTypes.UUID,
+            allowNull: true,
+            field: 'role_id',
+        },
+        branchId: {
+            type: DataTypes.UUID,
+            allowNull: true,
+            field: 'branch_id',
         },
     },
     {

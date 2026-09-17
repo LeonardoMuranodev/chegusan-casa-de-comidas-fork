@@ -1,5 +1,5 @@
 import { User } from '../models/User';
-import bcrypt from 'bcrypt';
+import { hashPassword, comparePassword } from '../utils/password';
 
 export const findUserByEmail = async (email: string) => {
     return await User.findOne({ where: { email } });
@@ -10,13 +10,11 @@ export const findUserByIdWithoutPassword = async (id: string) => {
 };
 
 export const validateCredentials = async (password: string, hash: string) => {
-    return await bcrypt.compare(password, hash);
+    return await comparePassword(password, hash);
 };
 
 export const createUser = async (userData: any) => {
-    //Saltos de 10 en prod para cumplir con el RNF
-    const rounds = process.env.NODE_ENV === 'development' ? 3 : 10;
-    const hashedPassword = await bcrypt.hash(userData.password, rounds);
+    const hashedPassword = await hashPassword(userData.password);
 
     return await User.create({
         ...userData,
