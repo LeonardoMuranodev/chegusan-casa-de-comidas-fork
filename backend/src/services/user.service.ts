@@ -1,10 +1,22 @@
 import { Op } from 'sequelize';
-import { Order, Role, User } from '../models';
+import { Branch, Order, Role, User } from '../models';
 import { CreateUserInput, ListUsersQuery, UpdateUserInput } from '../schemas/user.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { hashPassword } from '../utils/password';
+
+const resolveBranchId = async (branchId?: string | null): Promise<string> => {
+  if (branchId) {
+    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive'] });
+    if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal especificada no existe.', 400);
+    if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
+    return branchId;
+  }
+  const fallback = await Branch.findOne({ where: { isActive: true }, order: [['createdAt', 'ASC']], attributes: ['id'] });
+  if (!fallback) throw new ApiError('NO_ACTIVE_BRANCH', 'No hay sucursales activas disponibles.', 400);
+  return fallback.id;
+};
 
 const USER_ATTRIBUTES = [
     'id',
@@ -99,7 +111,8 @@ export const createUser = async (input: CreateUserInput) => {
     await assertEmailAvailable(input.email);
 
     const password = await hashPassword(input.password);
-    const user = await User.create({ ...input, password });
+    const branchId = await resolveBranchId(input.branchId ?? null);
+    const user = await User.create({ ...input, branchId, password });
 
     return getUserById(user.id);
 };

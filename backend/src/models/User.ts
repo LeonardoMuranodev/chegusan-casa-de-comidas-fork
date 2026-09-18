@@ -10,7 +10,7 @@ export class User extends Model {
     declare email: string;
     declare password: string;
     declare roleId: string;
-    declare branchId: string | null;
+    declare branchId: string;
     declare isActive: boolean;
     declare address: string | null;
     declare readonly role?: Role;
@@ -56,8 +56,11 @@ User.init(
         },
         branchId: {
             type: DataTypes.UUID,
-            allowNull: true,
+            allowNull: false,
             field: 'branch_id',
+            references: { model: 'branches', key: 'id' },
+            onUpdate: 'CASCADE',
+            onDelete: 'RESTRICT',
         },
         isActive: {
             type: DataTypes.BOOLEAN,

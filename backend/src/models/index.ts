@@ -1,4 +1,6 @@
 import { sequelize } from '../config/database';
+import { Branch } from './Branch';
+import { BranchSchedule } from './BranchSchedule';
 import { Category } from './Category';
 import { Product } from './Product';
 import { Order } from './Order';
@@ -22,6 +24,15 @@ OrderDetail.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
 Order.hasMany(StatusHistory, { foreignKey: 'orderId', as: 'statusHistories' });
 StatusHistory.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
 
+Branch.hasMany(BranchSchedule, { foreignKey: 'branchId', as: 'schedules', onDelete: 'CASCADE' });
+BranchSchedule.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+Branch.hasMany(User, { foreignKey: 'branchId', as: 'users' });
+User.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+Branch.hasMany(Order, { foreignKey: 'branchId', as: 'orders' });
+Order.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
 Role.hasMany(User, { foreignKey: 'roleId', as: 'users' });
 User.belongsTo(Role, { foreignKey: 'roleId', as: 'role' });
 
@@ -40,6 +51,8 @@ Product.belongsToMany(Promotion, {
 
 export {
   sequelize,
+  Branch,
+  BranchSchedule,
   Category,
   Product,
   Order,

@@ -12,12 +12,26 @@ import { asyncHandler } from '../utils/asyncHandler';
 import * as roleController from '../controllers/role.controller';
 import * as userController from '../controllers/user.controller';
 import * as promotionController from '../controllers/promotion.controller';
+import * as branchController from '../controllers/branch.controller';
 import {
   createPromotionSchema,
   promotionParamsSchema,
   promotionQuerySchema,
   updatePromotionSchema,
 } from '../schemas/promotion.schema';
+import {
+  branchParamsSchema,
+  branchQuerySchema,
+  createBranchSchema,
+  updateBranchSchema,
+} from '../schemas/branch.schema';
+import * as categoryController from '../controllers/category.controller';
+import {
+  categoryParamsSchema,
+  categoryQuerySchema,
+  createCategorySchema,
+  updateCategorySchema,
+} from '../schemas/category.schema';
 
 const router = Router();
 
@@ -486,5 +500,261 @@ router.delete(
   validate(promotionParamsSchema, 'params'),
   asyncHandler(promotionController.deletePromotion),
 );
+
+// ── Branches (Sucursales) ───────────────────────────────────────────────
+
+/**
+ * @swagger
+ * /admin/branches:
+ *   get:
+ *     tags: [Branches]
+ *     summary: Listar sucursales (paginado, filtros isActive/search)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+ *       - in: query
+ *         name: isActive
+ *         schema: { type: string, enum: [true, false] }
+ *       - in: query
+ *         name: search
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Lista de sucursales con horarios }
+ *       403: { description: Solo administradores }
+ */
+router.get('/branches', validate(branchQuerySchema, 'query'), asyncHandler(branchController.listBranches));
+
+/**
+ * @swagger
+ * /admin/branches/{id}:
+ *   get:
+ *     tags: [Branches]
+ *     summary: Obtener sucursal por id (con horarios)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200: { description: Sucursal encontrada }
+ *       404: { description: Sucursal no encontrada }
+ */
+router.get('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler(branchController.getBranch));
+
+/**
+ * @swagger
+ * /admin/branches:
+ *   post:
+ *     tags: [Branches]
+ *     summary: Crear sucursal (geocodifica address si falta lat/lng)
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, addressText]
+ *             properties:
+ *               name: { type: string, minLength: 2, maxLength: 120 }
+ *               addressText: { type: string, minLength: 5, maxLength: 255 }
+ *               phone: { type: string, nullable: true }
+ *               latitude: { type: number, nullable: true }
+ *               longitude: { type: number, nullable: true }
+ *               isActive: { type: boolean, default: true }
+ *               schedules:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     dayOfWeek: { type: integer, minimum: 0, maximum: 6 }
+ *                     openingTime: { type: string, example: "10:00" }
+ *                     closingTime: { type: string, example: "23:00" }
+ *     responses:
+ *       201: { description: Sucursal creada }
+ *       409: { description: Nombre duplicado }
+ */
+router.post('/branches', validate(createBranchSchema), asyncHandler(branchController.createBranch));
+
+/**
+ * @swagger
+ * /admin/branches/{id}:
+ *   patch:
+ *     tags: [Branches]
+ *     summary: Actualizar sucursal (reemplaza horarios si se envían)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200: { description: Sucursal actualizada }
+ *       404: { description: Sucursal no encontrada }
+ */
+router.patch(
+  '/branches/:id',
+  validate(branchParamsSchema, 'params'),
+  validate(updateBranchSchema),
+  asyncHandler(branchController.updateBranch),
+);
+
+/**
+ * @swagger
+ * /admin/branches/{id}:
+ *   delete:
+ *     tags: [Branches]
+ *     summary: Eliminar sucursal (bloquea si tiene usuarios/pedidos)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       204: { description: Eliminada }
+ *       409: { description: Tiene usuarios/pedidos }
+ */
+router.delete('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler(branchController.deleteBranch));
+
+/**
+ * @swagger
+ * /admin/branches/{id}/schedules:
+ *   get:
+ *     tags: [Branches]
+ *     summary: Listar horarios de una sucursal
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200: { description: Horarios }
+ */
+router.get(
+  '/branches/:id/schedules',
+  validate(branchParamsSchema, 'params'),
+  asyncHandler(async (req, res) => {
+    const branch = await import('../services/branch.service').then((m) => m.getBranchById(req.params.id));
+    res.json({ data: (branch as unknown as { schedules: unknown }).schedules ?? [] });
+  }),
+);
+
+// ── Categories ────────────────────────────────────────────────────────
+
+/**
+ * @swagger
+ * /admin/categories:
+ *   get:
+ *     tags: [Categories]
+ *     summary: Listar categorías (paginado, filtros isActive/search)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+ *       - in: query
+ *         name: isActive
+ *         schema: { type: string, enum: [true, false] }
+ *       - in: query
+ *         name: search
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Lista de categorías }
+ */
+router.get('/categories', validate(categoryQuerySchema, 'query'), asyncHandler(categoryController.listCategories));
+
+/**
+ * @swagger
+ * /admin/categories/{id}:
+ *   get:
+ *     tags: [Categories]
+ *     summary: Obtener categoría por id
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200: { description: Categoría encontrada }
+ *       404: { description: No encontrada }
+ */
+router.get('/categories/:id', validate(categoryParamsSchema, 'params'), asyncHandler(categoryController.getCategory));
+
+/**
+ * @swagger
+ * /admin/categories:
+ *   post:
+ *     tags: [Categories]
+ *     summary: Crear categoría
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name: { type: string, minLength: 2, maxLength: 120 }
+ *               imageUrl: { type: string, format: uri, nullable: true, maxLength: 500 }
+ *               isActive: { type: boolean, default: true }
+ *     responses:
+ *       201: { description: Categoría creada }
+ *       409: { description: Nombre duplicado }
+ */
+router.post('/categories', validate(createCategorySchema), asyncHandler(categoryController.createCategory));
+
+/**
+ * @swagger
+ * /admin/categories/{id}:
+ *   patch:
+ *     tags: [Categories]
+ *     summary: Actualizar categoría (bloquea desactivar con productos disponibles)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200: { description: Actualizada }
+ *       409: { description: Tiene productos disponibles }
+ */
+router.patch(
+  '/categories/:id',
+  validate(categoryParamsSchema, 'params'),
+  validate(updateCategorySchema),
+  asyncHandler(categoryController.updateCategory),
+);
+
+/**
+ * @swagger
+ * /admin/categories/{id}:
+ *   delete:
+ *     tags: [Categories]
+ *     summary: Eliminar categoría (bloquea si tiene productos)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       204: { description: Eliminada }
+ *       409: { description: Tiene productos }
+ */
+router.delete('/categories/:id', validate(categoryParamsSchema, 'params'), asyncHandler(categoryController.deleteCategory));
 
 export default router;

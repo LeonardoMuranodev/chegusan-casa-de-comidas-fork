@@ -1,0 +1,162 @@
+import { Op } from 'sequelize';
+import { Branch, BranchSchedule, Order, User } from '../models';
+import { CreateBranchInput, ListBranchesQuery, UpdateBranchInput } from '../schemas/branch.schema';
+import { ApiError } from '../utils/ApiError';
+import { buildPaginatedResponse } from '../utils/pagination';
+import { findOrThrow } from '../utils/findOrThrow';
+import { geocodeAddress } from '../utils/geocode';
+
+const BRANCH_ATTRIBUTES = [
+  'id',
+  'name',
+  'addressText',
+  'phone',
+  'imageUrl',
+  'latitude',
+  'longitude',
+  'isActive',
+  'createdAt',
+  'updatedAt',
+];
+
+const SCHEDULE_INCLUDE = {
+  model: BranchSchedule,
+  as: 'schedules',
+  attributes: ['id', 'branchId', 'dayOfWeek', 'openingTime', 'closingTime'],
+};
+
+const resolveCoordinates = async (
+  addressText: string | undefined,
+  latitude: number | null | undefined,
+  longitude: number | null | undefined,
+): Promise<{ latitude: number | null; longitude: number | null }> => {
+  if (latitude != null && longitude != null) return { latitude, longitude };
+  if (addressText) {
+    const coords = await geocodeAddress(addressText);
+    return coords;
+  }
+  return { latitude: latitude ?? null, longitude: longitude ?? null };
+};
+
+export const listBranches = async (query: ListBranchesQuery) => {
+  const { page = 1, limit = 20, isActive, search } = query;
+
+  const where: Record<string, unknown> = {};
+  if (isActive !== undefined) where.isActive = isActive;
+  if (search) {
+    (where as Record<symbol, unknown>)[Op.or] = [
+      { name: { [Op.iLike]: `%${search}%` } },
+      { addressText: { [Op.iLike]: `%${search}%` } },
+    ];
+  }
+
+  const [rows, count] = await Promise.all([
+    Branch.findAll({
+      where,
+      attributes: BRANCH_ATTRIBUTES,
+      include: [SCHEDULE_INCLUDE],
+      order: [['name', 'ASC']],
+      limit,
+      offset: (page - 1) * limit,
+    }),
+    Branch.count({ where }),
+  ]);
+
+  return buildPaginatedResponse(rows, page, limit, count);
+};
+
+export const getBranchById = async (id: string) => {
+  const branch = await findOrThrow(Branch, id, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.');
+  return branch.reload({ attributes: BRANCH_ATTRIBUTES, include: [SCHEDULE_INCLUDE] });
+};
+
+export const createBranch = async (input: CreateBranchInput) => {
+  const existing = await Branch.findOne({ where: { name: input.name }, attributes: ['id'] });
+  if (existing) throw new ApiError('BRANCH_NAME_EXISTS', 'Ya existe una sucursal con ese nombre.', 409);
+
+  let latitude = input.latitude ?? null;
+  let longitude = input.longitude ?? null;
+  if ((latitude == null || longitude == null) && input.addressText) {
+    const coords = await resolveCoordinates(input.addressText, latitude, longitude);
+    latitude = coords.latitude;
+    longitude = coords.longitude;
+  }
+
+  const branch = await Branch.create({
+    name: input.name,
+    addressText: input.addressText,
+    phone: input.phone,
+    imageUrl: input.imageUrl,
+    latitude,
+    longitude,
+    isActive: input.isActive ?? true,
+  });
+
+  await BranchSchedule.bulkCreate(
+    input.schedules.map((s) => ({
+      branchId: branch.id,
+      dayOfWeek: s.dayOfWeek,
+      openingTime: s.openingTime,
+      closingTime: s.closingTime,
+    })),
+  );
+
+  return getBranchById(branch.id);
+};
+
+export const updateBranch = async (id: string, input: UpdateBranchInput) => {
+  const branch = await findOrThrow(Branch, id, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.');
+
+  if (input.name && input.name !== branch.name) {
+    const dup = await Branch.findOne({ where: { name: input.name }, attributes: ['id'] });
+    if (dup) throw new ApiError('BRANCH_NAME_EXISTS', 'Ya existe una sucursal con ese nombre.', 409);
+  }
+
+  const data: Record<string, unknown> = {};
+  if (input.name !== undefined) data.name = input.name;
+  if (input.addressText !== undefined) data.addressText = input.addressText;
+  if (input.phone !== undefined) data.phone = input.phone;
+  if (input.imageUrl !== undefined) data.imageUrl = input.imageUrl;
+  if (input.isActive !== undefined) data.isActive = input.isActive;
+
+  // Si cambia address y no manda coords explícitas, re-geocodificar siempre (coords derivadas de address)
+  const hasExplicitLatLng = input.latitude !== undefined || input.longitude !== undefined;
+  if (input.latitude !== undefined) data.latitude = input.latitude;
+  if (input.longitude !== undefined) data.longitude = input.longitude;
+
+  if (input.addressText && !hasExplicitLatLng) {
+    const coords = await geocodeAddress(input.addressText);
+    data.latitude = coords.latitude;
+    data.longitude = coords.longitude;
+  }
+
+  if (Object.keys(data).length > 0) await branch.update(data);
+
+  if (input.schedules !== undefined) {
+    await BranchSchedule.destroy({ where: { branchId: id } });
+    if (input.schedules?.length) {
+      await BranchSchedule.bulkCreate(
+        input.schedules.map((s) => ({
+          branchId: id,
+          dayOfWeek: s.dayOfWeek,
+          openingTime: s.openingTime,
+          closingTime: s.closingTime,
+        })),
+      );
+    }
+  }
+
+  return getBranchById(id);
+};
+
+export const removeBranch = async (id: string): Promise<void> => {
+  const branch = await findOrThrow(Branch, id, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.');
+
+  const userCount = await User.count({ where: { branchId: id } });
+  if (userCount > 0) throw new ApiError('BRANCH_HAS_USERS', 'No se puede eliminar una sucursal con usuarios asignados.', 409);
+
+  const orderCount = await Order.count({ where: { branchId: id } });
+  if (orderCount > 0) throw new ApiError('BRANCH_HAS_ORDERS', 'No se puede eliminar una sucursal con pedidos asociados.', 409);
+
+  await branch.destroy();
+};
