@@ -260,6 +260,62 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
+        <mxCell id="clas-promo-1" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Promotion" vertex="1">
+          <mxGeometry height="258" width="290" x="70" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="clas-promo-2" parent="clas-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="- id: uuid&lt;br&gt;- name: string&lt;br&gt;- type: PromotionType&lt;br&gt;- description: string&lt;br&gt;- discountPercent: number | null&lt;br&gt;- validDays: number[]&lt;br&gt;- startTime: string&lt;br&gt;- endTime: string&lt;br&gt;- imageUrl: string&lt;br&gt;- isActive: boolean" vertex="1">
+          <mxGeometry height="158" width="290" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="clas-promo-3" parent="clas-promo-1" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;html=1;" value="" vertex="1">
+          <mxGeometry height="8" width="290" y="184" as="geometry" />
+        </mxCell>
+        <mxCell id="clas-promo-4" parent="clas-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="+ toggleActive(status: boolean): void&lt;br&gt;+ isApplicable(date: Date, now: Date): boolean&lt;br&gt;+ setProducts(productIds: string[]): void" vertex="1">
+          <mxGeometry height="66" width="290" y="192" as="geometry" />
+        </mxCell>
+        <mxCell id="clas-promo-5" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="Promotion_Product" vertex="1">
+          <mxGeometry height="114" width="270" x="80" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="clas-promo-6" parent="clas-promo-5" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="- id: uuid&lt;br&gt;- promotionId: uuid&lt;br&gt;- productId: uuid" vertex="1">
+          <mxGeometry height="56" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="clas-promo-7" parent="clas-promo-5" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;html=1;" value="" vertex="1">
+          <mxGeometry height="8" width="270" y="82" as="geometry" />
+        </mxCell>
+        <mxCell id="clas-promo-8" parent="clas-promo-5" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="" vertex="1">
+          <mxGeometry height="24" width="270" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="clas-promo-9" edge="1" parent="1" source="clas-promo-1" style="startArrow=diamondThin;startFill=1;endArrow=open;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;" target="clas-promo-5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="clas-promo-10" connectable="0" parent="clas-promo-9" style="edgeLabel;html=1;align=center;verticalAlign=bottom;resizable=0;points=[];" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.7" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="clas-promo-11" connectable="0" parent="clas-promo-9" style="edgeLabel;html=1;align=center;verticalAlign=bottom;resizable=0;points=[];" value="1..*" vertex="1">
+          <mxGeometry relative="1" x="0.7" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="clas-promo-12" edge="1" parent="1" source="clas-promo-5" style="endArrow=open;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;" target="VA7sWggKUkZtBMmb-0QJ-35" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="350" y="527" />
+              <mxPoint x="350" y="390" />
+              <mxPoint x="700" y="390" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="clas-promo-13" connectable="0" parent="clas-promo-12" style="edgeLabel;html=1;align=center;verticalAlign=bottom;resizable=0;points=[];" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="-0.7" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="clas-promo-14" connectable="0" parent="clas-promo-12" style="edgeLabel;html=1;align=center;verticalAlign=bottom;resizable=0;points=[];" value="1" vertex="1">
+          <mxGeometry relative="1" x="0.7" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

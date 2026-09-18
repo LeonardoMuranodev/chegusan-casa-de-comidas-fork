@@ -414,6 +414,108 @@
             <mxPoint x="1992" y="590" as="targetPoint" />
           </mxGeometry>
         </mxCell>
+        <mxCell id="der-promo-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="Promotion" vertex="1">
+          <mxGeometry height="60" width="120" x="170" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-2" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;u&gt;id&lt;/u&gt;" vertex="1">
+          <mxGeometry height="40" width="100" x="40" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-3" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-2" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-4" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="name" vertex="1">
+          <mxGeometry height="40" width="100" x="340" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-5" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-4" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-6" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="type" vertex="1">
+          <mxGeometry height="40" width="100" x="340" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-7" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-6" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-8" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="description" vertex="1">
+          <mxGeometry height="40" width="100" x="340" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-9" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-8" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-10" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="discount_percent" vertex="1">
+          <mxGeometry height="40" width="100" x="340" y="500" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-11" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-10" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-12" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="valid_days" vertex="1">
+          <mxGeometry height="40" width="100" x="340" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-13" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-12" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-14" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="start_time" vertex="1">
+          <mxGeometry height="40" width="100" x="40" y="330" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-15" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-14" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-16" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="end_time" vertex="1">
+          <mxGeometry height="40" width="100" x="40" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-17" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-16" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-18" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="image_url" vertex="1">
+          <mxGeometry height="40" width="100" x="340" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-19" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-18" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-20" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="is_active" vertex="1">
+          <mxGeometry height="40" width="100" x="40" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-21" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-20" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-22" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="Promotion_Product" vertex="1">
+          <mxGeometry height="60" width="120" x="170" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-23" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;u&gt;id&lt;/u&gt;" vertex="1">
+          <mxGeometry height="40" width="100" x="30" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-24" edge="1" parent="1" source="der-promo-22" style="endArrow=none;html=1;" target="der-promo-23" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-25" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="promotion_id" vertex="1">
+          <mxGeometry height="40" width="100" x="220" y="610" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-26" edge="1" parent="1" source="der-promo-22" style="endArrow=none;html=1;" target="der-promo-25" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-27" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="product_id" vertex="1">
+          <mxGeometry height="40" width="100" x="30" y="790" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-28" edge="1" parent="1" source="der-promo-22" style="endArrow=none;html=1;" target="der-promo-27" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-29" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="Contiene" vertex="1">
+          <mxGeometry height="60" width="120" x="170" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-30" edge="1" parent="1" source="der-promo-1" style="endArrow=none;html=1;" target="der-promo-29" value="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-31" edge="1" parent="1" source="der-promo-29" style="endArrow=none;html=1;" target="der-promo-22" value="N">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-32" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="Aplica a" vertex="1">
+          <mxGeometry height="60" width="120" x="170" y="920" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-33" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-559" style="endArrow=none;html=1;" target="der-promo-32" value="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-promo-34" edge="1" parent="1" source="der-promo-32" style="endArrow=none;html=1;" target="der-promo-22" value="N">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>
