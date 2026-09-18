@@ -6,17 +6,8 @@ import Header from '../components/Header';
 import { AuthProvider } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
 
-describe('test', () => {
-  it('Verifica que el CTA del hero renderiza de forma correcta', () => {
-    render(<MemoryRouter><HeroVideo/></MemoryRouter>)
+describe('componentes de homepage', () => {
 
-    expect(screen.getByRole('link', {name: /pedir ahora/i })).toBeVisible();
-    expect(screen.getByRole('link', {name: /sobre nosotros/i})).toBeVisible();
-
-  });
-});
-
-describe('test', () => {
   it('Verifica que el navbar contenga los links escenciales', () => {
     render(
       <MemoryRouter>
@@ -33,6 +24,14 @@ describe('test', () => {
     expect(screen.getByRole('link', {name: /nosotros/i})).toBeVisible();
 
     expect(screen.getByRole('link', {name: /ingresar/i})).toBeVisible();
+
+  });
+
+  it('Verifica que el CTA del hero renderiza de forma correcta', () => {
+    render(<MemoryRouter><HeroVideo/></MemoryRouter>)
+
+    expect(screen.getByRole('link', {name: /pedir ahora/i })).toBeVisible();
+    expect(screen.getByRole('link', {name: /sobre nosotros/i})).toBeVisible();
 
   });
 });
