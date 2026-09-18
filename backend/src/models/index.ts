@@ -7,6 +7,8 @@ import { StatusHistory } from './StatusHistory';
 import { Role } from './Role';
 
 import { User } from './User';
+import { Promotion } from './Promotion';
+import { PromotionProduct } from './PromotionProduct';
 
 Category.hasMany(Product, { foreignKey: 'categoryId', as: 'products' });
 Product.belongsTo(Category, { foreignKey: 'categoryId', as: 'category' });
@@ -23,4 +25,28 @@ StatusHistory.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
 Role.hasMany(User, { foreignKey: 'roleId', as: 'users' });
 User.belongsTo(Role, { foreignKey: 'roleId', as: 'role' });
 
-export { sequelize, Category, Product, Order, OrderDetail, StatusHistory, Role, User };
+Promotion.belongsToMany(Product, {
+  through: PromotionProduct,
+  foreignKey: 'promotionId',
+  otherKey: 'productId',
+  as: 'products',
+});
+Product.belongsToMany(Promotion, {
+  through: PromotionProduct,
+  foreignKey: 'productId',
+  otherKey: 'promotionId',
+  as: 'promotions',
+});
+
+export {
+  sequelize,
+  Category,
+  Product,
+  Order,
+  OrderDetail,
+  StatusHistory,
+  Role,
+  User,
+  Promotion,
+  PromotionProduct,
+};

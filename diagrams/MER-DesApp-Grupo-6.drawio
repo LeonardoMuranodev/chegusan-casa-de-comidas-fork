@@ -199,6 +199,48 @@
         <mxCell id="gYmMNdgNoEIftJAEtba7-64" parent="gYmMNdgNoEIftJAEtba7-60" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="date_time : &lt;i&gt;TIMESTAMP&lt;/i&gt;" vertex="1">
           <mxGeometry height="30" width="200" y="120" as="geometry" />
         </mxCell>
+        <mxCell id="mer-promo-1" parent="1" style="swimlane;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;html=1;" value="PROMOTION" vertex="1">
+          <mxGeometry height="300" width="200" x="680" y="1060" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-2" parent="mer-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="&lt;b&gt;PK&lt;/b&gt; id : &lt;i&gt;UUID&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-3" parent="mer-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="name : &lt;i&gt;VARCHAR&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-4" parent="mer-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="type : &lt;i&gt;VARCHAR&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-5" parent="mer-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="description : &lt;i&gt;TEXT&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-6" parent="mer-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="discount_percent : &lt;i&gt;INTEGER&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-7" parent="mer-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="valid_days : &lt;i&gt;ARRAY(INTEGER)&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-8" parent="mer-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="start_time : &lt;i&gt;TIME&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-9" parent="mer-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="end_time : &lt;i&gt;TIME&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-10" parent="mer-promo-1" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="image_url : &lt;i&gt;TEXT&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="270" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-11" parent="1" style="swimlane;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;html=1;" value="PROMOTION_PRODUCT" vertex="1">
+          <mxGeometry height="120" width="200" x="300" y="1060" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-12" parent="mer-promo-11" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="&lt;b&gt;PK&lt;/b&gt; id : &lt;i&gt;UUID&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-13" parent="mer-promo-11" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="&lt;b&gt;FK&lt;/b&gt; promotion_id : &lt;i&gt;UUID&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-14" parent="mer-promo-11" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" value="&lt;b&gt;FK&lt;/b&gt; product_id : &lt;i&gt;UUID&lt;/i&gt;" vertex="1">
+          <mxGeometry height="30" width="200" y="90" as="geometry" />
+        </mxCell>
         <mxCell id="gYmMNdgNoEIftJAEtba7-65" edge="1" parent="1" source="gYmMNdgNoEIftJAEtba7-1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=ERmany;startArrow=ERone;" target="gYmMNdgNoEIftJAEtba7-4" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
@@ -232,6 +274,12 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="gYmMNdgNoEIftJAEtba7-74" edge="1" parent="1" source="gYmMNdgNoEIftJAEtba7-37" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=ERmany;startArrow=ERone;" target="gYmMNdgNoEIftJAEtba7-53" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-edge-1" edge="1" parent="1" source="gYmMNdgNoEIftJAEtba7-37" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=ERmany;startArrow=ERone;" target="mer-promo-11" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="mer-promo-edge-2" edge="1" parent="1" source="mer-promo-1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=ERmany;startArrow=ERone;" target="mer-promo-11" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>

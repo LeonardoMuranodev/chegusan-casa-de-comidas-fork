@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   Users,
   ShieldCheck,
+  Tag,
   ChevronLeft,
 } from "lucide-react";
 import { useState } from "react";
@@ -11,6 +12,7 @@ const NAV_ITEMS = [
   { to: "/admin", icon: LayoutDashboard, label: "Dashboard", end: true },
   { to: "/admin/usuarios", icon: Users, label: "Usuarios" },
   { to: "/admin/roles", icon: ShieldCheck, label: "Roles" },
+  { to: "/admin/promociones", icon: Tag, label: "Promociones" },
 ];
 
 export default function AdminLayout() {

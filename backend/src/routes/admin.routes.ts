@@ -11,6 +11,13 @@ import {
 import { asyncHandler } from '../utils/asyncHandler';
 import * as roleController from '../controllers/role.controller';
 import * as userController from '../controllers/user.controller';
+import * as promotionController from '../controllers/promotion.controller';
+import {
+  createPromotionSchema,
+  promotionParamsSchema,
+  promotionQuerySchema,
+  updatePromotionSchema,
+} from '../schemas/promotion.schema';
 
 const router = Router();
 
@@ -297,6 +304,187 @@ router.delete(
   '/roles/:id',
   validate(roleParamsSchema, 'params'),
   asyncHandler(roleController.deleteRole),
+);
+
+/**
+ * @swagger
+ * /admin/promotions:
+ *   get:
+ *     tags: [Promotions]
+ *     summary: Listar promociones (paginado y con filtros)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+ *       - in: query
+ *         name: isActive
+ *         schema: { type: boolean, enum: [true, false] }
+ *       - in: query
+ *         name: search
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Lista de promociones (incluye productos asociados)
+ *       400:
+ *         description: Error de validacion
+ *       403:
+ *         description: Accion solo para administradores
+ */
+router.get(
+  '/promotions',
+  validate(promotionQuerySchema, 'query'),
+  asyncHandler(promotionController.listPromotions),
+);
+
+/**
+ * @swagger
+ * /admin/promotions/{id}:
+ *   get:
+ *     tags: [Promotions]
+ *     summary: Obtener una promocion por id
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Promocion encontrada
+ *       403:
+ *         description: Accion solo para administradores
+ *       404:
+ *         description: Promocion no encontrada
+ */
+router.get(
+  '/promotions/:id',
+  validate(promotionParamsSchema, 'params'),
+  asyncHandler(promotionController.getPromotion),
+);
+
+/**
+ * @swagger
+ * /admin/promotions:
+ *   post:
+ *     tags: [Promotions]
+ *     summary: Crear una promocion asignandole productos
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, type, validDays, startTime, endTime, productIds]
+ *             properties:
+ *               name: { type: string, minLength: 2, maxLength: 150 }
+ *               type: { type: string, enum: [two_for_one, off_15, happy_hour, combo] }
+ *               description: { type: string, nullable: true }
+ *               discountPercent: { type: integer, minimum: 1, maximum: 100, nullable: true }
+ *               validDays:
+ *                 type: array
+ *                 items: { type: integer, minimum: 0, maximum: 6 }
+ *                 description: 0=Domingo ... 6=Sabado
+ *               startTime: { type: string, example: "18:00" }
+ *               endTime: { type: string, example: "23:00" }
+ *               imageUrl: { type: string, nullable: true }
+ *               isActive: { type: boolean, default: true }
+ *               productIds:
+ *                 type: array
+ *                 items: { type: string, format: uuid }
+ *     responses:
+ *       201:
+ *         description: Promocion creada
+ *       400:
+ *         description: Error de validacion o producto inexistente
+ *       403:
+ *         description: Accion solo para administradores
+ */
+router.post('/promotions', validate(createPromotionSchema), asyncHandler(promotionController.createPromotion));
+
+/**
+ * @swagger
+ * /admin/promotions/{id}:
+ *   patch:
+ *     tags: [Promotions]
+ *     summary: Actualizar parcialmente una promocion (o solo su estado activa/inactiva)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name: { type: string, minLength: 2, maxLength: 150 }
+ *               type: { type: string, enum: [two_for_one, off_15, happy_hour, combo] }
+ *               description: { type: string, nullable: true }
+ *               discountPercent: { type: integer, minimum: 1, maximum: 100, nullable: true }
+ *               validDays:
+ *                 type: array
+ *                 items: { type: integer, minimum: 0, maximum: 6 }
+ *               startTime: { type: string, example: "18:00" }
+ *               endTime: { type: string, example: "23:00" }
+ *               imageUrl: { type: string, nullable: true }
+ *               isActive: { type: boolean }
+ *               productIds:
+ *                 type: array
+ *                 items: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Promocion actualizada
+ *       400:
+ *         description: Error de validacion o producto inexistente
+ *       403:
+ *         description: Accion solo para administradores
+ *       404:
+ *         description: Promocion no encontrada
+ */
+router.patch(
+  '/promotions/:id',
+  validate(promotionParamsSchema, 'params'),
+  validate(updatePromotionSchema),
+  asyncHandler(promotionController.updatePromotion),
+);
+
+/**
+ * @swagger
+ * /admin/promotions/{id}:
+ *   delete:
+ *     tags: [Promotions]
+ *     summary: Eliminar fisicamente una promocion (elimina sus promociones-producto)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       204:
+ *         description: Promocion eliminada
+ *       403:
+ *         description: Accion solo para administradores
+ *       404:
+ *         description: Promocion no encontrada
+ */
+router.delete(
+  '/promotions/:id',
+  validate(promotionParamsSchema, 'params'),
+  asyncHandler(promotionController.deletePromotion),
 );
 
 export default router;

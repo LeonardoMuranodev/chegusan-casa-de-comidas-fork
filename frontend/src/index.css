@@ -91,6 +91,10 @@ body::after {
   outline-offset: 2px;
 }
 
+.time-field input:focus-visible {
+  outline: none;
+}
+
 button, a, [role="button"] {
   cursor: pointer;
 }
