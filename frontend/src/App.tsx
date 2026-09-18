@@ -18,6 +18,8 @@ const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 const AdminUsuariosPage = lazy(() => import("./pages/admin/AdminUsuariosPage"));
 const AdminUsuarioFormPage = lazy(() => import("./pages/admin/AdminUsuarioFormPage"));
 const AdminRolesPage = lazy(() => import("./pages/admin/AdminRolesPage"));
+const AdminPromocionesPage = lazy(() => import("./pages/admin/AdminPromocionesPage"));
+const AdminPromocionFormPage = lazy(() => import("./pages/admin/AdminPromocionFormPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function PageLoader() {
@@ -144,6 +146,30 @@ function App() {
               element={
                 <Suspense fallback={<PageLoader />}>
                   <AdminRolesPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="promociones"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminPromocionesPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="promociones/nuevo"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminPromocionFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="promociones/:id/editar"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminPromocionFormPage />
                 </Suspense>
               }
             />
