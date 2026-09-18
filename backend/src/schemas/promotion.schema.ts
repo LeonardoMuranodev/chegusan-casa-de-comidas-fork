@@ -12,6 +12,16 @@ export const PROMOTION_TYPE_DISCOUNT: Record<PromotionType, number | null> = {
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+const imageRefine = (value: string): boolean =>
+  value.startsWith('data:image/') || /^https?:\/\//.test(value);
+
+const imageUrlValidation = z
+  .string()
+  .max(4_000_000, 'La imagen no puede superar los 4MB.')
+  .refine(imageRefine, 'Debe ser una URL válida o una imagen base64.')
+  .optional()
+  .nullable();
+
 const promotionFields = {
   name: z
     .string()
@@ -29,7 +39,7 @@ const promotionFields = {
     .refine((days) => new Set(days).size === days.length, 'No repitas días.'),
   startTime: z.string().regex(TIME_REGEX, 'Formato de hora inválido (HH:mm).'),
   endTime: z.string().regex(TIME_REGEX, 'Formato de hora inválido (HH:mm).'),
-  imageUrl: z.string().url('Debe ser una URL válida.').max(500).optional().nullable(),
+  imageUrl: imageUrlValidation,
   isActive: z.boolean().optional().default(true),
 };
 

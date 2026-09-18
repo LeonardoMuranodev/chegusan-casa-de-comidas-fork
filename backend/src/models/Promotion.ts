@@ -56,7 +56,7 @@ Promotion.init(
       allowNull: false,
     },
     imageUrl: {
-      type: DataTypes.STRING(500),
+      type: DataTypes.TEXT,
       allowNull: true,
     },
     isActive: {

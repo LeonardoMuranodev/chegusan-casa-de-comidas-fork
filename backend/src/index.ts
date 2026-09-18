@@ -19,7 +19,7 @@ const app: Express = express();
 const port = process.env.PORT || 3000;
 
 app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 app.use(cookieParser());
 
 app.get('/', (_req: Request, res: Response) => {
