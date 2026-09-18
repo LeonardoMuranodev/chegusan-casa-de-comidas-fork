@@ -1,0 +1,238 @@
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useAdminProducts, useDeleteProduct } from "../../services/adminProducts";
+import { useCategories } from "../../services/categories";
+import { getErrorMessage } from "../../services/api";
+import ErrorState from "../../components/ui/ErrorState";
+import ConfirmModal from "../../components/ui/ConfirmModal";
+import { Utensils, Pencil, Trash2, Search, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+
+function formatPrice(price: number) {
+  return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(price);
+}
+
+export default function AdminProductosPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
+
+  const page = Number(searchParams.get("page")) || 1;
+  const limit = Number(searchParams.get("limit")) || 20;
+  const search = searchParams.get("search") || "";
+  const categoryId = searchParams.get("categoryId") || "";
+  const isAvailable = searchParams.get("isAvailable");
+
+  const [searchInput, setSearchInput] = useState(search);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const cur = searchParams.get("search") || "";
+      if (searchInput.trim() !== cur) {
+        const next = new URLSearchParams(searchParams);
+        if (searchInput.trim()) next.set("search", searchInput.trim());
+        else next.delete("search");
+        next.set("page", "1");
+        setSearchParams(next);
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => setSearchInput(search), [search]);
+
+  const { data, isLoading, error, refetch } = useAdminProducts({
+    page,
+    limit,
+    search: search || undefined,
+    categoryId: categoryId || undefined,
+    isAvailable: isAvailable !== null && isAvailable !== "" ? isAvailable === "true" : undefined,
+  });
+
+  const { data: categoriesData } = useCategories({ limit: 100 });
+  const deleteProduct = useDeleteProduct();
+
+  const updateParam = (key: string, value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key !== "page") next.set("page", "1");
+    setSearchParams(next);
+  };
+
+  const handleDelete = () => {
+    if (!confirmDelete) return;
+    deleteProduct.mutate(confirmDelete.id, {
+      onError: (err) => alert(getErrorMessage(err)),
+    });
+    setConfirmDelete(null);
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+        <h1 className="font-display font-extrabold text-28 tracking-tight text-cream flex items-center gap-3">
+          <Utensils className="w-7 h-7 text-brand" />
+          Productos
+        </h1>
+        <Link
+          to="/admin/productos/nuevo"
+          className="bg-brand text-white rounded-full px-5 py-2.5 text-sm font-bold flex items-center gap-2 hover:opacity-90 transition self-start"
+        >
+          <Plus className="w-4 h-4" />
+          Nuevo producto
+        </Link>
+      </div>
+
+      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
+        <div className="p-4 border-b border-cream/10 flex flex-col lg:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cream/40" />
+            <input
+              type="text"
+              placeholder="Buscar producto..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="w-full h-10 bg-cream/5 border border-cream/15 rounded-full pl-10 pr-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/50"
+            />
+          </div>
+
+          <select
+            value={categoryId}
+            onChange={(e) => updateParam("categoryId", e.target.value)}
+            className="h-10 bg-cream/5 border border-cream/15 rounded-full px-4 text-sm text-cream outline-none focus:border-brand/50 cursor-pointer appearance-none min-w-[160px]"
+          >
+            <option value="" className="text-ink">Todas las categorías</option>
+            {categoriesData?.data.map((c) => (
+              <option key={c.id} value={c.id} className="text-ink">
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={isAvailable ?? ""}
+            onChange={(e) => updateParam("isAvailable", e.target.value)}
+            className="h-10 bg-cream/5 border border-cream/15 rounded-full px-4 text-sm text-cream outline-none focus:border-brand/50 cursor-pointer appearance-none min-w-[130px]"
+          >
+            <option value="" className="text-ink">Todos</option>
+            <option value="true" className="text-ink">Disponibles</option>
+            <option value="false" className="text-ink">No disponibles</option>
+          </select>
+        </div>
+
+        {isLoading ? (
+          <div className="p-8 text-center text-cream/40">
+            <div className="animate-pulse space-y-3">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-12 bg-cream/5 rounded-xl" />
+              ))}
+            </div>
+          </div>
+        ) : error ? (
+          <div className="p-8">
+            <ErrorState title="Error al cargar productos" error={error} onRetry={() => refetch()} />
+          </div>
+        ) : !data?.data.length ? (
+          <div className="p-8 text-center text-cream/40 text-sm font-bold">No hay productos para mostrar.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-cream/10 text-cream/50 text-xs tracking-wider uppercase">
+                  <th className="text-left px-4 py-3 font-bold">Imagen</th>
+                  <th className="text-left px-4 py-3 font-bold">Nombre</th>
+                  <th className="text-left px-4 py-3 font-bold">Categoría</th>
+                  <th className="text-left px-4 py-3 font-bold">Precio</th>
+                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">Disponible</th>
+                  <th className="text-right px-4 py-3 font-bold">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.data.map((p) => (
+                  <tr key={p.id} className="border-b border-cream/5 hover:bg-cream/5 transition-colors">
+                    <td className="px-4 py-3">
+                      {p.imageUrl ? (
+                        <img src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover border border-cream/15" />
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
+                          <Utensils className="w-4 h-4 text-cream/30" />
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-cream font-bold whitespace-nowrap max-w-[200px] truncate" title={p.name}>
+                      {p.name}
+                    </td>
+                    <td className="px-4 py-3 text-cream/70">{p.category?.name || "—"}</td>
+                    <td className="px-4 py-3 text-cream font-bold whitespace-nowrap">{formatPrice(p.price)}</td>
+                    <td className="px-4 py-3 hidden md:table-cell">
+                      <span
+                        className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                          p.isAvailable ? "bg-emerald/15 text-emerald border-emerald/25" : "bg-cream/10 text-cream/50 border-cream/15"
+                        }`}
+                      >
+                        {p.isAvailable ? "Sí" : "No"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Link
+                          to={`/admin/productos/${p.id}/editar`}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/50 hover:text-brand hover:bg-brand/10 transition"
+                          title="Editar"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </Link>
+                        <button
+                          onClick={() => setConfirmDelete({ id: p.id, name: p.name })}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/50 hover:text-red-400 hover:bg-red-400/10 transition cursor-pointer"
+                          title="Eliminar"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {data && data.pagination.totalPages > 1 && (
+          <div className="p-4 border-t border-cream/10 flex items-center justify-between text-sm text-cream/50">
+            <span className="font-bold">
+              {data.pagination.total} producto{data.pagination.total !== 1 ? "s" : ""}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => updateParam("page", String(page - 1))}
+                disabled={page <= 1}
+                className="w-8 h-8 rounded-lg flex items-center justify-center border border-cream/15 hover:bg-cream/10 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="font-bold text-cream">
+                {page} / {data.pagination.totalPages}
+              </span>
+              <button
+                onClick={() => updateParam("page", String(page + 1))}
+                disabled={page >= data.pagination.totalPages}
+                className="w-8 h-8 rounded-lg flex items-center justify-center border border-cream/15 hover:bg-cream/10 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <ConfirmModal
+        isOpen={!!confirmDelete}
+        onClose={() => setConfirmDelete(null)}
+        onConfirm={handleDelete}
+        title="Eliminar producto"
+        message={`¿Seguro que querés eliminar ${confirmDelete?.name}?`}
+        confirmLabel="Eliminar"
+      />
+    </div>
+  );
+}

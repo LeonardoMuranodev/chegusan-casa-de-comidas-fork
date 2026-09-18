@@ -1,7 +1,49 @@
-import { Order, OrderDetail, StatusHistory, Product, sequelize } from '../models';
+import { Branch, Order, OrderDetail, StatusHistory, Product, sequelize } from '../models';
 import { CreateOrderInput, ListOrdersQuery } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
+import { geocodeAddress } from '../utils/geocode';
+import { findNearestBranch } from '../utils/haversine';
+
+const resolveOrderBranchId = async (
+  branchId?: string | null,
+  authUserId?: string,
+  deliveryAddress?: string | null,
+): Promise<string> => {
+  // 1. Si el cliente elige sucursal explícita
+  if (branchId) {
+    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive'] });
+    if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal especificada no existe.', 400);
+    if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
+    return branchId;
+  }
+  // 2. Automático: más cercana según dirección del cliente (geocodificada)
+  if (deliveryAddress) {
+    try {
+      const coords = await geocodeAddress(deliveryAddress);
+      const branches = await Branch.findAll({
+        where: { isActive: true },
+        attributes: ['id', 'latitude', 'longitude'],
+      });
+      const nearest = findNearestBranch(coords.latitude, coords.longitude, branches as unknown as { id: string; latitude: number | null; longitude: number | null }[]);
+      if (nearest) return (nearest as unknown as { id: string }).id;
+    } catch {
+      // si falla geocoding, sigue a fallbacks
+    }
+  }
+  // 3. Fallback: sucursal del usuario
+  if (authUserId) {
+    const user = (await sequelize.models.User.findByPk(authUserId, { attributes: ['branchId'] })) as unknown as { branchId: string | null } | null;
+    if (user?.branchId) {
+      const branch = await Branch.findByPk(user.branchId, { attributes: ['id', 'isActive'] });
+      if (branch?.isActive) return user.branchId;
+    }
+  }
+  // 4. Fallback final: primera activa
+  const fallback = await Branch.findOne({ where: { isActive: true }, order: [['createdAt', 'ASC']], attributes: ['id'] });
+  if (!fallback) throw new ApiError('NO_ACTIVE_BRANCH', 'No hay sucursales activas disponibles.', 400);
+  return fallback.id;
+};
 
 const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'currentStatus', 'total', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
 
@@ -44,10 +86,12 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       return sum + Number(product.price) * item.quantity;
     }, 0);
 
+    const resolvedBranchId = await resolveOrderBranchId(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
+
     const order = await Order.create(
       {
         userId: authUserId ?? input.userId ?? null,
-        branchId: input.branchId ?? null,
+        branchId: resolvedBranchId,
         addressId: input.addressId ?? null,
         currentStatus: 'Pendiente',
         total: Number(total.toFixed(2)),

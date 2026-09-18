@@ -13,10 +13,10 @@ import {
 } from "lucide-react";
 
 const MODULES = [
-  { icon: Utensils, label: "Productos", description: "ABM del menú", to: "" },
-  { icon: LayoutGrid, label: "Categorías", description: "Organización del catálogo", to: "" },
+  { icon: Utensils, label: "Productos", description: "ABM del menú", to: "/admin/productos" },
+  { icon: LayoutGrid, label: "Categorías", description: "Organización del catálogo", to: "/admin/categorias" },
   { icon: Tag, label: "Promociones", description: "Ofertas y descuentos", to: "/admin/promociones" },
-  { icon: Store, label: "Sucursales", description: "Puntos de venta", to: "" },
+  { icon: Store, label: "Sucursales", description: "Puntos de venta", to: "/admin/sucursales" },
   { icon: ShoppingCart, label: "Órdenes", description: "Gestión de pedidos", to: "" },
   { icon: ShieldCheck, label: "Administradores", description: "Usuarios con acceso al panel", to: "/admin/usuarios" },
 ];

@@ -20,6 +20,12 @@ const AdminUsuarioFormPage = lazy(() => import("./pages/admin/AdminUsuarioFormPa
 const AdminRolesPage = lazy(() => import("./pages/admin/AdminRolesPage"));
 const AdminPromocionesPage = lazy(() => import("./pages/admin/AdminPromocionesPage"));
 const AdminPromocionFormPage = lazy(() => import("./pages/admin/AdminPromocionFormPage"));
+const AdminSucursalesPage = lazy(() => import("./pages/admin/AdminSucursalesPage"));
+const AdminSucursalFormPage = lazy(() => import("./pages/admin/AdminSucursalFormPage"));
+const AdminCategoriasPage = lazy(() => import("./pages/admin/AdminCategoriasPage"));
+const AdminCategoriaFormPage = lazy(() => import("./pages/admin/AdminCategoriaFormPage"));
+const AdminProductosPage = lazy(() => import("./pages/admin/AdminProductosPage"));
+const AdminProductoFormPage = lazy(() => import("./pages/admin/AdminProductoFormPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function PageLoader() {
@@ -173,7 +179,79 @@ function App() {
                 </Suspense>
               }
             />
-          </Route>
+            <Route
+              path="sucursales"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminSucursalesPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="sucursales/nuevo"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminSucursalFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="sucursales/:id/editar"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminSucursalFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="categorias"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminCategoriasPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="categorias/nuevo"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminCategoriaFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="categorias/:id/editar"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminCategoriaFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="productos"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminProductosPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="productos/nuevo"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminProductoFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="productos/:id/editar"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminProductoFormPage />
+                </Suspense>
+              }
+            />
+           </Route>
           <Route
             path="*"
             element={

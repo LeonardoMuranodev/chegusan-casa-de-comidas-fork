@@ -43,14 +43,17 @@ export const listPromotions = async (query: ListPromotionsQuery) => {
   if (isActive !== undefined) where.isActive = isActive === 'true';
   if (search) where.name = { [Op.iLike]: `%${search}%` };
 
-  const { rows, count } = await Promotion.findAndCountAll({
-    where,
-    attributes: PROMOTION_ATTRIBUTES,
-    include: [PRODUCTS_INCLUDE],
-    order: [['name', 'ASC']],
-    limit,
-    offset: (page - 1) * limit,
-  });
+  const [rows, count] = await Promise.all([
+    Promotion.findAll({
+      where,
+      attributes: PROMOTION_ATTRIBUTES,
+      include: [PRODUCTS_INCLUDE],
+      order: [['name', 'ASC']],
+      limit,
+      offset: (page - 1) * limit,
+    }),
+    Promotion.count({ where }),
+  ]);
 
   return buildPaginatedResponse(rows, page, limit, count);
 };

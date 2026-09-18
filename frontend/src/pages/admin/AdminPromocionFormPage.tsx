@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
-  ImagePlus,
   Loader2,
   X,
 } from "lucide-react";
@@ -26,7 +25,6 @@ import ProductMultiSelect from "../../components/admin/ProductMultiSelect";
 import { PROMOTION_TYPES, PromotionType } from "../../types/promotion";
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
 const promotionFormSchema = z
   .object({
@@ -48,7 +46,9 @@ const promotionFormSchema = z
     endTime: z.string().regex(TIME_REGEX, { message: "Formato HH:mm" }),
     imageUrl: z
       .string()
-      .max(4_000_000, { message: "La imagen es demasiado grande" })
+      .trim()
+      .url("URL inválida")
+      .max(500, "Máximo 500 caracteres")
       .optional()
       .transform((v) => (v?.trim() ? v : null)),
     isActive: z.boolean(),
@@ -220,22 +220,6 @@ export default function AdminPromocionFormPage() {
     }
   };
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > MAX_IMAGE_BYTES) {
-      alert("La imagen es muy pesada. Usá una de hasta 2MB.");
-      e.target.value = "";
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setValue("imageUrl", String(reader.result), { shouldValidate: true });
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  };
-
   if (isEditing && loadingPromo) {
     return (
       <div className="max-w-6xl mx-auto">
@@ -308,17 +292,12 @@ export default function AdminPromocionFormPage() {
 
             <div className="mt-4">
               <span className="block text-xs font-bold text-cream/60 uppercase tracking-wider mb-2">
-                Imagen de la promoción
+                Imagen URL
               </span>
-              <label className="flex h-11 items-center justify-center gap-2 rounded-full border-1.5 border-dashed border-cream/20 text-cream/50 text-sm font-bold hover:border-brand/50 hover:text-cream transition cursor-pointer">
-                <ImagePlus className="w-4 h-4" />
-                Subir imagen
-                <input type="file" accept="image/*" className="sr-only" onChange={handleFile} />
-              </label>
-              <div className="mt-2 flex gap-2">
+              <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="o pegá una URL..."
+                  placeholder="https://images.unsplash.com/..."
                   value={watched.imageUrl ?? ""}
                   onChange={(e) => setValue("imageUrl", e.target.value, { shouldValidate: true })}
                   className="w-full h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full px-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/60"

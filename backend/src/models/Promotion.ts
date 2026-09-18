@@ -56,8 +56,9 @@ Promotion.init(
       allowNull: false,
     },
     imageUrl: {
-      type: DataTypes.TEXT,
+      type: DataTypes.STRING(500),
       allowNull: true,
+      field: 'image_url',
     },
     isActive: {
       type: DataTypes.BOOLEAN,

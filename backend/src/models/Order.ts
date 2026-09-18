@@ -5,7 +5,7 @@ import { decimalGetter } from '../utils/decimalGetter';
 export class Order extends Model {
   declare id: string;
   declare userId: string | null;
-  declare branchId: string | null;
+  declare branchId: string;
   declare addressId: string | null;
   declare currentStatus: string;
   declare total: number;
@@ -23,14 +23,17 @@ Order.init(
       primaryKey: true,
       allowNull: false,
     },
-    // TODO(Rodri): cambiar a allowNull:false cuando se cree users/branches/addresses
     userId: {
       type: DataTypes.UUID,
       allowNull: true,
     },
     branchId: {
       type: DataTypes.UUID,
-      allowNull: true,
+      allowNull: false,
+      field: 'branch_id',
+      references: { model: 'branches', key: 'id' },
+      onUpdate: 'CASCADE',
+      onDelete: 'RESTRICT',
     },
     addressId: {
       type: DataTypes.UUID,

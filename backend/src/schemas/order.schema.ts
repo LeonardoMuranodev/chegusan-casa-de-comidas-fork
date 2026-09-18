@@ -11,6 +11,7 @@ export const createOrderSchema = z.object({
   paymentMethod: z.string().min(1).max(100).optional().nullable(),
   branchId: z.string().uuid().optional().nullable(),
   addressId: z.string().uuid().optional().nullable(),
+  deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
   userId: z.string().uuid().optional().nullable(),
 });
 
