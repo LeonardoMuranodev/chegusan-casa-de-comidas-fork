@@ -17,7 +17,7 @@ export default function AdminToggle({ checked, onChange, label, disabled }: Admi
       className={`relative inline-flex items-center w-11 h-6 rounded-full transition-colors cursor-pointer border ${
         disabled ? "opacity-50 cursor-not-allowed" : ""
       } ${
-        checked ? "bg-brand border-brand" : "bg-cream/10 border-cream/25"
+        checked ? "bg-emerald-500 border-emerald-500" : "bg-cream/10 border-cream/25"
       }`}
     >
       <span

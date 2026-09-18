@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -65,6 +65,76 @@ const scrollToErrors = () => {
   const firstError = document.querySelector(".ring-2,.outline-2,[class*=border-brand]");
   firstError?.scrollIntoView({ behavior: "smooth", block: "center" });
 };
+
+function TimeField({
+  value,
+  onChange,
+  onBlurValue,
+  invalid,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onBlurValue?: (v: string) => void;
+  invalid?: boolean;
+}) {
+  const mmRef = useRef<HTMLInputElement>(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const [hh, mm] = value.split(":");
+
+  const emitPart = (part: "hh" | "mm", digits: string) => {
+    const [peerH, peerM] = valueRef.current.split(":");
+    onChange(part === "hh" ? `${digits}:${peerM}` : `${peerH}:${digits}`);
+    if (part === "hh" && digits.length === 2) mmRef.current?.focus();
+  };
+
+  const segmentClass = `w-10 h-11 bg-transparent text-center text-sm font-bold text-cream placeholder:text-cream/30 outline-none`;
+  const segmentHandlers = (part: "hh" | "mm", max: number) => ({
+    onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select(),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+      if (e.target.value !== digits) e.target.value = digits;
+      emitPart(part, digits);
+    },
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+      const [peerH, peerM] = valueRef.current.split(":");
+      const n = Math.min(Number(e.currentTarget.value) || 0, max);
+      const padded = String(n).padStart(2, "0");
+      const next = part === "hh" ? `${padded}:${peerM}` : `${peerH}:${padded}`;
+      onChange(next);
+      onBlurValue?.(next);
+    },
+  });
+
+  return (
+    <div
+      className={`inline-flex items-center h-11 gap-0 border-1.5 rounded-full px-3 focus-within:border-brand/60 transition time-field ${
+        invalid ? "border-brand" : "border-cream/15 bg-cream/5"
+      }`}
+    >
+      <input
+        inputMode="numeric"
+        maxLength={2}
+        placeholder="00"
+        value={hh}
+        aria-label="Hora en formato 24hs"
+        className={segmentClass}
+        {...segmentHandlers("hh", 23)}
+      />
+      <span className="text-cream/40 font-bold select-none">:</span>
+      <input
+        ref={mmRef}
+        inputMode="numeric"
+        maxLength={2}
+        placeholder="00"
+        value={mm}
+        aria-label="Minutos"
+        className={segmentClass}
+        {...segmentHandlers("mm", 59)}
+      />
+    </div>
+  );
+}
 
 export default function AdminPromocionFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -225,7 +295,6 @@ export default function AdminPromocionFormPage() {
               imageUrl={watched.imageUrl}
               isActive={watched.isActive}
               productsCount={watched.productIds.length}
-              onToggle={() => setValue("isActive", !watched.isActive, { shouldValidate: true })}
             />
 
             <div className="mt-4 flex items-center justify-between">
@@ -360,14 +429,24 @@ export default function AdminPromocionFormPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="grid gap-1.5">
                 <span className="text-xs font-bold tracking-widest text-cream/60">DESDE *</span>
-                <input type="time" {...register("startTime")} className={inputClass("startTime")} />
+                <TimeField
+                  value={watched.startTime}
+                  onChange={(v) => setValue("startTime", v)}
+                  onBlurValue={(v) => setValue("startTime", v, { shouldValidate: true })}
+                  invalid={!!errors.startTime}
+                />
                 {errors.startTime && (
                   <span className="text-12 text-brand font-bold">{errors.startTime.message as string}</span>
                 )}
               </label>
               <label className="grid gap-1.5">
                 <span className="text-xs font-bold tracking-widest text-cream/60">HASTA *</span>
-                <input type="time" {...register("endTime")} className={inputClass("endTime")} />
+                <TimeField
+                  value={watched.endTime}
+                  onChange={(v) => setValue("endTime", v)}
+                  onBlurValue={(v) => setValue("endTime", v, { shouldValidate: true })}
+                  invalid={!!errors.endTime}
+                />
                 {errors.endTime && (
                   <span className="text-12 text-brand font-bold">{errors.endTime.message as string}</span>
                 )}

@@ -2,7 +2,6 @@ import { Pencil, Trash2, UtensilsCrossed } from "lucide-react";
 import type { PromotionType } from "../../types/promotion";
 import { formatTimeRange, formatValidDays } from "../../utils/promotion";
 import PromotionBadge from "./PromotionBadge";
-import AdminToggle from "./AdminToggle";
 
 interface PromotionCardProps {
   name: string;
@@ -14,10 +13,8 @@ interface PromotionCardProps {
   imageUrl?: string | null;
   isActive: boolean;
   productsCount?: number;
-  onToggle?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
-  toggleDisabled?: boolean;
 }
 
 export default function PromotionCard({
@@ -30,10 +27,8 @@ export default function PromotionCard({
   imageUrl,
   isActive,
   productsCount,
-  onToggle,
   onEdit,
   onDelete,
-  toggleDisabled,
 }: PromotionCardProps) {
   return (
     <div
@@ -45,14 +40,6 @@ export default function PromotionCard({
 
       <div className="flex justify-between items-start mb-4">
         <PromotionBadge type={type} />
-        {onToggle && (
-          <AdminToggle
-            checked={isActive}
-            onChange={onToggle}
-            label={`Activar o desactivar ${name}`}
-            disabled={toggleDisabled}
-          />
-        )}
       </div>
 
       <div className="flex gap-4 items-center">
@@ -75,9 +62,21 @@ export default function PromotionCard({
       </div>
 
       <div className="mt-6 flex justify-between items-center border-t border-cream/10 pt-4">
-        <span className="text-sm text-cream/50 font-bold">
-          {productsCount ? `${productsCount} producto${productsCount === 1 ? "" : "s"}` : "Sin productos"}
-        </span>
+        <div className="flex items-center gap-3">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-12 font-bold border ${
+              isActive
+                ? "bg-emerald-500/15 text-emerald border-emerald-500/30"
+                : "bg-cream/5 text-cream/40 border-cream/15"
+            }`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400" : "bg-cream/30"}`} />
+            {isActive ? "Activa" : "Inactiva"}
+          </span>
+          <span className="text-sm text-cream/50 font-bold">
+            {productsCount ? `${productsCount} producto${productsCount === 1 ? "" : "s"}` : "Sin productos"}
+          </span>
+        </div>
         {onEdit || onDelete ? (
           <div className="flex items-center gap-1">
             {onEdit && (

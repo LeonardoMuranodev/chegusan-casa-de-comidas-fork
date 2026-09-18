@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Genera "RF y HU de Sprint 1.pdf" con Python puro (sin dependencias externas).
+# Genera "RF y HU de Sprint 2.pdf" con Python puro (sin dependencias externas).
 # Uso: python3 generar_rf_hu_sprint1.py [ruta_de_salida.pdf]
 
 import sys
@@ -176,14 +176,16 @@ class Cursor:
 def main(out_path):
     d = Cursor()
 
-    d.title("Requerimientos Funcionales e Historias de Usuario — Sprint 1")
+    d.title("Requerimientos Funcionales e Historias de Usuario — Sprint 2")
 
     d.para(
         "Alcance: registro e inicio de sesión de clientes; gestión de usuarios y roles del "
         "panel administrativo (alta del usuario administrador inicial, CRUD de usuarios con "
         "asignación de rol y CRUD de roles); CRUD de productos y categorías; catálogo de "
         "productos; carrito de compras; generación y seguimiento de pedidos (Pendiente — "
-        "Confirmado); historial de pedidos del cliente."
+        "Confirmado); historial de pedidos del cliente; gestión de promociones en el panel "
+        "administrativo (registro, consulta, actualización, baja, activación/desactivación "
+        "y asociación de productos)."
     )
 
     d.h1("Requerimientos Funcionales (RF)")
@@ -249,6 +251,16 @@ def main(out_path):
         ("RF29", "Restringir el acceso al panel administrativo según el rol: solo el rol «administrador» puede usar la gestión de usuarios y roles."),
     ])
 
+    d.h2("Promociones")
+    d.table([
+        ("RF30", "Registrar promoción indicando nombre, tipo, días y horario de validez, descripción, imagen (URL o base64), productos incluidos y estado activo/inactivo."),
+        ("RF31", "Consultar promociones (listado paginado con búsqueda por nombre y filtro por estado)."),
+        ("RF32", "Consultar el detalle de una promoción con sus productos asociados."),
+        ("RF33", "Actualizar promoción (datos generales y productos asociados)."),
+        ("RF34", "Eliminar promoción (baja física)."),
+        ("RF35", "Activar o desactivar una promoción."),
+    ])
+
     d.h1("Historias de Usuario (HU)")
     d.h2("Rol: Cliente")
     d.table([
@@ -282,6 +294,11 @@ def main(out_path):
         ("HU24", "Como administrador, quiero crear y renombrar roles, para adaptar los permisos del sistema a los distintos puestos."),
         ("HU25", "Como administrador, quiero eliminar roles respetando las restricciones del sistema, para quitar los que ya no se utilizan."),
         ("HU26", "Como administrador, quiero que el acceso al panel esté restringido al rol «administrador», para garantizar que ningún otro rol utilice las funcionalidades de gestión."),
+        ("HU27", "Como administrador, quiero registrar una promoción con su tipo, vigencia, horario, descripción, imagen y productos incluidos, para ofrecer beneficios a los clientes."),
+        ("HU28", "Como administrador, quiero consultar el listado de promociones con su estado y productos asociados, para revisar las acciones vigentes."),
+        ("HU29", "Como administrador, quiero actualizar una promoción, para ajustar sus condiciones o los productos incluidos."),
+        ("HU30", "Como administrador, quiero eliminar una promoción con su confirmación previa, para dar de baja las que ya no se utilizan."),
+        ("HU31", "Como administrador, quiero activar o desactivar una promoción, para controlar su vigencia con un clic."),
     ], title="Historia de Usuario")
 
     d.footer()
