@@ -62,7 +62,7 @@ describe('CartPage auth guard', () => {
 
     renderCartPage();
 
-    expect(screen.queryByRole('heading', {name: /tu carrito/i})).toBeInTheDocument();
-    expect(screen.queryByRole('heading', {name: /tu carrito/i})).toBeVisible();
+    expect(screen.getByRole('heading', {name: /tu carrito/i})).toBeInTheDocument();
+    expect(screen.getByRole('heading', {name: /tu carrito/i})).toBeVisible();
   });
 });
