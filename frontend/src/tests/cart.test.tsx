@@ -53,7 +53,12 @@ describe('CartPage auth guard', () => {
 
   it('muestra el carrito si el usuario esta autenticado', () => {
     vi.mocked(useAuth).mockReturnValue({
-      user: null,
+      user: {
+        id: '1',
+        first_name: 'Juan',
+        email: 'juan@mail.com',
+        rol: 'cliente',
+      },
       isAuthenticated: true,
       loading: false,
       login: vi.fn(),
