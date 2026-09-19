@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CartPage from '../pages/CartPage';
 import { CartProvider } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import SignInPage from '../pages/SignInPage';
 
 vi.mock('../context/AuthContext', () => ({
   useAuth: vi.fn(),
@@ -21,7 +22,7 @@ function renderCartPage() {
         <MemoryRouter initialEntries={['/carrito']}>
           <Routes>
             <Route path="/carrito" element={<CartPage />} />
-            <Route path="/login" element={<div>login page</div>} />
+            <Route path="/login" element={<SignInPage/>} />
           </Routes>
         </MemoryRouter>
       </CartProvider>
@@ -46,7 +47,7 @@ describe('CartPage auth guard', () => {
 
     renderCartPage();
 
-    expect(screen.getByText('login page')).toBeInTheDocument();
+    expect(screen.getByRole('button', {name:/ingresar/i})).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /tu carrito/i })).not.toBeInTheDocument();
   });
 
