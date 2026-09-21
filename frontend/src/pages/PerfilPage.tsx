@@ -12,10 +12,14 @@ import DeleteAccountModal from "../components/DeleteAccountModal";
 
 const updateProfileSchema = z.object({
   first_name: z.string().min(3, "Mínimo 3 letras").regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "Solo letras permitidas"),
-  last_name: z.string().min(3, "Mínimo 3 letras").regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "Solo letras permitidas"),
-  phone: z.string().min(6, "Teléfono no válido").regex(/^[0-9]+$/, "Solo números"),
+  last_name: z.string().regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]*$/, "Solo letras permitidas").optional().nullable(),
+  phone: z.string().regex(/^[0-9]*$/, "Solo números").optional().nullable(),
   address: z.string().max(255).optional().nullable(),
-  birth_date: z.string().optional().nullable(),
+  birth_date: z.string().optional().nullable().refine((val) => {
+    if (!val || val === '') return true;
+    const date = new Date(val);
+    return !isNaN(date.getTime());
+  }, { message: "Completa la fecha correctamente" }),
   bio: z.string().optional().nullable(),
   avatar_url: z.string().url("Debe ser una URL válida").max(500).optional().or(z.literal("")).nullable(),
 });
@@ -36,7 +40,7 @@ type ProfileFormData = z.infer<typeof updateProfileSchema>;
 type PasswordFormData = z.infer<typeof changePasswordSchema>;
 
 export default function PerfilPage() {
-  const { user, logout, loading, isAuthenticated } = useAuth();
+  const { user, logout, loading, isAuthenticated, updateUser } = useAuth();
   const navigate = useNavigate();
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
@@ -56,6 +60,7 @@ export default function PerfilPage() {
     setValue: setProfileValue,
     watch: watchProfile,
     reset: resetProfile,
+    setError: setProfileError,
     formState: { errors: profileErrors, isSubmitting: isProfileSubmitting }
   } = useForm<ProfileFormData>({
     resolver: zodResolver(updateProfileSchema),
@@ -66,6 +71,7 @@ export default function PerfilPage() {
     register: registerPassword,
     handleSubmit: handlePasswordSubmit,
     reset: resetPassword,
+    setError: setPasswordError,
     formState: { errors: passwordErrors, isSubmitting: isPasswordSubmitting }
   } = useForm<PasswordFormData>({
     resolver: zodResolver(changePasswordSchema),
@@ -96,11 +102,18 @@ export default function PerfilPage() {
   const onProfileSubmit = async (data: ProfileFormData) => {
     setServerError(null);
     try {
-      await authService.updateProfile(data);
+      const updatedUser = await authService.updateProfile(data);
+      updateUser(updatedUser);
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 3000);
     } catch (err: any) {
-      setServerError(getErrorMessage(err));
+      if (err.issues && Array.isArray(err.issues)) {
+        err.issues.forEach((issue: any) => {
+          setProfileError(issue.field as any, { message: issue.message });
+        });
+      } else {
+        setServerError(getErrorMessage(err));
+      }
     }
   };
 
@@ -115,7 +128,13 @@ export default function PerfilPage() {
       resetPassword();
       setTimeout(() => setPasswordSuccess(false), 3000);
     } catch (err: any) {
-      setServerError(getErrorMessage(err));
+      if (err.issues && Array.isArray(err.issues)) {
+        err.issues.forEach((issue: any) => {
+          setPasswordError(issue.field as any, { message: issue.message });
+        });
+      } else {
+        setServerError(getErrorMessage(err));
+      }
     }
   };
 
@@ -207,7 +226,7 @@ export default function PerfilPage() {
                     {profileErrors.first_name && <span className="text-xs text-brand font-bold ml-2">{profileErrors.first_name.message}</span>}
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Apellido *</label>
+                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Apellido</label>
                     <input 
                       type="text" 
                       {...registerProfile("last_name")}
@@ -220,7 +239,7 @@ export default function PerfilPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Teléfono *</label>
+                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Teléfono</label>
                     <input 
                       type="tel" 
                       {...registerProfile("phone")}
