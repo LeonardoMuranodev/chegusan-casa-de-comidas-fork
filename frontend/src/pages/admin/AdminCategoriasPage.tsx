@@ -4,16 +4,25 @@ import { useCategories, useDeleteCategory } from "../../services/categories";
 import { getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
 import ConfirmModal from "../../components/ui/ConfirmModal";
-import { LayoutGrid, Pencil, Trash2, Search, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { LayoutGrid, Pencil, Trash2, Search, ChevronLeft, ChevronRight, Plus, Check, ChevronDown } from "lucide-react";
+
+const ACTIVE_FILTERS = [
+  { value: "", label: "Todas", dot: "bg-cream/25" },
+  { value: "true", label: "Activas", dot: "bg-emerald-400" },
+  { value: "false", label: "Inactivas", dot: "bg-cream/10 border border-cream/25" },
+];
 
 export default function AdminCategoriasPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
   const search = searchParams.get("search") || "";
   const isActive = searchParams.get("isActive");
+
+  const activeFilter = ACTIVE_FILTERS.find((f) => f.value === (isActive || "")) ?? ACTIVE_FILTERS[0];
 
   const [searchInput, setSearchInput] = useState(search);
 
@@ -86,15 +95,60 @@ export default function AdminCategoriasPage() {
               className="w-full h-10 bg-cream/5 border border-cream/15 rounded-full pl-10 pr-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/50"
             />
           </div>
-          <select
-            value={searchParams.get("isActive") || ""}
-            onChange={(e) => updateParam("isActive", e.target.value)}
-            className="h-10 bg-cream/5 border border-cream/15 rounded-full px-4 text-sm text-cream outline-none focus:border-brand/50 cursor-pointer appearance-none min-w-[130px]"
-          >
-            <option value="" className="text-ink">Todas</option>
-            <option value="true" className="text-ink">Activas</option>
-            <option value="false" className="text-ink">Inactivas</option>
-          </select>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setFilterOpen((o) => !o)}
+              aria-haspopup="listbox"
+              aria-expanded={filterOpen}
+              className="h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full pl-4 pr-3 flex items-center justify-between gap-2 text-sm text-cream outline-none focus:border-brand/60 cursor-pointer min-w-[140px]"
+            >
+              <span className="flex items-center gap-2 font-bold">
+                <span className={`w-2 h-2 rounded-full ${activeFilter.dot}`} />
+                {activeFilter.label}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-cream/50 transition-transform ${filterOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {filterOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setFilterOpen(false)} />
+                <div
+                  role="listbox"
+                  className="absolute z-50 mt-2 w-full min-w-[140px] right-0 sm:right-auto bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl"
+                >
+                  {ACTIVE_FILTERS.map((f) => {
+                    const selected = f.value === activeFilter.value;
+                    return (
+                      <button
+                        key={f.value || "todas"}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          updateParam("isActive", f.value);
+                          setFilterOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                          selected
+                            ? "bg-brand/15 text-brand"
+                            : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full ${f.dot}`} />
+                          {f.label}
+                        </span>
+                        {selected && <Check className="w-4 h-4" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         {isLoading ? (
