@@ -43,3 +43,40 @@ export const createUser = async (userData: any) => {
         roleId: usuarioRole ? usuarioRole.id : null,
     });
 };
+
+export const updateProfile = async (userId: string, data: any) => {
+    const user = await User.findByPk(userId);
+    if (!user) throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.', 404);
+
+    const updateData = { ...data };
+    delete updateData.roleId;
+    delete updateData.branchId;
+    delete updateData.password;
+
+    await user.update(updateData);
+    return findUserByIdWithoutPassword(userId);
+};
+
+export const changePassword = async (userId: string, currentPass: string, newPass: string) => {
+    const user = await User.findByPk(userId);
+    if (!user) throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.', 404);
+
+    const isValid = await comparePassword(currentPass, user.password);
+    if (!isValid) throw new ApiError('INVALID_CREDENTIALS', 'La contraseña actual es incorrecta.', 400);
+
+    const hashedNewPassword = await hashPassword(newPass);
+    await user.update({ password: hashedNewPassword });
+};
+
+export const deleteOwnAccount = async (userId: string) => {
+    const user = await User.findByPk(userId);
+    if (!user) throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.', 404);
+
+    const { Order } = await import('../models');
+    const orderCount = await Order.count({ where: { userId } });
+    if (orderCount > 0) {
+        throw new ApiError('USER_HAS_ORDERS', 'No puedes eliminar tu cuenta porque tienes pedidos asociados.', 409);
+    }
+
+    await user.destroy();
+};

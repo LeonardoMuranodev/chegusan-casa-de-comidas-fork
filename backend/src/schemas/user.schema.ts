@@ -13,6 +13,9 @@ export const createUserSchema = z.object({
     branchId: z.string().uuid(uuidMessage).optional().nullable(),
     isActive: z.boolean().optional().default(true),
     address: z.string().trim().max(255).optional().nullable(),
+    birth_date: z.string().or(z.date()).optional().nullable(),
+    bio: z.string().trim().optional().nullable(),
+    avatar_url: z.string().url().max(500).optional().nullable(),
 });
 
 export const updateUserSchema = z.object({
@@ -25,6 +28,9 @@ export const updateUserSchema = z.object({
     branchId: z.string().uuid(uuidMessage).optional().nullable(),
     isActive: z.boolean().optional(),
     address: z.string().trim().max(255).optional().nullable(),
+    birth_date: z.string().or(z.date()).optional().nullable(),
+    bio: z.string().trim().optional().nullable(),
+    avatar_url: z.string().url().max(500).optional().nullable(),
 });
 
 export const userParamsSchema = z.object({

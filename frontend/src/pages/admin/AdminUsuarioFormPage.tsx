@@ -32,6 +32,9 @@ const createSchema = z.object({
   roleId: z.string().uuid({ message: "Seleccioná un rol" }),
   isActive: z.boolean(),
   address: z.string().optional().nullable(),
+  birth_date: z.string().optional().nullable(),
+  bio: z.string().optional().nullable(),
+  avatar_url: z.string().url("Debe ser una URL válida").optional().or(z.literal("")).nullable(),
 });
 
 const editSchema = z.object({
@@ -55,6 +58,9 @@ const editSchema = z.object({
   roleId: z.string().uuid({ message: "Seleccioná un rol" }),
   isActive: z.boolean(),
   address: z.string().optional().nullable(),
+  birth_date: z.string().optional().nullable(),
+  bio: z.string().optional().nullable(),
+  avatar_url: z.string().url("Debe ser una URL válida").optional().or(z.literal("")).nullable(),
 });
 
 type CreateFormData = z.infer<typeof createSchema>;
@@ -98,6 +104,9 @@ export default function AdminUsuarioFormPage() {
         roleId: existingUser.roleId,
         isActive: existingUser.isActive,
         address: existingUser.address || "",
+        birth_date: existingUser.birth_date || "",
+        bio: existingUser.bio || "",
+        avatar_url: existingUser.avatar_url || "",
       });
     }
   }, [isEditing, existingUser, reset]);
@@ -284,14 +293,56 @@ export default function AdminUsuarioFormPage() {
             )}
           </label>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">DIRECCIÓN</span>
+              <input
+                type="text"
+                placeholder="Av. Corrientes 1234"
+                {...register("address")}
+                className="h-11 bg-zinc-50 border-1.5 border-ink-light rounded-full px-4 text-sm focus:bg-white text-ink outline-none"
+              />
+              {errors.address && (
+                <span className="text-12 text-brand font-bold">{errors.address.message as string}</span>
+              )}
+            </label>
+
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">FECHA DE NACIMIENTO</span>
+              <input
+                type="date"
+                {...register("birth_date")}
+                className="h-11 bg-zinc-50 border-1.5 border-ink-light rounded-full px-4 text-sm focus:bg-white text-ink outline-none"
+              />
+              {errors.birth_date && (
+                <span className="text-12 text-brand font-bold">{errors.birth_date.message as string}</span>
+              )}
+            </label>
+          </div>
+
           <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">DIRECCIÓN</span>
+            <span className="text-xs font-bold tracking-widest opacity-60">BIOGRAFÍA</span>
+            <textarea
+              placeholder="Descripción del usuario..."
+              {...register("bio")}
+              className="w-full bg-zinc-50 border-1.5 border-ink-light rounded-2xl px-4 py-3 text-sm focus:bg-white text-ink outline-none min-h-[80px] resize-none"
+            />
+            {errors.bio && (
+              <span className="text-12 text-brand font-bold">{errors.bio.message as string}</span>
+            )}
+          </label>
+
+          <label className="grid gap-1.5">
+            <span className="text-xs font-bold tracking-widest opacity-60">URL DEL AVATAR</span>
             <input
-              type="text"
-              placeholder="Av. Corrientes 1234"
-              {...register("address")}
+              type="url"
+              placeholder="https://ejemplo.com/avatar.jpg"
+              {...register("avatar_url")}
               className="h-11 bg-zinc-50 border-1.5 border-ink-light rounded-full px-4 text-sm focus:bg-white text-ink outline-none"
             />
+            {errors.avatar_url && (
+              <span className="text-12 text-brand font-bold">{errors.avatar_url.message as string}</span>
+            )}
           </label>
 
           <label className="flex items-center gap-3 cursor-pointer">

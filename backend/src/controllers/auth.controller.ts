@@ -20,9 +20,9 @@ function setAuthCookies(res: Response, accessToken: string, refreshToken: string
 }
 
 export const register = async (req: Request, res: Response) => {
-    const { first_name, last_name, phone, email, password } = req.body;
+    const { first_name, last_name, phone, email, password, address, birth_date } = req.body;
 
-    const newUser = await authService.createUser({ first_name, last_name, phone, email, password });
+    const newUser = await authService.createUser({ first_name, last_name, phone, email, password, address, birth_date });
 
     const { accessToken, refreshToken } = generateTokens({ id: newUser.id, rol: newUser.role?.name ?? 'usuario' });
 
@@ -77,6 +77,10 @@ export const me = async (_req: AuthRequest, res: Response) => {
         rol: user.role?.name ?? 'usuario',
         roleId: user.roleId,
         branchId: user.branchId,
+        address: user.address,
+        birth_date: user.birth_date,
+        bio: user.bio,
+        avatar_url: user.avatar_url,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt
     });
@@ -95,4 +99,25 @@ export const refresh = async (_req: Request, res: Response) => {
     setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
 
     return res.json({ message: 'Token de acceso renovado exitosamente.' });
+};
+
+export const updateProfile = async (req: AuthRequest, res: Response) => {
+    const userId = res.locals.user.id;
+    const updatedUser = await authService.updateProfile(userId, req.body);
+    return res.json(updatedUser);
+};
+
+export const changePassword = async (req: AuthRequest, res: Response) => {
+    const userId = res.locals.user.id;
+    const { currentPassword, newPassword } = req.body;
+    await authService.changePassword(userId, currentPassword, newPassword);
+    return res.json({ message: 'Contraseña actualizada exitosamente.' });
+};
+
+export const deleteAccount = async (req: AuthRequest, res: Response) => {
+    const userId = res.locals.user.id;
+    await authService.deleteOwnAccount(userId);
+    res.clearCookie('accessToken');
+    res.clearCookie('refreshToken');
+    return res.json({ message: 'Cuenta eliminada exitosamente.' });
 };

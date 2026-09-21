@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { login, logout, me, refresh, register } from '../controllers/auth.controller';
 import { requireAuth, checkDuplicateEmail, verifyLoginCredentials, requireRefreshToken, checkUserExistsById } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate';
-import { loginSchema, registerSchema } from '../schemas/auth.schema';
+import { loginSchema, registerSchema, updateProfileSchema, changePasswordSchema } from '../schemas/auth.schema';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
@@ -101,5 +101,47 @@ router.post('/refresh', asyncHandler(requireRefreshToken), asyncHandler(refresh)
  *         description: Usuario no encontrado
  */
 router.get('/me', requireAuth, asyncHandler(checkUserExistsById), asyncHandler(me));
+
+/**
+ * @swagger
+ * /auth/profile:
+ *   patch:
+ *     tags: [Auth]
+ *     summary: Actualizar perfil del usuario autenticado
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Perfil actualizado exitosamente
+ */
+router.patch('/profile', requireAuth, asyncHandler(checkUserExistsById), validate(updateProfileSchema), asyncHandler((req, res) => import('../controllers/auth.controller').then(c => c.updateProfile(req as any, res))));
+
+/**
+ * @swagger
+ * /auth/password:
+ *   patch:
+ *     tags: [Auth]
+ *     summary: Cambiar contraseña del usuario autenticado
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Contraseña cambiada exitosamente
+ */
+router.patch('/password', requireAuth, asyncHandler(checkUserExistsById), validate(changePasswordSchema), asyncHandler((req, res) => import('../controllers/auth.controller').then(c => c.changePassword(req as any, res))));
+
+/**
+ * @swagger
+ * /auth/account:
+ *   delete:
+ *     tags: [Auth]
+ *     summary: Eliminar cuenta del usuario autenticado
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Cuenta eliminada
+ */
+router.delete('/account', requireAuth, asyncHandler(checkUserExistsById), asyncHandler((req, res) => import('../controllers/auth.controller').then(c => c.deleteAccount(req as any, res))));
 
 export default router;

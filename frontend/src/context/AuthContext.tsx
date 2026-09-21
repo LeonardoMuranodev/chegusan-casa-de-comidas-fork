@@ -15,6 +15,11 @@ export interface User {
   last_name?: string;
   email: string;
   rol: string;
+  phone?: string;
+  address?: string;
+  birth_date?: string;
+  bio?: string;
+  avatar_url?: string;
 }
 
 interface AuthContextType {
