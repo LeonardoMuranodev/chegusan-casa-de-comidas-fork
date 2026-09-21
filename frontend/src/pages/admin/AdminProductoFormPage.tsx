@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2, X } from "lucide-react";
+import { ArrowLeft, Loader2, X, ChevronDown, Check } from "lucide-react";
 import { useAdminProduct, useCreateProduct, useUpdateProduct } from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
 import { ApiError, getErrorMessage } from "../../services/api";
@@ -26,6 +26,7 @@ export default function AdminProductoFormPage() {
   const isEditing = Boolean(id);
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [categoryOpen, setCategoryOpen] = useState(false);
 
   const { data: existing, isLoading: loading, error: loadError, refetch } = useAdminProduct(id || "");
   const createProduct = useCreateProduct();
@@ -151,18 +152,47 @@ export default function AdminProductoFormPage() {
               {errors.price && <span className="text-12 text-brand font-bold">{errors.price.message as string}</span>}
             </label>
 
-            <label className="grid gap-1.5">
+            <div className="grid gap-1.5 relative">
               <span className="text-xs font-bold tracking-widest text-cream/60">CATEGORÍA *</span>
-              <select {...register("categoryId")} className={`w-full h-11 bg-cream/5 border-1.5 rounded-full px-4 text-sm text-cream outline-none focus:border-brand/60 cursor-pointer appearance-none ${errors.categoryId ? "border-brand" : "border-cream/15"}`}>
-                <option value="" className="text-ink">Seleccioná categoría</option>
-                {activeCategories.map((c) => (
-                  <option key={c.id} value={c.id} className="text-ink">
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              <button
+                type="button"
+                onClick={() => setCategoryOpen((o) => !o)}
+                className={`w-full h-11 bg-cream/5 border-1.5 rounded-full px-4 flex items-center justify-between text-sm text-cream outline-none focus:border-brand/60 cursor-pointer ${errors.categoryId ? "border-brand" : "border-cream/15"}`}
+              >
+                <span className={watched.categoryId ? "text-cream" : "text-cream/40"}>
+                  {activeCategories.find(c => c.id === watched.categoryId)?.name || "Seleccioná categoría"}
+                </span>
+                <ChevronDown className={`w-4 h-4 text-cream/50 transition-transform ${categoryOpen ? "rotate-180" : ""}`} />
+              </button>
+
+              {categoryOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setCategoryOpen(false)} />
+                  <div className="absolute z-50 top-[calc(100%+8px)] left-0 w-full bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl max-h-60 overflow-y-auto">
+                    {activeCategories.map((c) => {
+                      const isSelected = c.id === watched.categoryId;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setValue("categoryId", c.id, { shouldValidate: true });
+                            setCategoryOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                            isSelected ? "bg-brand/15 text-brand" : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                          }`}
+                        >
+                          {c.name}
+                          {isSelected && <Check className="w-4 h-4" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
               {errors.categoryId && <span className="text-12 text-brand font-bold">{errors.categoryId.message as string}</span>}
-            </label>
+            </div>
           </div>
 
           <div className="grid gap-3">

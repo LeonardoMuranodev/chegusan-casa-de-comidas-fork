@@ -4,6 +4,7 @@ import { useCategories, useDeleteCategory } from "../../services/categories";
 import { getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import AlertModal from "../../components/ui/AlertModal";
 import { LayoutGrid, Pencil, Trash2, Search, ChevronLeft, ChevronRight, Plus, Check, ChevronDown } from "lucide-react";
 
 const ACTIVE_FILTERS = [
@@ -16,6 +17,7 @@ export default function AdminCategoriasPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -62,7 +64,7 @@ export default function AdminCategoriasPage() {
   const handleDelete = () => {
     if (!confirmDelete) return;
     deleteCategory.mutate(confirmDelete.id, {
-      onError: (err) => alert(getErrorMessage(err)),
+      onError: (err) => setAlertMessage(getErrorMessage(err)),
     });
     setConfirmDelete(null);
   };
@@ -258,6 +260,13 @@ export default function AdminCategoriasPage() {
         title="Eliminar categoría"
         message={`¿Seguro que querés eliminar ${confirmDelete?.name}? Se bloqueará si tiene productos.`}
         confirmLabel="Eliminar"
+      />
+
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        title="Atención"
+        message={alertMessage || ""}
       />
     </div>
   );
