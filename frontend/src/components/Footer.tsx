@@ -27,7 +27,7 @@ function Footer() {
           <p className="text-sm opacity-70 mt-2">Sabor callejero desde 2019.</p>
           <div className="flex gap-2 mt-4">
             <a
-              href="#"
+              href="https://www.instagram.com/che.gu.san/ "
               aria-label="Instagram - Che Gusán"
               title="Seguinos en Instagram"
               className="w-9 h-9 bg-white/10 rounded-full grid place-items-center hover:bg-white/20 cursor-pointer border border-white/10 hover:border-white/20 transition"
@@ -35,7 +35,7 @@ function Footer() {
               <Instagram className="w-4 h-4" />
             </a>
             <a
-              href="#"
+              href="https://maps.app.goo.gl/vkSJfUtMy9n7QbAT8"
               aria-label="Ubicación - Palermo"
               title="Ver ubicación en mapa"
               className="w-9 h-9 bg-white/10 rounded-full grid place-items-center hover:bg-white/20 cursor-pointer border border-white/10 hover:border-white/20 transition"

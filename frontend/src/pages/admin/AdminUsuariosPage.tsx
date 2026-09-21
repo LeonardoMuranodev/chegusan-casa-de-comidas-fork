@@ -12,7 +12,15 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  Check,
 } from "lucide-react";
+
+const ACTIVE_FILTERS = [
+  { value: "", label: "Todos", dot: "bg-cream/25" },
+  { value: "true", label: "Activos", dot: "bg-emerald-400" },
+  { value: "false", label: "Inactivos", dot: "bg-cream/10 border border-cream/25" },
+];
 
 export default function AdminUsuariosPage() {
   const { user: currentUser } = useAuth();
@@ -21,12 +29,16 @@ export default function AdminUsuariosPage() {
     id: string;
     name: string;
   } | null>(null);
+  const [roleFilterOpen, setRoleFilterOpen] = useState(false);
+  const [statusFilterOpen, setStatusFilterOpen] = useState(false);
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
   const search = searchParams.get("search") || "";
   const roleId = searchParams.get("roleId") || "";
   const isActive = searchParams.get("isActive");
+
+  const activeFilter = ACTIVE_FILTERS.find((f) => f.value === (isActive || "")) ?? ACTIVE_FILTERS[0];
 
   const [searchInput, setSearchInput] = useState(search);
 
@@ -112,28 +124,130 @@ export default function AdminUsuariosPage() {
             </button>
           </form>
 
-          <select
-            value={roleId}
-            onChange={(e) => updateParam("roleId", e.target.value)}
-            className="h-10 bg-cream/5 border border-cream/15 rounded-full px-4 text-sm text-cream outline-none focus:border-brand/50 cursor-pointer appearance-none min-w-[140px]"
-          >
-            <option value="">Todos los roles</option>
-            {roles?.map((role) => (
-              <option key={role.id} value={role.id} className="text-ink">
-                {getRoleName(role.name)}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setRoleFilterOpen((o) => !o)}
+              aria-haspopup="listbox"
+              aria-expanded={roleFilterOpen}
+              className="h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full pl-4 pr-3 flex items-center justify-between gap-2 text-sm text-cream outline-none focus:border-brand/60 cursor-pointer min-w-[140px]"
+            >
+              <span className="flex items-center gap-2 font-bold whitespace-nowrap">
+                {roleId
+                  ? getRoleName(roles?.find((r) => r.id === roleId)?.name || "") || "Rol"
+                  : "Todos los roles"}
+              </span>
+              <ChevronDown
+                className={`flex-shrink-0 w-4 h-4 text-cream/50 transition-transform ${roleFilterOpen ? "rotate-180" : ""}`}
+              />
+            </button>
 
-          <select
-            value={searchParams.get("isActive") || ""}
-            onChange={(e) => updateParam("isActive", e.target.value)}
-            className="h-10 bg-cream/5 border border-cream/15 rounded-full px-4 text-sm text-cream outline-none focus:border-brand/50 cursor-pointer appearance-none min-w-[120px]"
-          >
-            <option value="" className="text-ink">Todos</option>
-            <option value="true" className="text-ink">Activos</option>
-            <option value="false" className="text-ink">Inactivos</option>
-          </select>
+            {roleFilterOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setRoleFilterOpen(false)} />
+                <div
+                  role="listbox"
+                  className="absolute z-50 mt-2 w-full min-w-[160px] right-0 sm:right-auto bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl max-h-60 overflow-y-auto"
+                >
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={roleId === ""}
+                    onClick={() => {
+                      updateParam("roleId", "");
+                      setRoleFilterOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                      roleId === ""
+                        ? "bg-brand/15 text-brand"
+                        : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                    }`}
+                  >
+                    Todos los roles
+                    {roleId === "" && <Check className="w-4 h-4" />}
+                  </button>
+                  {roles?.map((role) => {
+                    const selected = role.id === roleId;
+                    return (
+                      <button
+                        key={role.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          updateParam("roleId", role.id);
+                          setRoleFilterOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                          selected
+                            ? "bg-brand/15 text-brand"
+                            : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                        }`}
+                      >
+                        {getRoleName(role.name)}
+                        {selected && <Check className="w-4 h-4" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setStatusFilterOpen((o) => !o)}
+              aria-haspopup="listbox"
+              aria-expanded={statusFilterOpen}
+              className="h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full pl-4 pr-3 flex items-center justify-between gap-2 text-sm text-cream outline-none focus:border-brand/60 cursor-pointer min-w-[140px]"
+            >
+              <span className="flex items-center gap-2 font-bold whitespace-nowrap">
+                <span className={`w-2 h-2 rounded-full flex-shrink-0 ${activeFilter.dot}`} />
+                {activeFilter.label}
+              </span>
+              <ChevronDown
+                className={`flex-shrink-0 w-4 h-4 text-cream/50 transition-transform ${statusFilterOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {statusFilterOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setStatusFilterOpen(false)} />
+                <div
+                  role="listbox"
+                  className="absolute z-50 mt-2 w-full min-w-[140px] right-0 sm:right-auto bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl"
+                >
+                  {ACTIVE_FILTERS.map((f) => {
+                    const selected = f.value === activeFilter.value;
+                    return (
+                      <button
+                        key={f.value || "todos"}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          updateParam("isActive", f.value);
+                          setStatusFilterOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                          selected
+                            ? "bg-brand/15 text-brand"
+                            : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${f.dot}`} />
+                          {f.label}
+                        </span>
+                        {selected && <Check className="w-4 h-4" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         {isLoading ? (

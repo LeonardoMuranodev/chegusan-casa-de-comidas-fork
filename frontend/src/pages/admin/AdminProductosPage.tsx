@@ -5,6 +5,7 @@ import { useCategories } from "../../services/categories";
 import { getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import AlertModal from "../../components/ui/AlertModal";
 import { Utensils, Pencil, Trash2, Search, ChevronLeft, ChevronRight, Plus, Check, ChevronDown } from "lucide-react";
 
 const ACTIVE_FILTERS = [
@@ -21,6 +22,8 @@ export default function AdminProductosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [categoryFilterOpen, setCategoryFilterOpen] = useState(false);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -70,7 +73,7 @@ export default function AdminProductosPage() {
   const handleDelete = () => {
     if (!confirmDelete) return;
     deleteProduct.mutate(confirmDelete.id, {
-      onError: (err) => alert(getErrorMessage(err)),
+      onError: (err) => setAlertMessage(getErrorMessage(err)),
     });
     setConfirmDelete(null);
   };
@@ -104,18 +107,75 @@ export default function AdminProductosPage() {
             />
           </div>
 
-          <select
-            value={categoryId}
-            onChange={(e) => updateParam("categoryId", e.target.value)}
-            className="h-10 bg-cream/5 border border-cream/15 rounded-full px-4 text-sm text-cream outline-none focus:border-brand/50 cursor-pointer appearance-none min-w-[160px]"
-          >
-            <option value="" className="text-ink">Todas las categorías</option>
-            {categoriesData?.data.map((c) => (
-              <option key={c.id} value={c.id} className="text-ink">
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setCategoryFilterOpen((o) => !o)}
+              aria-haspopup="listbox"
+              aria-expanded={categoryFilterOpen}
+              className="h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full pl-4 pr-3 flex items-center justify-between gap-2 text-sm text-cream outline-none focus:border-brand/60 cursor-pointer min-w-[160px]"
+            >
+              <span className="flex items-center gap-2 font-bold whitespace-nowrap">
+                {categoryId
+                  ? categoriesData?.data.find((c) => c.id === categoryId)?.name || "Categoría"
+                  : "Todas las categorías"}
+              </span>
+              <ChevronDown
+                className={`flex-shrink-0 w-4 h-4 text-cream/50 transition-transform ${categoryFilterOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {categoryFilterOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setCategoryFilterOpen(false)} />
+                <div
+                  role="listbox"
+                  className="absolute z-50 mt-2 w-full min-w-[180px] left-0 lg:left-auto bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl max-h-60 overflow-y-auto"
+                >
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={categoryId === ""}
+                    onClick={() => {
+                      updateParam("categoryId", "");
+                      setCategoryFilterOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                      categoryId === ""
+                        ? "bg-brand/15 text-brand"
+                        : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                    }`}
+                  >
+                    Todas las categorías
+                    {categoryId === "" && <Check className="w-4 h-4" />}
+                  </button>
+                  {categoriesData?.data.map((c) => {
+                    const selected = c.id === categoryId;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          updateParam("categoryId", c.id);
+                          setCategoryFilterOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                          selected
+                            ? "bg-brand/15 text-brand"
+                            : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                        }`}
+                      >
+                        {c.name}
+                        {selected && <Check className="w-4 h-4" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
 
           <div className="relative">
             <button
@@ -286,6 +346,13 @@ export default function AdminProductosPage() {
         title="Eliminar producto"
         message={`¿Seguro que querés eliminar ${confirmDelete?.name}?`}
         confirmLabel="Eliminar"
+      />
+
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        title="No se pudo eliminar"
+        message={alertMessage || ""}
       />
     </div>
   );
