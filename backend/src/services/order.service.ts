@@ -1,9 +1,10 @@
-import { Branch, Order, OrderDetail, StatusHistory, Product, sequelize } from '../models';
+import { Branch, Order, OrderDetail, StatusHistory, Product, User, sequelize } from '../models';
 import { CreateOrderInput, ListOrdersQuery } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch } from '../utils/haversine';
+import { Op } from 'sequelize';
 
 const resolveOrderBranchId = async (
   branchId?: string | null,
@@ -58,6 +59,18 @@ const STATUS_INCLUDE = {
   model: StatusHistory,
   as: 'statusHistories',
   attributes: ['id', 'status', 'dateTime'],
+};
+
+const USER_INCLUDE = {
+  model: User,
+  as: 'user',
+  attributes: ['id', 'first_name', 'last_name', 'email'],
+};
+
+const BRANCH_INCLUDE = {
+  model: Branch,
+  as: 'branch',
+  attributes: ['id', 'name', 'addressText'],
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
@@ -128,7 +141,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
     return Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
+      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
       transaction: t,
     });
   });
@@ -137,7 +150,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 export const getOrderById = async (id: string, authUserId?: string, isAdmin?: boolean) => {
   const order = await Order.findByPk(id, {
     attributes: ORDER_ATTRIBUTES,
-    include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
+    include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
   });
   if (!order) {
     throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
@@ -193,22 +206,41 @@ export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
 };
 
 export const listOrders = async (query: ListOrdersQuery, authUserId?: string, isAdmin?: boolean) => {
-  const { page = 1, limit = 20, status } = query;
+  const { page = 1, limit = 20, status, branchId, search } = query;
 
   const where: Record<string, unknown> = {};
   if (status) where.currentStatus = status;
+  if (branchId) where.branchId = branchId;
   if (authUserId && !isAdmin) where.userId = authUserId;
+
+  const userInclude = search
+    ? {
+        model: User,
+        as: 'user',
+        attributes: ['id', 'first_name', 'last_name', 'email'],
+        where: {
+          [Op.or]: [
+            { first_name: { [Op.iLike]: `%${search}%` } },
+            { last_name: { [Op.iLike]: `%${search}%` } },
+            { email: { [Op.iLike]: `%${search}%` } },
+          ],
+        },
+        required: true,
+      }
+    : USER_INCLUDE;
+
+  const include = [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, userInclude, BRANCH_INCLUDE];
 
   const [rows, count] = await Promise.all([
     Order.findAll({
       where,
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
+      include,
       order: [['creationDate', 'DESC']],
       limit,
       offset: (page - 1) * limit,
     }),
-    Order.count({ where }),
+    Order.count({ where, include: search ? [userInclude] : undefined }),
   ]);
 
   return buildPaginatedResponse(rows, page, limit, count);

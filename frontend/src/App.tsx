@@ -18,6 +18,8 @@ const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 const AdminUsuariosPage = lazy(() => import("./pages/admin/AdminUsuariosPage"));
 const AdminUsuarioFormPage = lazy(() => import("./pages/admin/AdminUsuarioFormPage"));
 const AdminRolesPage = lazy(() => import("./pages/admin/AdminRolesPage"));
+const AdminPedidosPage = lazy(() => import("./pages/admin/AdminPedidosPage"));
+const AdminOrderDetailPage = lazy(() => import("./pages/admin/AdminOrderDetailPage"));
 const AdminPromocionesPage = lazy(() => import("./pages/admin/AdminPromocionesPage"));
 const AdminPromocionFormPage = lazy(() => import("./pages/admin/AdminPromocionFormPage"));
 const AdminSucursalesPage = lazy(() => import("./pages/admin/AdminSucursalesPage"));
@@ -152,6 +154,22 @@ function App() {
               element={
                 <Suspense fallback={<PageLoader />}>
                   <AdminRolesPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="pedidos"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminPedidosPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="pedidos/:id"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminOrderDetailPage />
                 </Suspense>
               }
             />

@@ -36,6 +36,8 @@ Order.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 Role.hasMany(User, { foreignKey: 'roleId', as: 'users' });
 User.belongsTo(Role, { foreignKey: 'roleId', as: 'role' });
 
+Order.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 Promotion.belongsToMany(Product, {
   through: PromotionProduct,
   foreignKey: 'promotionId',
