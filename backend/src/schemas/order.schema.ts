@@ -22,7 +22,9 @@ export const orderParamsSchema = z.object({
 export const orderQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(['Pendiente', 'Confirmado']).optional(),
+  status: z.enum(['Pendiente', 'Confirmado', 'En camino', 'Entregado']).optional(),
+  branchId: z.string().uuid().optional(),
+  search: z.string().max(100).optional(),
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;

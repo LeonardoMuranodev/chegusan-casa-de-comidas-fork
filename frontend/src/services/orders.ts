@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "./api";
+import type { Paginated } from "../types/user";
 
 export interface OrderDto {
   id: string;
@@ -17,6 +18,19 @@ export interface OrderDto {
     product?: { id: string; name: string; price: number };
   }[];
   statusHistories?: { id: string; status: string; dateTime: string }[];
+}
+
+export interface AdminOrderDto extends OrderDto {
+  user?: { id: string; first_name: string; last_name: string; email: string };
+  branch?: { id: string; name: string; addressText: string };
+}
+
+export interface AdminOrdersQuery {
+  page?: number;
+  limit?: number;
+  status?: string;
+  branchId?: string;
+  search?: string;
 }
 
 export function useCreateOrder() {
@@ -82,5 +96,19 @@ export function useOrder(id: string) {
       if (err instanceof ApiError && err.status === 404) return false;
       return count < 2;
     },
+  });
+}
+
+export function useAdminOrders(query: AdminOrdersQuery = {}) {
+  const { page = 1, limit = 20, status, branchId, search } = query;
+  return useQuery({
+    queryKey: ["adminOrders", page, limit, status, branchId, search],
+    queryFn: () =>
+      api
+        .get<Paginated<AdminOrderDto>>("/orders", {
+          params: { page, limit, status, branchId, search },
+        })
+        .then((r) => r.data),
+    staleTime: 0,
   });
 }
