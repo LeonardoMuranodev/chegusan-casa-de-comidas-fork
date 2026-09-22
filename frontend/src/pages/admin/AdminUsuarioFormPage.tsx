@@ -5,7 +5,7 @@ import { z } from "zod";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useCreateUser, useUpdateUser, useUser, useRoles } from "../../services/admin";
 import { ApiError, getErrorMessage } from "../../services/api";
-import { Input } from "../../../components/ui/Input";
+import { Input } from "../../components/ui/Input";
 import { ArrowLeft } from "lucide-react";
 
 const passwordValidation = z
