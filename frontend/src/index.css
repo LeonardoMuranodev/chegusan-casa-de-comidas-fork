@@ -127,3 +127,12 @@ button, a, [role="button"] {
   color: #131313;
   border-color: #FFFBEA;
 }
+
+.autofill-dark:-webkit-autofill,
+.autofill-dark:-webkit-autofill:hover, 
+.autofill-dark:-webkit-autofill:focus, 
+.autofill-dark:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 30px black inset !important;
+    -webkit-text-fill-color: white !important;
+    transition: background-color 5000s ease-in-out 0s;
+}

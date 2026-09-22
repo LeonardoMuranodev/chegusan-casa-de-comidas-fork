@@ -15,6 +15,9 @@ export interface AdminUser {
   branchId: string | null;
   isActive: boolean;
   address: string | null;
+  birth_date: string | null;
+  bio: string | null;
+  avatar_url: string | null;
   createdAt: string;
   updatedAt: string;
   role: Role;

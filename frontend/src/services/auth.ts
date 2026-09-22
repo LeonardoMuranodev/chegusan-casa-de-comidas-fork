@@ -17,7 +17,24 @@ export const register = async (userData: any) => {
     phone: userData.phone,
     email: userData.email,
     password: userData.password,
+    address: userData.address,
+    birth_date: userData.birth_date,
   };
   const response = await api.post("/auth/register", payload);
+  return response.data;
+};
+
+export const updateProfile = async (data: any) => {
+  const response = await api.patch("/auth/profile", data);
+  return response.data;
+};
+
+export const changePassword = async (data: any) => {
+  const response = await api.patch("/auth/password", data);
+  return response.data;
+};
+
+export const deleteAccount = async () => {
+  const response = await api.delete("/auth/account");
   return response.data;
 };

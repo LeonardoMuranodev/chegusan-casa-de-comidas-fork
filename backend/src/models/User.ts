@@ -13,6 +13,9 @@ export class User extends Model {
     declare branchId: string;
     declare isActive: boolean;
     declare address: string | null;
+    declare birth_date: Date | string | null;
+    declare bio: string | null;
+    declare avatar_url: string | null;
     declare readonly role?: Role;
     declare readonly createdAt: Date;
     declare readonly updatedAt: Date;
@@ -70,6 +73,18 @@ User.init(
         },
         address: {
             type: DataTypes.STRING(255),
+            allowNull: true,
+        },
+        birth_date: {
+            type: DataTypes.DATEONLY,
+            allowNull: true,
+        },
+        bio: {
+            type: DataTypes.TEXT,
+            allowNull: true,
+        },
+        avatar_url: {
+            type: DataTypes.STRING,
             allowNull: true,
         },
     },

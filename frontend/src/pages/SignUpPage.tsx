@@ -34,6 +34,8 @@ const registerSchema = z
       .email({ message: "Email inválido, utiliza el formato correcto." }),
     password: passwordSchema,
     confirmPassword: z.string().min(1, "Requerido"),
+    address: z.string().max(255).optional(),
+    birth_date: z.string().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Las contraseñas no coinciden",
@@ -209,6 +211,41 @@ export default function SignUpPage() {
               </span>
             )}
           </label>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                DIRECCIÓN
+              </span>
+              <input
+                type="text"
+                placeholder="Av. Corrientes 1234, CABA"
+                {...register("address")}
+                className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.address ? "border-brand" : "border-ink-light"}`}
+              />
+              {errors.address && (
+                <span className="text-12 text-brand font-bold">
+                  {errors.address.message as string}
+                </span>
+              )}
+            </label>
+
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                FECHA DE NACIMIENTO
+              </span>
+              <input
+                type="date"
+                {...register("birth_date")}
+                className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.birth_date ? "border-brand" : "border-ink-light"}`}
+              />
+              {errors.birth_date && (
+                <span className="text-12 text-brand font-bold">
+                  {errors.birth_date.message as string}
+                </span>
+              )}
+            </label>
+          </div>
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">

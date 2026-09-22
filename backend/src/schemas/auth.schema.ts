@@ -28,4 +28,21 @@ export const registerSchema = z.object({
     phone: phoneValidation,
     email: emailValidation,
     password: passwordValidation,
+    address: z.string().trim().max(255).optional().nullable(),
+    birth_date: z.string().or(z.date()).optional().nullable(),
+});
+
+export const updateProfileSchema = z.object({
+    first_name: nameValidation.optional(),
+    last_name: z.string().regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]*$/, 'Solo letras y espacios.').optional().nullable(),
+    phone: z.string().regex(/^[0-9]*$/, 'Solo números.').optional().nullable(),
+    address: z.string().trim().max(255).optional().nullable(),
+    birth_date: z.string().or(z.date()).optional().nullable().transform(val => val === '' ? null : val),
+    bio: z.string().trim().optional().nullable(),
+    avatar_url: z.string().url().max(500).optional().or(z.literal('')).nullable(),
+});
+
+export const changePasswordSchema = z.object({
+    currentPassword: z.string().min(1, 'La contraseña actual es requerida.'),
+    newPassword: passwordValidation,
 });

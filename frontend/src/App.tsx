@@ -13,6 +13,7 @@ const SeguimientoPage = lazy(() => import("./pages/SeguimientoPage"));
 const PedidosPage = lazy(() => import("./pages/PedidosPage"));
 const SignInPage = lazy(() => import("./pages/SignInPage"));
 const SignUpPage = lazy(() => import("./pages/SignUpPage"));
+const PerfilPage = lazy(() => import("./pages/PerfilPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 const AdminUsuariosPage = lazy(() => import("./pages/admin/AdminUsuariosPage"));
@@ -98,6 +99,14 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <SignUpPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/perfil"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <PerfilPage />
               </Suspense>
             }
           />

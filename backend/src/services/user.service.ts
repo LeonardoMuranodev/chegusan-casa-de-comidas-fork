@@ -28,6 +28,9 @@ const USER_ATTRIBUTES = [
     'branchId',
     'isActive',
     'address',
+    'birth_date',
+    'bio',
+    'avatar_url',
     'createdAt',
     'updatedAt',
 ];

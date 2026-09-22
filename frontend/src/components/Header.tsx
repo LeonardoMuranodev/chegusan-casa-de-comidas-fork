@@ -58,12 +58,20 @@ function Header() {
               Menú
             </Link>
             {isAuthenticated && (
-              <Link
-                to="/pedidos"
-                className={`nav-link ${isActive("/pedidos") ? "active" : ""}`}
-              >
-                Pedidos
-              </Link>
+              <>
+                <Link
+                  to="/pedidos"
+                  className={`nav-link ${isActive("/pedidos") ? "active" : ""}`}
+                >
+                  Pedidos
+                </Link>
+                <Link
+                  to="/perfil"
+                  className={`nav-link ${isActive("/perfil") ? "active" : ""}`}
+                >
+                  Mi Perfil
+                </Link>
+              </>
             )}
             {isAdmin && (
               <Link
@@ -191,6 +199,13 @@ function Header() {
                 onClick={() => setMobileOpen(false)}
               >
                 Pedidos
+              </Link>
+              <Link
+                to="/perfil"
+                className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer"
+                onClick={() => setMobileOpen(false)}
+              >
+                Mi Perfil
               </Link>
               {isAdmin && (
                 <Link
