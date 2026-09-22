@@ -107,7 +107,7 @@ function App() {
             }
           />
           <Route
-            path="/forgot-password"
+            path="/recuperar-contrasenia"
             element={
               <Suspense fallback={<PageLoader />}>
                 <ForgotPasswordPage />

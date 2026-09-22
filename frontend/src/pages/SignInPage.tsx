@@ -109,7 +109,7 @@ export default function SignInPage() {
             )}
           </label>
           <div className="flex justify-end">
-            <Link to="/forgot-password" className="text-xs font-bold text-cream/70 hover:text-brand transition cursor-pointer">
+            <Link to="/recuperar-contrasenia" className="text-xs font-bold text-cream/70 hover:text-brand transition cursor-pointer">
               ¿Olvidaste tu contraseña?
             </Link>
           </div>
