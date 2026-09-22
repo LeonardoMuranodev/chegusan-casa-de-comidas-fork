@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { login, logout, me, refresh, register } from '../controllers/auth.controller';
+import { login, logout, me, refresh, register, forgotPassword, resetPassword } from '../controllers/auth.controller';
 import { requireAuth, checkDuplicateEmail, verifyLoginCredentials, requireRefreshToken, checkUserExistsById } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate';
 import { loginSchema, registerSchema, updateProfileSchema, changePasswordSchema } from '../schemas/auth.schema';
@@ -143,5 +143,50 @@ router.patch('/password', requireAuth, asyncHandler(checkUserExistsById), valida
  *         description: Cuenta eliminada
  */
 router.delete('/account', requireAuth, asyncHandler(checkUserExistsById), asyncHandler((req, res) => import('../controllers/auth.controller').then(c => c.deleteAccount(req as any, res))));
+
+/**
+ * @swagger
+ * /auth/forgot-password:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Solicitar recuperación de contraseña
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email]
+ *             properties:
+ *               email: { type: string, format: email }
+ *     responses:
+ *       200:
+ *         description: Si el email existe, se envió el correo
+ */
+router.post('/forgot-password', asyncHandler(forgotPassword));
+
+/**
+ * @swagger
+ * /auth/reset-password:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Restablecer la contraseña con un token
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [token, password]
+ *             properties:
+ *               token: { type: string }
+ *               password: { type: string }
+ *     responses:
+ *       200:
+ *         description: Contraseña restablecida
+ *       400:
+ *         description: Token inválido o expirado
+ */
+router.post('/reset-password', asyncHandler(resetPassword));
 
 export default router;

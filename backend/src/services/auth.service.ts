@@ -80,3 +80,35 @@ export const deleteOwnAccount = async (userId: string) => {
 
     await user.destroy();
 };
+
+export const setResetToken = async (email: string, token: string, expiry: Date) => {
+    const user = await User.findOne({ where: { email } });
+    if (!user) return null;
+
+    await user.update({
+        reset_token: token,
+        reset_token_expiry: expiry,
+    });
+    return user;
+};
+
+export const resetPasswordWithToken = async (token: string, newPass: string) => {
+    const { Op } = require('sequelize');
+    const user = await User.findOne({
+        where: {
+            reset_token: token,
+            reset_token_expiry: {
+                [Op.gt]: new Date(),
+            },
+        },
+    });
+
+    if (!user) throw new ApiError('INVALID_TOKEN', 'El token es inválido o ha expirado.', 400);
+
+    const hashedNewPassword = await hashPassword(newPass);
+    await user.update({
+        password: hashedNewPassword,
+        reset_token: null,
+        reset_token_expiry: null,
+    });
+};

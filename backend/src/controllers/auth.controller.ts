@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import * as authService from '../services/auth.service';
 import { generateTokens } from '../utils/jwt';
 import { AuthRequest } from '../middlewares/auth.middleware';
+import crypto from 'crypto';
+import { sendPasswordRecoveryEmail } from '../services/mailer.service';
 
 function setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
     res.cookie('accessToken', accessToken, {
@@ -152,4 +154,40 @@ export const deleteAccount = async (req: AuthRequest, res: Response) => {
     res.clearCookie('accessToken');
     res.clearCookie('refreshToken');
     return res.json({ message: 'Cuenta eliminada exitosamente.' });
+};
+
+export const forgotPassword = async (req: Request, res: Response) => {
+    const { email } = req.body;
+    
+    // Generar un token aleatorio
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    const resetTokenExpiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hora
+
+    // Guardarlo en BD si el usuario existe
+    const user = await authService.setResetToken(email, resetToken, resetTokenExpiry);
+
+    if (user) {
+        // Enviar correo
+        const resetLink = `${req.protocol}://${req.get('host')}/reset-password?token=${resetToken}`;
+        // Nota: en producción req.get('host') podría apuntar a la API en lugar del frontend, 
+        // lo ideal es leer desde una variable de entorno FRONTEND_URL.
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const finalResetLink = `${frontendUrl}/reset-password?token=${resetToken}`;
+        await sendPasswordRecoveryEmail(email, finalResetLink);
+    }
+
+    // Siempre devolvemos el mismo mensaje por seguridad (evitar enumeración de correos)
+    return res.json({ message: 'Si el correo está registrado, recibirás un enlace de recuperación.' });
+};
+
+export const resetPassword = async (req: Request, res: Response) => {
+    const { token, password } = req.body;
+
+    if (!token || !password) {
+        return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Token y contraseña son requeridos.' } });
+    }
+
+    await authService.resetPasswordWithToken(token, password);
+
+    return res.json({ message: 'Contraseña restablecida exitosamente. Ya puedes iniciar sesión.' });
 };
