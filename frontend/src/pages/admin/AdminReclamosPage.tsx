@@ -14,6 +14,8 @@ import {
   Receipt,
   X,
   RefreshCw,
+  Check,
+  ChevronDown
 } from 'lucide-react';
 import * as claimsService from '../../services/claims';
 import { ClaimItem } from '../../services/claims';
@@ -59,6 +61,32 @@ const TYPE_LABELS: Record<string, string> = {
   OTRO: 'Otro motivo',
 };
 
+const STATUS_OPTIONS = [
+  { value: 'TODOS', label: 'Todos los estados', dot: 'bg-cream/25' },
+  { value: 'PENDIENTE', label: 'Pendientes', dot: 'bg-amber-400' },
+  { value: 'EN_REVISION', label: 'En revisión', dot: 'bg-sky-400' },
+  { value: 'RESUELTO', label: 'Resueltos', dot: 'bg-emerald-400' },
+  { value: 'DESESTIMADO', label: 'Desestimados', dot: 'bg-zinc-400' },
+];
+
+const TYPE_OPTIONS = [
+  { value: 'TODOS', label: 'Todos los tipos', dot: 'bg-cream/25' },
+  { value: 'PEDIDO_DEMORADO', label: 'Demora en entrega', dot: 'bg-brand' },
+  { value: 'PRODUCTO_ERRONEO', label: 'Pedido incorrecto / incompleto', dot: 'bg-brand' },
+  { value: 'CALIDAD_ALIMENTOS', label: 'Calidad de comida', dot: 'bg-brand' },
+  { value: 'ATENCION_AL_CLIENTE', label: 'Atención al cliente', dot: 'bg-brand' },
+  { value: 'PROBLEMA_PAGO', label: 'Problema con el pago', dot: 'bg-brand' },
+  { value: 'SUGERENCIA', label: 'Sugerencia', dot: 'bg-brand' },
+  { value: 'OTRO', label: 'Otro motivo', dot: 'bg-brand' },
+];
+
+const EDIT_STATUS_OPTIONS = [
+  { value: 'PENDIENTE', label: 'PENDIENTE', dot: 'bg-amber-400' },
+  { value: 'EN_REVISION', label: 'EN REVISIÓN', dot: 'bg-sky-400' },
+  { value: 'RESUELTO', label: 'RESUELTO', dot: 'bg-emerald-400' },
+  { value: 'DESESTIMADO', label: 'DESESTIMADO', dot: 'bg-zinc-400' },
+];
+
 export default function AdminReclamosPage() {
   const [claims, setClaims] = useState<ClaimItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -77,6 +105,10 @@ export default function AdminReclamosPage() {
   const [editNotes, setEditNotes] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+  const [statusFilterOpen, setStatusFilterOpen] = useState(false);
+  const [typeFilterOpen, setTypeFilterOpen] = useState(false);
+  const [editStatusOpen, setEditStatusOpen] = useState(false);
 
   const fetchClaims = useCallback(async () => {
     setLoading(true);
@@ -105,6 +137,7 @@ export default function AdminReclamosPage() {
     setEditStatus(claim.status);
     setEditNotes(claim.adminNotes || '');
     setSaveSuccess(false);
+    setEditStatusOpen(false);
   };
 
   const handleSaveResolution = async () => {
@@ -177,37 +210,110 @@ export default function AdminReclamosPage() {
         </form>
 
         {/* Filtro por Estado */}
-        <div className="flex items-center gap-2">
+        <div className="relative flex items-center gap-2">
           <Filter className="w-4 h-4 text-cream/40 shrink-0" />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full h-10 bg-[#111111] border-1.5 border-white/20 rounded-xl px-3 text-xs text-white outline-none focus:border-brand cursor-pointer"
-          >
-            <option value="TODOS">Todos los estados</option>
-            <option value="PENDIENTE">Pendientes</option>
-            <option value="EN_REVISION">En revisión</option>
-            <option value="RESUELTO">Resueltos</option>
-            <option value="DESESTIMADO">Desestimados</option>
-          </select>
+          <div className="relative w-full">
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilterOpen((o) => !o);
+                setTypeFilterOpen(false);
+              }}
+              aria-haspopup="listbox"
+              aria-expanded={statusFilterOpen}
+              className="w-full h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full pl-4 pr-3 flex items-center justify-between gap-2 text-sm text-cream outline-none focus:border-brand/60 cursor-pointer"
+            >
+              <span className="flex items-center gap-2 font-bold whitespace-nowrap">
+                <span className={`w-2 h-2 rounded-full flex-shrink-0 ${STATUS_OPTIONS.find(o => o.value === statusFilter)?.dot || 'bg-cream/25'}`} />
+                {STATUS_OPTIONS.find(o => o.value === statusFilter)?.label}
+              </span>
+              <ChevronDown className={`flex-shrink-0 w-4 h-4 text-cream/50 transition-transform ${statusFilterOpen ? "rotate-180" : ""}`} />
+            </button>
+
+            {statusFilterOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setStatusFilterOpen(false)} />
+                <div role="listbox" className="absolute z-50 mt-2 w-full min-w-[160px] bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl">
+                  {STATUS_OPTIONS.map((f) => {
+                    const selected = f.value === statusFilter;
+                    return (
+                      <button
+                        key={f.value}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          setStatusFilter(f.value);
+                          setStatusFilterOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                          selected ? "bg-brand/15 text-brand" : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${f.dot}`} />
+                          {f.label}
+                        </span>
+                        {selected && <Check className="w-4 h-4 flex-shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         {/* Filtro por Tipo */}
-        <div>
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="w-full h-10 bg-[#111111] border-1.5 border-white/20 rounded-xl px-3 text-xs text-white outline-none focus:border-brand cursor-pointer"
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setTypeFilterOpen((o) => !o);
+              setStatusFilterOpen(false);
+            }}
+            aria-haspopup="listbox"
+            aria-expanded={typeFilterOpen}
+            className="w-full h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full pl-4 pr-3 flex items-center justify-between gap-2 text-sm text-cream outline-none focus:border-brand/60 cursor-pointer"
           >
-            <option value="TODOS">Todos los tipos</option>
-            <option value="PEDIDO_DEMORADO">Demora en entrega</option>
-            <option value="PRODUCTO_ERRONEO">Pedido incorrecto / incompleto</option>
-            <option value="CALIDAD_ALIMENTOS">Calidad de comida</option>
-            <option value="ATENCION_AL_CLIENTE">Atención al cliente</option>
-            <option value="PROBLEMA_PAGO">Problema con el pago</option>
-            <option value="SUGERENCIA">Sugerencia</option>
-            <option value="OTRO">Otro motivo</option>
-          </select>
+            <span className="flex items-center gap-2 font-bold whitespace-nowrap">
+              <span className={`w-2 h-2 rounded-full flex-shrink-0 ${TYPE_OPTIONS.find(o => o.value === typeFilter)?.dot || 'bg-cream/25'}`} />
+              {TYPE_OPTIONS.find(o => o.value === typeFilter)?.label}
+            </span>
+            <ChevronDown className={`flex-shrink-0 w-4 h-4 text-cream/50 transition-transform ${typeFilterOpen ? "rotate-180" : ""}`} />
+          </button>
+
+          {typeFilterOpen && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setTypeFilterOpen(false)} />
+              <div role="listbox" className="absolute z-50 mt-2 w-full min-w-[160px] bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl">
+                {TYPE_OPTIONS.map((f) => {
+                  const selected = f.value === typeFilter;
+                  return (
+                    <button
+                      key={f.value}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        setTypeFilter(f.value);
+                        setTypeFilterOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                        selected ? "bg-brand/15 text-brand" : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className={`w-2 h-2 rounded-full flex-shrink-0 ${f.dot}`} />
+                        {f.label}
+                      </span>
+                      {selected && <Check className="w-4 h-4 flex-shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -436,16 +542,53 @@ export default function AdminReclamosPage() {
                   <label className="text-[10px] font-bold uppercase tracking-wider text-cream/70">
                     Cambiar Estado
                   </label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value)}
-                    className="h-10 bg-[#111111] border-1.5 border-white/20 rounded-xl px-3 text-xs text-white outline-none focus:border-brand cursor-pointer"
-                  >
-                    <option value="PENDIENTE">PENDIENTE</option>
-                    <option value="EN_REVISION">EN REVISIÓN</option>
-                    <option value="RESUELTO">RESUELTO</option>
-                    <option value="DESESTIMADO">DESESTIMADO</option>
-                  </select>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setEditStatusOpen((o) => !o)}
+                      aria-haspopup="listbox"
+                      aria-expanded={editStatusOpen}
+                      className="w-full h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full pl-4 pr-3 flex items-center justify-between gap-2 text-sm text-cream outline-none focus:border-brand/60 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 font-bold whitespace-nowrap">
+                        <span className={`w-2 h-2 rounded-full flex-shrink-0 ${EDIT_STATUS_OPTIONS.find(o => o.value === editStatus)?.dot || 'bg-cream/25'}`} />
+                        {EDIT_STATUS_OPTIONS.find(o => o.value === editStatus)?.label}
+                      </span>
+                      <ChevronDown className={`flex-shrink-0 w-4 h-4 text-cream/50 transition-transform ${editStatusOpen ? "rotate-180" : ""}`} />
+                    </button>
+
+                    {editStatusOpen && (
+                      <>
+                        <div className="fixed inset-0 z-40" onClick={() => setEditStatusOpen(false)} />
+                        <div role="listbox" className="absolute z-50 mt-2 w-full min-w-[160px] bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl">
+                          {EDIT_STATUS_OPTIONS.map((f) => {
+                            const selected = f.value === editStatus;
+                            return (
+                              <button
+                                key={f.value}
+                                type="button"
+                                role="option"
+                                aria-selected={selected}
+                                onClick={() => {
+                                  setEditStatus(f.value);
+                                  setEditStatusOpen(false);
+                                }}
+                                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                                  selected ? "bg-brand/15 text-brand" : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                                }`}
+                              >
+                                <span className="flex items-center gap-2">
+                                  <span className={`w-2 h-2 rounded-full flex-shrink-0 ${f.dot}`} />
+                                  {f.label}
+                                </span>
+                                {selected && <Check className="w-4 h-4 flex-shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid gap-1.5">
