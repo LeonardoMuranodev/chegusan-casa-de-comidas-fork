@@ -38,3 +38,13 @@ export const deleteAccount = async () => {
   const response = await api.delete("/auth/account");
   return response.data;
 };
+
+export const forgotPassword = async (email: string) => {
+  const response = await api.post("/auth/forgot-password", { email });
+  return response.data;
+};
+
+export const resetPassword = async (data: { token: string; password: string }) => {
+  const response = await api.post("/auth/reset-password", data);
+  return response.data;
+};

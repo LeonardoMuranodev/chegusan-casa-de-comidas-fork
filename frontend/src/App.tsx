@@ -13,6 +13,8 @@ const SeguimientoPage = lazy(() => import("./pages/SeguimientoPage"));
 const PedidosPage = lazy(() => import("./pages/PedidosPage"));
 const SignInPage = lazy(() => import("./pages/SignInPage"));
 const SignUpPage = lazy(() => import("./pages/SignUpPage"));
+const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
 const PerfilPage = lazy(() => import("./pages/PerfilPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const ReclamoFormPage = lazy(() => import("./pages/ReclamoFormPage"));
@@ -101,6 +103,22 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <SignUpPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <ForgotPasswordPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <ResetPasswordPage />
               </Suspense>
             }
           />

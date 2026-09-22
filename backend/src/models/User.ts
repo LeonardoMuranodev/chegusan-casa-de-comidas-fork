@@ -16,6 +16,8 @@ export class User extends Model {
     declare birth_date: Date | string | null;
     declare bio: string | null;
     declare avatar_url: string | null;
+    declare reset_token: string | null;
+    declare reset_token_expiry: Date | string | null;
     declare readonly role?: Role;
     declare readonly createdAt: Date;
     declare readonly updatedAt: Date;
@@ -85,6 +87,14 @@ User.init(
         },
         avatar_url: {
             type: DataTypes.STRING,
+            allowNull: true,
+        },
+        reset_token: {
+            type: DataTypes.STRING,
+            allowNull: true,
+        },
+        reset_token_expiry: {
+            type: DataTypes.DATE,
             allowNull: true,
         },
     },
