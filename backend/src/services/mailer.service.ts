@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import path from 'path';
 
 const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
@@ -12,22 +13,56 @@ const transporter = nodemailer.createTransport({
 
 export const sendPasswordRecoveryEmail = async (to: string, resetLink: string) => {
     const mailOptions = {
-        from: process.env.SMTP_FROM || '"App Pizza" <no-reply@app-pizza.com>',
+        from: process.env.SMTP_FROM || '"Che gusan app" <no-reply@app-pizza.com>',
         to,
-        subject: 'Recuperación de Contraseña - App Pizza',
+        subject: 'Recuperación de Contraseña - Che gusan app',
         html: `
-            <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
-                <h2 style="color: #E23744;">Recuperación de Contraseña</h2>
-                <p>Hola,</p>
-                <p>Recibimos una solicitud para restablecer la contraseña de tu cuenta.</p>
-                <p>Haz clic en el botón de abajo para asignar una nueva contraseña. Este enlace expira en 1 hora.</p>
-                <a href="${resetLink}" style="display: inline-block; padding: 10px 20px; background-color: #E23744; color: #fff; text-decoration: none; border-radius: 5px; margin-top: 10px; margin-bottom: 20px;">Restablecer Contraseña</a>
-                <p>Si no solicitaste este cambio, puedes ignorar este correo de forma segura.</p>
-                <p>Saludos,<br/>El equipo de App Pizza</p>
-            </div>
+            <!DOCTYPE html>
+            <html lang="es">
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Recuperación de Contraseña</title>
+                <style>
+                    body { margin: 0; padding: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #f4f4f5; -webkit-font-smoothing: antialiased; }
+                    .container { max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+                    .header { background-color: #000000; padding: 30px 20px; text-align: center; }
+                    .header img { max-width: 150px; height: auto; }
+                    .content { padding: 40px 30px; text-align: center; color: #3f3f46; line-height: 1.6; }
+                    .title { color: #18181b; font-size: 24px; font-weight: 700; margin-top: 0; margin-bottom: 20px; }
+                    .text { font-size: 16px; margin-bottom: 24px; }
+                    .button { display: inline-block; background-color: #E23744; color: #ffffff !important; text-decoration: none; font-weight: 700; font-size: 16px; padding: 14px 32px; border-radius: 50px; margin-bottom: 30px; transition: background-color 0.3s; }
+                    .footer { padding: 20px 30px; text-align: center; font-size: 13px; color: #71717a; border-top: 1px solid #e4e4e7; background-color: #fafafa; }
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <div class="header">
+                        <img src="cid:logo" alt="Che gusan app">
+                    </div>
+                    <div class="content">
+                        <h2 class="title">Recuperación de Contraseña</h2>
+                        <p class="text">Hola,</p>
+                        <p class="text">Recibimos una solicitud para restablecer la contraseña de tu cuenta en <strong>Che gusan app</strong>.</p>
+                        <p class="text">Hacé clic en el botón de abajo para asignar una nueva contraseña. Por seguridad, este enlace expira en 1 hora.</p>
+                        <a href="${resetLink}" class="button">Restablecer Contraseña</a>
+                        <p class="text" style="font-size: 14px; color: #a1a1aa;">Si no solicitaste este cambio, podés ignorar este correo de forma segura.</p>
+                    </div>
+                    <div class="footer">
+                        <p>Saludos,<br>El equipo de Che gusan app</p>
+                    </div>
+                </div>
+            </body>
+            </html>
         `,
+        attachments: [
+            {
+                filename: 'logo-che-gusan-mail.png',
+                path: path.join(__dirname, '../assets/logo-che-gusan-mail.png'),
+                cid: 'logo' // se usa cid:logo en el src del img
+            }
+        ]
     };
-
     try {
         await transporter.sendMail(mailOptions);
         console.log(`[MAILER] Correo de recuperación enviado a ${to}`);
