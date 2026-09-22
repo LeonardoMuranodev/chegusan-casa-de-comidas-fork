@@ -3,25 +3,63 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import * as authService from "../services/auth";
 import { ArrowLeft, Link as LinkIcon, Save, Eye, EyeOff, KeyRound, LogOut, Check } from "lucide-react";
 import { getErrorMessage } from "../services/api";
+import { Input } from "../components/ui/Input";
 import LogoutModal from "../components/LogoutModal";
 import DeleteAccountModal from "../components/DeleteAccountModal";
 
 const updateProfileSchema = z.object({
-  first_name: z.string().min(3, "Mínimo 3 letras").regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "Solo letras permitidas"),
-  last_name: z.string().regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]*$/, "Solo letras permitidas").optional().nullable(),
-  phone: z.string().regex(/^[0-9]*$/, "Solo números").optional().nullable(),
-  address: z.string().max(255).optional().nullable(),
-  birth_date: z.string().optional().nullable().refine((val) => {
-    if (!val || val === '') return true;
-    const date = new Date(val);
-    return !isNaN(date.getTime());
-  }, { message: "Completa la fecha correctamente" }),
-  bio: z.string().optional().nullable(),
-  avatar_url: z.string().url("Debe ser una URL válida").max(500).optional().or(z.literal("")).nullable(),
+  first_name: z
+    .string({ required_error: "El nombre es obligatorio" })
+    .trim()
+    .min(3, "El nombre debe tener al menos 3 letras")
+    .regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "Solo letras y espacios permitidos"),
+  last_name: z
+    .string({ required_error: "El apellido es obligatorio" })
+    .trim()
+    .min(2, "El apellido debe tener al menos 2 letras")
+    .regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "Solo letras y espacios permitidos"),
+  phone: z
+    .string({ required_error: "El teléfono es obligatorio" })
+    .trim()
+    .min(6, "El teléfono debe tener al menos 6 números")
+    .regex(/^[0-9]+$/, "Solo números permitidos"),
+  address: z
+    .string({ required_error: "La dirección es obligatoria" })
+    .trim()
+    .min(3, "La dirección debe tener al menos 3 caracteres")
+    .max(255, "Máximo 255 caracteres"),
+  birth_date: z
+    .string({ required_error: "La fecha de nacimiento es obligatoria" })
+    .min(1, "La fecha de nacimiento es obligatoria")
+    .refine((val) => {
+      if (!val) return false;
+      const date = new Date(val);
+      return !isNaN(date.getTime()) && date < new Date();
+    }, { message: "Ingresa una fecha de nacimiento válida" })
+    .refine((val) => {
+      if (!val) return false;
+      const d = new Date(val);
+      const today = new Date();
+      let age = today.getFullYear() - d.getFullYear();
+      const m = today.getMonth() - d.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+        age--;
+      }
+      return age >= 18;
+    }, { message: "Debes ser mayor de 18 años" }),
+  bio: z.string().trim().optional().nullable(),
+  avatar_url: z
+    .string()
+    .trim()
+    .url("Debe ser una URL válida (ej. https://ejemplo.com/foto.jpg)")
+    .max(500, "Máximo 500 caracteres")
+    .optional()
+    .or(z.literal(""))
+    .nullable(),
 });
 
 const changePasswordSchema = z.object({
@@ -140,9 +178,36 @@ export default function PerfilPage() {
     }
   };
 
-  const applyAvatarUrl = () => {
+  const applyAvatarUrl = async () => {
     const url = watchProfile("avatar_url");
-    if (url) setAvatarPreviewUrl(url);
+    if (url) {
+      setAvatarPreviewUrl(url);
+      setServerError(null);
+      try {
+        const currentData = {
+          first_name: watchProfile("first_name"),
+          last_name: watchProfile("last_name"),
+          phone: watchProfile("phone"),
+          address: watchProfile("address"),
+          birth_date: watchProfile("birth_date"),
+          bio: watchProfile("bio"),
+          avatar_url: url
+        } as ProfileFormData;
+        
+        const updatedUser = await authService.updateProfile(currentData);
+        updateUser(updatedUser);
+        setProfileSuccess(true);
+        setTimeout(() => setProfileSuccess(false), 3000);
+      } catch (err: any) {
+        if (err.issues && Array.isArray(err.issues)) {
+          err.issues.forEach((issue: any) => {
+            setProfileError(issue.field as any, { message: issue.message });
+          });
+        } else {
+          setServerError(getErrorMessage(err));
+        }
+      }
+    }
   };
 
   if (!user) return null;
@@ -199,16 +264,17 @@ export default function PerfilPage() {
             <div className="space-y-2">
               <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">URL de la Imagen</label>
               <div className="flex gap-2">
-                <input 
-                  type="url" 
+                <Input type="url" 
                   placeholder="https://ejemplo.com/avatar.jpg" 
                   {...registerProfile("avatar_url")}
-                  className={`autofill-dark flex-1 min-w-0 bg-black border ${profileErrors.avatar_url ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[13px] placeholder:text-cream/30`}
+                   error={!!profileErrors.avatar_url}
                 />
                 <button type="button" onClick={applyAvatarUrl} className="bg-[#1a1a1a] border border-white/15 text-white rounded-full px-4 py-3 text-[13px] font-bold hover:bg-white/5 hover:border-brand transition-colors cursor-pointer"><LinkIcon className="w-4 h-4" /></button>
               </div>
               {profileErrors.avatar_url && <span className="text-xs text-brand font-bold ml-2">{profileErrors.avatar_url.message}</span>}
             </div>
+
+
           </div>
 
           <div className="lg:col-span-2 flex flex-col gap-6">
@@ -219,21 +285,19 @@ export default function PerfilPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Nombre *</label>
-                    <input 
-                      type="text" 
+                    <Input type="text" 
                       {...registerProfile("first_name")}
                       onChange={(e) => setProfileValue("first_name", e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, ""), { shouldValidate: true })}
-                      className={`autofill-dark w-full bg-black border ${profileErrors.first_name ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
+                       error={!!profileErrors.first_name} 
                     />
                     {profileErrors.first_name && <span className="text-xs text-brand font-bold ml-2">{profileErrors.first_name.message}</span>}
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Apellido</label>
-                    <input 
-                      type="text" 
+                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Apellido *</label>
+                    <Input type="text" 
                       {...registerProfile("last_name")}
                       onChange={(e) => setProfileValue("last_name", e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, ""), { shouldValidate: true })}
-                      className={`autofill-dark w-full bg-black border ${profileErrors.last_name ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
+                       error={!!profileErrors.last_name} 
                     />
                     {profileErrors.last_name && <span className="text-xs text-brand font-bold ml-2">{profileErrors.last_name.message}</span>}
                   </div>
@@ -241,33 +305,30 @@ export default function PerfilPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Teléfono</label>
-                    <input 
-                      type="tel" 
+                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Teléfono *</label>
+                    <Input type="tel" 
                       {...registerProfile("phone")}
                       onChange={(e) => setProfileValue("phone", e.target.value.replace(/[^0-9]/g, ""), { shouldValidate: true })}
-                      className={`autofill-dark w-full bg-black border ${profileErrors.phone ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
+                       error={!!profileErrors.phone} 
                       placeholder="+54 9 11 1234-5678" 
                     />
                     {profileErrors.phone && <span className="text-xs text-brand font-bold ml-2">{profileErrors.phone.message}</span>}
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Fecha de Nacimiento</label>
-                    <input 
-                      type="date" 
+                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Fecha de Nacimiento *</label>
+                    <Input type="date" 
                       {...registerProfile("birth_date")}
-                      className={`autofill-dark w-full bg-black border ${profileErrors.birth_date ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] [color-scheme:dark]`} 
+                       error={!!profileErrors.birth_date} 
                     />
                     {profileErrors.birth_date && <span className="text-xs text-brand font-bold ml-2">{profileErrors.birth_date.message}</span>}
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Dirección</label>
-                  <input 
-                    type="text" 
+                  <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Dirección *</label>
+                  <Input type="text" 
                     {...registerProfile("address")}
-                    className={`autofill-dark w-full bg-black border ${profileErrors.address ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
+                     error={!!profileErrors.address} 
                     placeholder="Av. Corrientes 1234, CABA" 
                   />
                   {profileErrors.address && <span className="text-xs text-brand font-bold ml-2">{profileErrors.address.message}</span>}
@@ -305,7 +366,7 @@ export default function PerfilPage() {
                     <input 
                       type={showCurrentPass ? "text" : "password"} 
                       {...registerPassword("currentPassword")}
-                      className={`autofill-dark w-full bg-black border ${passwordErrors.currentPassword ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
+                      className={`autofill-dark w-full bg-black border-1.5 ${passwordErrors.currentPassword ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
                       placeholder="••••••••" 
                     />
                     <button type="button" onClick={() => setShowCurrentPass(!showCurrentPass)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-cream/60 hover:text-white cursor-pointer">
@@ -322,7 +383,7 @@ export default function PerfilPage() {
                       <input 
                         type={showNewPass ? "text" : "password"} 
                         {...registerPassword("newPassword")}
-                        className={`autofill-dark w-full bg-black border ${passwordErrors.newPassword ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
+                        className={`autofill-dark w-full bg-black border-1.5 ${passwordErrors.newPassword ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
                         placeholder="••••••••" 
                       />
                       <button type="button" onClick={() => setShowNewPass(!showNewPass)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-cream/60 hover:text-white cursor-pointer">
@@ -337,7 +398,7 @@ export default function PerfilPage() {
                       <input 
                         type={showConfirmPass ? "text" : "password"} 
                         {...registerPassword("confirmPassword")}
-                        className={`autofill-dark w-full bg-black border ${passwordErrors.confirmPassword ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
+                        className={`autofill-dark w-full bg-black border-1.5 ${passwordErrors.confirmPassword ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
                         placeholder="••••••••" 
                       />
                       <button type="button" onClick={() => setShowConfirmPass(!showConfirmPass)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-cream/60 hover:text-white cursor-pointer">

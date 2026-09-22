@@ -1,36 +1,46 @@
 import { z } from 'zod';
-import { emailValidation, nameValidation, passwordValidation, phoneValidation } from './auth.schema';
+import {
+    addressValidation,
+    avatarUrlValidation,
+    bioValidation,
+    birthDateValidation,
+    emailValidation,
+    lastNameValidation,
+    nameValidation,
+    passwordValidation,
+    phoneValidation,
+} from './auth.schema';
 
 const uuidMessage = 'Debe ser un identificador (UUID) válido.';
 
 export const createUserSchema = z.object({
     first_name: nameValidation,
-    last_name: z.string().regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]*$/, 'Solo letras y espacios.').optional().nullable(),
-    phone: z.string().regex(/^[0-9]*$/, 'Solo números.').optional().nullable(),
+    last_name: lastNameValidation,
+    phone: phoneValidation,
     email: emailValidation,
     password: passwordValidation,
-    roleId: z.string().uuid(uuidMessage),
+    roleId: z.string({ required_error: 'Seleccioná un rol.' }).uuid(uuidMessage),
     branchId: z.string().uuid(uuidMessage).optional().nullable(),
     isActive: z.boolean().optional().default(true),
-    address: z.string().trim().max(255).optional().nullable(),
-    birth_date: z.string().or(z.date()).optional().nullable().transform(val => val === '' ? null : val),
-    bio: z.string().trim().optional().nullable(),
-    avatar_url: z.string().url('Debe ser una URL válida.').max(500).optional().or(z.literal('')).nullable(),
+    address: addressValidation,
+    birth_date: birthDateValidation,
+    bio: bioValidation,
+    avatar_url: avatarUrlValidation,
 });
 
 export const updateUserSchema = z.object({
-    first_name: nameValidation.optional(),
-    last_name: z.string().regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]*$/, 'Solo letras y espacios.').optional().nullable(),
-    phone: z.string().regex(/^[0-9]*$/, 'Solo números.').optional().nullable(),
-    email: emailValidation.optional(),
-    password: passwordValidation.optional(),
-    roleId: z.string().uuid(uuidMessage).optional(),
+    first_name: nameValidation,
+    last_name: lastNameValidation,
+    phone: phoneValidation,
+    email: emailValidation,
+    password: passwordValidation.optional().or(z.literal('')).nullable(),
+    roleId: z.string({ required_error: 'Seleccioná un rol.' }).uuid(uuidMessage),
     branchId: z.string().uuid(uuidMessage).optional().nullable(),
     isActive: z.boolean().optional(),
-    address: z.string().trim().max(255).optional().nullable(),
-    birth_date: z.string().or(z.date()).optional().nullable().transform(val => val === '' ? null : val),
-    bio: z.string().trim().optional().nullable(),
-    avatar_url: z.string().url('Debe ser una URL válida.').max(500).optional().or(z.literal('')).nullable(),
+    address: addressValidation,
+    birth_date: birthDateValidation,
+    bio: bioValidation,
+    avatar_url: avatarUrlValidation,
 });
 
 export const userParamsSchema = z.object({

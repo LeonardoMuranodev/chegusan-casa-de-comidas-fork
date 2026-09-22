@@ -5,6 +5,7 @@ import { z } from "zod";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useCreateUser, useUpdateUser, useUser, useRoles } from "../../services/admin";
 import { ApiError, getErrorMessage } from "../../services/api";
+import { Input } from "../../components/ui/Input";
 import { ArrowLeft } from "lucide-react";
 
 const passwordValidation = z
@@ -14,57 +15,73 @@ const passwordValidation = z
   .regex(/[A-Z]/, { message: "Debe contener al menos una mayúscula" })
   .regex(/[0-9]/, { message: "Debe contener un número" });
 
-const createSchema = z.object({
+const commonUserSchema = {
   first_name: z
-    .string()
-    .min(3, { message: "Mínimo 3 letras" })
-    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, { message: "Solo letras permitidas" }),
+    .string({ required_error: "El nombre es obligatorio" })
+    .trim()
+    .min(3, { message: "El nombre debe tener al menos 3 letras" })
+    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, { message: "Solo letras y espacios permitidos" }),
   last_name: z
-    .string()
-    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]*$/, { message: "Solo letras permitidas" }).optional().nullable(),
+    .string({ required_error: "El apellido es obligatorio" })
+    .trim()
+    .min(2, { message: "El apellido debe tener al menos 2 letras" })
+    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, { message: "Solo letras y espacios permitidos" }),
   phone: z
-    .string()
-    .regex(/^[0-9]*$/, { message: "Solo números" }).optional().nullable(),
-  email: z.string().email({ message: "Email inválido" }),
-  password: passwordValidation,
-  roleId: z.string().uuid({ message: "Seleccioná un rol" }),
+    .string({ required_error: "El teléfono es obligatorio" })
+    .trim()
+    .min(6, { message: "El teléfono debe tener al menos 6 números" })
+    .regex(/^[0-9]+$/, { message: "Solo números permitidos" }),
+  email: z
+    .string({ required_error: "El email es obligatorio" })
+    .trim()
+    .email({ message: "Email inválido, por ejemplo usuario@correo.com" }),
+  roleId: z.string({ required_error: "Seleccioná un rol" }).uuid({ message: "Seleccioná un rol válido" }),
   isActive: z.boolean(),
-  address: z.string().optional().nullable(),
-  birth_date: z.string().optional().nullable().refine((val) => {
-    if (!val || val === '') return true;
-    const date = new Date(val);
-    return !isNaN(date.getTime());
-  }, { message: "Completa la fecha correctamente" }),
-  bio: z.string().optional().nullable(),
-  avatar_url: z.string().url("Debe ser una URL válida").optional().or(z.literal("")).nullable(),
+  address: z
+    .string({ required_error: "La dirección es obligatoria" })
+    .trim()
+    .min(3, { message: "La dirección debe tener al menos 3 caracteres" })
+    .max(255, { message: "Máximo 255 caracteres" }),
+  birth_date: z
+    .string({ required_error: "La fecha de nacimiento es obligatoria" })
+    .min(1, { message: "La fecha de nacimiento es obligatoria" })
+    .refine((val) => {
+      if (!val) return false;
+      const date = new Date(val);
+      return !isNaN(date.getTime()) && date < new Date();
+    }, { message: "Ingresa una fecha de nacimiento válida" })
+    .refine((val) => {
+      if (!val) return false;
+      const d = new Date(val);
+      const today = new Date();
+      let age = today.getFullYear() - d.getFullYear();
+      const m = today.getMonth() - d.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+        age--;
+      }
+      return age >= 18;
+    }, { message: "Debes ser mayor de 18 años" }),
+  bio: z.string().trim().optional().nullable(),
+  avatar_url: z
+    .string()
+    .trim()
+    .url("Debe ser una URL válida (ej. https://ejemplo.com/foto.jpg)")
+    .optional()
+    .or(z.literal(""))
+    .nullable(),
+};
+
+const createSchema = z.object({
+  ...commonUserSchema,
+  password: passwordValidation,
 });
 
 const editSchema = z.object({
-  first_name: z
-    .string()
-    .min(3, { message: "Mínimo 3 letras" })
-    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, { message: "Solo letras permitidas" }),
-  last_name: z
-    .string()
-    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]*$/, { message: "Solo letras permitidas" }).optional().nullable(),
-  phone: z
-    .string()
-    .regex(/^[0-9]*$/, { message: "Solo números" }).optional().nullable(),
-  email: z.string().email({ message: "Email inválido" }),
+  ...commonUserSchema,
   password: z.string().optional().refine(
     (val) => !val || (val.length >= 5 && /[a-z]/.test(val) && /[A-Z]/.test(val) && /[0-9]/.test(val)),
-    { message: "Min 5 caracteres, 1 mayúscula, 1 minúscula y 1 número" }
+    { message: "Mínimo 5 caracteres, 1 mayúscula, 1 minúscula y 1 número" }
   ),
-  roleId: z.string().uuid({ message: "Seleccioná un rol" }),
-  isActive: z.boolean(),
-  address: z.string().optional().nullable(),
-  birth_date: z.string().optional().nullable().refine((val) => {
-    if (!val || val === '') return true;
-    const date = new Date(val);
-    return !isNaN(date.getTime());
-  }, { message: "Completa la fecha correctamente" }),
-  bio: z.string().optional().nullable(),
-  avatar_url: z.string().url("Debe ser una URL válida").optional().or(z.literal("")).nullable(),
 });
 
 type CreateFormData = z.infer<typeof createSchema>;
@@ -138,6 +155,10 @@ export default function AdminUsuarioFormPage() {
               email: "email",
               password: "password",
               roleId: "roleId",
+              address: "address",
+              birth_date: "birth_date",
+              bio: "bio",
+              avatar_url: "avatar_url",
             };
             const targetField = fieldMap[issue.field] || issue.field;
             setError(targetField as any, { type: "server", message: issue.message });
@@ -208,27 +229,23 @@ export default function AdminUsuarioFormPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">NOMBRE *</span>
-              <input
-                type="text"
+              <Input type="text"
                 placeholder="Juan"
                 {...register("first_name")}
                 onChange={handleNameInput("first_name")}
-                className={inputClass("first_name")}
-              />
+                 error={!!errors.first_name} />
               {errors.first_name && (
                 <span className="text-12 text-brand font-bold">{errors.first_name.message as string}</span>
               )}
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">APELLIDO</span>
-              <input
-                type="text"
+              <span className="text-xs font-bold tracking-widest opacity-60">APELLIDO *</span>
+              <Input type="text"
                 placeholder="Pérez"
                 {...register("last_name")}
                 onChange={handleNameInput("last_name")}
-                className={inputClass("last_name")}
-              />
+                 error={!!errors.last_name} />
               {errors.last_name && (
                 <span className="text-12 text-brand font-bold">{errors.last_name.message as string}</span>
               )}
@@ -236,14 +253,12 @@ export default function AdminUsuarioFormPage() {
           </div>
 
           <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">TELÉFONO</span>
-            <input
-              type="text"
+            <span className="text-xs font-bold tracking-widest opacity-60">TELÉFONO *</span>
+            <Input type="text"
               placeholder="1145678900"
               {...register("phone")}
               onChange={handlePhoneInput}
-              className={inputClass("phone")}
-            />
+               error={!!errors.phone} />
             {errors.phone && (
               <span className="text-12 text-brand font-bold">{errors.phone.message as string}</span>
             )}
@@ -251,12 +266,10 @@ export default function AdminUsuarioFormPage() {
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">EMAIL *</span>
-            <input
-              type="email"
+            <Input type="email"
               placeholder="juan@ejemplo.com"
               {...register("email")}
-              className={inputClass("email")}
-            />
+               error={!!errors.email} />
             {errors.email && (
               <span className="text-12 text-brand font-bold">{errors.email.message as string}</span>
             )}
@@ -266,12 +279,10 @@ export default function AdminUsuarioFormPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">
               CONTRASEÑA {isEditing ? "(dejar vacío para no cambiar)" : "*"}
             </span>
-            <input
-              type="password"
+            <Input type="password"
               placeholder={isEditing ? "••••••••" : "Tu contraseña"}
               {...register("password")}
-              className={inputClass("password")}
-            />
+               error={!!errors.password} />
             {errors.password && (
               <span className="text-12 text-brand font-bold">{errors.password.message as string}</span>
             )}
@@ -281,9 +292,7 @@ export default function AdminUsuarioFormPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">ROL *</span>
             <select
               {...register("roleId")}
-              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none appearance-none ${
-                errors.roleId ? "border-brand" : "border-ink-light"
-              }`}
+              className={`autofill-dark w-full bg-black border-1.5 ${errors.roleId ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] appearance-none`}
             >
               <option value="">Seleccionar rol</option>
               {roles?.map((role) => (
@@ -299,25 +308,21 @@ export default function AdminUsuarioFormPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">DIRECCIÓN</span>
-              <input
-                type="text"
+              <span className="text-xs font-bold tracking-widest opacity-60">DIRECCIÓN *</span>
+              <Input type="text"
                 placeholder="Av. Corrientes 1234"
                 {...register("address")}
-                className="h-11 bg-zinc-50 border-1.5 border-ink-light rounded-full px-4 text-sm focus:bg-white text-ink outline-none"
-              />
+                 error={!!errors.address} />
               {errors.address && (
                 <span className="text-12 text-brand font-bold">{errors.address.message as string}</span>
               )}
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">FECHA DE NACIMIENTO</span>
-              <input
-                type="date"
+              <span className="text-xs font-bold tracking-widest opacity-60">FECHA DE NACIMIENTO *</span>
+              <Input type="date"
                 {...register("birth_date")}
-                className="h-11 bg-zinc-50 border-1.5 border-ink-light rounded-full px-4 text-sm focus:bg-white text-ink outline-none"
-              />
+                 error={!!errors.birth_date} />
               {errors.birth_date && (
                 <span className="text-12 text-brand font-bold">{errors.birth_date.message as string}</span>
               )}
@@ -329,7 +334,7 @@ export default function AdminUsuarioFormPage() {
             <textarea
               placeholder="Descripción del usuario..."
               {...register("bio")}
-              className="w-full bg-zinc-50 border-1.5 border-ink-light rounded-2xl px-4 py-3 text-sm focus:bg-white text-ink outline-none min-h-[80px] resize-none"
+              className={`autofill-dark w-full bg-black border-1.5 ${errors.bio ? 'border-brand' : 'border-white/20'} rounded-2xl px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] min-h-[80px] resize-none`}
             />
             {errors.bio && (
               <span className="text-12 text-brand font-bold">{errors.bio.message as string}</span>
@@ -338,12 +343,10 @@ export default function AdminUsuarioFormPage() {
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">URL DEL AVATAR</span>
-            <input
-              type="url"
+            <Input type="url"
               placeholder="https://ejemplo.com/avatar.jpg"
               {...register("avatar_url")}
-              className="h-11 bg-zinc-50 border-1.5 border-ink-light rounded-full px-4 text-sm focus:bg-white text-ink outline-none"
-            />
+               error={!!errors.avatar_url} />
             {errors.avatar_url && (
               <span className="text-12 text-brand font-bold">{errors.avatar_url.message as string}</span>
             )}

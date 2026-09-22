@@ -5,6 +5,7 @@ import { z } from "zod";
 import { UserPlus } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { Input } from "../components/ui/Input";
 import * as authService from "../services/auth";
 import { ApiError, getErrorMessage } from "../services/api";
 
@@ -34,8 +35,30 @@ const registerSchema = z
       .email({ message: "Email inválido, utiliza el formato correcto." }),
     password: passwordSchema,
     confirmPassword: z.string().min(1, "Requerido"),
-    address: z.string().max(255).optional(),
-    birth_date: z.string().optional(),
+    address: z
+      .string({ required_error: "La dirección es obligatoria" })
+      .trim()
+      .min(3, { message: "La dirección es obligatoria (mínimo 3 caracteres)" })
+      .max(255, { message: "Máximo 255 caracteres" }),
+    birth_date: z
+      .string({ required_error: "La fecha de nacimiento es obligatoria" })
+      .min(1, { message: "La fecha de nacimiento es obligatoria" })
+      .refine((val) => {
+        if (!val) return false;
+        const date = new Date(val);
+        return !isNaN(date.getTime()) && date < new Date();
+      }, { message: "Ingresa una fecha de nacimiento válida" })
+      .refine((val) => {
+        if (!val) return false;
+        const d = new Date(val);
+        const today = new Date();
+        let age = today.getFullYear() - d.getFullYear();
+        const m = today.getMonth() - d.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+          age--;
+        }
+        return age >= 18;
+      }, { message: "Debes ser mayor de 18 años" }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Las contraseñas no coinciden",
@@ -127,13 +150,11 @@ export default function SignUpPage() {
               <span className="text-xs font-bold tracking-widest opacity-60">
                 NOMBRE *
               </span>
-              <input
-                type="text"
+              <Input type="text"
                 placeholder="Juan"
                 {...register("name")}
                 onChange={handleNameInput}
-                className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.name ? "border-brand" : "border-ink-light"}`}
-              />
+                 error={!!errors.name} />
               {errors.name && (
                 <span className="text-12 text-brand font-bold">
                   {errors.name.message as string}
@@ -145,13 +166,11 @@ export default function SignUpPage() {
               <span className="text-xs font-bold tracking-widest opacity-60">
                 APELLIDO *
               </span>
-              <input
-                type="text"
+              <Input type="text"
                 placeholder="Pérez"
                 {...register("lastName")}
                 onChange={handleLastNameInput}
-                className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.lastName ? "border-brand" : "border-ink-light"}`}
-              />
+                 error={!!errors.lastName} />
               {errors.lastName && (
                 <span className="text-12 text-brand font-bold">
                   {errors.lastName.message as string}
@@ -164,13 +183,11 @@ export default function SignUpPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">
               NRO DE TELÉFONO *
             </span>
-            <input
-              type="text"
+            <Input type="text"
               placeholder="1145678900"
               {...register("phone")}
               onChange={handlePhoneInput}
-              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.phone ? "border-brand" : "border-ink-light"}`}
-            />
+               error={!!errors.phone} />
             {errors.phone && (
               <span className="text-12 text-brand font-bold">
                 {errors.phone.message as string}
@@ -182,12 +199,10 @@ export default function SignUpPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">
               EMAIL *
             </span>
-            <input
-              type="email"
+            <Input type="email"
               placeholder="juan@ejemplo.com"
               {...register("email")}
-              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.email ? "border-brand" : "border-ink-light"}`}
-            />
+               error={!!errors.email} />
             {errors.email && (
               <span className="text-12 text-brand font-bold">
                 {errors.email.message as string}
@@ -199,12 +214,10 @@ export default function SignUpPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">
               CONTRASEÑA *
             </span>
-            <input
-              type="password"
+            <Input type="password"
               placeholder="Tu contraseña"
               {...register("password")}
-              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.password ? "border-brand" : "border-ink-light"}`}
-            />
+               error={!!errors.password} />
             {errors.password && (
               <span className="text-12 text-brand font-bold">
                 {errors.password.message as string}
@@ -215,14 +228,12 @@ export default function SignUpPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">
-                DIRECCIÓN
+                DIRECCIÓN *
               </span>
-              <input
-                type="text"
+              <Input type="text"
                 placeholder="Av. Corrientes 1234, CABA"
                 {...register("address")}
-                className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.address ? "border-brand" : "border-ink-light"}`}
-              />
+                 error={!!errors.address} />
               {errors.address && (
                 <span className="text-12 text-brand font-bold">
                   {errors.address.message as string}
@@ -232,13 +243,11 @@ export default function SignUpPage() {
 
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">
-                FECHA DE NACIMIENTO
+                FECHA DE NACIMIENTO *
               </span>
-              <input
-                type="date"
+              <Input type="date"
                 {...register("birth_date")}
-                className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.birth_date ? "border-brand" : "border-ink-light"}`}
-              />
+                 error={!!errors.birth_date} />
               {errors.birth_date && (
                 <span className="text-12 text-brand font-bold">
                   {errors.birth_date.message as string}
@@ -251,12 +260,10 @@ export default function SignUpPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">
               CONFIRMAR CONTRASEÑA *
             </span>
-            <input
-              type="password"
+            <Input type="password"
               placeholder="Confirmar"
               {...register("confirmPassword")}
-              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.confirmPassword ? "border-brand" : "border-ink-light"}`}
-            />
+               error={!!errors.confirmPassword} />
             {errors.confirmPassword && (
               <span className="text-12 text-brand font-bold">
                 {errors.confirmPassword.message as string}
