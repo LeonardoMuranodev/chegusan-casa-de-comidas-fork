@@ -97,6 +97,14 @@ function Footer() {
                 Nosotros
               </Link>
             </li>
+            <li>
+              <Link
+                to="/reclamos"
+                className="text-white/70 hover:text-white transition-colors cursor-pointer"
+              >
+                Reclamos y Quejas
+              </Link>
+            </li>
           </ul>
         </div>
 

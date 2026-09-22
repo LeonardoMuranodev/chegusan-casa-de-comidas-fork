@@ -5,7 +5,7 @@ import { z } from "zod";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import * as authService from "../services/auth";
-import { ArrowLeft, Link as LinkIcon, Save, Eye, EyeOff, KeyRound, LogOut, Check } from "lucide-react";
+import { ArrowLeft, Link as LinkIcon, Save, Eye, EyeOff, KeyRound, LogOut, Check, Lock, MessageSquareWarning } from "lucide-react";
 import { getErrorMessage } from "../services/api";
 import { Input } from "../components/ui/Input";
 import LogoutModal from "../components/LogoutModal";
@@ -417,6 +417,19 @@ export default function PerfilPage() {
                   {passwordSuccess ? "ACTUALIZADA" : "ACTUALIZAR CONTRASEÑA"}
                 </button>
               </form>
+            </div>
+
+            <div className="bg-[#111111] border border-white/10 rounded-3xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h4 className="text-[15px] font-bold text-white">Reclamos y Sugerencias</h4>
+                <p className="text-[13px] text-cream/60">Contanos si tuviste algún problema con un pedido o atención.</p>
+              </div>
+              <Link 
+                to="/reclamos"
+                className="w-full sm:w-auto bg-white/5 border border-white/15 text-white hover:bg-white/10 hover:border-white/30 rounded-full px-6 py-3 text-[13px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <MessageSquareWarning className="w-4 h-4" /> Hacer un reclamo
+              </Link>
             </div>
 
             <div className="bg-[#111111] border border-brand/30 rounded-3xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

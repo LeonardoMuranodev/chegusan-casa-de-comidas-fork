@@ -11,6 +11,7 @@ import authRoutes from './routes/auth.routes';
 import adminRoutes from './routes/admin.routes';
 import branchRoutes from './routes/branch.routes';
 import categoryRoutes from './routes/category.routes';
+import claimRoutes from './routes/claim.routes';
 import cookieParser from 'cookie-parser';
 
 import path from 'path';
@@ -30,10 +31,11 @@ app.get('/', (_req: Request, res: Response) => {
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use('/api/auth', authRoutes);
-app.use('/api/products', productRoutes);
-app.use('/api/orders', orderRoutes);
-app.use('/api/branches', branchRoutes);
 app.use('/api/categories', categoryRoutes);
+app.use('/api/products', productRoutes);
+app.use('/api/branches', branchRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/claims', claimRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use((_req: Request, res: Response) => {
