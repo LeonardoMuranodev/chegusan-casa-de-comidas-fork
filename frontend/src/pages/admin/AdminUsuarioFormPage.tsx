@@ -5,6 +5,7 @@ import { z } from "zod";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useCreateUser, useUpdateUser, useUser, useRoles } from "../../services/admin";
 import { ApiError, getErrorMessage } from "../../services/api";
+import { Input } from "../../components/ui/Input";
 import { ArrowLeft } from "lucide-react";
 
 const passwordValidation = z
@@ -48,7 +49,18 @@ const commonUserSchema = {
       if (!val) return false;
       const date = new Date(val);
       return !isNaN(date.getTime()) && date < new Date();
-    }, { message: "Ingresa una fecha de nacimiento válida" }),
+    }, { message: "Ingresa una fecha de nacimiento válida" })
+    .refine((val) => {
+      if (!val) return false;
+      const d = new Date(val);
+      const today = new Date();
+      let age = today.getFullYear() - d.getFullYear();
+      const m = today.getMonth() - d.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+        age--;
+      }
+      return age >= 18;
+    }, { message: "Debes ser mayor de 18 años" }),
   bio: z.string().trim().optional().nullable(),
   avatar_url: z
     .string()
@@ -217,8 +229,7 @@ export default function AdminUsuarioFormPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">NOMBRE *</span>
-              <input
-                type="text"
+              <Input type="text"
                 placeholder="Juan"
                 {...register("first_name")}
                 onChange={handleNameInput("first_name")}
@@ -231,27 +242,25 @@ export default function AdminUsuarioFormPage() {
 
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">APELLIDO *</span>
-              <input
-                type="text"
+              <Input type="text"
                 placeholder="Pérez"
                 {...register("last_name")}
                 onChange={handleNameInput("last_name")}
                 className={inputClass("last_name")}
               />
               {errors.last_name && (
-                <span className="text-12 text-brand font-bold">{errors.last_name.message as string}</span>
+                <span  error={!!errors.last_name}>{errors.last_name.message as string}</span>
               )}
             </label>
           </div>
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">TELÉFONO *</span>
-            <input
-              type="text"
+            <Input type="text"
               placeholder="1145678900"
               {...register("phone")}
               onChange={handlePhoneInput}
-              className={inputClass("phone")}
+              
             />
             {errors.phone && (
               <span className="text-12 text-brand font-bold">{errors.phone.message as string}</span>
@@ -260,14 +269,13 @@ export default function AdminUsuarioFormPage() {
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">EMAIL *</span>
-            <input
-              type="email"
+            <Input type="email"
               placeholder="juan@ejemplo.com"
               {...register("email")}
               className={inputClass("email")}
             />
             {errors.email && (
-              <span className="text-12 text-brand font-bold">{errors.email.message as string}</span>
+              <span  error={!!errors.email}>{errors.email.message as string}</span>
             )}
           </label>
 
@@ -275,11 +283,10 @@ export default function AdminUsuarioFormPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">
               CONTRASEÑA {isEditing ? "(dejar vacío para no cambiar)" : "*"}
             </span>
-            <input
-              type="password"
+            <Input type="password"
               placeholder={isEditing ? "••••••••" : "Tu contraseña"}
               {...register("password")}
-              className={inputClass("password")}
+              
             />
             {errors.password && (
               <span className="text-12 text-brand font-bold">{errors.password.message as string}</span>
@@ -290,9 +297,7 @@ export default function AdminUsuarioFormPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">ROL *</span>
             <select
               {...register("roleId")}
-              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none appearance-none ${
-                errors.roleId ? "border-brand" : "border-ink-light"
-              }`}
+               error={!!errors.first_name}
             >
               <option value="">Seleccionar rol</option>
               {roles?.map((role) => (
@@ -309,23 +314,21 @@ export default function AdminUsuarioFormPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">DIRECCIÓN *</span>
-              <input
-                type="text"
+              <Input type="text"
                 placeholder="Av. Corrientes 1234"
                 {...register("address")}
                 className={inputClass("address")}
               />
               {errors.address && (
-                <span className="text-12 text-brand font-bold">{errors.address.message as string}</span>
+                <span  error={!!errors.address}>{errors.address.message as string}</span>
               )}
             </label>
 
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">FECHA DE NACIMIENTO *</span>
-              <input
-                type="date"
+              <Input type="date"
                 {...register("birth_date")}
-                className={inputClass("birth_date")}
+                
               />
               {errors.birth_date && (
                 <span className="text-12 text-brand font-bold">{errors.birth_date.message as string}</span>

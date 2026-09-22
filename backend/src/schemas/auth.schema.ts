@@ -43,7 +43,18 @@ export const birthDateValidation = z
         if (!val) return false;
         const d = new Date(val);
         return !isNaN(d.getTime());
-    }, { message: 'Debe ser una fecha de nacimiento válida.' });
+    }, { message: 'Debe ser una fecha de nacimiento válida.' })
+    .refine((val) => {
+        if (!val) return false;
+        const d = new Date(val);
+        const today = new Date();
+        let age = today.getFullYear() - d.getFullYear();
+        const m = today.getMonth() - d.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+            age--;
+        }
+        return age >= 18;
+    }, { message: 'Debes ser mayor de 18 años.' });
 
 export const bioValidation = z.string().trim().optional().nullable();
 
