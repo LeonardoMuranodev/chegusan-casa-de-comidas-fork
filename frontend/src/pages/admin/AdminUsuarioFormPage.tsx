@@ -5,7 +5,7 @@ import { z } from "zod";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useCreateUser, useUpdateUser, useUser, useRoles } from "../../services/admin";
 import { ApiError, getErrorMessage } from "../../services/api";
-import { Input } from "../../components/ui/Input";
+import { Input } from "../../../components/ui/Input";
 import { ArrowLeft } from "lucide-react";
 
 const passwordValidation = z
@@ -233,8 +233,7 @@ export default function AdminUsuarioFormPage() {
                 placeholder="Juan"
                 {...register("first_name")}
                 onChange={handleNameInput("first_name")}
-                className={inputClass("first_name")}
-              />
+                 error={!!errors.first_name} />
               {errors.first_name && (
                 <span className="text-12 text-brand font-bold">{errors.first_name.message as string}</span>
               )}
@@ -246,10 +245,9 @@ export default function AdminUsuarioFormPage() {
                 placeholder="Pérez"
                 {...register("last_name")}
                 onChange={handleNameInput("last_name")}
-                className={inputClass("last_name")}
-              />
+                 error={!!errors.last_name} />
               {errors.last_name && (
-                <span  error={!!errors.last_name}>{errors.last_name.message as string}</span>
+                <span className="text-12 text-brand font-bold">{errors.last_name.message as string}</span>
               )}
             </label>
           </div>
@@ -260,8 +258,7 @@ export default function AdminUsuarioFormPage() {
               placeholder="1145678900"
               {...register("phone")}
               onChange={handlePhoneInput}
-              
-            />
+               error={!!errors.phone} />
             {errors.phone && (
               <span className="text-12 text-brand font-bold">{errors.phone.message as string}</span>
             )}
@@ -272,10 +269,9 @@ export default function AdminUsuarioFormPage() {
             <Input type="email"
               placeholder="juan@ejemplo.com"
               {...register("email")}
-              className={inputClass("email")}
-            />
+               error={!!errors.email} />
             {errors.email && (
-              <span  error={!!errors.email}>{errors.email.message as string}</span>
+              <span className="text-12 text-brand font-bold">{errors.email.message as string}</span>
             )}
           </label>
 
@@ -286,8 +282,7 @@ export default function AdminUsuarioFormPage() {
             <Input type="password"
               placeholder={isEditing ? "••••••••" : "Tu contraseña"}
               {...register("password")}
-              
-            />
+               error={!!errors.password} />
             {errors.password && (
               <span className="text-12 text-brand font-bold">{errors.password.message as string}</span>
             )}
@@ -297,7 +292,7 @@ export default function AdminUsuarioFormPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">ROL *</span>
             <select
               {...register("roleId")}
-               error={!!errors.first_name}
+              className={`autofill-dark w-full bg-black border ${errors.roleId ? \'border-brand\' : \'border-white/15\'} rounded-full px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] appearance-none`}
             >
               <option value="">Seleccionar rol</option>
               {roles?.map((role) => (
@@ -317,10 +312,9 @@ export default function AdminUsuarioFormPage() {
               <Input type="text"
                 placeholder="Av. Corrientes 1234"
                 {...register("address")}
-                className={inputClass("address")}
-              />
+                 error={!!errors.address} />
               {errors.address && (
-                <span  error={!!errors.address}>{errors.address.message as string}</span>
+                <span className="text-12 text-brand font-bold">{errors.address.message as string}</span>
               )}
             </label>
 
@@ -328,8 +322,7 @@ export default function AdminUsuarioFormPage() {
               <span className="text-xs font-bold tracking-widest opacity-60">FECHA DE NACIMIENTO *</span>
               <Input type="date"
                 {...register("birth_date")}
-                
-              />
+                 error={!!errors.birth_date} />
               {errors.birth_date && (
                 <span className="text-12 text-brand font-bold">{errors.birth_date.message as string}</span>
               )}
@@ -341,7 +334,7 @@ export default function AdminUsuarioFormPage() {
             <textarea
               placeholder="Descripción del usuario..."
               {...register("bio")}
-              className="w-full bg-zinc-50 border-1.5 border-ink-light rounded-2xl px-4 py-3 text-sm focus:bg-white text-ink outline-none min-h-[80px] resize-none"
+              className={`autofill-dark w-full bg-black border ${errors.bio ? \'border-brand\' : \'border-white/15\'} rounded-2xl px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] min-h-[80px] resize-none`}
             />
             {errors.bio && (
               <span className="text-12 text-brand font-bold">{errors.bio.message as string}</span>
@@ -350,12 +343,10 @@ export default function AdminUsuarioFormPage() {
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">URL DEL AVATAR</span>
-            <input
-              type="url"
+            <Input type="url"
               placeholder="https://ejemplo.com/avatar.jpg"
               {...register("avatar_url")}
-              className="h-11 bg-zinc-50 border-1.5 border-ink-light rounded-full px-4 text-sm focus:bg-white text-ink outline-none"
-            />
+               error={!!errors.avatar_url} />
             {errors.avatar_url && (
               <span className="text-12 text-brand font-bold">{errors.avatar_url.message as string}</span>
             )}

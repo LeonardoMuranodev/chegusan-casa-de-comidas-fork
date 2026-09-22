@@ -154,8 +154,7 @@ export default function SignUpPage() {
                 placeholder="Juan"
                 {...register("name")}
                 onChange={handleNameInput}
-                 error={!!errors.name}
-              />
+                 error={!!errors.name} />
               {errors.name && (
                 <span className="text-12 text-brand font-bold">
                   {errors.name.message as string}
@@ -171,8 +170,7 @@ export default function SignUpPage() {
                 placeholder="Pérez"
                 {...register("lastName")}
                 onChange={handleLastNameInput}
-                 error={!!errors.lastName}
-              />
+                 error={!!errors.lastName} />
               {errors.lastName && (
                 <span className="text-12 text-brand font-bold">
                   {errors.lastName.message as string}
@@ -189,8 +187,7 @@ export default function SignUpPage() {
               placeholder="1145678900"
               {...register("phone")}
               onChange={handlePhoneInput}
-               error={!!errors.phone}
-            />
+               error={!!errors.phone} />
             {errors.phone && (
               <span className="text-12 text-brand font-bold">
                 {errors.phone.message as string}
@@ -205,8 +202,7 @@ export default function SignUpPage() {
             <Input type="email"
               placeholder="juan@ejemplo.com"
               {...register("email")}
-               error={!!errors.email}
-            />
+               error={!!errors.email} />
             {errors.email && (
               <span className="text-12 text-brand font-bold">
                 {errors.email.message as string}
@@ -221,8 +217,7 @@ export default function SignUpPage() {
             <Input type="password"
               placeholder="Tu contraseña"
               {...register("password")}
-               error={!!errors.password}
-            />
+               error={!!errors.password} />
             {errors.password && (
               <span className="text-12 text-brand font-bold">
                 {errors.password.message as string}
@@ -238,8 +233,7 @@ export default function SignUpPage() {
               <Input type="text"
                 placeholder="Av. Corrientes 1234, CABA"
                 {...register("address")}
-                 error={!!errors.address}
-              />
+                 error={!!errors.address} />
               {errors.address && (
                 <span className="text-12 text-brand font-bold">
                   {errors.address.message as string}
@@ -253,8 +247,7 @@ export default function SignUpPage() {
               </span>
               <Input type="date"
                 {...register("birth_date")}
-                 error={!!errors.birth_date}
-              />
+                 error={!!errors.birth_date} />
               {errors.birth_date && (
                 <span className="text-12 text-brand font-bold">
                   {errors.birth_date.message as string}
@@ -270,8 +263,7 @@ export default function SignUpPage() {
             <Input type="password"
               placeholder="Confirmar"
               {...register("confirmPassword")}
-               error={!!errors.confirmPassword}
-            />
+               error={!!errors.confirmPassword} />
             {errors.confirmPassword && (
               <span className="text-12 text-brand font-bold">
                 {errors.confirmPassword.message as string}
