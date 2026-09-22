@@ -5,7 +5,6 @@ import { z } from "zod";
 import { LogIn } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { Input } from "../components/ui/Input";
 import * as authService from "../services/auth";
 import { ApiError, getErrorMessage } from "../services/api";
 
@@ -81,10 +80,11 @@ export default function SignInPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">
               EMAIL *
             </span>
-            <Input type="email"
+            <input
+              type="email"
               placeholder="juan@ejemplo.com"
               {...register("email")}
-               error={!!errors.email}
+              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${errors.email ? "border-brand" : "border-ink-light"}`}
             />
             {errors.email && (
               <span className="text-12 text-brand font-bold">
@@ -97,10 +97,11 @@ export default function SignInPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">
               CONTRASEÑA *
             </span>
-            <Input type="password"
+            <input
+              type="password"
               placeholder="Tu contraseña"
               {...register("password")}
-               error={!!errors.password}
+              className={`h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm outline-none focus:bg-white text-ink ${errors.password ? "border-brand" : "border-ink-light"}`}
             />
             {errors.password && (
               <span className="text-12 text-brand font-bold">
