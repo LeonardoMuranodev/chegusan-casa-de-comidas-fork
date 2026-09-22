@@ -11,6 +11,7 @@ import { Role } from './Role';
 import { User } from './User';
 import { Promotion } from './Promotion';
 import { PromotionProduct } from './PromotionProduct';
+import { Claim } from './Claim';
 
 Category.hasMany(Product, { foreignKey: 'categoryId', as: 'products' });
 Product.belongsTo(Category, { foreignKey: 'categoryId', as: 'category' });
@@ -38,6 +39,9 @@ User.belongsTo(Role, { foreignKey: 'roleId', as: 'role' });
 
 Order.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
+User.hasMany(Claim, { foreignKey: 'userId', as: 'claims' });
+Claim.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 Promotion.belongsToMany(Product, {
   through: PromotionProduct,
   foreignKey: 'promotionId',
@@ -64,4 +68,5 @@ export {
   User,
   Promotion,
   PromotionProduct,
+  Claim,
 };

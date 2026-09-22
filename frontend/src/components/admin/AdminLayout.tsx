@@ -9,6 +9,7 @@ import {
   Utensils,
   ShoppingCart,
   ChevronLeft,
+  MessageSquareWarning,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { to: "/admin/sucursales", icon: Store, label: "Sucursales" },
   { to: "/admin/categorias", icon: LayoutGrid, label: "Categorías" },
   { to: "/admin/productos", icon: Utensils, label: "Productos" },
+  { to: "/admin/reclamos", icon: MessageSquareWarning, label: "Reclamos" },
 ];
 
 export default function AdminLayout() {

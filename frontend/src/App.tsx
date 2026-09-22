@@ -15,9 +15,11 @@ const SignInPage = lazy(() => import("./pages/SignInPage"));
 const SignUpPage = lazy(() => import("./pages/SignUpPage"));
 const PerfilPage = lazy(() => import("./pages/PerfilPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
+const ReclamoFormPage = lazy(() => import("./pages/ReclamoFormPage"));
 const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 const AdminUsuariosPage = lazy(() => import("./pages/admin/AdminUsuariosPage"));
 const AdminUsuarioFormPage = lazy(() => import("./pages/admin/AdminUsuarioFormPage"));
+const AdminReclamosPage = lazy(() => import("./pages/admin/AdminReclamosPage"));
 const AdminRolesPage = lazy(() => import("./pages/admin/AdminRolesPage"));
 const AdminPedidosPage = lazy(() => import("./pages/admin/AdminPedidosPage"));
 const AdminOrderDetailPage = lazy(() => import("./pages/admin/AdminOrderDetailPage"));
@@ -119,6 +121,14 @@ function App() {
             }
           />
           <Route
+            path="/reclamos"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <ReclamoFormPage />
+              </Suspense>
+            }
+          />
+          <Route
             path="/admin"
             element={
               <AdminRoute>
@@ -155,6 +165,14 @@ function App() {
               element={
                 <Suspense fallback={<PageLoader />}>
                   <AdminUsuarioFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="reclamos"
+              element={
+                <Suspense fallback={<PageLoader />}>
+                  <AdminReclamosPage />
                 </Suspense>
               }
             />

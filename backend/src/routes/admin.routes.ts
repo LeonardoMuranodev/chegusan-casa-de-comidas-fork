@@ -11,6 +11,7 @@ import {
 import { asyncHandler } from '../utils/asyncHandler';
 import * as roleController from '../controllers/role.controller';
 import * as userController from '../controllers/user.controller';
+import * as claimController from '../controllers/claim.controller';
 import * as promotionController from '../controllers/promotion.controller';
 import * as branchController from '../controllers/branch.controller';
 import {
@@ -32,6 +33,8 @@ import {
   createCategorySchema,
   updateCategorySchema,
 } from '../schemas/category.schema';
+import { claimQuerySchema, updateClaimStatusSchema } from '../schemas/claim.schema';
+import { param } from 'express-validator';
 
 const router = Router();
 
@@ -756,5 +759,48 @@ router.patch(
  *       409: { description: Tiene productos }
  */
 router.delete('/categories/:id', validate(categoryParamsSchema, 'params'), asyncHandler(categoryController.deleteCategory));
+
+// ── Claims (Reclamos) ──────────────────────────────────────────────────
+
+/**
+ * @swagger
+ * /admin/claims:
+ *   get:
+ *     tags: [Claims]
+ *     summary: Listar reclamos (paginado y filtros)
+ *     security: [{ bearerAuth: [] }]
+ */
+router.get(
+  '/claims',
+  validate(claimQuerySchema, 'query'),
+  asyncHandler(claimController.getClaims)
+);
+
+/**
+ * @swagger
+ * /admin/claims/{id}:
+ *   get:
+ *     tags: [Claims]
+ *     summary: Obtener reclamo por id
+ *     security: [{ bearerAuth: [] }]
+ */
+router.get(
+  '/claims/:id',
+  asyncHandler(claimController.getClaimById)
+);
+
+/**
+ * @swagger
+ * /admin/claims/{id}:
+ *   patch:
+ *     tags: [Claims]
+ *     summary: Actualizar estado de un reclamo
+ *     security: [{ bearerAuth: [] }]
+ */
+router.patch(
+  '/claims/:id',
+  validate(updateClaimStatusSchema, 'body'),
+  asyncHandler(claimController.updateClaimStatus)
+);
 
 export default router;
