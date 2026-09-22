@@ -10,6 +10,11 @@ export interface OrderDto {
   creationDate: string;
   createdAt: string;
   updatedAt: string;
+  branchId?: string;
+  addressId?: string | null;
+  deliveryAddress?: string | null;
+  branch?: { id: string; name: string; addressText: string } | null;
+  user?: { id: string; first_name: string; last_name: string; email: string; address?: string | null } | null;
   orderDetails?: {
     id: string;
     quantity: number;
@@ -21,8 +26,8 @@ export interface OrderDto {
 }
 
 export interface AdminOrderDto extends OrderDto {
-  user?: { id: string; first_name: string; last_name: string; email: string };
-  branch?: { id: string; name: string; addressText: string };
+  user?: { id: string; first_name: string; last_name: string; email: string; address?: string | null };
+  branch?: { id: string; name: string; addressText: string } | null;
 }
 
 export interface AdminOrdersQuery {
@@ -45,6 +50,7 @@ export function useCreateOrder() {
       paymentMethod?: string | null;
       branchId?: string | null;
       addressId?: string | null;
+      deliveryAddress?: string | null;
       userId?: string | null;
     }) =>
       api.post<{ data: OrderDto }>("/orders", payload).then((r) => r.data.data),
@@ -93,7 +99,7 @@ export function useOrder(id: string) {
       api.get<{ data: OrderDto }>(`/orders/${id}`).then((r) => r.data.data),
     enabled: Boolean(id),
     retry: (count, err) => {
-      if (err instanceof ApiError && err.status === 404) return false;
+      if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return false;
       return count < 2;
     },
   });

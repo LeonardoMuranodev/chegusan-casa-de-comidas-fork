@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { CheckCircle } from "lucide-react";
 import OrderStatusTimeline from "../components/seguimiento/OrderStatusTimeline";
 import OrderSummaryCard from "../components/seguimiento/OrderSummaryCard";
@@ -8,6 +8,7 @@ import Card from "../components/ui/Card";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useOrder } from "../services/orders";
 import { ApiError, getErrorMessage } from "../services/api";
+import { useAuth } from "../context/AuthContext";
 import NotFoundPage from "./NotFoundPage";
 
 const UUID_RE =
@@ -23,9 +24,22 @@ export default function SeguimientoPage() {
   const { id } = useParams();
   const pedidoId = id ?? "4821";
   const isInvalidId = Boolean(id && !UUID_RE.test(id));
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const { data: order, isLoading, isError, error } = useOrder(
     isInvalidId ? "" : (id ?? ""),
   );
+
+  if (authLoading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-8">
+        <Skeleton variant="page" className="rounded-28 h-100" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
 
   if (!id) {
     return (
@@ -62,7 +76,9 @@ export default function SeguimientoPage() {
     const isNotFound =
       error instanceof ApiError &&
       (error.status === 404 ||
+        error.status === 403 ||
         error.code.includes("NOT_FOUND") ||
+        error.code.includes("FORBIDDEN") ||
         (error.status === 400 && isValidationIdError(error)));
     if (isNotFound) {
       return <NotFoundPage />;
@@ -107,6 +123,7 @@ export default function SeguimientoPage() {
           <OrderStatusTimeline
             statusHistories={order?.statusHistories}
             currentStatus={order?.currentStatus}
+            branchAddress={order?.branch?.addressText}
           />
           <div className="mt-6 flex">
             <ActionButton to="/pedidos" variant="secondary">
@@ -117,7 +134,13 @@ export default function SeguimientoPage() {
 
         <div className="grid gap-6">
           <OrderSummaryCard order={order} />
-          <DeliveryInfo />
+          <DeliveryInfo
+            deliveryAddress={order?.deliveryAddress ?? order?.user?.address}
+            branch={order?.branch}
+            userName={
+              order?.user ? `${order.user.first_name} ${order.user.last_name ?? ""}`.trim() : undefined
+            }
+          />
         </div>
       </div>
     </div>

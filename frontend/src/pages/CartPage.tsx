@@ -1,5 +1,6 @@
-import { Navigate, useNavigate } from "react-router-dom";
-import { ShoppingCart, Trash2, Minus, Plus, ArrowRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { MapPin, ShoppingCart, Trash2, Minus, Plus, ArrowRight } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { useCreateOrder } from "../services/orders";
@@ -19,9 +20,14 @@ function CartPage() {
     getTotal,
     getTotalItems,
   } = useCart();
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, user } = useAuth();
   const navigate = useNavigate();
   const { mutate: createOrder, isPending, error } = useCreateOrder();
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+
+  useEffect(() => {
+    if (user?.address) setDeliveryAddress(user.address);
+  }, [user?.address]);
 
   if (loading) {
     return (
@@ -39,6 +45,7 @@ function CartPage() {
       navigate("/login");
       return;
     }
+    const trimmed = deliveryAddress.trim();
     createOrder(
       {
         items: items.map(({ product, quantity }) => ({
@@ -46,6 +53,7 @@ function CartPage() {
           quantity,
         })),
         paymentMethod: "Efectivo",
+        deliveryAddress: trimmed.length >= 5 ? trimmed : undefined,
       },
       {
         onSuccess: (order) => {
@@ -186,6 +194,34 @@ function CartPage() {
               <div className="flex justify-between">
                 <span className="text-white/60">Envío</span>
                 <span className="font-bold text-emerald-400">Gratis</span>
+              </div>
+              <div className="rounded-2xl bg-zinc-100 p-3 grid gap-2">
+                <label
+                  htmlFor="deliveryAddress"
+                  className="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-zinc-600"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  Dirección de entrega
+                </label>
+                <input
+                  id="deliveryAddress"
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder="Av. Corrientes 1234, CABA"
+                  maxLength={255}
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-ink placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+                />
+                <p className="text-xs text-zinc-500">
+                  Se usará para asignar la sucursal más cercana.{" "}
+                  {!user?.address && (
+                    <Link to="/perfil" className="underline text-zinc-700 hover:text-ink">
+                      Guardala en tu perfil
+                    </Link>
+                  )}
+                  {user?.address && deliveryAddress.trim() === user.address.trim() && (
+                    <span className="text-emerald-600 font-semibold"> · Usando tu dirección guardada</span>
+                  )}
+                </p>
               </div>
               <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">
                 <span className="font-display font-bold text-lg">Total</span>

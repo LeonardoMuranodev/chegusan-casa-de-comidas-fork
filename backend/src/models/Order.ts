@@ -7,6 +7,7 @@ export class Order extends Model {
   declare userId: string | null;
   declare branchId: string;
   declare addressId: string | null;
+  declare deliveryAddress: string | null;
   declare currentStatus: string;
   declare total: number;
   declare paymentMethod: string | null;
@@ -38,6 +39,11 @@ Order.init(
     addressId: {
       type: DataTypes.UUID,
       allowNull: true,
+    },
+    deliveryAddress: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      field: 'delivery_address',
     },
     currentStatus: {
       type: DataTypes.STRING(50),

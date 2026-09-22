@@ -19,9 +19,9 @@ const resolveOrderBranchId = async (
     return branchId;
   }
   // 2. Automático: más cercana según dirección del cliente (geocodificada)
-  if (deliveryAddress) {
+  const tryGeocodeNearest = async (addr: string) => {
     try {
-      const coords = await geocodeAddress(deliveryAddress);
+      const coords = await geocodeAddress(addr);
       const branches = await Branch.findAll({
         where: { isActive: true },
         attributes: ['id', 'latitude', 'longitude'],
@@ -30,6 +30,21 @@ const resolveOrderBranchId = async (
       if (nearest) return (nearest as unknown as { id: string }).id;
     } catch {
       // si falla geocoding, sigue a fallbacks
+    }
+    return null;
+  };
+
+  if (deliveryAddress) {
+    const nearestId = await tryGeocodeNearest(deliveryAddress);
+    if (nearestId) return nearestId;
+  }
+  // 2b. Intentar con User.address si no se envió deliveryAddress
+  if (!deliveryAddress && authUserId) {
+    const addrUser = (await sequelize.models.User.findByPk(authUserId, { attributes: ['address'] })) as unknown as { address: string | null } | null;
+    const userAddress = addrUser?.address?.trim();
+    if (userAddress) {
+      const nearestId = await tryGeocodeNearest(userAddress);
+      if (nearestId) return nearestId;
     }
   }
   // 3. Fallback: sucursal del usuario
@@ -46,7 +61,7 @@ const resolveOrderBranchId = async (
   return fallback.id;
 };
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'currentStatus', 'total', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
@@ -64,7 +79,7 @@ const STATUS_INCLUDE = {
 const USER_INCLUDE = {
   model: User,
   as: 'user',
-  attributes: ['id', 'first_name', 'last_name', 'email'],
+  attributes: ['id', 'first_name', 'last_name', 'email', 'address'],
 };
 
 const BRANCH_INCLUDE = {
@@ -101,11 +116,20 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
     const resolvedBranchId = await resolveOrderBranchId(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
 
+    const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
+    let snapshotAddress: string | null = rawDelivery && rawDelivery.length >= 5 ? rawDelivery : null;
+    if (!snapshotAddress && authUserId) {
+      const addrUser = (await User.findByPk(authUserId, { attributes: ['address'], transaction: t })) as unknown as { address: string | null } | null;
+      const ua = addrUser?.address?.trim() ?? null;
+      if (ua && ua.length >= 5) snapshotAddress = ua;
+    }
+
     const order = await Order.create(
       {
         userId: authUserId ?? input.userId ?? null,
         branchId: resolvedBranchId,
         addressId: input.addressId ?? null,
+        deliveryAddress: snapshotAddress,
         currentStatus: 'Pendiente',
         total: Number(total.toFixed(2)),
         paymentMethod: input.paymentMethod ?? null,
@@ -155,8 +179,14 @@ export const getOrderById = async (id: string, authUserId?: string, isAdmin?: bo
   if (!order) {
     throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
   }
-  if (authUserId && !isAdmin && (order as unknown as { userId: string | null }).userId && (order as unknown as { userId: string | null }).userId !== authUserId) {
-    throw new ApiError('FORBIDDEN', 'No tenés permiso para ver este pedido.', 403);
+  if (!authUserId) {
+    throw new ApiError('UNAUTHORIZED', 'No autenticado.', 401);
+  }
+  if (!isAdmin) {
+    const ownerId = (order as unknown as { userId: string | null }).userId;
+    if (!ownerId || ownerId !== authUserId) {
+      throw new ApiError('FORBIDDEN', 'No tenés permiso para ver este pedido.', 403);
+    }
   }
   return order;
 };
@@ -217,7 +247,7 @@ export const listOrders = async (query: ListOrdersQuery, authUserId?: string, is
     ? {
         model: User,
         as: 'user',
-        attributes: ['id', 'first_name', 'last_name', 'email'],
+        attributes: ['id', 'first_name', 'last_name', 'email', 'address'],
         where: {
           [Op.or]: [
             { first_name: { [Op.iLike]: `%${search}%` } },
