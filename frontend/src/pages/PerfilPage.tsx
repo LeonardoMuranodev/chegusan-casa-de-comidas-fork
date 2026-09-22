@@ -366,7 +366,7 @@ export default function PerfilPage() {
                     <input 
                       type={showCurrentPass ? "text" : "password"} 
                       {...registerPassword("currentPassword")}
-                      className={`autofill-dark w-full bg-black border ${passwordErrors.currentPassword ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
+                      className={`autofill-dark w-full bg-black border ${passwordErrors.currentPassword ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
                       placeholder="••••••••" 
                     />
                     <button type="button" onClick={() => setShowCurrentPass(!showCurrentPass)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-cream/60 hover:text-white cursor-pointer">
@@ -383,7 +383,7 @@ export default function PerfilPage() {
                       <input 
                         type={showNewPass ? "text" : "password"} 
                         {...registerPassword("newPassword")}
-                        className={`autofill-dark w-full bg-black border ${passwordErrors.newPassword ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
+                        className={`autofill-dark w-full bg-black border ${passwordErrors.newPassword ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
                         placeholder="••••••••" 
                       />
                       <button type="button" onClick={() => setShowNewPass(!showNewPass)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-cream/60 hover:text-white cursor-pointer">
@@ -398,7 +398,7 @@ export default function PerfilPage() {
                       <input 
                         type={showConfirmPass ? "text" : "password"} 
                         {...registerPassword("confirmPassword")}
-                        className={`autofill-dark w-full bg-black border ${passwordErrors.confirmPassword ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
+                        className={`autofill-dark w-full bg-black border ${passwordErrors.confirmPassword ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
                         placeholder="••••••••" 
                       />
                       <button type="button" onClick={() => setShowConfirmPass(!showConfirmPass)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-cream/60 hover:text-white cursor-pointer">

@@ -292,7 +292,7 @@ export default function AdminUsuarioFormPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">ROL *</span>
             <select
               {...register("roleId")}
-              className={`autofill-dark w-full bg-black border ${errors.roleId ? 'border-brand' : 'border-white/15'} rounded-full px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] appearance-none`}
+              className={`autofill-dark w-full bg-black border ${errors.roleId ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] appearance-none`}
             >
               <option value="">Seleccionar rol</option>
               {roles?.map((role) => (
@@ -334,7 +334,7 @@ export default function AdminUsuarioFormPage() {
             <textarea
               placeholder="Descripción del usuario..."
               {...register("bio")}
-              className={`autofill-dark w-full bg-black border ${errors.bio ? 'border-brand' : 'border-white/15'} rounded-2xl px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] min-h-[80px] resize-none`}
+              className={`autofill-dark w-full bg-black border ${errors.bio ? 'border-brand' : 'border-white/20'} rounded-2xl px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] min-h-[80px] resize-none`}
             />
             {errors.bio && (
               <span className="text-12 text-brand font-bold">{errors.bio.message as string}</span>
