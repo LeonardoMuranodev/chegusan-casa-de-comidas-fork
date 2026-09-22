@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import * as authService from "../services/auth";
 import { ArrowLeft, Link as LinkIcon, Save, Eye, EyeOff, KeyRound, LogOut, Check } from "lucide-react";
 import { getErrorMessage } from "../services/api";
@@ -11,17 +11,43 @@ import LogoutModal from "../components/LogoutModal";
 import DeleteAccountModal from "../components/DeleteAccountModal";
 
 const updateProfileSchema = z.object({
-  first_name: z.string().min(3, "Mínimo 3 letras").regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "Solo letras permitidas"),
-  last_name: z.string().regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]*$/, "Solo letras permitidas").optional().nullable(),
-  phone: z.string().regex(/^[0-9]*$/, "Solo números").optional().nullable(),
-  address: z.string().max(255).optional().nullable(),
-  birth_date: z.string().optional().nullable().refine((val) => {
-    if (!val || val === '') return true;
-    const date = new Date(val);
-    return !isNaN(date.getTime());
-  }, { message: "Completa la fecha correctamente" }),
-  bio: z.string().optional().nullable(),
-  avatar_url: z.string().url("Debe ser una URL válida").max(500).optional().or(z.literal("")).nullable(),
+  first_name: z
+    .string({ required_error: "El nombre es obligatorio" })
+    .trim()
+    .min(3, "El nombre debe tener al menos 3 letras")
+    .regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "Solo letras y espacios permitidos"),
+  last_name: z
+    .string({ required_error: "El apellido es obligatorio" })
+    .trim()
+    .min(2, "El apellido debe tener al menos 2 letras")
+    .regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "Solo letras y espacios permitidos"),
+  phone: z
+    .string({ required_error: "El teléfono es obligatorio" })
+    .trim()
+    .min(6, "El teléfono debe tener al menos 6 números")
+    .regex(/^[0-9]+$/, "Solo números permitidos"),
+  address: z
+    .string({ required_error: "La dirección es obligatoria" })
+    .trim()
+    .min(3, "La dirección debe tener al menos 3 caracteres")
+    .max(255, "Máximo 255 caracteres"),
+  birth_date: z
+    .string({ required_error: "La fecha de nacimiento es obligatoria" })
+    .min(1, "La fecha de nacimiento es obligatoria")
+    .refine((val) => {
+      if (!val) return false;
+      const date = new Date(val);
+      return !isNaN(date.getTime()) && date < new Date();
+    }, { message: "Ingresa una fecha de nacimiento válida" }),
+  bio: z.string().trim().optional().nullable(),
+  avatar_url: z
+    .string()
+    .trim()
+    .url("Debe ser una URL válida (ej. https://ejemplo.com/foto.jpg)")
+    .max(500, "Máximo 500 caracteres")
+    .optional()
+    .or(z.literal(""))
+    .nullable(),
 });
 
 const changePasswordSchema = z.object({
@@ -140,9 +166,36 @@ export default function PerfilPage() {
     }
   };
 
-  const applyAvatarUrl = () => {
+  const applyAvatarUrl = async () => {
     const url = watchProfile("avatar_url");
-    if (url) setAvatarPreviewUrl(url);
+    if (url) {
+      setAvatarPreviewUrl(url);
+      setServerError(null);
+      try {
+        const currentData = {
+          first_name: watchProfile("first_name"),
+          last_name: watchProfile("last_name"),
+          phone: watchProfile("phone"),
+          address: watchProfile("address"),
+          birth_date: watchProfile("birth_date"),
+          bio: watchProfile("bio"),
+          avatar_url: url
+        } as ProfileFormData;
+        
+        const updatedUser = await authService.updateProfile(currentData);
+        updateUser(updatedUser);
+        setProfileSuccess(true);
+        setTimeout(() => setProfileSuccess(false), 3000);
+      } catch (err: any) {
+        if (err.issues && Array.isArray(err.issues)) {
+          err.issues.forEach((issue: any) => {
+            setProfileError(issue.field as any, { message: issue.message });
+          });
+        } else {
+          setServerError(getErrorMessage(err));
+        }
+      }
+    }
   };
 
   if (!user) return null;
@@ -209,6 +262,8 @@ export default function PerfilPage() {
               </div>
               {profileErrors.avatar_url && <span className="text-xs text-brand font-bold ml-2">{profileErrors.avatar_url.message}</span>}
             </div>
+
+
           </div>
 
           <div className="lg:col-span-2 flex flex-col gap-6">
@@ -228,7 +283,7 @@ export default function PerfilPage() {
                     {profileErrors.first_name && <span className="text-xs text-brand font-bold ml-2">{profileErrors.first_name.message}</span>}
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Apellido</label>
+                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Apellido *</label>
                     <input 
                       type="text" 
                       {...registerProfile("last_name")}
@@ -241,7 +296,7 @@ export default function PerfilPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Teléfono</label>
+                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Teléfono *</label>
                     <input 
                       type="tel" 
                       {...registerProfile("phone")}
@@ -252,7 +307,7 @@ export default function PerfilPage() {
                     {profileErrors.phone && <span className="text-xs text-brand font-bold ml-2">{profileErrors.phone.message}</span>}
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Fecha de Nacimiento</label>
+                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Fecha de Nacimiento *</label>
                     <input 
                       type="date" 
                       {...registerProfile("birth_date")}
@@ -263,7 +318,7 @@ export default function PerfilPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Dirección</label>
+                  <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Dirección *</label>
                   <input 
                     type="text" 
                     {...registerProfile("address")}

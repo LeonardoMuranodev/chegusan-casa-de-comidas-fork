@@ -135,7 +135,11 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
     }
 
     const data: Record<string, unknown> = { ...input };
-    if (data.password) data.password = await hashPassword(data.password as string);
+    if (data.password && typeof data.password === 'string' && data.password.trim() !== '') {
+        data.password = await hashPassword(data.password as string);
+    } else {
+        delete data.password;
+    }
 
     await user.update(data);
     return getUserById(id);

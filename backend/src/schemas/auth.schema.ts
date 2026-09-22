@@ -1,21 +1,60 @@
 import { z } from 'zod';
 
 export const passwordValidation = z
-    .string()
+    .string({ required_error: 'La contraseña es obligatoria.' })
     .min(5, { message: 'La contraseña debe tener al menos 5 caracteres.' })
     .regex(/[a-z]/, { message: 'La contraseña debe contener al menos una letra minúscula.' })
     .regex(/[A-Z]/, { message: 'La contraseña debe contener al menos una letra mayúscula.' })
     .regex(/[0-9]/, { message: 'La contraseña debe contener al menos un número.' });
 
-export const nameValidation = z.string()
+export const nameValidation = z
+    .string({ required_error: 'El nombre es obligatorio.' })
+    .trim()
     .min(3, 'El nombre debe tener al menos 3 caracteres.')
     .regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, 'El nombre solo puede contener letras y espacios.');
 
-export const phoneValidation = z.string()
+export const lastNameValidation = z
+    .string({ required_error: 'El apellido es obligatorio.' })
+    .trim()
+    .min(2, 'El apellido debe tener al menos 2 caracteres.')
+    .regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, 'El apellido solo puede contener letras y espacios.');
+
+export const phoneValidation = z
+    .string({ required_error: 'El teléfono es obligatorio.' })
+    .trim()
     .min(6, 'El teléfono debe tener al menos 6 dígitos.')
     .regex(/^[0-9]+$/, 'El teléfono solo puede contener números enteros.');
 
-export const emailValidation = z.string().email('Debe ser un correo electrónico válido, por ejemplo: usuario@correo.com.');
+export const emailValidation = z
+    .string({ required_error: 'El correo electrónico es obligatorio.' })
+    .trim()
+    .email('Debe ser un correo electrónico válido, por ejemplo: usuario@correo.com.');
+
+export const addressValidation = z
+    .string({ required_error: 'La dirección es obligatoria.' })
+    .trim()
+    .min(3, 'La dirección debe tener al menos 3 caracteres.')
+    .max(255, 'La dirección no puede superar los 255 caracteres.');
+
+export const birthDateValidation = z
+    .string({ required_error: 'La fecha de nacimiento es obligatoria.' })
+    .min(1, 'La fecha de nacimiento es obligatoria.')
+    .refine((val) => {
+        if (!val) return false;
+        const d = new Date(val);
+        return !isNaN(d.getTime());
+    }, { message: 'Debe ser una fecha de nacimiento válida.' });
+
+export const bioValidation = z.string().trim().optional().nullable();
+
+export const avatarUrlValidation = z
+    .string()
+    .trim()
+    .url('Debe ser una URL válida.')
+    .max(500)
+    .optional()
+    .or(z.literal(''))
+    .nullable();
 
 export const loginSchema = z.object({
     email: emailValidation,
@@ -24,22 +63,22 @@ export const loginSchema = z.object({
 
 export const registerSchema = z.object({
     first_name: nameValidation,
-    last_name: nameValidation,
+    last_name: lastNameValidation,
     phone: phoneValidation,
     email: emailValidation,
     password: passwordValidation,
-    address: z.string().trim().max(255).optional().nullable(),
-    birth_date: z.string().or(z.date()).optional().nullable(),
+    address: addressValidation,
+    birth_date: birthDateValidation,
 });
 
 export const updateProfileSchema = z.object({
-    first_name: nameValidation.optional(),
-    last_name: z.string().regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]*$/, 'Solo letras y espacios.').optional().nullable(),
-    phone: z.string().regex(/^[0-9]*$/, 'Solo números.').optional().nullable(),
-    address: z.string().trim().max(255).optional().nullable(),
-    birth_date: z.string().or(z.date()).optional().nullable().transform(val => val === '' ? null : val),
-    bio: z.string().trim().optional().nullable(),
-    avatar_url: z.string().url().max(500).optional().or(z.literal('')).nullable(),
+    first_name: nameValidation,
+    last_name: lastNameValidation,
+    phone: phoneValidation,
+    address: addressValidation,
+    birth_date: birthDateValidation,
+    bio: bioValidation,
+    avatar_url: avatarUrlValidation,
 });
 
 export const changePasswordSchema = z.object({

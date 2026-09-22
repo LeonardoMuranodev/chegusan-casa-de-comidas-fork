@@ -22,6 +22,19 @@ export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction)
     }
 };
 
+export const optionalAuth = (req: AuthRequest, _res: Response, next: NextFunction) => {
+    try {
+        const token = req.cookies?.accessToken;
+        if (token) {
+            const payload = verifyAccessToken(token);
+            req.user = payload;
+        }
+    } catch {
+        // Si no hay token o falló verificación, continúa como invitado
+    }
+    next();
+};
+
 export const requireRole = (roles: string[]) => {
     return (req: AuthRequest, res: Response, next: NextFunction) => {
         if (!req.user || !roles.includes(req.user.rol)) {

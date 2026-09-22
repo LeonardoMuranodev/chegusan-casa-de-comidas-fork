@@ -34,8 +34,19 @@ const registerSchema = z
       .email({ message: "Email inválido, utiliza el formato correcto." }),
     password: passwordSchema,
     confirmPassword: z.string().min(1, "Requerido"),
-    address: z.string().max(255).optional(),
-    birth_date: z.string().optional(),
+    address: z
+      .string({ required_error: "La dirección es obligatoria" })
+      .trim()
+      .min(3, { message: "La dirección es obligatoria (mínimo 3 caracteres)" })
+      .max(255, { message: "Máximo 255 caracteres" }),
+    birth_date: z
+      .string({ required_error: "La fecha de nacimiento es obligatoria" })
+      .min(1, { message: "La fecha de nacimiento es obligatoria" })
+      .refine((val) => {
+        if (!val) return false;
+        const date = new Date(val);
+        return !isNaN(date.getTime()) && date < new Date();
+      }, { message: "Ingresa una fecha de nacimiento válida" }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Las contraseñas no coinciden",
@@ -215,7 +226,7 @@ export default function SignUpPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">
-                DIRECCIÓN
+                DIRECCIÓN *
               </span>
               <input
                 type="text"
@@ -232,7 +243,7 @@ export default function SignUpPage() {
 
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">
-                FECHA DE NACIMIENTO
+                FECHA DE NACIMIENTO *
               </span>
               <input
                 type="date"
