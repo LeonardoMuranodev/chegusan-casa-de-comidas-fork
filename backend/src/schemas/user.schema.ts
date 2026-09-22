@@ -5,32 +5,32 @@ const uuidMessage = 'Debe ser un identificador (UUID) válido.';
 
 export const createUserSchema = z.object({
     first_name: nameValidation,
-    last_name: nameValidation,
-    phone: phoneValidation,
+    last_name: z.string().regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]*$/, 'Solo letras y espacios.').optional().nullable(),
+    phone: z.string().regex(/^[0-9]*$/, 'Solo números.').optional().nullable(),
     email: emailValidation,
     password: passwordValidation,
     roleId: z.string().uuid(uuidMessage),
     branchId: z.string().uuid(uuidMessage).optional().nullable(),
     isActive: z.boolean().optional().default(true),
     address: z.string().trim().max(255).optional().nullable(),
-    birth_date: z.string().or(z.date()).optional().nullable(),
+    birth_date: z.string().or(z.date()).optional().nullable().transform(val => val === '' ? null : val),
     bio: z.string().trim().optional().nullable(),
-    avatar_url: z.string().url().max(500).optional().nullable(),
+    avatar_url: z.string().url('Debe ser una URL válida.').max(500).optional().or(z.literal('')).nullable(),
 });
 
 export const updateUserSchema = z.object({
     first_name: nameValidation.optional(),
-    last_name: nameValidation.optional(),
-    phone: phoneValidation.optional(),
+    last_name: z.string().regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]*$/, 'Solo letras y espacios.').optional().nullable(),
+    phone: z.string().regex(/^[0-9]*$/, 'Solo números.').optional().nullable(),
     email: emailValidation.optional(),
     password: passwordValidation.optional(),
     roleId: z.string().uuid(uuidMessage).optional(),
     branchId: z.string().uuid(uuidMessage).optional().nullable(),
     isActive: z.boolean().optional(),
     address: z.string().trim().max(255).optional().nullable(),
-    birth_date: z.string().or(z.date()).optional().nullable(),
+    birth_date: z.string().or(z.date()).optional().nullable().transform(val => val === '' ? null : val),
     bio: z.string().trim().optional().nullable(),
-    avatar_url: z.string().url().max(500).optional().nullable(),
+    avatar_url: z.string().url('Debe ser una URL válida.').max(500).optional().or(z.literal('')).nullable(),
 });
 
 export const userParamsSchema = z.object({

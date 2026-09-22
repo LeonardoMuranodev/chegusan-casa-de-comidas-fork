@@ -132,6 +132,8 @@ export default function PerfilPage() {
         err.issues.forEach((issue: any) => {
           setPasswordError(issue.field as any, { message: issue.message });
         });
+      } else if (err.code === 'INVALID_CREDENTIALS') {
+        setPasswordError('currentPassword', { message: err.message });
       } else {
         setServerError(getErrorMessage(err));
       }

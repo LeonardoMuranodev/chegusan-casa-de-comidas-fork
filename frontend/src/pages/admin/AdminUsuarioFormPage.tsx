@@ -21,18 +21,20 @@ const createSchema = z.object({
     .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, { message: "Solo letras permitidas" }),
   last_name: z
     .string()
-    .min(3, { message: "Mínimo 3 letras" })
-    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, { message: "Solo letras permitidas" }),
+    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]*$/, { message: "Solo letras permitidas" }).optional().nullable(),
   phone: z
     .string()
-    .min(6, { message: "Teléfono no válido" })
-    .regex(/^[0-9]+$/, { message: "Solo números" }),
+    .regex(/^[0-9]*$/, { message: "Solo números" }).optional().nullable(),
   email: z.string().email({ message: "Email inválido" }),
   password: passwordValidation,
   roleId: z.string().uuid({ message: "Seleccioná un rol" }),
   isActive: z.boolean(),
   address: z.string().optional().nullable(),
-  birth_date: z.string().optional().nullable(),
+  birth_date: z.string().optional().nullable().refine((val) => {
+    if (!val || val === '') return true;
+    const date = new Date(val);
+    return !isNaN(date.getTime());
+  }, { message: "Completa la fecha correctamente" }),
   bio: z.string().optional().nullable(),
   avatar_url: z.string().url("Debe ser una URL válida").optional().or(z.literal("")).nullable(),
 });
@@ -44,12 +46,10 @@ const editSchema = z.object({
     .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, { message: "Solo letras permitidas" }),
   last_name: z
     .string()
-    .min(3, { message: "Mínimo 3 letras" })
-    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, { message: "Solo letras permitidas" }),
+    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]*$/, { message: "Solo letras permitidas" }).optional().nullable(),
   phone: z
     .string()
-    .min(6, { message: "Teléfono no válido" })
-    .regex(/^[0-9]+$/, { message: "Solo números" }),
+    .regex(/^[0-9]*$/, { message: "Solo números" }).optional().nullable(),
   email: z.string().email({ message: "Email inválido" }),
   password: z.string().optional().refine(
     (val) => !val || (val.length >= 5 && /[a-z]/.test(val) && /[A-Z]/.test(val) && /[0-9]/.test(val)),
@@ -58,7 +58,11 @@ const editSchema = z.object({
   roleId: z.string().uuid({ message: "Seleccioná un rol" }),
   isActive: z.boolean(),
   address: z.string().optional().nullable(),
-  birth_date: z.string().optional().nullable(),
+  birth_date: z.string().optional().nullable().refine((val) => {
+    if (!val || val === '') return true;
+    const date = new Date(val);
+    return !isNaN(date.getTime());
+  }, { message: "Completa la fecha correctamente" }),
   bio: z.string().optional().nullable(),
   avatar_url: z.string().url("Debe ser una URL válida").optional().or(z.literal("")).nullable(),
 });
@@ -217,7 +221,7 @@ export default function AdminUsuarioFormPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">APELLIDO *</span>
+              <span className="text-xs font-bold tracking-widest opacity-60">APELLIDO</span>
               <input
                 type="text"
                 placeholder="Pérez"
@@ -232,7 +236,7 @@ export default function AdminUsuarioFormPage() {
           </div>
 
           <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">TELÉFONO *</span>
+            <span className="text-xs font-bold tracking-widest opacity-60">TELÉFONO</span>
             <input
               type="text"
               placeholder="1145678900"
