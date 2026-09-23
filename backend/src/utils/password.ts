@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 
 export const hashPassword = async (password: string) => {
     // Saltos de 10 en prod para cumplir con el RNF
