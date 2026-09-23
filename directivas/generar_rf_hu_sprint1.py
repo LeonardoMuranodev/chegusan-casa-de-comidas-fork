@@ -179,13 +179,15 @@ def main(out_path):
     d.title("Requerimientos Funcionales e Historias de Usuario — Sprint 2")
 
     d.para(
-        "Alcance: registro e inicio de sesión de clientes; gestión de usuarios y roles del "
-        "panel administrativo (alta del usuario administrador inicial, CRUD de usuarios con "
-        "asignación de rol y CRUD de roles); CRUD de productos y categorías; catálogo de "
-        "productos; carrito de compras; generación y seguimiento de pedidos (Pendiente — "
-        "Confirmado); historial de pedidos del cliente; gestión de promociones en el panel "
-        "administrativo (registro, consulta, actualización, baja, activación/desactivación "
-        "y asociación de productos)."
+        "Alcance: registro e inicio de sesión de clientes; recuperación de contraseña y gestión del "
+        "perfil del usuario autenticado; gestión de usuarios, roles y sucursales del panel "
+        "administrativo (alta del usuario administrador inicial, CRUD de usuarios con asignación de "
+        "rol y CRUD de roles, incluido el rol «delivery»); CRUD de productos y categorías; catálogo "
+        "de productos; carrito de compras; generación y seguimiento de pedidos (Pendiente, "
+        "Confirmado, En camino, Entregado); historial de pedidos del cliente; dashboard de pedidos "
+        "del panel administrativo con filtros por estado y sucursal, y estadísticas; gestión de "
+        "promociones; consulta pública de sucursales y horarios de atención con su administración; "
+        "y reclamos y quejas de clientes (autenticados o invitados) con seguimiento administrativo."
     )
 
     d.h1("Requerimientos Funcionales (RF)")
@@ -261,6 +263,47 @@ def main(out_path):
         ("RF35", "Activar o desactivar una promoción."),
     ])
 
+    d.h2("Reclamos y quejas")
+    d.table([
+        ("RF36", "Registrar un reclamo o queja como cliente autenticado, asociándolo a su cuenta."),
+        ("RF37", "Registrar un reclamo o queja como invitado indicando nombre, email y teléfono de contacto."),
+        ("RF38", "Consultar los reclamos del propio cliente (listado con detalle y estado)."),
+        ("RF39", "Consultar los reclamos en el panel administrativo (listado con búsqueda y filtros por estado y tipo)."),
+        ("RF40", "Actualizar el estado de un reclamo en el panel administrativo (Pendiente, En revisión, Resuelto, Desestimado) y registrar notas internas."),
+    ])
+
+    d.h2("Sucursales y horarios")
+    d.table([
+        ("RF41", "Consultar las sucursales con su ubicación, imágenes y datos de contacto."),
+        ("RF42", "Consultar los horarios de atención de cada sucursal."),
+        ("RF43", "Registrar una sucursal en el panel administrativo."),
+        ("RF44", "Actualizar una sucursal y sus horarios de atención."),
+        ("RF45", "Eliminar una sucursal respetando las restricciones del sistema (pedidos asociados)."),
+    ])
+
+    d.h2("Recuperación de contraseña")
+    d.table([
+        ("RF46", "Solicitar la recuperación de contraseña indicando el email de la cuenta (se genera un token con vencimiento)."),
+        ("RF47", "Restablecer la contraseña mediante el token recibido por correo."),
+    ])
+
+    d.h2("Perfil de usuario")
+    d.table([
+        ("RF48", "Consultar el perfil del usuario autenticado (datos personales, información adicional y avatar)."),
+        ("RF49", "Actualizar el perfil del usuario autenticado (datos personales, información adicional y avatar)."),
+        ("RF50", "Cambiar la contraseña del usuario autenticado."),
+    ])
+
+    d.h2("Pedidos (panel administrativo y delivery)")
+    d.table([
+        ("RF51", "Consultar el listado de pedidos en el panel administrativo con filtros por estado y sucursal."),
+        ("RF52", "Consultar el detalle de un pedido con sus líneas, total y datos de entrega."),
+        ("RF53", "Actualizar el estado de un pedido (Pendiente, Confirmado, En camino, Entregado)."),
+        ("RF54", "Consultar estadísticas de pedidos en el panel administrativo (cantidad por estado e importes)."),
+        ("RF55", "Consultar los pedidos asignados al rol «delivery»."),
+        ("RF56", "Actualizar el estado de entrega de un pedido por parte del rol «delivery» (En camino, Entregado)."),
+    ])
+
     d.h1("Historias de Usuario (HU)")
     d.h2("Rol: Cliente")
     d.table([
@@ -274,6 +317,14 @@ def main(out_path):
         ("HU08", "Como cliente, quiero confirmar mi pedido, para que se genere y quede registrado en el sistema."),
         ("HU09", "Como cliente, quiero consultar el estado actual de mi pedido, para saber en qué instancia se encuentra."),
         ("HU10", "Como cliente, quiero consultar el historial de mis pedidos, para ver mis compras anteriores."),
+        ("HU32", "Como cliente, quiero registrar un reclamo o queja sobre mi compra, para dar a conocer mi inconformidad y recibir seguimiento."),
+        ("HU33", "Como invitado, quiero registrar un reclamo sin necesidad de tener cuenta, para dejar mi queja con mis datos de contacto."),
+        ("HU34", "Como cliente, quiero consultar el estado de mis reclamos, para saber cómo avanza su resolución."),
+        ("HU35", "Como cliente, quiero consultar las sucursales con sus horarios de atención, para saber dónde retirar o ir a comprar."),
+        ("HU36", "Como cliente, quiero solicitar la recuperación de mi contraseña, para volver a acceder a mi cuenta si la olvido."),
+        ("HU37", "Como cliente, quiero restablecer mi contraseña desde el correo que recibo, para recuperar el acceso a mi cuenta."),
+        ("HU38", "Como cliente, quiero ver y actualizar mi perfil, para mantener mi información personal y mi avatar al día."),
+        ("HU39", "Como cliente, quiero cambiar mi contraseña, para mantener segura mi cuenta."),
     ], title="Historia de Usuario")
 
     d.h2("Rol: Administrador")
@@ -299,6 +350,18 @@ def main(out_path):
         ("HU29", "Como administrador, quiero actualizar una promoción, para ajustar sus condiciones o los productos incluidos."),
         ("HU30", "Como administrador, quiero eliminar una promoción con su confirmación previa, para dar de baja las que ya no se utilizan."),
         ("HU31", "Como administrador, quiero activar o desactivar una promoción, para controlar su vigencia con un clic."),
+        ("HU40", "Como administrador, quiero consultar los reclamos con filtros por estado y tipo, para revisar las quejas de los clientes."),
+        ("HU41", "Como administrador, quiero actualizar el estado de un reclamo y dejar notas internas, para darle seguimiento a su resolución."),
+        ("HU42", "Como administrador, quiero registrar, actualizar y eliminar sucursales con sus horarios, para mantener actualizada la información institucional."),
+        ("HU43", "Como administrador, quiero consultar el listado de pedidos con filtros por estado y sucursal, para dar seguimiento a la operación."),
+        ("HU44", "Como administrador, quiero ver el detalle de un pedido y actualizar su estado, para controlar la preparación y la entrega."),
+        ("HU45", "Como administrador, quiero consultar estadísticas de pedidos, para analizar el desempeño de la operación."),
+    ], title="Historia de Usuario")
+
+    d.h2("Rol: Delivery")
+    d.table([
+        ("HU46", "Como repartidor, quiero ver los pedidos asignados, para saber qué entregas tengo pendientes."),
+        ("HU47", "Como repartidor, quiero actualizar el estado de los pedidos durante la entrega, para informar a los clientes del avance."),
     ], title="Historia de Usuario")
 
     d.footer()
@@ -356,5 +419,5 @@ def main(out_path):
 
 
 if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else "RF y HU de sprint1.pdf"
+    out = sys.argv[1] if len(sys.argv) > 1 else "RF y HU de Sprint 2.pdf"
     main(out)

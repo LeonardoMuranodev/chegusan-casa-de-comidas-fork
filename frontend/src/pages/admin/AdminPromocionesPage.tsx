@@ -12,7 +12,11 @@ import PromotionCard from "../../components/admin/PromotionCard";
 const ACTIVE_FILTERS = [
   { value: "", label: "Todas", dot: "bg-cream/25" },
   { value: "true", label: "Activas", dot: "bg-emerald-400" },
-  { value: "false", label: "Inactivas", dot: "bg-cream/10 border border-cream/25" },
+  {
+    value: "false",
+    label: "Inactivas",
+    dot: "bg-cream/10 border border-cream/25",
+  },
 ];
 
 export default function AdminPromocionesPage() {
@@ -82,12 +86,19 @@ export default function AdminPromocionesPage() {
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-56 bg-cream/5 rounded-2xl animate-pulse" />
+              <div
+                key={i}
+                className="h-56 bg-cream/5 rounded-2xl animate-pulse"
+              />
             ))}
           </div>
         ) : error ? (
           <div className="p-8">
-            <ErrorState title="Error al cargar promociones" error={error} onRetry={() => refetch()} />
+            <ErrorState
+              title="Error al cargar promociones"
+              error={error}
+              onRetry={() => refetch()}
+            />
           </div>
         ) : !data?.data.length ? (
           <div className="p-8 text-center text-cream/40 text-sm font-bold">
@@ -108,7 +119,9 @@ export default function AdminPromocionesPage() {
                 isActive={promo.isActive}
                 productsCount={promo.products?.length}
                 onEdit={() => navigate(`/admin/promociones/${promo.id}/editar`)}
-                onDelete={() => setConfirmDelete({ id: promo.id, name: promo.name })}
+                onDelete={() =>
+                  setConfirmDelete({ id: promo.id, name: promo.name })
+                }
               />
             ))}
           </div>
@@ -117,7 +130,8 @@ export default function AdminPromocionesPage() {
         {data && data.pagination.totalPages > 1 && (
           <div className="mt-4 pt-4 border-t border-cream/10 flex items-center justify-between text-sm text-cream/50">
             <span className="font-bold">
-              {data.pagination.total} promoción{data.pagination.total !== 1 ? "es" : ""}
+              {data.pagination.total} promoción
+              {data.pagination.total !== 1 ? "es" : ""}
             </span>
             <div className="flex items-center gap-2">
               <button
