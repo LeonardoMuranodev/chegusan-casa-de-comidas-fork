@@ -3,12 +3,15 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2, X, ChevronDown, Check } from "lucide-react";
+import { ArrowLeft, Loader2, X } from "lucide-react";
 import { useAdminProduct, useCreateProduct, useUpdateProduct } from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
 import { ApiError, getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
-import AdminToggle from "../../components/admin/AdminToggle";
+import InputToggle from "../../components/ui/InputToggle";
+import { Input } from "../../components/ui/Input";
+import { InputTextarea } from "../../components/ui/InputTextarea";
+import { InputSelect } from "../../components/ui/InputSelect";
 
 const productFormSchema = z.object({
   name: z.string().trim().min(1, "Mínimo 1 carácter").max(200, "Máximo 200 caracteres"),
@@ -26,7 +29,6 @@ export default function AdminProductoFormPage() {
   const isEditing = Boolean(id);
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
-  const [categoryOpen, setCategoryOpen] = useState(false);
 
   const { data: existing, isLoading: loading, error: loadError, refetch } = useAdminProduct(id || "");
   const createProduct = useCreateProduct();
@@ -105,11 +107,6 @@ export default function AdminProductoFormPage() {
       </div>
     );
 
-  const inputClass = (field: keyof ProductFormData) =>
-    `w-full h-11 bg-cream/5 border-1.5 rounded-full px-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/60 ${
-      errors[field] ? "border-brand" : "border-cream/15"
-    }`;
-
   return (
     <div className="max-w-3xl mx-auto">
       <Link to="/admin/productos" className="inline-flex items-center gap-2 text-sm text-cream/60 hover:text-cream mb-6 transition">
@@ -130,84 +127,41 @@ export default function AdminProductoFormPage() {
             </div>
           )}
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest text-cream/60">NOMBRE *</span>
-            <input type="text" placeholder="Doble Chegusan" {...register("name")} className={inputClass("name")} />
-            {errors.name && <span className="text-12 text-brand font-bold">{errors.name.message as string}</span>}
-          </label>
+          <Input label="NOMBRE" required placeholder="Doble Chegusan" {...register("name")} error={errors.name?.message as string} />
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest text-cream/60">DESCRIPCIÓN</span>
-            <textarea
-              placeholder="Doble carne, cheddar..."
-              {...register("description")}
-              className="w-full bg-cream/5 border-1.5 border-cream/15 rounded-2xl px-4 py-3 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/60 min-h-[90px] resize-none"
-            />
-          </label>
+          <InputTextarea
+            label="DESCRIPCIÓN"
+            placeholder="Doble carne, cheddar..."
+            {...register("description")}
+            error={errors.description?.message as string}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest text-cream/60">PRECIO *</span>
-              <input type="number" step="0.01" min="0.01" placeholder="9900" {...register("price")} className={inputClass("price")} />
-              {errors.price && <span className="text-12 text-brand font-bold">{errors.price.message as string}</span>}
-            </label>
+            <Input label="PRECIO" required type="number" step="0.01" placeholder="9900" {...register("price")} error={errors.price?.message as string} />
 
-            <div className="grid gap-1.5 relative">
-              <span className="text-xs font-bold tracking-widest text-cream/60">CATEGORÍA *</span>
-              <button
-                type="button"
-                onClick={() => setCategoryOpen((o) => !o)}
-                className={`w-full h-11 bg-cream/5 border-1.5 rounded-full px-4 flex items-center justify-between text-sm text-cream outline-none focus:border-brand/60 cursor-pointer ${errors.categoryId ? "border-brand" : "border-cream/15"}`}
-              >
-                <span className={watched.categoryId ? "text-cream" : "text-cream/40"}>
-                  {activeCategories.find(c => c.id === watched.categoryId)?.name || "Seleccioná categoría"}
-                </span>
-                <ChevronDown className={`w-4 h-4 text-cream/50 transition-transform ${categoryOpen ? "rotate-180" : ""}`} />
-              </button>
-
-              {categoryOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setCategoryOpen(false)} />
-                  <div className="absolute z-50 top-[calc(100%+8px)] left-0 w-full bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl max-h-60 overflow-y-auto">
-                    {activeCategories.map((c) => {
-                      const isSelected = c.id === watched.categoryId;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setValue("categoryId", c.id, { shouldValidate: true });
-                            setCategoryOpen(false);
-                          }}
-                          className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
-                            isSelected ? "bg-brand/15 text-brand" : "text-cream/70 hover:bg-cream/5 hover:text-cream"
-                          }`}
-                        >
-                          {c.name}
-                          {isSelected && <Check className="w-4 h-4" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-              {errors.categoryId && <span className="text-12 text-brand font-bold">{errors.categoryId.message as string}</span>}
-            </div>
+            <InputSelect
+              label="CATEGORÍA"
+              required
+              value={watched.categoryId}
+              onChange={(v) => setValue("categoryId", v, { shouldValidate: true })}
+              options={activeCategories.map((c) => ({ value: c.id, label: c.name }))}
+              placeholder="Seleccioná categoría"
+              size="md"
+              error={errors.categoryId?.message as string}
+            />
           </div>
 
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest text-cream/60">IMAGEN URL</span>
+            <span className="text-xs font-bold tracking-widest opacity-60">IMAGEN URL</span>
             {watched.imageUrl && (
-              <img src={watched.imageUrl} alt="Preview" className="w-full h-48 object-cover rounded-2xl border border-cream/15" />
+              <img src={watched.imageUrl} alt="Preview" className="w-full h-48 object-cover rounded-2xl border border-white/15" />
             )}
-            <input
-              type="text"
+            <Input
               placeholder="https://images.unsplash.com/..."
               value={watched.imageUrl ?? ""}
               onChange={(e) => setValue("imageUrl", e.target.value, { shouldValidate: true })}
-              className={inputClass("imageUrl")}
+              error={errors.imageUrl?.message as string}
             />
-            {errors.imageUrl && <span className="text-12 text-brand font-bold">{errors.imageUrl.message as string}</span>}
             {watched.imageUrl && (
               <button
                 type="button"
@@ -219,9 +173,9 @@ export default function AdminProductoFormPage() {
             )}
           </div>
 
-          <div className="flex items-center justify-between bg-cream/5 border border-cream/15 rounded-full px-4 py-3">
-            <span className="text-sm font-bold text-cream">Disponible</span>
-            <AdminToggle checked={watched.isAvailable} onChange={() => setValue("isAvailable", !watched.isAvailable)} label="Disponible" />
+          <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
+            <span className="text-sm font-bold text-white">Disponible</span>
+            <InputToggle checked={watched.isAvailable} onChange={() => setValue("isAvailable", !watched.isAvailable)} label="Disponible" />
           </div>
 
           <div className="flex gap-3 pt-2">

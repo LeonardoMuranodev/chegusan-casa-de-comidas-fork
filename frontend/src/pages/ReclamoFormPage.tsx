@@ -20,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import * as claimsService from '../services/claims';
 import { ApiError, getErrorMessage } from '../services/api';
 import { Input } from '../components/ui/Input';
+import { InputTextarea } from '../components/ui/InputTextarea';
 
 const CLAIM_OPTIONS = [
   {
@@ -358,22 +359,12 @@ export default function ReclamoFormPage() {
               </label>
             </div>
 
-            <label className="grid gap-1">
-              <span className="text-[11px] font-bold tracking-wider uppercase text-cream/60">
-                Descripción detallada *
-              </span>
-              <textarea
-                rows={5}
-                placeholder="Contanos con el mayor detalle posible qué sucedió..."
-                {...register('description')}
-                className={`w-full bg-[#111111] border-1.5 ${errors.description ? 'border-brand' : 'border-white/20'} rounded-2xl p-4 text-white focus:outline-none focus:border-brand transition-colors text-[13px] resize-none`}
-              />
-              {errors.description && (
-                <span className="text-[11px] text-brand font-bold">
-                  {errors.description.message}
-                </span>
-              )}
-            </label>
+            <InputTextarea
+              label="Descripción detallada *"
+              placeholder="Contanos con el mayor detalle posible qué sucedió..."
+              {...register('description')}
+              error={errors.description?.message as string}
+            />
           </div>
 
           {/* Botón de Enviar */}

@@ -7,7 +7,8 @@ import { ArrowLeft, Loader2, X } from "lucide-react";
 import { useCategory, useCreateCategory, useUpdateCategory } from "../../services/categories";
 import { ApiError, getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
-import AdminToggle from "../../components/admin/AdminToggle";
+import InputToggle from "../../components/ui/InputToggle";
+import { Input } from "../../components/ui/Input";
 
 const categoryFormSchema = z.object({
   name: z.string().trim().min(2, "Mínimo 2 caracteres").max(120, "Máximo 120 caracteres"),
@@ -83,11 +84,6 @@ export default function AdminCategoriaFormPage() {
       </div>
     );
 
-  const inputClass = (field: keyof CategoryFormData) =>
-    `w-full h-11 bg-cream/5 border-1.5 rounded-full px-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/60 ${
-      errors[field] ? "border-brand" : "border-cream/15"
-    }`;
-
   return (
     <div className="max-w-3xl mx-auto">
       <Link to="/admin/categorias" className="inline-flex items-center gap-2 text-sm text-cream/60 hover:text-cream mb-6 transition">
@@ -108,25 +104,25 @@ export default function AdminCategoriaFormPage() {
             </div>
           )}
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest text-cream/60">NOMBRE *</span>
-            <input type="text" placeholder="Ej: Hamburguesas" {...register("name")} className={inputClass("name")} />
-            {errors.name && <span className="text-12 text-brand font-bold">{errors.name.message as string}</span>}
-          </label>
+          <Input
+            label="NOMBRE"
+            required
+            placeholder="Ej: Hamburguesas"
+            {...register("name")}
+            error={errors.name?.message as string}
+          />
 
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest text-cream/60">IMAGEN URL (opcional)</span>
+            <span className="text-xs font-bold tracking-widest opacity-60">IMAGEN URL (opcional)</span>
             {watched.imageUrl && (
-              <img src={watched.imageUrl} alt="Preview" className="w-full h-48 object-cover rounded-2xl border border-cream/15" />
+              <img src={watched.imageUrl} alt="Preview" className="w-full h-48 object-cover rounded-2xl border border-white/15" />
             )}
-            <input
-              type="text"
+            <Input
               placeholder="https://images.unsplash.com/..."
               value={watched.imageUrl ?? ""}
               onChange={(e) => setValue("imageUrl", e.target.value, { shouldValidate: true })}
-              className={inputClass("imageUrl")}
+              error={errors.imageUrl?.message as string}
             />
-            {errors.imageUrl && <span className="text-12 text-brand font-bold">{errors.imageUrl.message as string}</span>}
             {watched.imageUrl && (
               <button
                 type="button"
@@ -138,9 +134,9 @@ export default function AdminCategoriaFormPage() {
             )}
           </div>
 
-          <div className="flex items-center justify-between bg-cream/5 border border-cream/15 rounded-full px-4 py-3">
-            <span className="text-sm font-bold text-cream">Categoría activa</span>
-            <AdminToggle checked={watched.isActive} onChange={() => setValue("isActive", !watched.isActive)} label="Activa" />
+          <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
+            <span className="text-sm font-bold text-white">Categoría activa</span>
+            <InputToggle checked={watched.isActive} onChange={() => setValue("isActive", !watched.isActive)} label="Activa" />
           </div>
 
           <div className="flex gap-3 pt-2">

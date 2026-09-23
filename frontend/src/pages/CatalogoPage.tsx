@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
 import { useProducts } from "../services/products";
+import { InputSearch } from "../components/ui/InputSearch";
 import ProductCard from "../components/ProductCard";
 import ActionButton from "../components/ui/ActionButton";
 import Card from "../components/ui/Card";
@@ -57,14 +57,13 @@ function CatalogoPage() {
       </h1>
 
       <div className="flex flex-col md:flex-row md:items-center gap-3 mb-6">
-        <div className="relative flex-1 max-w-sm">
-          <input
+        <div className="flex-1 max-w-sm">
+          <InputSearch
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar producto…"
-            className="w-full h-11 bg-zinc-900 text-cream border-1.5 border-cream/13 rounded-full px-4 pr-10 text-sm placeholder:text-white/40"
+            containerClassName="max-w-sm"
           />
-          <Search className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 opacity-50" />
         </div>
 
         <div className="flex flex-wrap gap-2">

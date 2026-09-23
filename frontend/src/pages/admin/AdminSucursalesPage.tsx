@@ -4,7 +4,9 @@ import { useBranches, useDeleteBranch } from "../../services/branches";
 import { getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
 import ConfirmModal from "../../components/ui/ConfirmModal";
-import { Store, Pencil, Trash2, Search, ChevronLeft, ChevronRight, MapPin, Check, ChevronDown } from "lucide-react";
+import { Store, Pencil, Trash2, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { InputSearch } from "../../components/ui/InputSearch";
+import { InputSelect } from "../../components/ui/InputSelect";
 
 const ACTIVE_FILTERS = [
   { value: "", label: "Todas", dot: "bg-cream/25" },
@@ -15,7 +17,6 @@ const ACTIVE_FILTERS = [
 export default function AdminSucursalesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
-  const [filterOpen, setFilterOpen] = useState(false);
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -86,71 +87,18 @@ export default function AdminSucursalesPage() {
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <div className="p-4 border-b border-cream/10 flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cream/40" />
-            <input
-              type="text"
-              placeholder="Buscar por nombre o dirección..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="w-full h-10 bg-cream/5 border border-cream/15 rounded-full pl-10 pr-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/50"
-            />
-          </div>
+          <InputSearch
+            placeholder="Buscar por nombre o dirección..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+          />
 
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setFilterOpen((o) => !o)}
-              aria-haspopup="listbox"
-              aria-expanded={filterOpen}
-              className="h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full pl-4 pr-3 flex items-center justify-between gap-2 text-sm text-cream outline-none focus:border-brand/60 cursor-pointer min-w-[140px]"
-            >
-              <span className="flex items-center gap-2 font-bold">
-                <span className={`w-2 h-2 rounded-full ${activeFilter.dot}`} />
-                {activeFilter.label}
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 text-cream/50 transition-transform ${filterOpen ? "rotate-180" : ""}`}
-              />
-            </button>
-
-            {filterOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setFilterOpen(false)} />
-                <div
-                  role="listbox"
-                  className="absolute z-50 mt-2 w-full min-w-[140px] right-0 sm:right-auto bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl"
-                >
-                  {ACTIVE_FILTERS.map((f) => {
-                    const selected = f.value === activeFilter.value;
-                    return (
-                      <button
-                        key={f.value || "todas"}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        onClick={() => {
-                          updateParam("isActive", f.value);
-                          setFilterOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
-                          selected
-                            ? "bg-brand/15 text-brand"
-                            : "text-cream/70 hover:bg-cream/5 hover:text-cream"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className={`w-2 h-2 rounded-full ${f.dot}`} />
-                          {f.label}
-                        </span>
-                        {selected && <Check className="w-4 h-4" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
+          <InputSelect
+            value={isActive || ''}
+            onChange={(v) => updateParam('isActive', v)}
+            options={ACTIVE_FILTERS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+            size="sm"
+          />
         </div>
 
         {isLoading ? (
