@@ -52,7 +52,10 @@ export const userQuerySchema = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(20),
     roleId: z.string().uuid(uuidMessage).optional(),
     branchId: z.string().uuid(uuidMessage).optional(),
-    isActive: z.coerce.boolean().optional(),
+    isActive: z
+        .enum(['true', 'false'])
+        .optional()
+        .transform((v) => (v === undefined ? undefined : v === 'true')),
     search: z.string().trim().max(200).optional(),
 });
 
