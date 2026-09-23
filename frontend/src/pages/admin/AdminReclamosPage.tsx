@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
+import { InputSearch } from '../../components/ui/InputSearch';
+import { InputSelect } from '../../components/ui/InputSelect';
+import { InputTextarea } from '../../components/ui/InputTextarea';
 import {
-  Search,
   MessageSquareWarning,
   CheckCircle2,
   Clock,
@@ -14,6 +16,8 @@ import {
   Receipt,
   X,
   RefreshCw,
+  Check,
+  ChevronDown
 } from 'lucide-react';
 import * as claimsService from '../../services/claims';
 import { ClaimItem } from '../../services/claims';
@@ -59,6 +63,32 @@ const TYPE_LABELS: Record<string, string> = {
   OTRO: 'Otro motivo',
 };
 
+const STATUS_OPTIONS = [
+  { value: 'TODOS', label: 'Todos los estados', dot: 'bg-cream/25' },
+  { value: 'PENDIENTE', label: 'Pendientes', dot: 'bg-amber-400' },
+  { value: 'EN_REVISION', label: 'En revisión', dot: 'bg-sky-400' },
+  { value: 'RESUELTO', label: 'Resueltos', dot: 'bg-emerald-400' },
+  { value: 'DESESTIMADO', label: 'Desestimados', dot: 'bg-zinc-400' },
+];
+
+const TYPE_OPTIONS = [
+  { value: 'TODOS', label: 'Todos los tipos', dot: 'bg-cream/25' },
+  { value: 'PEDIDO_DEMORADO', label: 'Demora en entrega', dot: 'bg-brand' },
+  { value: 'PRODUCTO_ERRONEO', label: 'Pedido incorrecto / incompleto', dot: 'bg-brand' },
+  { value: 'CALIDAD_ALIMENTOS', label: 'Calidad de comida', dot: 'bg-brand' },
+  { value: 'ATENCION_AL_CLIENTE', label: 'Atención al cliente', dot: 'bg-brand' },
+  { value: 'PROBLEMA_PAGO', label: 'Problema con el pago', dot: 'bg-brand' },
+  { value: 'SUGERENCIA', label: 'Sugerencia', dot: 'bg-brand' },
+  { value: 'OTRO', label: 'Otro motivo', dot: 'bg-brand' },
+];
+
+const EDIT_STATUS_OPTIONS = [
+  { value: 'PENDIENTE', label: 'PENDIENTE', dot: 'bg-amber-400' },
+  { value: 'EN_REVISION', label: 'EN REVISIÓN', dot: 'bg-sky-400' },
+  { value: 'RESUELTO', label: 'RESUELTO', dot: 'bg-emerald-400' },
+  { value: 'DESESTIMADO', label: 'DESESTIMADO', dot: 'bg-zinc-400' },
+];
+
 export default function AdminReclamosPage() {
   const [claims, setClaims] = useState<ClaimItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -77,6 +107,8 @@ export default function AdminReclamosPage() {
   const [editNotes, setEditNotes] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+
 
   const fetchClaims = useCallback(async () => {
     setLoading(true);
@@ -105,6 +137,7 @@ export default function AdminReclamosPage() {
     setEditStatus(claim.status);
     setEditNotes(claim.adminNotes || '');
     setSaveSuccess(false);
+    setEditStatusOpen(false);
   };
 
   const handleSaveResolution = async () => {
@@ -166,49 +199,27 @@ export default function AdminReclamosPage() {
           }}
           className="relative"
         >
-          <Search className="w-4 h-4 text-cream/40 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
+          <InputSearch
             placeholder="Buscar por cliente, pedido, asunto..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full h-10 bg-[#111111] border-1.5 border-white/20 rounded-xl pl-9 pr-3 text-xs text-white outline-none focus:border-brand transition"
+            containerClassName="w-full"
           />
         </form>
 
-        {/* Filtro por Estado */}
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-cream/40 shrink-0" />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full h-10 bg-[#111111] border-1.5 border-white/20 rounded-xl px-3 text-xs text-white outline-none focus:border-brand cursor-pointer"
-          >
-            <option value="TODOS">Todos los estados</option>
-            <option value="PENDIENTE">Pendientes</option>
-            <option value="EN_REVISION">En revisión</option>
-            <option value="RESUELTO">Resueltos</option>
-            <option value="DESESTIMADO">Desestimados</option>
-          </select>
-        </div>
+        <InputSelect
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={STATUS_OPTIONS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+          size="sm"
+        />
 
-        {/* Filtro por Tipo */}
-        <div>
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="w-full h-10 bg-[#111111] border-1.5 border-white/20 rounded-xl px-3 text-xs text-white outline-none focus:border-brand cursor-pointer"
-          >
-            <option value="TODOS">Todos los tipos</option>
-            <option value="PEDIDO_DEMORADO">Demora en entrega</option>
-            <option value="PRODUCTO_ERRONEO">Pedido incorrecto / incompleto</option>
-            <option value="CALIDAD_ALIMENTOS">Calidad de comida</option>
-            <option value="ATENCION_AL_CLIENTE">Atención al cliente</option>
-            <option value="PROBLEMA_PAGO">Problema con el pago</option>
-            <option value="SUGERENCIA">Sugerencia</option>
-            <option value="OTRO">Otro motivo</option>
-          </select>
-        </div>
+        <InputSelect
+          value={typeFilter}
+          onChange={setTypeFilter}
+          options={TYPE_OPTIONS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+          size="sm"
+        />
       </div>
 
       {/* Tabla de Reclamos */}
@@ -432,34 +443,21 @@ export default function AdminReclamosPage() {
                   )}
                 </div>
 
-                <div className="grid gap-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-cream/70">
-                    Cambiar Estado
-                  </label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value)}
-                    className="h-10 bg-[#111111] border-1.5 border-white/20 rounded-xl px-3 text-xs text-white outline-none focus:border-brand cursor-pointer"
-                  >
-                    <option value="PENDIENTE">PENDIENTE</option>
-                    <option value="EN_REVISION">EN REVISIÓN</option>
-                    <option value="RESUELTO">RESUELTO</option>
-                    <option value="DESESTIMADO">DESESTIMADO</option>
-                  </select>
-                </div>
+                <InputSelect
+                  label="Cambiar Estado"
+                  value={editStatus}
+                  onChange={setEditStatus}
+                  options={EDIT_STATUS_OPTIONS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+                  size="sm"
+                />
 
-                <div className="grid gap-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-cream/70">
-                    Notas internas / Resolución
-                  </label>
-                  <textarea
-                    rows={3}
-                    placeholder="Escribí notas internas sobre cómo se gestionó o resolvió el reclamo..."
-                    value={editNotes}
-                    onChange={(e) => setEditNotes(e.target.value)}
-                    className="p-3 bg-[#111111] border-1.5 border-white/20 rounded-xl text-xs text-white outline-none focus:border-brand resize-none leading-relaxed"
-                  />
-                </div>
+                <InputTextarea
+                  label="Notas internas / Resolución"
+                  placeholder="Escribí notas internas sobre cómo se gestionó o resolvió el reclamo..."
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  rows={3}
+                />
               </div>
             </div>
 

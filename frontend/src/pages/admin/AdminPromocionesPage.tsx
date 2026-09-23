@@ -1,12 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { InputSelect } from "../../components/ui/InputSelect";
 import { usePromotions, useDeletePromotion } from "../../services/promotions";
 import { getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
@@ -26,19 +21,11 @@ const ACTIVE_FILTERS = [
 export default function AdminPromocionesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [confirmDelete, setConfirmDelete] = useState<{
-    id: string;
-    name: string;
-  } | null>(null);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 12;
   const isActive = searchParams.get("isActive");
-
-  const activeFilter =
-    ACTIVE_FILTERS.find((f) => f.value === (isActive || "")) ??
-    ACTIVE_FILTERS[0];
 
   const { data, isLoading, error, refetch } = usePromotions({
     page,
@@ -86,64 +73,12 @@ export default function AdminPromocionesPage() {
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden p-4">
         <div className="flex items-center justify-between gap-3 mb-4">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setFilterOpen((o) => !o)}
-              aria-haspopup="listbox"
-              aria-expanded={filterOpen}
-              className="h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full pl-4 pr-3 flex items-center justify-between gap-2 text-sm text-cream outline-none focus:border-brand/60 cursor-pointer min-w-[140px]"
-            >
-              <span className="flex items-center gap-2 font-bold">
-                <span className={`w-2 h-2 rounded-full ${activeFilter.dot}`} />
-                {activeFilter.label}
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 text-cream/50 transition-transform ${filterOpen ? "rotate-180" : ""}`}
-              />
-            </button>
-
-            {filterOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setFilterOpen(false)}
-                />
-                <div
-                  role="listbox"
-                  aria-label="Filtrar promociones"
-                  className="absolute z-50 mt-2 w-full min-w-[140px] bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl"
-                >
-                  {ACTIVE_FILTERS.map((f) => {
-                    const selected = f.value === activeFilter.value;
-                    return (
-                      <button
-                        key={f.value || "todas"}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        onClick={() => {
-                          updateParam("isActive", f.value);
-                          setFilterOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
-                          selected
-                            ? "bg-brand/15 text-brand"
-                            : "text-cream/70 hover:bg-cream/5 hover:text-cream"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className={`w-2 h-2 rounded-full ${f.dot}`} />
-                          {f.label}
-                        </span>
-                        {selected && <Check className="w-4 h-4" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
+          <InputSelect
+            value={isActive || ""}
+            onChange={(v) => updateParam("isActive", v)}
+            options={ACTIVE_FILTERS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+            size="sm"
+          />
         </div>
 
         {isLoading ? (

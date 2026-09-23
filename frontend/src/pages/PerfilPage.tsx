@@ -5,9 +5,11 @@ import { z } from "zod";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import * as authService from "../services/auth";
-import { ArrowLeft, Link as LinkIcon, Save, Eye, EyeOff, KeyRound, LogOut, Check, Lock, MessageSquareWarning } from "lucide-react";
+import { ArrowLeft, Link as LinkIcon, Save, KeyRound, LogOut, Check, Lock, MessageSquareWarning } from "lucide-react";
 import { getErrorMessage } from "../services/api";
 import { Input } from "../components/ui/Input";
+import { InputPassword } from "../components/ui/InputPassword";
+import { InputTextarea } from "../components/ui/InputTextarea";
 import LogoutModal from "../components/LogoutModal";
 import DeleteAccountModal from "../components/DeleteAccountModal";
 
@@ -84,9 +86,7 @@ export default function PerfilPage() {
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   
-  const [showCurrentPass, setShowCurrentPass] = useState(false);
-  const [showNewPass, setShowNewPass] = useState(false);
-  const [showConfirmPass, setShowConfirmPass] = useState(false);
+
 
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string>("");
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -334,15 +334,12 @@ export default function PerfilPage() {
                   {profileErrors.address && <span className="text-xs text-brand font-bold ml-2">{profileErrors.address.message}</span>}
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Biografía</label>
-                  <textarea 
-                    {...registerProfile("bio")}
-                    className={`autofill-dark w-full bg-black border ${profileErrors.bio ? 'border-brand' : 'border-white/15'} rounded-2xl px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] min-h-[90px] resize-none`} 
-                    placeholder="Cuéntanos sobre ti"
-                  />
-                  {profileErrors.bio && <span className="text-xs text-brand font-bold ml-2">{profileErrors.bio.message}</span>}
-                </div>
+                <InputTextarea
+                  label="Biografía"
+                  placeholder="Cuéntanos sobre ti"
+                  {...registerProfile("bio")}
+                  error={profileErrors.bio?.message as string}
+                />
 
                 <div className="flex flex-col sm:flex-row gap-3 pt-2">
                   <button 
@@ -360,53 +357,26 @@ export default function PerfilPage() {
             <div className="bg-[#111111] border border-white/15 rounded-3xl p-6">
               <h3 className="text-[18px] font-bold text-white mb-4 font-display">Cambiar Contraseña</h3>
               <form onSubmit={handlePasswordSubmit(onPasswordSubmit)} noValidate className="grid grid-cols-1 gap-4">
-                <div className="space-y-2">
-                  <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Contraseña Actual</label>
-                  <div className="relative">
-                    <input 
-                      type={showCurrentPass ? "text" : "password"} 
-                      {...registerPassword("currentPassword")}
-                      className={`autofill-dark w-full bg-black border-1.5 ${passwordErrors.currentPassword ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
-                      placeholder="••••••••" 
-                    />
-                    <button type="button" onClick={() => setShowCurrentPass(!showCurrentPass)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-cream/60 hover:text-white cursor-pointer">
-                      {showCurrentPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  {passwordErrors.currentPassword && <span className="text-xs text-brand font-bold ml-2">{passwordErrors.currentPassword.message}</span>}
-                </div>
+                <InputPassword
+                  label="Contraseña Actual"
+                  placeholder="••••••••"
+                  {...registerPassword("currentPassword")}
+                  error={passwordErrors.currentPassword?.message as string}
+                />
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Nueva Contraseña</label>
-                    <div className="relative">
-                      <input 
-                        type={showNewPass ? "text" : "password"} 
-                        {...registerPassword("newPassword")}
-                        className={`autofill-dark w-full bg-black border-1.5 ${passwordErrors.newPassword ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
-                        placeholder="••••••••" 
-                      />
-                      <button type="button" onClick={() => setShowNewPass(!showNewPass)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-cream/60 hover:text-white cursor-pointer">
-                        {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                    {passwordErrors.newPassword && <span className="text-xs text-brand font-bold ml-2">{passwordErrors.newPassword.message}</span>}
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Confirmar Contraseña</label>
-                    <div className="relative">
-                      <input 
-                        type={showConfirmPass ? "text" : "password"} 
-                        {...registerPassword("confirmPassword")}
-                        className={`autofill-dark w-full bg-black border-1.5 ${passwordErrors.confirmPassword ? 'border-brand' : 'border-white/20'} rounded-full px-4 py-3 pr-12 text-white focus:outline-none focus:border-brand transition-colors text-[15px]`} 
-                        placeholder="••••••••" 
-                      />
-                      <button type="button" onClick={() => setShowConfirmPass(!showConfirmPass)} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-cream/60 hover:text-white cursor-pointer">
-                        {showConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                    {passwordErrors.confirmPassword && <span className="text-xs text-brand font-bold ml-2">{passwordErrors.confirmPassword.message}</span>}
-                  </div>
+                  <InputPassword
+                    label="Nueva Contraseña"
+                    placeholder="••••••••"
+                    {...registerPassword("newPassword")}
+                    error={passwordErrors.newPassword?.message as string}
+                  />
+                  <InputPassword
+                    label="Confirmar Contraseña"
+                    placeholder="••••••••"
+                    {...registerPassword("confirmPassword")}
+                    error={passwordErrors.confirmPassword?.message as string}
+                  />
                 </div>
                 <button 
                   type="submit"

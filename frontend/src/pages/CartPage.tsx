@@ -10,6 +10,7 @@ import ActionButton from "../components/ui/ActionButton";
 import Card from "../components/ui/Card";
 import { Skeleton } from "../components/ui/Skeleton";
 import { formatPrice } from "../utils/format";
+import { Input } from "../components/ui/Input";
 
 function CartPage() {
   const {
@@ -203,13 +204,12 @@ function CartPage() {
                   <MapPin className="w-3.5 h-3.5" />
                   Dirección de entrega
                 </label>
-                <input
+                <Input
                   id="deliveryAddress"
                   value={deliveryAddress}
                   onChange={(e) => setDeliveryAddress(e.target.value)}
                   placeholder="Av. Corrientes 1234, CABA"
                   maxLength={255}
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-ink placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
                 />
                 <p className="text-xs text-zinc-500">
                   Se usará para asignar la sucursal más cercana.{" "}
