@@ -191,113 +191,145 @@ def main(out_path):
 
     d.h2("Autenticación y cuenta")
     d.table([
-        ("RF01", "Registrar usuario — Permite crear una cuenta de cliente con rol «usuario»."),
-        ("RF02", "Iniciar sesión — Permite autenticarse con email y contraseña."),
-        ("RF03", "Cerrar sesión — Permite finalizar la sesión activa del usuario."),
-        ("RF04", "Renovar sesión — Permite renovar el token de acceso cuando la sesión expira."),
-        ("RF05", "Ver mi perfil — Muestra los datos personales del usuario autenticado."),
-        ("RF06", "Editar mi perfil — Permite actualizar los datos personales del usuario autenticado."),
-        ("RF07", "Cambiar mi contraseña — Permite actualizar la contraseña del usuario autenticado."),
-        ("RF08", "Eliminar mi cuenta — Permite eliminar la cuenta propia del usuario autenticado."),
-        ("RF09", "Solicitar recuperación de contraseña — Envía un correo con el enlace para restablecer la contraseña."),
-        ("RF10", "Restablecer contraseña — Permite definir una nueva contraseña mediante el enlace recibido por correo."),
+        ("RF01", "Registrar usuario"),
+        ("RF02", "Iniciar sesión"),
+        ("RF03", "Cerrar sesión"),
+        ("RF04", "Renovar sesión"),
+        ("RF05", "Ver mi perfil"),
+        ("RF06", "Editar mi perfil"),
+        ("RF07", "Cambiar mi contraseña"),
+        ("RF08", "Eliminar mi cuenta"),
+        ("RF09", "Solicitar recuperación de contraseña"),
+        ("RF10", "Restablecer contraseña"),
     ])
 
     d.h2("Catálogo")
     d.table([
-        ("RF11", "Ver catálogo de productos — Muestra los productos del catálogo con su precio."),
-        ("RF12", "Buscar y filtrar productos — Filtra los productos por categoría, disponibilidad y texto de búsqueda."),
-        ("RF13", "Ver detalle de un producto — Muestra la información completa de un producto."),
-        ("RF14", "Ver categorías — Muestra las categorías del catálogo."),
-        ("RF15", "Ver sucursales — Muestra las sucursales con sus horarios de atención."),
+        ("RF11", "Ver catálogo de productos"),
+        ("RF12", "Buscar y filtrar productos"),
+        ("RF13", "Ver detalle de un producto"),
+        ("RF14", "Ver categorías"),
+        ("RF15", "Ver sucursales"),
     ])
 
     d.h2("Pedidos")
     d.table([
-        ("RF16", "Crear pedido — Registra un pedido con sus productos y lo deja en estado Confirmado."),
-        ("RF17", "Ver historial de pedidos — Muestra los pedidos del usuario con filtros y paginación."),
-        ("RF18", "Ver seguimiento de pedido — Muestra el detalle y el estado actual de un pedido."),
+        ("RF16", "Crear pedido"),
+        ("RF17", "Ver historial de pedidos"),
+        ("RF18", "Ver seguimiento de pedido"),
     ])
 
     d.h2("Reclamos")
     d.table([
-        ("RF19", "Crear reclamo — Permite enviar un reclamo o sugerencia como usuario o invitado."),
-        ("RF20", "Listar reclamos — Permite al administrador listar los reclamos con búsqueda y filtros."),
-        ("RF21", "Ver detalle del reclamo — Permite al administrador consultar un reclamo completo."),
-        ("RF22", "Cambiar estado del reclamo — Permite al administrador actualizar el estado y las notas internas de un reclamo."),
+        ("RF19", "Crear reclamo"),
+        ("RF20", "Listar reclamos"),
+        ("RF21", "Ver detalle del reclamo"),
+        ("RF22", "Cambiar estado del reclamo"),
     ])
 
     d.h2("Información institucional")
     d.table([
-        ("RF23", "Ver página de inicio — Muestra la página principal de la aplicación."),
-        ("RF24", "Ver página «Sobre el proyecto» — Muestra la información institucional de la aplicación."),
+        ("RF23", "Ver página de inicio"),
+        ("RF24", "Ver página «Sobre el proyecto»"),
     ])
 
     d.h2("Administración de productos y categorías")
     d.table([
-        ("RF25", "Crear producto — Registra un producto en el catálogo."),
-        ("RF26", "Editar producto — Actualiza los datos de un producto existente."),
-        ("RF27", "Eliminar producto — Da de baja un producto del catálogo."),
-        ("RF28", "Crear categoría — Registra una categoría para organizar el catálogo."),
-        ("RF29", "Editar categoría — Actualiza los datos de una categoría existente."),
-        ("RF30", "Eliminar categoría — Da de baja una categoría del catálogo."),
+        ("RF25", "Crear producto"),
+        ("RF26", "Editar producto"),
+        ("RF27", "Eliminar producto"),
+        ("RF28", "Crear categoría"),
+        ("RF29", "Editar categoría"),
+        ("RF30", "Eliminar categoría"),
     ])
 
     d.h2("Administración de sucursales")
     d.table([
-        ("RF31", "Crear sucursal — Registra una sucursal con sus horarios de atención."),
-        ("RF32", "Editar sucursal — Actualiza los datos y horarios de una sucursal."),
-        ("RF33", "Eliminar sucursal — Da de baja una sucursal respetando las restricciones del sistema."),
-        ("RF34", "Ver horarios de sucursal — Muestra los horarios de atención de una sucursal."),
+        ("RF31", "Crear sucursal"),
+        ("RF32", "Editar sucursal"),
+        ("RF33", "Eliminar sucursal"),
+        ("RF34", "Ver horarios de sucursal"),
     ])
 
     d.h2("Administración de usuarios y roles")
     d.table([
-        ("RF35", "Listar usuarios — Muestra los usuarios con paginación, búsqueda y filtros."),
-        ("RF36", "Crear usuario — Permite al administrador crear un usuario asignándole rol y sucursal."),
-        ("RF37", "Editar usuario — Permite al administrador actualizar los datos, el rol o la contraseña de un usuario."),
-        ("RF38", "Eliminar usuario — Da de baja a un usuario respetando las restricciones del sistema."),
-        ("RF39", "Crear rol — Registra un nuevo rol del sistema."),
-        ("RF40", "Renombrar rol — Permite renombrar un rol existente."),
-        ("RF41", "Eliminar rol — Da de baja un rol respetando las restricciones del sistema."),
+        ("RF35", "Listar usuarios"),
+        ("RF36", "Crear usuario"),
+        ("RF37", "Editar usuario"),
+        ("RF38", "Eliminar usuario"),
+        ("RF39", "Crear rol"),
+        ("RF40", "Renombrar rol"),
+        ("RF41", "Eliminar rol"),
     ])
 
     d.h2("Administración de promociones")
     d.table([
-        ("RF42", "Crear promoción — Registra una promoción con sus productos incluidos."),
-        ("RF43", "Editar promoción — Actualiza los datos o el estado activo/inactivo de una promoción."),
-        ("RF44", "Eliminar promoción — Da de baja una promoción."),
+        ("RF42", "Crear promoción"),
+        ("RF43", "Editar promoción"),
+        ("RF44", "Eliminar promoción"),
     ])
 
     d.h2("Administración de pedidos")
     d.table([
-        ("RF45", "Ver listado de pedidos — Muestra los pedidos con filtros por estado y sucursal."),
-        ("RF46", "Ver detalle de pedido — Muestra el detalle de un pedido con sus líneas, total y datos de entrega."),
-        ("RF47", "Ver estadísticas de pedidos — Muestra las estadísticas de pedidos del panel administrativo."),
+        ("RF45", "Ver listado de pedidos"),
+        ("RF46", "Ver detalle de pedido"),
+        ("RF47", "Ver estadísticas de pedidos"),
     ])
 
     d.h1("Historias de Usuario (HU)")
     d.h2("Rol: Cliente")
     d.table([
         ("HU01", "Como cliente, quiero registrarme en la plataforma, para crear mi cuenta y acceder a la aplicación."),
-        ("HU02", "Como cliente, quiero iniciar y cerrar sesión, para acceder y salir de mi cuenta de forma segura."),
-        ("HU03", "Como cliente, quiero recuperar mi contraseña por correo, para volver a acceder si la olvido."),
-        ("HU04", "Como cliente, quiero ver y editar mi perfil, cambiar mi contraseña y eliminar mi cuenta, para gestionar mi información personal."),
-        ("HU05", "Como cliente, quiero explorar el catálogo buscando y filtrando productos, para elegir qué comprar."),
-        ("HU06", "Como cliente, quiero armar mi pedido en el carrito y confirmarlo, para que quede registrado con estado Confirmado."),
-        ("HU07", "Como cliente, quiero ver el historial de mis pedidos y su seguimiento, para saber cómo está mi compra."),
-        ("HU08", "Como cliente o invitado, quiero enviar un reclamo o sugerencia, para dejar mi queja con mis datos de contacto."),
+        ("HU02", "Como cliente, quiero iniciar sesión, para acceder a mi cuenta."),
+        ("HU03", "Como cliente, quiero cerrar sesión, para salir de mi cuenta de forma segura."),
+        ("HU04", "Como usuario autenticado, quiero renovar mi sesión, para no tener que volver a ingresar mis datos."),
+        ("HU05", "Como cliente, quiero ver mi perfil, para consultar mis datos personales."),
+        ("HU06", "Como cliente, quiero editar mi perfil, para mantener actualizados mis datos personales."),
+        ("HU07", "Como cliente, quiero cambiar mi contraseña, para mantener segura mi cuenta."),
+        ("HU08", "Como cliente, quiero eliminar mi cuenta, para dejar de usar la plataforma."),
+        ("HU09", "Como cliente, quiero solicitar la recuperación de mi contraseña, para volver a acceder si la olvido."),
+        ("HU10", "Como cliente, quiero restablecer mi contraseña con el enlace recibido, para recuperar el acceso a mi cuenta."),
+        ("HU11", "Como cliente, quiero ver el catálogo de productos, para elegir qué comprar."),
+        ("HU12", "Como cliente, quiero buscar y filtrar productos, para encontrar rápidamente lo que necesito."),
+        ("HU13", "Como cliente, quiero ver el detalle de un producto, para conocer su información completa."),
+        ("HU14", "Como cliente, quiero ver las categorías, para navegar el catálogo por rubro."),
+        ("HU15", "Como cliente, quiero ver las sucursales con sus horarios, para saber dónde retirar mi pedido."),
+        ("HU16", "Como cliente, quiero crear un pedido con los productos de mi carrito, para realizar mi compra."),
+        ("HU17", "Como cliente, quiero ver mi historial de pedidos, para consultar mis compras anteriores."),
+        ("HU18", "Como cliente, quiero ver el seguimiento de un pedido, para saber su estado actual."),
+        ("HU19", "Como cliente o invitado, quiero enviar un reclamo, para dejar mi queja con mis datos de contacto."),
+        ("HU23", "Como cliente, quiero ver la página de inicio, para acceder a la información principal de la aplicación."),
+        ("HU24", "Como cliente, quiero ver la página «Sobre el proyecto», para conocer la información institucional."),
     ], title="Historia de Usuario")
 
     d.h2("Rol: Administrador")
     d.table([
-        ("HU09", "Como administrador, quiero iniciar sesión en el panel, para acceder a las funcionalidades de gestión."),
-        ("HU10", "Como administrador, quiero gestionar productos y categorías, para mantener actualizado el catálogo."),
-        ("HU11", "Como administrador, quiero gestionar sucursales y sus horarios, para mantener actualizada la información institucional."),
-        ("HU12", "Como administrador, quiero gestionar usuarios y roles, para controlar los accesos al sistema."),
-        ("HU13", "Como administrador, quiero gestionar promociones, para ofrecer beneficios a los clientes."),
-        ("HU14", "Como administrador, quiero revisar y actualizar el estado de los reclamos, para darle seguimiento a las quejas."),
-        ("HU15", "Como administrador, quiero consultar los pedidos y sus estadísticas, para dar seguimiento a la operación."),
+        ("HU20", "Como administrador, quiero listar los reclamos, para revisar las quejas recibidas."),
+        ("HU21", "Como administrador, quiero ver el detalle de un reclamo, para analizar la queja completa."),
+        ("HU22", "Como administrador, quiero cambiar el estado y dejar notas de un reclamo, para darle seguimiento a su resolución."),
+        ("HU25", "Como administrador, quiero crear productos, para ampliar el catálogo."),
+        ("HU26", "Como administrador, quiero editar un producto, para corregir o actualizar sus datos."),
+        ("HU27", "Como administrador, quiero eliminar un producto, para darlo de baja del catálogo."),
+        ("HU28", "Como administrador, quiero crear categorías, para organizar el catálogo."),
+        ("HU29", "Como administrador, quiero editar una categoría, para actualizar su nombre o imagen."),
+        ("HU30", "Como administrador, quiero eliminar una categoría, para quitar clasificaciones en desuso."),
+        ("HU31", "Como administrador, quiero crear una sucursal, para registrar un nuevo local con sus horarios."),
+        ("HU32", "Como administrador, quiero editar una sucursal, para mantener actualizados sus datos y horarios."),
+        ("HU33", "Como administrador, quiero eliminar una sucursal, para dar de baja un local."),
+        ("HU34", "Como administrador, quiero ver los horarios de una sucursal, para consultar su atención."),
+        ("HU35", "Como administrador, quiero listar los usuarios, para ver quiénes tienen acceso al sistema."),
+        ("HU36", "Como administrador, quiero crear un usuario asignándole rol y sucursal, para otorgarle acceso."),
+        ("HU37", "Como administrador, quiero editar un usuario, para actualizar sus datos, rol o contraseña."),
+        ("HU38", "Como administrador, quiero eliminar un usuario, para revocar su acceso al sistema."),
+        ("HU39", "Como administrador, quiero crear un rol, para agregar nuevos roles al sistema."),
+        ("HU40", "Como administrador, quiero renombrar un rol, para ajustar su nombre."),
+        ("HU41", "Como administrador, quiero eliminar un rol, para quitar los que ya no se utilizan."),
+        ("HU42", "Como administrador, quiero crear una promoción con sus productos, para ofrecer beneficios a los clientes."),
+        ("HU43", "Como administrador, quiero editar una promoción y su estado activo/inactivo, para controlar su vigencia."),
+        ("HU44", "Como administrador, quiero eliminar una promoción, para darla de baja."),
+        ("HU45", "Como administrador, quiero ver el listado de pedidos, para dar seguimiento a la operación."),
+        ("HU46", "Como administrador, quiero ver el detalle de un pedido, para consultar sus líneas, total y datos de entrega."),
+        ("HU47", "Como administrador, quiero ver las estadísticas de pedidos, para analizar el desempeño de la operación."),
     ], title="Historia de Usuario")
 
     d.footer()
