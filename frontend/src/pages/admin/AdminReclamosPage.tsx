@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
-import { InputSearch } from '../../components/ui/InputSearch';
-import { InputSelect } from '../../components/ui/InputSelect';
-import { InputTextarea } from '../../components/ui/InputTextarea';
+import { useState, useEffect, useCallback } from "react";
+import { InputSearch } from "../../components/ui/InputSearch";
+import { InputSelect } from "../../components/ui/InputSelect";
+import { InputTextarea } from "../../components/ui/InputTextarea";
 import {
   MessageSquareWarning,
   CheckCircle2,
@@ -17,77 +17,85 @@ import {
   X,
   RefreshCw,
   Check,
-  ChevronDown
-} from 'lucide-react';
-import * as claimsService from '../../services/claims';
-import { ClaimItem } from '../../services/claims';
-import { getErrorMessage } from '../../services/api';
-import AlertModal from '../../components/ui/AlertModal';
+  ChevronDown,
+} from "lucide-react";
+import * as claimsService from "../../services/claims";
+import { ClaimItem } from "../../services/claims";
+import { getErrorMessage } from "../../services/api";
+import AlertModal from "../../components/ui/AlertModal";
 
 const STATUS_CONFIG: Record<
   string,
   { label: string; badgeClass: string; dotClass: string; icon: any }
 > = {
   PENDIENTE: {
-    label: 'Pendiente',
-    badgeClass: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
-    dotClass: 'bg-amber-400',
+    label: "Pendiente",
+    badgeClass: "bg-amber-500/10 border-amber-500/30 text-amber-400",
+    dotClass: "bg-amber-400",
     icon: Clock,
   },
   EN_REVISION: {
-    label: 'En revisión',
-    badgeClass: 'bg-sky-500/10 border-sky-500/30 text-sky-400',
-    dotClass: 'bg-sky-400',
+    label: "En revisión",
+    badgeClass: "bg-sky-500/10 border-sky-500/30 text-sky-400",
+    dotClass: "bg-sky-400",
     icon: AlertTriangle,
   },
   RESUELTO: {
-    label: 'Resuelto',
-    badgeClass: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
-    dotClass: 'bg-emerald-400',
+    label: "Resuelto",
+    badgeClass: "bg-emerald-500/10 border-emerald-500/30 text-emerald-400",
+    dotClass: "bg-emerald-400",
     icon: CheckCircle2,
   },
   DESESTIMADO: {
-    label: 'Desestimado',
-    badgeClass: 'bg-zinc-500/10 border-zinc-500/30 text-zinc-400',
-    dotClass: 'bg-zinc-400',
+    label: "Desestimado",
+    badgeClass: "bg-zinc-500/10 border-zinc-500/30 text-zinc-400",
+    dotClass: "bg-zinc-400",
     icon: XCircle,
   },
 };
 
 const TYPE_LABELS: Record<string, string> = {
-  PEDIDO_DEMORADO: 'Demora en la entrega',
-  PRODUCTO_ERRONEO: 'Pedido incorrecto / incompleto',
-  CALIDAD_ALIMENTOS: 'Calidad de comida',
-  ATENCION_AL_CLIENTE: 'Atención al cliente',
-  PROBLEMA_PAGO: 'Problema con el pago',
-  SUGERENCIA: 'Sugerencia / Mejora',
-  OTRO: 'Otro motivo',
+  PEDIDO_DEMORADO: "Demora en la entrega",
+  PRODUCTO_ERRONEO: "Pedido incorrecto / incompleto",
+  CALIDAD_ALIMENTOS: "Calidad de comida",
+  ATENCION_AL_CLIENTE: "Atención al cliente",
+  PROBLEMA_PAGO: "Problema con el pago",
+  SUGERENCIA: "Sugerencia / Mejora",
+  OTRO: "Otro motivo",
 };
 
 const STATUS_OPTIONS = [
-  { value: 'TODOS', label: 'Todos los estados', dot: 'bg-cream/25' },
-  { value: 'PENDIENTE', label: 'Pendientes', dot: 'bg-amber-400' },
-  { value: 'EN_REVISION', label: 'En revisión', dot: 'bg-sky-400' },
-  { value: 'RESUELTO', label: 'Resueltos', dot: 'bg-emerald-400' },
-  { value: 'DESESTIMADO', label: 'Desestimados', dot: 'bg-zinc-400' },
+  { value: "TODOS", label: "Todos los estados", dot: "bg-cream/25" },
+  { value: "PENDIENTE", label: "Pendientes", dot: "bg-amber-400" },
+  { value: "EN_REVISION", label: "En revisión", dot: "bg-sky-400" },
+  { value: "RESUELTO", label: "Resueltos", dot: "bg-emerald-400" },
+  { value: "DESESTIMADO", label: "Desestimados", dot: "bg-zinc-400" },
 ];
 
 const TYPE_OPTIONS = [
-  { value: 'TODOS', label: 'Todos los tipos', dot: 'bg-cream/25' },
-  { value: 'PEDIDO_DEMORADO', label: 'Demora en entrega', dot: 'bg-brand' },
-  { value: 'PRODUCTO_ERRONEO', label: 'Pedido incorrecto / incompleto', dot: 'bg-brand' },
-  { value: 'CALIDAD_ALIMENTOS', label: 'Calidad de comida', dot: 'bg-brand' },
-  { value: 'ATENCION_AL_CLIENTE', label: 'Atención al cliente', dot: 'bg-brand' },
-  { value: 'PROBLEMA_PAGO', label: 'Problema con el pago', dot: 'bg-brand' },
-  { value: 'SUGERENCIA', label: 'Sugerencia', dot: 'bg-brand' },
-  { value: 'OTRO', label: 'Otro motivo', dot: 'bg-brand' },
+  { value: "TODOS", label: "Todos los tipos", dot: "bg-cream/25" },
+  { value: "PEDIDO_DEMORADO", label: "Demora en entrega", dot: "bg-brand" },
+  {
+    value: "PRODUCTO_ERRONEO",
+    label: "Pedido incorrecto / incompleto",
+    dot: "bg-brand",
+  },
+  { value: "CALIDAD_ALIMENTOS", label: "Calidad de comida", dot: "bg-brand" },
+  {
+    value: "ATENCION_AL_CLIENTE",
+    label: "Atención al cliente",
+    dot: "bg-brand",
+  },
+  { value: "PROBLEMA_PAGO", label: "Problema con el pago", dot: "bg-brand" },
+  { value: "SUGERENCIA", label: "Sugerencia", dot: "bg-brand" },
+  { value: "OTRO", label: "Otro motivo", dot: "bg-brand" },
 ];
 
 const EDIT_STATUS_OPTIONS = [
-  { value: 'PENDIENTE', label: 'PENDIENTE', dot: 'bg-amber-400' },
-  { value: 'EN_REVISION', label: 'EN REVISIÓN', dot: 'bg-sky-400' },
-  { value: 'RESUELTO', label: 'RESUELTO', dot: 'bg-emerald-400' },
-  { value: 'DESESTIMADO', label: 'DESESTIMADO', dot: 'bg-zinc-400' },
+  { value: "PENDIENTE", label: "PENDIENTE", dot: "bg-amber-400" },
+  { value: "EN_REVISION", label: "EN REVISIÓN", dot: "bg-sky-400" },
+  { value: "RESUELTO", label: "RESUELTO", dot: "bg-emerald-400" },
+  { value: "DESESTIMADO", label: "DESESTIMADO", dot: "bg-zinc-400" },
 ];
 
 export default function AdminReclamosPage() {
@@ -97,20 +105,18 @@ export default function AdminReclamosPage() {
   const [error, setError] = useState<string | null>(null);
 
   // Filtros
-  const [statusFilter, setStatusFilter] = useState('TODOS');
-  const [typeFilter, setTypeFilter] = useState('TODOS');
-  const [searchInput, setSearchInput] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState("TODOS");
+  const [typeFilter, setTypeFilter] = useState("TODOS");
+  const [searchInput, setSearchInput] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
 
   // Modal de Detalle y Gestión
   const [selectedClaim, setSelectedClaim] = useState<ClaimItem | null>(null);
-  const [editStatus, setEditStatus] = useState<string>('PENDIENTE');
-  const [editNotes, setEditNotes] = useState<string>('');
+  const [editStatus, setEditStatus] = useState<string>("PENDIENTE");
+  const [editNotes, setEditNotes] = useState<string>("");
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
-
-
 
   const fetchClaims = useCallback(async () => {
     setLoading(true);
@@ -137,7 +143,7 @@ export default function AdminReclamosPage() {
   const handleOpenModal = (claim: ClaimItem) => {
     setSelectedClaim(claim);
     setEditStatus(claim.status);
-    setEditNotes(claim.adminNotes || '');
+    setEditNotes(claim.adminNotes || "");
     setSaveSuccess(false);
     setEditStatusOpen(false);
   };
@@ -152,7 +158,9 @@ export default function AdminReclamosPage() {
       });
       setSelectedClaim(res.claim);
       setClaims((prev) =>
-        prev.map((c) => (c.id === selectedClaim.id ? { ...c, ...res.claim } : c))
+        prev.map((c) =>
+          c.id === selectedClaim.id ? { ...c, ...res.claim } : c,
+        ),
       );
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);
@@ -177,7 +185,8 @@ export default function AdminReclamosPage() {
             </span>
           </div>
           <p className="text-xs text-cream/60 mt-1">
-            Gestión de quejas, disconformidades y aportes enviados por los clientes.
+            Gestión de quejas, disconformidades y aportes enviados por los
+            clientes.
           </p>
         </div>
 
@@ -186,7 +195,9 @@ export default function AdminReclamosPage() {
           disabled={loading}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-cream/10 text-xs font-bold text-cream hover:bg-white/10 transition cursor-pointer self-start sm:self-auto"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+          />
           Actualizar
         </button>
       </div>
@@ -212,14 +223,22 @@ export default function AdminReclamosPage() {
         <InputSelect
           value={statusFilter}
           onChange={setStatusFilter}
-          options={STATUS_OPTIONS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+          options={STATUS_OPTIONS.map((f) => ({
+            value: f.value,
+            label: f.label,
+            dotClass: f.dot,
+          }))}
           size="sm"
         />
 
         <InputSelect
           value={typeFilter}
           onChange={setTypeFilter}
-          options={TYPE_OPTIONS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+          options={TYPE_OPTIONS.map((f) => ({
+            value: f.value,
+            label: f.label,
+            dotClass: f.dot,
+          }))}
           size="sm"
         />
       </div>
@@ -257,21 +276,27 @@ export default function AdminReclamosPage() {
               </thead>
               <tbody className="divide-y divide-cream/5">
                 {claims.map((claim) => {
-                  const statusInfo = STATUS_CONFIG[claim.status] || STATUS_CONFIG.PENDIENTE;
+                  const statusInfo =
+                    STATUS_CONFIG[claim.status] || STATUS_CONFIG.PENDIENTE;
                   const clientName = claim.user
-                    ? `${claim.user.first_name} ${claim.user.last_name || ''}`.trim()
-                    : claim.guestName || 'Anónimo';
-                  const clientEmail = claim.user ? claim.user.email : claim.guestEmail;
+                    ? `${claim.user.first_name} ${claim.user.last_name || ""}`.trim()
+                    : claim.guestName || "Anónimo";
+                  const clientEmail = claim.user
+                    ? claim.user.email
+                    : claim.guestEmail;
 
                   return (
-                    <tr key={claim.id} className="hover:bg-white/5 transition-colors">
+                    <tr
+                      key={claim.id}
+                      className="hover:bg-white/5 transition-colors"
+                    >
                       <td className="p-3.5 whitespace-nowrap text-cream/60">
-                        {new Date(claim.createdAt).toLocaleDateString('es-AR', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
+                        {new Date(claim.createdAt).toLocaleDateString("es-AR", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
                         })}
                       </td>
 
@@ -282,7 +307,9 @@ export default function AdminReclamosPage() {
                       </td>
 
                       <td className="p-3.5 max-w-xs">
-                        <div className="font-bold text-cream truncate">{claim.subject}</div>
+                        <div className="font-bold text-cream truncate">
+                          {claim.subject}
+                        </div>
                         {claim.orderNumber && (
                           <div className="text-[11px] text-brand flex items-center gap-1 mt-0.5">
                             <Receipt className="w-3 h-3" />
@@ -305,7 +332,9 @@ export default function AdminReclamosPage() {
                           )}
                         </div>
                         {clientEmail && (
-                          <div className="text-[11px] text-cream/50 mt-0.5">{clientEmail}</div>
+                          <div className="text-[11px] text-cream/50 mt-0.5">
+                            {clientEmail}
+                          </div>
                         )}
                       </td>
 
@@ -313,7 +342,9 @@ export default function AdminReclamosPage() {
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${statusInfo.badgeClass}`}
                         >
-                          <span className={`w-1.5 h-1.5 rounded-full ${statusInfo.dotClass}`} />
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${statusInfo.dotClass}`}
+                          />
                           {statusInfo.label}
                         </span>
                       </td>
@@ -375,7 +406,9 @@ export default function AdminReclamosPage() {
                     Pedido
                   </span>
                   <span className="font-bold text-cream mt-0.5 block">
-                    {selectedClaim.orderNumber ? `#${selectedClaim.orderNumber}` : 'No especificado'}
+                    {selectedClaim.orderNumber
+                      ? `#${selectedClaim.orderNumber}`
+                      : "No especificado"}
                   </span>
                 </div>
                 <div>
@@ -383,7 +416,7 @@ export default function AdminReclamosPage() {
                     Fecha de Envío
                   </span>
                   <span className="font-bold text-cream mt-0.5 block">
-                    {new Date(selectedClaim.createdAt).toLocaleString('es-AR')}
+                    {new Date(selectedClaim.createdAt).toLocaleString("es-AR")}
                   </span>
                 </div>
               </div>
@@ -398,8 +431,8 @@ export default function AdminReclamosPage() {
                     <User className="w-3.5 h-3.5 text-brand" />
                     <span className="font-bold">
                       {selectedClaim.user
-                        ? `${selectedClaim.user.first_name} ${selectedClaim.user.last_name || ''}`.trim()
-                        : selectedClaim.guestName || 'Anónimo'}
+                        ? `${selectedClaim.user.first_name} ${selectedClaim.user.last_name || ""}`.trim()
+                        : selectedClaim.guestName || "Anónimo"}
                     </span>
                     {selectedClaim.user && (
                       <span className="text-[9px] px-1.5 py-0.5 rounded bg-brand/20 text-brand font-bold">
@@ -410,13 +443,17 @@ export default function AdminReclamosPage() {
                   {(selectedClaim.user?.email || selectedClaim.guestEmail) && (
                     <div className="flex items-center gap-1.5 text-cream/80">
                       <Mail className="w-3.5 h-3.5 text-cream/50" />
-                      <span>{selectedClaim.user?.email || selectedClaim.guestEmail}</span>
+                      <span>
+                        {selectedClaim.user?.email || selectedClaim.guestEmail}
+                      </span>
                     </div>
                   )}
                   {(selectedClaim.user?.phone || selectedClaim.guestPhone) && (
                     <div className="flex items-center gap-1.5 text-cream/80">
                       <Phone className="w-3.5 h-3.5 text-cream/50" />
-                      <span>{selectedClaim.user?.phone || selectedClaim.guestPhone}</span>
+                      <span>
+                        {selectedClaim.user?.phone || selectedClaim.guestPhone}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -449,7 +486,11 @@ export default function AdminReclamosPage() {
                   label="Cambiar Estado"
                   value={editStatus}
                   onChange={setEditStatus}
-                  options={EDIT_STATUS_OPTIONS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+                  options={EDIT_STATUS_OPTIONS.map((f) => ({
+                    value: f.value,
+                    label: f.label,
+                    dotClass: f.dot,
+                  }))}
                   size="sm"
                 />
 
@@ -476,7 +517,7 @@ export default function AdminReclamosPage() {
                 disabled={isSaving}
                 className="px-6 py-2 rounded-xl bg-brand text-ink text-xs font-bold uppercase tracking-wider hover:brightness-110 transition disabled:opacity-50 cursor-pointer"
               >
-                {isSaving ? 'Guardando...' : 'Guardar Cambios'}
+                {isSaving ? "Guardando..." : "Guardar Cambios"}
               </button>
             </div>
           </div>
