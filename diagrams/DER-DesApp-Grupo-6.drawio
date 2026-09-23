@@ -58,37 +58,127 @@
         <mxCell id="n1f2Hw4byLzeguVeO4GP-516" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-515" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-517" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="Address" vertex="1">
+        <mxCell id="der-user-role" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="role_id" vertex="1">
+          <mxGeometry height="40" width="100" x="620" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-role-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="der-user-role" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-branch" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="branch_id" vertex="1">
+          <mxGeometry height="40" width="100" x="620" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-branch-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="der-user-branch" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-active" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="is_active" vertex="1">
+          <mxGeometry height="40" width="100" x="750" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-active-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="der-user-active" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-address" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="address" vertex="1">
+          <mxGeometry height="40" width="100" x="750" y="740" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-address-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="der-user-address" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-birth" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="birth_date" vertex="1">
+          <mxGeometry height="40" width="100" x="880" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-birth-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="der-user-birth" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-bio" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="bio" vertex="1">
+          <mxGeometry height="40" width="100" x="880" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-bio-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="der-user-bio" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-avatar" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="avatar_url" vertex="1">
+          <mxGeometry height="40" width="100" x="1120" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-avatar-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="der-user-avatar" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-resettok" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="reset_token" vertex="1">
+          <mxGeometry height="40" width="100" x="1120" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-resettok-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="der-user-resettok" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-resetexp" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="reset_token_expiry" vertex="1">
+          <mxGeometry height="40" width="100" x="1120" y="820" as="geometry" />
+        </mxCell>
+        <mxCell id="der-user-resetexp-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="der-user-resetexp" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" value="Claim" vertex="1">
           <mxGeometry height="60" width="120" x="1558.56" y="610" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-518" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;u&gt;id&lt;/u&gt;" vertex="1">
+        <mxCell id="der-claim-1a" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;u&gt;id&lt;/u&gt;" vertex="1">
           <mxGeometry height="40" width="100" x="1568.56" y="460" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-519" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-517" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-518" value="">
+        <mxCell id="der-claim-1b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-1a" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-520" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="street_number" vertex="1">
-          <mxGeometry height="40" width="100" x="1718.5590426072245" y="479.99728090000843" as="geometry" />
+        <mxCell id="der-claim-3" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="user_id" vertex="1">
+          <mxGeometry height="40" width="100" x="1438.56" y="540" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-521" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-517" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-520" value="">
+        <mxCell id="der-claim-3b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-3" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-522" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="latitude" vertex="1">
-          <mxGeometry height="40" width="100" x="1748.5656403667956" y="555.0027190999915" as="geometry" />
+        <mxCell id="der-claim-4" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="subject" vertex="1">
+          <mxGeometry height="40" width="100" x="1718.56" y="479.99728090000843" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-523" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-517" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-522" value="">
+        <mxCell id="der-claim-4b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-4" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-524" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="longitude" vertex="1">
-          <mxGeometry height="40" width="100" x="1748.5643596332043" y="650.0027190999915" as="geometry" />
+        <mxCell id="der-claim-5" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="description" vertex="1">
+          <mxGeometry height="40" width="100" x="1748.56" y="555.0027190999915" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-525" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-517" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-524" value="">
+        <mxCell id="der-claim-5b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-5" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-526" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="reference" vertex="1">
-          <mxGeometry height="40" width="100" x="1438.5609573927754" y="459.99728090000843" as="geometry" />
+        <mxCell id="der-claim-6" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="type" vertex="1">
+          <mxGeometry height="40" width="100" x="1748.56" y="650.0027190999915" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-527" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-517" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-526" value="">
+        <mxCell id="der-claim-6b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-6" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-7" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="guest_name" vertex="1">
+          <mxGeometry height="40" width="100" x="1438.56" y="690" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-7b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-7" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-8" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="guest_email" vertex="1">
+          <mxGeometry height="40" width="100" x="1748.56" y="750" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-8b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-8" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-9" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="guest_phone" vertex="1">
+          <mxGeometry height="40" width="100" x="1748.56" y="810" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-9b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-9" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-10" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="order_number" vertex="1">
+          <mxGeometry height="40" width="100" x="1438.56" y="790" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-10b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-10" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-11" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="status" vertex="1">
+          <mxGeometry height="40" width="100" x="1568.56" y="870" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-11b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-11" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-12" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="admin_notes" vertex="1">
+          <mxGeometry height="40" width="100" x="1568.56" y="930" as="geometry" />
+        </mxCell>
+        <mxCell id="der-claim-12b" edge="1" parent="1" source="der-claim-1" style="endArrow=none;html=1;" target="der-claim-12" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="n1f2Hw4byLzeguVeO4GP-528" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="Branch" vertex="1">
@@ -254,6 +344,30 @@
         <mxCell id="n1f2Hw4byLzeguVeO4GP-580" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-572" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-579" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
+        <mxCell id="der-order-paym" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="payment_method" vertex="1">
+          <mxGeometry height="40" width="100" x="1200" y="1500" as="geometry" />
+        </mxCell>
+        <mxCell id="der-order-paym-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-572" style="endArrow=none;html=1;" target="der-order-paym" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-order-addr" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="delivery_address" vertex="1">
+          <mxGeometry height="40" width="100" x="820" y="1500" as="geometry" />
+        </mxCell>
+        <mxCell id="der-order-addr-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-572" style="endArrow=none;html=1;" target="der-order-addr" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-branch-img" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="image_url" vertex="1">
+          <mxGeometry height="40" width="100" x="530" y="1000" as="geometry" />
+        </mxCell>
+        <mxCell id="der-branch-img-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-528" style="endArrow=none;html=1;" target="der-branch-img" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="der-cat-img" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="image_url" vertex="1">
+          <mxGeometry height="40" width="100" x="1770" y="940" as="geometry" />
+        </mxCell>
+        <mxCell id="der-cat-img-e" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-552" style="endArrow=none;html=1;" target="der-cat-img" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
         <mxCell id="n1f2Hw4byLzeguVeO4GP-581" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="Order_Detail" vertex="1">
           <mxGeometry height="60" width="120" x="1310" y="1040" as="geometry" />
         </mxCell>
@@ -315,13 +429,13 @@
         <mxCell id="n1f2Hw4byLzeguVeO4GP-599" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-597" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-504" value="N">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-600" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="Has" vertex="1">
+        <mxCell id="n1f2Hw4byLzeguVeO4GP-600" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="Files" vertex="1">
           <mxGeometry height="60" width="120" x="1268.56" y="610" as="geometry" />
         </mxCell>
         <mxCell id="n1f2Hw4byLzeguVeO4GP-601" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-504" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-600" value="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-602" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-600" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-517" value="N">
+        <mxCell id="n1f2Hw4byLzeguVeO4GP-602" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-600" style="endArrow=none;html=1;" target="der-claim-1" value="N">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="n1f2Hw4byLzeguVeO4GP-603" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="Places" vertex="1">
@@ -349,15 +463,6 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="n1f2Hw4byLzeguVeO4GP-611" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-609" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-543" value="N">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-612" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="Receives" vertex="1">
-          <mxGeometry height="60" width="120" x="1280" y="857.76" as="geometry" />
-        </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-613" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-517" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-612" value="1">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="n1f2Hw4byLzeguVeO4GP-614" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-612" style="endArrow=none;html=1;" target="n1f2Hw4byLzeguVeO4GP-572" value="N">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="n1f2Hw4byLzeguVeO4GP-615" parent="1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="Contains" vertex="1">
@@ -404,15 +509,6 @@
         </mxCell>
         <mxCell id="n1f2Hw4byLzeguVeO4GP-572" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="Order" vertex="1">
           <mxGeometry height="60" width="120" x="1000" y="1290" as="geometry" />
-        </mxCell>
-        <mxCell id="z4zqjDRYUVSFoJ_V1qZi-1" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="alias" vertex="1">
-          <mxGeometry height="40" width="100" x="1900" y="610" as="geometry" />
-        </mxCell>
-        <mxCell id="z4zqjDRYUVSFoJ_V1qZi-2" edge="1" parent="1" source="n1f2Hw4byLzeguVeO4GP-517" style="endArrow=none;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="z4zqjDRYUVSFoJ_V1qZi-1" value="">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1910" y="620" as="sourcePoint" />
-            <mxPoint x="1992" y="590" as="targetPoint" />
-          </mxGeometry>
         </mxCell>
         <mxCell id="der-promo-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" value="Promotion" vertex="1">
           <mxGeometry height="60" width="120" x="170" y="250" as="geometry" />
