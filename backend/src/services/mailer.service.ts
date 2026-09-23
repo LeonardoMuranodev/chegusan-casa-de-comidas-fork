@@ -67,7 +67,9 @@ export const sendPasswordRecoveryEmail = async (to: string, resetLink: string) =
         await transporter.sendMail(mailOptions);
         console.log(`[MAILER] Correo de recuperación enviado a ${to}`);
     } catch (error) {
-        console.error('[MAILER] Error enviando correo de recuperación:', error);
+        if (process.env.NODE_ENV !== 'test') {
+            console.error('[MAILER] Error enviando correo de recuperacin:', error);
+        }
         // No arrojamos el error para no romper el flujo principal si el SMTP falla en dev
     }
 };

@@ -22,6 +22,7 @@ import {
 import * as claimsService from '../../services/claims';
 import { ClaimItem } from '../../services/claims';
 import { getErrorMessage } from '../../services/api';
+import AlertModal from '../../components/ui/AlertModal';
 
 const STATUS_CONFIG: Record<
   string,
@@ -107,6 +108,7 @@ export default function AdminReclamosPage() {
   const [editNotes, setEditNotes] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
 
 
 
@@ -155,7 +157,7 @@ export default function AdminReclamosPage() {
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);
     } catch (err) {
-      alert(getErrorMessage(err));
+      setAlertMessage(getErrorMessage(err));
     } finally {
       setIsSaving(false);
     }
@@ -480,6 +482,13 @@ export default function AdminReclamosPage() {
           </div>
         </div>
       )}
+
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        title="Atención"
+        message={alertMessage || ""}
+      />
     </div>
   );
 }

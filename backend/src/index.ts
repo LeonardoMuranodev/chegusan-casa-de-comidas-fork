@@ -56,4 +56,8 @@ const start = async (): Promise<void> => {
   });
 };
 
-start();
+if (process.env.NODE_ENV !== 'test') {
+  start();
+}
+
+export { app };

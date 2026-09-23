@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import AlertModal from "../../components/ui/AlertModal";
 import {
   UserPlus,
   Pencil,
@@ -28,6 +29,7 @@ export default function AdminUsuariosPage() {
     id: string;
     name: string;
   } | null>(null);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
 
 
   const page = Number(searchParams.get("page")) || 1;
@@ -69,7 +71,7 @@ export default function AdminUsuariosPage() {
     if (!confirmDelete) return;
     deleteUser.mutate(confirmDelete.id, {
       onError: (err) => {
-        alert(getErrorMessage(err));
+        setAlertMessage(getErrorMessage(err));
       },
     });
     setConfirmDelete(null);
@@ -270,6 +272,13 @@ export default function AdminUsuariosPage() {
         title="Eliminar usuario"
         message={`¿Seguro que querés eliminar a ${confirmDelete?.name}? Esta acción no se puede deshacer.`}
         confirmLabel="Eliminar"
+      />
+
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        title="Atención"
+        message={alertMessage || ""}
       />
     </div>
   );

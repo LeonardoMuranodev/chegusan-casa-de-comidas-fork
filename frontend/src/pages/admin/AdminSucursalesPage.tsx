@@ -4,6 +4,7 @@ import { useBranches, useDeleteBranch } from "../../services/branches";
 import { getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import AlertModal from "../../components/ui/AlertModal";
 import { Store, Pencil, Trash2, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
@@ -17,6 +18,7 @@ const ACTIVE_FILTERS = [
 export default function AdminSucursalesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -64,7 +66,7 @@ export default function AdminSucursalesPage() {
   const handleDelete = () => {
     if (!confirmDelete) return;
     deleteBranch.mutate(confirmDelete.id, {
-      onError: (err) => alert(getErrorMessage(err)),
+      onError: (err) => setAlertMessage(getErrorMessage(err)),
     });
     setConfirmDelete(null);
   };
@@ -216,6 +218,13 @@ export default function AdminSucursalesPage() {
         title="Eliminar sucursal"
         message={`¿Seguro que querés eliminar ${confirmDelete?.name}? Se bloqueará si tiene usuarios o pedidos.`}
         confirmLabel="Eliminar"
+      />
+
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        title="Atención"
+        message={alertMessage || ""}
       />
     </div>
   );
