@@ -1,0 +1,165 @@
+import { Op } from 'sequelize';
+import { Branch, Order, Role, User } from '../models';
+import { CreateUserInput, ListUsersQuery, UpdateUserInput } from '../schemas/user.schema';
+import { ApiError } from '../utils/ApiError';
+import { buildPaginatedResponse } from '../utils/pagination';
+import { findOrThrow } from '../utils/findOrThrow';
+import { hashPassword } from '../utils/password';
+
+const resolveBranchId = async (branchId?: string | null): Promise<string> => {
+  if (branchId) {
+    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive'] });
+    if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal especificada no existe.', 400);
+    if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
+    return branchId;
+  }
+  const fallback = await Branch.findOne({ where: { isActive: true }, order: [['createdAt', 'ASC']], attributes: ['id'] });
+  if (!fallback) throw new ApiError('NO_ACTIVE_BRANCH', 'No hay sucursales activas disponibles.', 400);
+  return fallback.id;
+};
+
+const USER_ATTRIBUTES = [
+    'id',
+    'first_name',
+    'last_name',
+    'phone',
+    'email',
+    'roleId',
+    'branchId',
+    'isActive',
+    'address',
+    'birth_date',
+    'bio',
+    'avatar_url',
+    'createdAt',
+    'updatedAt',
+];
+
+const ROLE_INCLUDE = { model: Role, as: 'role', attributes: ['id', 'name'] };
+
+const assertRoleExists = async (roleId: string): Promise<void> => {
+    const role = await Role.findByPk(roleId, { attributes: ['id'] });
+    if (!role) {
+        throw new ApiError('ROLE_NOT_FOUND', 'El rol especificado no existe.', 400);
+    }
+};
+
+const assertEmailAvailable = async (email: string, excludeId?: string): Promise<void> => {
+    const where: Record<string, unknown> = { email };
+    if (excludeId) where.id = { [Op.ne]: excludeId };
+    const existing = await User.findOne({ where, attributes: ['id'] });
+    if (existing) {
+        throw new ApiError('EMAIL_ALREADY_EXISTS', 'Este correo ya está registrado.', 409);
+    }
+};
+
+const getRoleId = async (userId: string): Promise<string | null> => {
+    const user = await User.findByPk(userId, { attributes: ['roleId'] });
+    return user ? user.roleId : null;
+};
+
+const isAdmin = async (userId: string): Promise<boolean> => {
+    const user = await User.findByPk(userId, { attributes: ['roleId'], include: [ROLE_INCLUDE] });
+    return user?.role?.name === 'administrador';
+};
+
+const assertNotLastAdmin = async (excludeUserId: string): Promise<void> => {
+    const adminRole = await Role.findOne({ where: { name: 'administrador' }, attributes: ['id'] });
+    if (!adminRole) return;
+    const remainingAdmins = await User.count({
+        where: { roleId: adminRole.id, id: { [Op.ne]: excludeUserId } },
+    });
+    if (remainingAdmins === 0) {
+        throw new ApiError('LAST_ADMIN', 'No se puede quitar ni eliminar al último administrador.', 400);
+    }
+};
+
+export const listUsers = async (query: ListUsersQuery) => {
+    const { page = 1, limit = 20, roleId, branchId, isActive, search } = query;
+
+    const where: Record<string | symbol, unknown> = {};
+    if (roleId) where.roleId = roleId;
+    if (branchId) where.branchId = branchId;
+    if (typeof isActive === 'boolean') where.isActive = isActive;
+    if (search) {
+        where[Op.or] = [
+            { first_name: { [Op.iLike]: `%${search}%` } },
+            { last_name: { [Op.iLike]: `%${search}%` } },
+            { email: { [Op.iLike]: `%${search}%` } },
+        ];
+    }
+
+    const { rows, count } = await User.findAndCountAll({
+        where,
+        attributes: USER_ATTRIBUTES,
+        include: [ROLE_INCLUDE],
+        order: [['createdAt', 'DESC']],
+        limit,
+        offset: (page - 1) * limit,
+    });
+
+    return buildPaginatedResponse(rows, page, limit, count);
+};
+
+export const getUserById = async (id: string) => {
+    const user = await User.findByPk(id, { attributes: USER_ATTRIBUTES, include: [ROLE_INCLUDE] });
+    if (!user) {
+        throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.');
+    }
+    return user;
+};
+
+export const createUser = async (input: CreateUserInput) => {
+    await assertRoleExists(input.roleId);
+    await assertEmailAvailable(input.email);
+
+    const password = await hashPassword(input.password);
+    const branchId = await resolveBranchId(input.branchId ?? null);
+    const user = await User.create({ ...input, branchId, password });
+
+    return getUserById(user.id);
+};
+
+export const updateUser = async (id: string, input: UpdateUserInput) => {
+    const user = await findOrThrow(User, id, 'USER_NOT_FOUND', 'Usuario no encontrado.');
+
+    if (input.email && input.email !== user.email) {
+        await assertEmailAvailable(input.email, id);
+    }
+
+    if (input.roleId) {
+        await assertRoleExists(input.roleId);
+        if ((await getRoleId(id)) !== input.roleId && (await isAdmin(id))) {
+            await assertNotLastAdmin(id);
+        }
+    }
+
+    const data: Record<string, unknown> = { ...input };
+    if (data.password && typeof data.password === 'string' && data.password.trim() !== '') {
+        data.password = await hashPassword(data.password as string);
+    } else {
+        delete data.password;
+    }
+
+    await user.update(data);
+    return getUserById(id);
+};
+
+export const removeUser = async (id: string, actorId: string): Promise<void> => {
+    if (id === actorId) {
+        throw new ApiError('CANNOT_DELETE_SELF', 'No podés eliminarte a vos mismo.', 400);
+    }
+
+    const user = await findOrThrow(User, id, 'USER_NOT_FOUND', 'Usuario no encontrado.');
+
+    if (await isAdmin(id)) {
+        await assertNotLastAdmin(id);
+    }
+
+    const orderCount = await Order.count({ where: { userId: id } });
+    if (orderCount > 0) {
+        throw new ApiError('USER_HAS_ORDERS', 'No se puede eliminar un usuario con pedidos asociados.', 409);
+    }
+
+    await user.destroy();
+};

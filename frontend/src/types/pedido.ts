@@ -14,12 +14,3 @@ export interface Pedido {
   direccion?: string;
   tiempoEstimado?: string;
 }
-
-export interface SeguimientoEstado {
-  label: PedidoEstado;
-  time: string;
-  desc: string;
-  active?: boolean;
-  done?: boolean;
-  muted?: boolean;
-}

@@ -14,6 +14,7 @@ function Header() {
   const location = useLocation();
   const { getTotalItems } = useCart();
   const { user, isAuthenticated } = useAuth();
+  const isAdmin = user?.rol === "administrador";
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const totalItems = getTotalItems();
 
@@ -57,11 +58,27 @@ function Header() {
               Menú
             </Link>
             {isAuthenticated && (
+              <>
+                <Link
+                  to="/pedidos"
+                  className={`nav-link ${isActive("/pedidos") ? "active" : ""}`}
+                >
+                  Pedidos
+                </Link>
+                <Link
+                  to="/perfil"
+                  className={`nav-link ${isActive("/perfil") ? "active" : ""}`}
+                >
+                  Mi Perfil
+                </Link>
+              </>
+            )}
+            {isAdmin && (
               <Link
-                to="/pedidos"
-                className={`nav-link ${isActive("/pedidos") ? "active" : ""}`}
+                to="/admin"
+                className={`nav-link ${isActive("/admin") ? "active" : ""}`}
               >
-                Pedidos
+                Dashboard
               </Link>
             )}
             <Link
@@ -183,6 +200,22 @@ function Header() {
               >
                 Pedidos
               </Link>
+              <Link
+                to="/perfil"
+                className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer"
+                onClick={() => setMobileOpen(false)}
+              >
+                Mi Perfil
+              </Link>
+              {isAdmin && (
+                <Link
+                  to="/admin"
+                  className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Dashboard
+                </Link>
+              )}
             </>
           )}
           <Link

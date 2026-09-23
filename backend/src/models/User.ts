@@ -1,5 +1,6 @@
 import { Model, DataTypes } from 'sequelize';
 import { sequelize } from '../config/database';
+import { Role } from './Role';
 
 export class User extends Model {
     declare id: string;
@@ -8,7 +9,16 @@ export class User extends Model {
     declare phone: string;
     declare email: string;
     declare password: string;
-    declare rol: 'usuario' | 'administrador';
+    declare roleId: string;
+    declare branchId: string;
+    declare isActive: boolean;
+    declare address: string | null;
+    declare birth_date: Date | string | null;
+    declare bio: string | null;
+    declare avatar_url: string | null;
+    declare reset_token: string | null;
+    declare reset_token_expiry: Date | string | null;
+    declare readonly role?: Role;
     declare readonly createdAt: Date;
     declare readonly updatedAt: Date;
 }
@@ -44,10 +54,48 @@ User.init(
             type: DataTypes.STRING,
             allowNull: false,
         },
-        rol: {
-            type: DataTypes.ENUM('usuario', 'administrador'),
+        roleId: {
+            type: DataTypes.UUID,
             allowNull: false,
-            defaultValue: 'usuario',
+            field: 'role_id',
+        },
+        branchId: {
+            type: DataTypes.UUID,
+            allowNull: false,
+            field: 'branch_id',
+            references: { model: 'branches', key: 'id' },
+            onUpdate: 'CASCADE',
+            onDelete: 'RESTRICT',
+        },
+        isActive: {
+            type: DataTypes.BOOLEAN,
+            allowNull: false,
+            defaultValue: true,
+            field: 'is_active',
+        },
+        address: {
+            type: DataTypes.STRING(255),
+            allowNull: true,
+        },
+        birth_date: {
+            type: DataTypes.DATEONLY,
+            allowNull: true,
+        },
+        bio: {
+            type: DataTypes.TEXT,
+            allowNull: true,
+        },
+        avatar_url: {
+            type: DataTypes.STRING,
+            allowNull: true,
+        },
+        reset_token: {
+            type: DataTypes.STRING,
+            allowNull: true,
+        },
+        reset_token_expiry: {
+            type: DataTypes.DATE,
+            allowNull: true,
         },
     },
     {

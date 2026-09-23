@@ -1,11 +1,17 @@
 import { sequelize } from '../config/database';
+import { Branch } from './Branch';
+import { BranchSchedule } from './BranchSchedule';
 import { Category } from './Category';
 import { Product } from './Product';
 import { Order } from './Order';
 import { OrderDetail } from './OrderDetail';
 import { StatusHistory } from './StatusHistory';
+import { Role } from './Role';
 
 import { User } from './User';
+import { Promotion } from './Promotion';
+import { PromotionProduct } from './PromotionProduct';
+import { Claim } from './Claim';
 
 Category.hasMany(Product, { foreignKey: 'categoryId', as: 'products' });
 Product.belongsTo(Category, { foreignKey: 'categoryId', as: 'category' });
@@ -19,4 +25,48 @@ OrderDetail.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
 Order.hasMany(StatusHistory, { foreignKey: 'orderId', as: 'statusHistories' });
 StatusHistory.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
 
-export { sequelize, Category, Product, Order, OrderDetail, StatusHistory, User };
+Branch.hasMany(BranchSchedule, { foreignKey: 'branchId', as: 'schedules', onDelete: 'CASCADE' });
+BranchSchedule.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+Branch.hasMany(User, { foreignKey: 'branchId', as: 'users' });
+User.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+Branch.hasMany(Order, { foreignKey: 'branchId', as: 'orders' });
+Order.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+Role.hasMany(User, { foreignKey: 'roleId', as: 'users' });
+User.belongsTo(Role, { foreignKey: 'roleId', as: 'role' });
+
+Order.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+User.hasMany(Claim, { foreignKey: 'userId', as: 'claims' });
+Claim.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+Promotion.belongsToMany(Product, {
+  through: PromotionProduct,
+  foreignKey: 'promotionId',
+  otherKey: 'productId',
+  as: 'products',
+});
+Product.belongsToMany(Promotion, {
+  through: PromotionProduct,
+  foreignKey: 'productId',
+  otherKey: 'promotionId',
+  as: 'promotions',
+});
+
+export {
+  sequelize,
+  Branch,
+  BranchSchedule,
+  Category,
+  Product,
+  Order,
+  OrderDetail,
+  StatusHistory,
+  Role,
+  User,
+  Promotion,
+  PromotionProduct,
+  Claim,
+};

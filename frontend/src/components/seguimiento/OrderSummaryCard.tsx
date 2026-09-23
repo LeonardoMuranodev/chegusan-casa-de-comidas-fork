@@ -1,26 +1,24 @@
 import Pill from "../ui/Pill";
 import ActionButton from "../ui/ActionButton";
+import Card from "../ui/Card";
 import type { OrderDto } from "../../services/orders";
+import { formatPrice } from "../../utils/format";
 
 type Props = {
   order?: OrderDto;
 };
 
-function formatPrice(n: number) {
-  return Number(n).toLocaleString("es-AR");
-}
-
 export default function OrderSummaryCard({ order }: Props) {
   if (!order) {
     return (
-      <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-5">
+      <Card>
         <p className="text-sm text-white/60">Cargando resumen...</p>
-      </div>
+      </Card>
     );
   }
 
   return (
-    <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-5">
+    <Card>
       <div className="flex justify-between items-center">
         <span className="font-display font-bold">
           Pedido #{order.id.slice(0, 8).toUpperCase()}
@@ -53,6 +51,6 @@ export default function OrderSummaryCard({ order }: Props) {
           Volver al menú
         </ActionButton>
       </div>
-    </div>
+    </Card>
   );
 }

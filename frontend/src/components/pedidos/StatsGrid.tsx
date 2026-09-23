@@ -1,68 +1,49 @@
-import type { OrderDto } from "../../services/orders";
+import { useOrderStats } from "../../services/orders";
+import Card from "../ui/Card";
+import { StatsSkeleton } from "../ui/Skeleton";
+import { formatPrice } from "../../utils/format";
 
-type Props = {
-  orders: OrderDto[];
-  total: number;
-};
+export default function StatsGrid() {
+  const { data: stats, isLoading } = useOrderStats();
 
-function formatPrice(n: number) {
-  return n.toLocaleString("es-AR");
-}
-
-export default function StatsGrid({ orders, total }: Props) {
-  const totalPedidos = total;
-  const gastoTotal = orders.reduce((sum, o) => sum + Number(o.total), 0);
-  const ticketPromedio =
-    totalPedidos > 0 ? Math.round(gastoTotal / totalPedidos) : 0;
-
-  const favoritoMap = new Map<string, number>();
-  orders.forEach((o) => {
-    o.orderDetails?.forEach((d) => {
-      const name = d.product?.name ?? "Producto";
-      favoritoMap.set(name, (favoritoMap.get(name) ?? 0) + d.quantity);
-    });
-  });
-  let favorito = "—";
-  let maxQty = 0;
-  favoritoMap.forEach((qty, name) => {
-    if (qty > maxQty) {
-      maxQty = qty;
-      favorito = `${name} (${qty}×)`;
-    }
-  });
+  if (isLoading) {
+    return <StatsSkeleton />;
+  }
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
-      <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-20 border-1.5 border-cream/15 px-5 py-4">
+      <Card className="rounded-20 px-5 py-4" padding="px-5 py-4">
         <div className="text-xs font-bold tracking-widest text-cream">
           TOTAL PEDIDOS
         </div>
         <div className="font-body font-extrabold text-2xl mt-1 text-white">
-          {totalPedidos}
+          {stats?.totalOrders ?? 0}
         </div>
-      </div>
-      <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-20 border-1.5 border-cream/15 px-5 py-4">
+      </Card>
+      <Card className="rounded-20 px-5 py-4" padding="px-5 py-4">
         <div className="text-xs font-bold tracking-widest text-cream">
           GASTO TOTAL
         </div>
         <div className="font-body font-extrabold text-2xl mt-1 text-white">
-          AR$ {formatPrice(gastoTotal)}
+          AR$ {formatPrice(stats?.totalSpent ?? 0)}
         </div>
-      </div>
-      <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-20 border-1.5 border-cream/15 px-5 py-4">
+      </Card>
+      <Card className="rounded-20 px-5 py-4" padding="px-5 py-4">
         <div className="text-xs font-bold tracking-widest text-cream">
           TICKET PROMEDIO
         </div>
         <div className="font-body font-extrabold text-2xl mt-1 text-white">
-          AR$ {formatPrice(ticketPromedio)}
+          AR$ {formatPrice(stats?.averageTicket ?? 0)}
         </div>
-      </div>
-      <div className="bg-cream/10 backdrop-blur-xl text-cream rounded-20 border-1.5 border-cream/15 px-5 py-4">
+      </Card>
+      <Card className="rounded-20 px-5 py-4" padding="px-5 py-4">
         <div className="text-xs font-bold tracking-widest text-cream">
           FAVORITO
         </div>
-        <div className="font-body font-bold mt-1 text-white">{favorito}</div>
-      </div>
+        <div className="font-body font-bold mt-1 text-white">
+          {stats?.favoriteProduct ?? "—"}
+        </div>
+      </Card>
     </div>
   );
 }

@@ -1,11 +1,13 @@
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../config/database';
+import { decimalGetter } from '../utils/decimalGetter';
 
 export class Order extends Model {
   declare id: string;
   declare userId: string | null;
-  declare branchId: string | null;
+  declare branchId: string;
   declare addressId: string | null;
+  declare deliveryAddress: string | null;
   declare currentStatus: string;
   declare total: number;
   declare paymentMethod: string | null;
@@ -22,18 +24,26 @@ Order.init(
       primaryKey: true,
       allowNull: false,
     },
-    // TODO(Rodri): cambiar a allowNull:false cuando se cree users/branches/addresses
     userId: {
       type: DataTypes.UUID,
       allowNull: true,
     },
     branchId: {
       type: DataTypes.UUID,
-      allowNull: true,
+      allowNull: false,
+      field: 'branch_id',
+      references: { model: 'branches', key: 'id' },
+      onUpdate: 'CASCADE',
+      onDelete: 'RESTRICT',
     },
     addressId: {
       type: DataTypes.UUID,
       allowNull: true,
+    },
+    deliveryAddress: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      field: 'delivery_address',
     },
     currentStatus: {
       type: DataTypes.STRING(50),
@@ -45,8 +55,7 @@ Order.init(
       allowNull: false,
       defaultValue: 0,
       get() {
-        const value = this.getDataValue('total');
-        return value === null ? null : Number(value);
+        return decimalGetter.call(this, 'total');
       },
     },
     paymentMethod: {

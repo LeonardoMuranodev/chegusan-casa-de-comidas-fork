@@ -8,6 +8,13 @@ export const createOrder = async (req: Request, res: Response) => {
   res.status(201).json({ data: order });
 };
 
+export const getOrderStats = async (req: Request, res: Response) => {
+  const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
+  const isAdmin = user?.rol === 'administrador';
+  const stats = await orderService.getOrderStats(user?.id, isAdmin);
+  res.json({ data: stats });
+};
+
 export const listOrders = async (req: Request, res: Response) => {
   const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
   const isAdmin = user?.rol === 'administrador';

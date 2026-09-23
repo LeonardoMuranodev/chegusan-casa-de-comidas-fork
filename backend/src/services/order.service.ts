@@ -1,8 +1,67 @@
-import { Order, OrderDetail, StatusHistory, Product, sequelize } from '../models';
+import { Branch, Order, OrderDetail, StatusHistory, Product, User, sequelize } from '../models';
 import { CreateOrderInput, ListOrdersQuery } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
+import { buildPaginatedResponse } from '../utils/pagination';
+import { geocodeAddress } from '../utils/geocode';
+import { findNearestBranch } from '../utils/haversine';
+import { Op } from 'sequelize';
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'currentStatus', 'total', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
+const resolveOrderBranchId = async (
+  branchId?: string | null,
+  authUserId?: string,
+  deliveryAddress?: string | null,
+): Promise<string> => {
+  // 1. Si el cliente elige sucursal explícita
+  if (branchId) {
+    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive'] });
+    if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal especificada no existe.', 400);
+    if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
+    return branchId;
+  }
+  // 2. Automático: más cercana según dirección del cliente (geocodificada)
+  const tryGeocodeNearest = async (addr: string) => {
+    try {
+      const coords = await geocodeAddress(addr);
+      const branches = await Branch.findAll({
+        where: { isActive: true },
+        attributes: ['id', 'latitude', 'longitude'],
+      });
+      const nearest = findNearestBranch(coords.latitude, coords.longitude, branches as unknown as { id: string; latitude: number | null; longitude: number | null }[]);
+      if (nearest) return (nearest as unknown as { id: string }).id;
+    } catch {
+      // si falla geocoding, sigue a fallbacks
+    }
+    return null;
+  };
+
+  if (deliveryAddress) {
+    const nearestId = await tryGeocodeNearest(deliveryAddress);
+    if (nearestId) return nearestId;
+  }
+  // 2b. Intentar con User.address si no se envió deliveryAddress
+  if (!deliveryAddress && authUserId) {
+    const addrUser = (await sequelize.models.User.findByPk(authUserId, { attributes: ['address'] })) as unknown as { address: string | null } | null;
+    const userAddress = addrUser?.address?.trim();
+    if (userAddress) {
+      const nearestId = await tryGeocodeNearest(userAddress);
+      if (nearestId) return nearestId;
+    }
+  }
+  // 3. Fallback: sucursal del usuario
+  if (authUserId) {
+    const user = (await sequelize.models.User.findByPk(authUserId, { attributes: ['branchId'] })) as unknown as { branchId: string | null } | null;
+    if (user?.branchId) {
+      const branch = await Branch.findByPk(user.branchId, { attributes: ['id', 'isActive'] });
+      if (branch?.isActive) return user.branchId;
+    }
+  }
+  // 4. Fallback final: primera activa
+  const fallback = await Branch.findOne({ where: { isActive: true }, order: [['createdAt', 'ASC']], attributes: ['id'] });
+  if (!fallback) throw new ApiError('NO_ACTIVE_BRANCH', 'No hay sucursales activas disponibles.', 400);
+  return fallback.id;
+};
+
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
@@ -15,6 +74,18 @@ const STATUS_INCLUDE = {
   model: StatusHistory,
   as: 'statusHistories',
   attributes: ['id', 'status', 'dateTime'],
+};
+
+const USER_INCLUDE = {
+  model: User,
+  as: 'user',
+  attributes: ['id', 'first_name', 'last_name', 'email', 'address'],
+};
+
+const BRANCH_INCLUDE = {
+  model: Branch,
+  as: 'branch',
+  attributes: ['id', 'name', 'addressText'],
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
@@ -43,11 +114,22 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       return sum + Number(product.price) * item.quantity;
     }, 0);
 
+    const resolvedBranchId = await resolveOrderBranchId(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
+
+    const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
+    let snapshotAddress: string | null = rawDelivery && rawDelivery.length >= 5 ? rawDelivery : null;
+    if (!snapshotAddress && authUserId) {
+      const addrUser = (await User.findByPk(authUserId, { attributes: ['address'], transaction: t })) as unknown as { address: string | null } | null;
+      const ua = addrUser?.address?.trim() ?? null;
+      if (ua && ua.length >= 5) snapshotAddress = ua;
+    }
+
     const order = await Order.create(
       {
         userId: authUserId ?? input.userId ?? null,
-        branchId: input.branchId ?? null,
+        branchId: resolvedBranchId,
         addressId: input.addressId ?? null,
+        deliveryAddress: snapshotAddress,
         currentStatus: 'Pendiente',
         total: Number(total.toFixed(2)),
         paymentMethod: input.paymentMethod ?? null,
@@ -83,7 +165,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
     return Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
+      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
       transaction: t,
     });
   });
@@ -92,43 +174,104 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 export const getOrderById = async (id: string, authUserId?: string, isAdmin?: boolean) => {
   const order = await Order.findByPk(id, {
     attributes: ORDER_ATTRIBUTES,
-    include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
+    include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
   });
   if (!order) {
     throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
   }
-  if (authUserId && !isAdmin && (order as unknown as { userId: string | null }).userId && (order as unknown as { userId: string | null }).userId !== authUserId) {
-    throw new ApiError('FORBIDDEN', 'No tenés permiso para ver este pedido.', 403);
+  if (!authUserId) {
+    throw new ApiError('UNAUTHORIZED', 'No autenticado.', 401);
+  }
+  if (!isAdmin) {
+    const ownerId = (order as unknown as { userId: string | null }).userId;
+    if (!ownerId || ownerId !== authUserId) {
+      throw new ApiError('FORBIDDEN', 'No tenés permiso para ver este pedido.', 403);
+    }
   }
   return order;
 };
 
+export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
+  const orderWhere: Record<string, unknown> = {};
+  if (authUserId && !isAdmin) orderWhere.userId = authUserId;
+
+  const [totalOrders, totalSpent, favoriteRaw] = await Promise.all([
+    Order.count({ where: orderWhere }),
+    Order.sum('total', { where: orderWhere }),
+    OrderDetail.findAll({
+      attributes: [
+        'productId',
+        [sequelize.fn('SUM', sequelize.col('quantity')), 'totalQty'],
+      ],
+      include: [{
+        model: Order,
+        as: 'order',
+        attributes: [],
+        where: orderWhere,
+      }],
+      group: ['productId'],
+      order: [[sequelize.fn('SUM', sequelize.col('quantity')), 'DESC']],
+      limit: 1,
+      raw: true,
+    }),
+  ]);
+
+  const favoriteProduct = (favoriteRaw as unknown as { productId: string; totalQty: number }[])?.[0];
+
+  let favoriteName = '—';
+  if (favoriteProduct) {
+    const product = await Product.findByPk(favoriteProduct.productId, { attributes: ['name'] });
+    favoriteName = product ? `${(product as unknown as { name: string }).name} (${favoriteProduct.totalQty}×)` : '—';
+  }
+
+  const spent = totalSpent ?? 0;
+  const count = totalOrders ?? 0;
+
+  return {
+    totalOrders: count,
+    totalSpent: spent,
+    averageTicket: count > 0 ? Math.round(spent / count) : 0,
+    favoriteProduct: favoriteName,
+  };
+};
+
 export const listOrders = async (query: ListOrdersQuery, authUserId?: string, isAdmin?: boolean) => {
-  const { page = 1, limit = 20, status } = query;
+  const { page = 1, limit = 20, status, branchId, search } = query;
 
   const where: Record<string, unknown> = {};
   if (status) where.currentStatus = status;
+  if (branchId) where.branchId = branchId;
   if (authUserId && !isAdmin) where.userId = authUserId;
+
+  const userInclude = search
+    ? {
+        model: User,
+        as: 'user',
+        attributes: ['id', 'first_name', 'last_name', 'email', 'address'],
+        where: {
+          [Op.or]: [
+            { first_name: { [Op.iLike]: `%${search}%` } },
+            { last_name: { [Op.iLike]: `%${search}%` } },
+            { email: { [Op.iLike]: `%${search}%` } },
+          ],
+        },
+        required: true,
+      }
+    : USER_INCLUDE;
+
+  const include = [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, userInclude, BRANCH_INCLUDE];
 
   const [rows, count] = await Promise.all([
     Order.findAll({
       where,
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE],
+      include,
       order: [['creationDate', 'DESC']],
       limit,
       offset: (page - 1) * limit,
     }),
-    Order.count({ where }),
+    Order.count({ where, include: search ? [userInclude] : undefined }),
   ]);
 
-  return {
-    data: rows,
-    pagination: {
-      page,
-      limit,
-      total: count,
-      totalPages: Math.ceil(count / limit),
-    },
-  };
+  return buildPaginatedResponse(rows, page, limit, count);
 };

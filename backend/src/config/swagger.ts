@@ -21,6 +21,11 @@ const options: any = {
     tags: [
       { name: 'Products', description: 'Gestion del catalogo de productos' },
       { name: 'Orders', description: 'Gestion de pedidos e historial' },
+      { name: 'Users', description: 'Gestion de usuarios (solo administradores)' },
+      { name: 'Roles', description: 'Gestion de roles (solo administradores)' },
+      { name: 'Branches', description: 'Gestion de sucursales (solo administradores, listado público para catálogo)' },
+      { name: 'Categories', description: 'Gestion de categorías (solo administradores, listado público para catálogo)' },
+      { name: 'Promotions', description: 'Gestion de promociones (solo administradores)' },
     ],
   },
   apis: ['./src/routes/*.ts', './src/schemas/*.ts'],

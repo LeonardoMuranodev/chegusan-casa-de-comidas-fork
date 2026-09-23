@@ -8,6 +8,10 @@ import { sequelize } from './models';
 import productRoutes from './routes/product.routes';
 import orderRoutes from './routes/order.routes';
 import authRoutes from './routes/auth.routes';
+import adminRoutes from './routes/admin.routes';
+import branchRoutes from './routes/branch.routes';
+import categoryRoutes from './routes/category.routes';
+import claimRoutes from './routes/claim.routes';
 import cookieParser from 'cookie-parser';
 
 import path from 'path';
@@ -18,7 +22,7 @@ const app: Express = express();
 const port = process.env.PORT || 3000;
 
 app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 app.use(cookieParser());
 
 app.get('/', (_req: Request, res: Response) => {
@@ -27,8 +31,12 @@ app.get('/', (_req: Request, res: Response) => {
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use('/api/auth', authRoutes);
+app.use('/api/categories', categoryRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/branches', branchRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/claims', claimRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Ruta no encontrada.' } });
@@ -48,4 +56,8 @@ const start = async (): Promise<void> => {
   });
 };
 
-start();
+if (process.env.NODE_ENV !== 'test') {
+  start();
+}
+
+export { app };

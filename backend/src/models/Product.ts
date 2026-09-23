@@ -1,5 +1,6 @@
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../config/database';
+import { decimalGetter } from '../utils/decimalGetter';
 
 export class Product extends Model {
   declare id: string;
@@ -37,8 +38,7 @@ Product.init(
       type: DataTypes.DECIMAL(10, 2),
       allowNull: false,
       get() {
-        const value = this.getDataValue('price');
-        return value === null ? null : Number(value);
+        return decimalGetter.call(this, 'price');
       },
     },
     imageUrl: {

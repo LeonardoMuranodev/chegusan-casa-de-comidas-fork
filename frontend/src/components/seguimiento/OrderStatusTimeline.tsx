@@ -21,11 +21,13 @@ function IconPackage() {
 type Props = {
   statusHistories?: { status: string; dateTime: string }[];
   currentStatus?: string;
+  branchAddress?: string | null;
 };
 
 export default function OrderStatusTimeline({
   statusHistories,
   currentStatus,
+  branchAddress,
 }: Props) {
   if (!statusHistories || statusHistories.length === 0) {
     return (
@@ -37,12 +39,17 @@ export default function OrderStatusTimeline({
 
   const timeline: EstadoItem[] = statusHistories
     .slice()
-    .sort((a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime())
+    .sort(
+      (a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime(),
+    )
     .map((h) => {
       const isActive = h.status === currentStatus;
       return {
         label: h.status,
-        time: new Date(h.dateTime).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }),
+        time: new Date(h.dateTime).toLocaleTimeString("es-AR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
         desc: isActive ? "Estado actual" : "Completado",
         variant: isActive ? ("active" as const) : ("done" as const),
       };
@@ -91,13 +98,15 @@ export default function OrderStatusTimeline({
                 {e.desc}
               </p>
               {e.variant === "active" && (
-                <div className="mt-2 flex gap-2 text-xs font-semibold">
+                <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
                   <span className="bg-white text-ink rounded-full px-2.5 py-1 border">
                     ⏱ 18–25 min
                   </span>
-                  <span className="bg-white text-ink rounded-full px-2.5 py-1 border">
-                    Honduras 5800
-                  </span>
+                  {branchAddress && (
+                    <span className="bg-white text-ink rounded-full px-2.5 py-1 border">
+                      {branchAddress}
+                    </span>
+                  )}
                 </div>
               )}
               {e.variant === "muted" && (

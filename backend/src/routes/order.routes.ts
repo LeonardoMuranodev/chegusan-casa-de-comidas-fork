@@ -65,6 +65,8 @@ router.post('/', requireAuth, requireRole(['usuario', 'administrador']), validat
  */
 router.get('/', requireAuth, validate(orderQuerySchema, 'query'), asyncHandler(orderController.listOrders));
 
+router.get('/stats', requireAuth, asyncHandler(orderController.getOrderStats));
+
 /**
  * @swagger
  * /orders/{id}:
