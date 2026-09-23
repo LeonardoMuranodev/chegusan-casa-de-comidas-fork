@@ -6,6 +6,7 @@ import { usePromotions, useDeletePromotion } from "../../services/promotions";
 import { getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import AlertModal from "../../components/ui/AlertModal";
 import PromotionCard from "../../components/admin/PromotionCard";
 
 const ACTIVE_FILTERS = [
@@ -18,6 +19,7 @@ export default function AdminPromocionesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 12;
@@ -46,7 +48,7 @@ export default function AdminPromocionesPage() {
     if (!confirmDelete) return;
     deletePromotion.mutate(confirmDelete.id, {
       onError: (err) => {
-        alert(getErrorMessage(err));
+        setAlertMessage(getErrorMessage(err));
       },
     });
     setConfirmDelete(null);
@@ -147,6 +149,13 @@ export default function AdminPromocionesPage() {
         title="Eliminar promoción"
         message={`¿Seguro que querés eliminar la promoción "${confirmDelete?.name}"? Esta acción no se puede deshacer.`}
         confirmLabel="Eliminar"
+      />
+
+      <AlertModal
+        isOpen={!!alertMessage}
+        onClose={() => setAlertMessage(null)}
+        title="Atención"
+        message={alertMessage || ""}
       />
     </div>
   );
