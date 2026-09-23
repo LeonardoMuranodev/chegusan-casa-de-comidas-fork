@@ -7,8 +7,10 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { useBranch, useCreateBranch, useUpdateBranch } from "../../services/branches";
 import { ApiError, getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
-import AdminToggle from "../../components/admin/AdminToggle";
+import InputToggle from "../../components/ui/InputToggle";
 import DayPicker from "../../components/admin/DayPicker";
+import { Input } from "../../components/ui/Input";
+import { InputTime } from "../../components/ui/InputTime";
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -140,11 +142,6 @@ export default function AdminSucursalFormPage() {
       </div>
     );
 
-  const inputClass = (field: keyof BranchFormData) =>
-    `w-full h-11 bg-cream/5 border-1.5 rounded-full px-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/60 ${
-      errors[field] ? "border-brand" : "border-cream/15"
-    }`;
-
   return (
     <div className="max-w-3xl mx-auto">
       <Link to="/admin/sucursales" className="inline-flex items-center gap-2 text-sm text-cream/60 hover:text-cream mb-6 transition">
@@ -167,68 +164,38 @@ export default function AdminSucursalFormPage() {
             </div>
           )}
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest text-cream/60">NOMBRE *</span>
-            <input type="text" placeholder="Casa Central" {...register("name")} className={inputClass("name")} />
-            {errors.name && <span className="text-12 text-brand font-bold">{errors.name.message as string}</span>}
-          </label>
+          <Input label="NOMBRE" required placeholder="Casa Central" {...register("name")} error={errors.name?.message as string} />
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest text-cream/60">DIRECCIÓN *</span>
-            <input type="text" placeholder="Av. Corrientes 1234, CABA" {...register("addressText")} className={inputClass("addressText")} />
-            {errors.addressText && <span className="text-12 text-brand font-bold">{errors.addressText.message as string}</span>}
-          </label>
+          <Input label="DIRECCIÓN" required placeholder="Av. Corrientes 1234, CABA" {...register("addressText")} error={errors.addressText?.message as string} />
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest text-cream/60">TELÉFONO *</span>
-            <input type="text" placeholder="1140000000" {...register("phone")} className={inputClass("phone")} />
-            {errors.phone && <span className="text-12 text-brand font-bold">{errors.phone.message as string}</span>}
-          </label>
+          <Input label="TELÉFONO" required placeholder="1140000000" {...register("phone")} error={errors.phone?.message as string} />
 
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest text-cream/60">IMAGEN URL *</span>
+            <span className="text-xs font-bold tracking-widest opacity-60">IMAGEN URL *</span>
             {watched.imageUrl && (
-              <img src={watched.imageUrl} alt="Preview" className="w-full h-40 object-cover rounded-2xl border border-cream/15" />
+              <img src={watched.imageUrl} alt="Preview" className="w-full h-40 object-cover rounded-2xl border border-white/15" />
             )}
-            <input
-              type="text"
+            <Input
               placeholder="https://images.unsplash.com/..."
               value={watched.imageUrl ?? ""}
               onChange={(e) => setValue("imageUrl", e.target.value, { shouldValidate: true })}
-              className={inputClass("imageUrl")}
+              error={errors.imageUrl?.message as string}
             />
-            {errors.imageUrl && <span className="text-12 text-brand font-bold">{errors.imageUrl.message as string}</span>}
             <p className="text-11 text-cream/40">Solo URL, no se permite subir archivo por ahora.</p>
           </div>
 
-          <div className="flex items-center justify-between bg-cream/5 border border-cream/15 rounded-full px-4 py-3">
-            <span className="text-sm font-bold text-cream">Sucursal activa</span>
-            <AdminToggle checked={watched.isActive} onChange={() => setValue("isActive", !watched.isActive)} label="Activa" />
+          <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
+            <span className="text-sm font-bold text-white">Sucursal activa</span>
+            <InputToggle checked={watched.isActive} onChange={() => setValue("isActive", !watched.isActive)} label="Activa" />
           </div>
 
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest text-cream/60">HORARIOS *</span>
+            <span className="text-xs font-bold tracking-widest opacity-60">HORARIOS *</span>
             <DayPicker value={selectedDays} onChange={setSelectedDays} />
             {errors.schedules && <span className="text-12 text-brand font-bold">{errors.schedules.message as string}</span>}
             <div className="grid grid-cols-2 gap-4">
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold text-cream/60">APERTURA *</span>
-                <input
-                  type="time"
-                  value={openingTime}
-                  onChange={(e) => setOpeningTime(e.target.value)}
-                  className="h-11 bg-cream/5 border-1.5 border-cream/15 rounded-full px-4 text-sm text-cream outline-none focus:border-brand/60"
-                />
-              </label>
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold text-cream/60">CIERRE *</span>
-                <input
-                  type="time"
-                  value={closingTime}
-                  onChange={(e) => setClosingTime(e.target.value)}
-                  className="h-11 bg-cream/5 border-1.5 border-cream/15 rounded-full px-4 text-sm text-cream outline-none focus:border-brand/60"
-                />
-              </label>
+              <InputTime label="APERTURA" required value={openingTime} onChange={setOpeningTime} />
+              <InputTime label="CIERRE" required value={closingTime} onChange={setClosingTime} />
             </div>
           </div>
 

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Lock, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { Input } from "../../components/ui/Input";
+import { InputPassword } from "../../components/ui/InputPassword";
 import * as authService from "../../services/auth";
 import { ApiError, getErrorMessage } from "../../services/api";
 
@@ -117,41 +117,21 @@ export default function ResetPasswordPage() {
 
           {!successMsg && (
             <>
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold tracking-widest opacity-60">
-                  NUEVA CONTRASEÑA *
-                </span>
-                <Input
-                  type="password"
-                  placeholder="Tu nueva contraseña"
-                  {...register("password")}
-                  error={!!errors.password}
-                  disabled={isLoading || !token}
-                />
-                {errors.password && (
-                  <span className="text-12 text-brand font-bold">
-                    {errors.password.message as string}
-                  </span>
-                )}
-              </label>
+              <InputPassword
+                label="NUEVA CONTRASEÑA *"
+                placeholder="Tu nueva contraseña"
+                {...register("password")}
+                error={errors.password?.message as string}
+                disabled={isLoading || !token}
+              />
 
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold tracking-widest opacity-60">
-                  CONFIRMAR CONTRASEÑA *
-                </span>
-                <Input
-                  type="password"
-                  placeholder="Repetí la contraseña"
-                  {...register("confirmPassword")}
-                  error={!!errors.confirmPassword}
-                  disabled={isLoading || !token}
-                />
-                {errors.confirmPassword && (
-                  <span className="text-12 text-brand font-bold">
-                    {errors.confirmPassword.message as string}
-                  </span>
-                )}
-              </label>
+              <InputPassword
+                label="CONFIRMAR CONTRASEÑA *"
+                placeholder="Repetí la contraseña"
+                {...register("confirmPassword")}
+                error={errors.confirmPassword?.message as string}
+                disabled={isLoading || !token}
+              />
 
               <button
                 type="submit"

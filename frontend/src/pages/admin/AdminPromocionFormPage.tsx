@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
-  Check,
-  ChevronDown,
   Loader2,
   X,
 } from "lucide-react";
@@ -19,9 +17,13 @@ import { ApiError, getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
 import PromotionCard from "../../components/admin/PromotionCard";
 import PromotionBadge from "../../components/admin/PromotionBadge";
-import AdminToggle from "../../components/admin/AdminToggle";
+import InputToggle from "../../components/ui/InputToggle";
 import DayPicker from "../../components/admin/DayPicker";
 import ProductMultiSelect from "../../components/admin/ProductMultiSelect";
+import { Input } from "../../components/ui/Input";
+import { InputTime } from "../../components/ui/InputTime";
+import { InputTextarea } from "../../components/ui/InputTextarea";
+import { InputSelect } from "../../components/ui/InputSelect";
 import { PROMOTION_TYPES, PromotionType } from "../../types/promotion";
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -66,82 +68,11 @@ const scrollToErrors = () => {
   firstError?.scrollIntoView({ behavior: "smooth", block: "center" });
 };
 
-function TimeField({
-  value,
-  onChange,
-  onBlurValue,
-  invalid,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  onBlurValue?: (v: string) => void;
-  invalid?: boolean;
-}) {
-  const mmRef = useRef<HTMLInputElement>(null);
-  const valueRef = useRef(value);
-  valueRef.current = value;
-  const [hh, mm] = value.split(":");
-
-  const emitPart = (part: "hh" | "mm", digits: string) => {
-    const [peerH, peerM] = valueRef.current.split(":");
-    onChange(part === "hh" ? `${digits}:${peerM}` : `${peerH}:${digits}`);
-    if (part === "hh" && digits.length === 2) mmRef.current?.focus();
-  };
-
-  const segmentClass = `w-10 h-11 bg-transparent text-center text-sm font-bold text-cream placeholder:text-cream/30 outline-none`;
-  const segmentHandlers = (part: "hh" | "mm", max: number) => ({
-    onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select(),
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
-      if (e.target.value !== digits) e.target.value = digits;
-      emitPart(part, digits);
-    },
-    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
-      const [peerH, peerM] = valueRef.current.split(":");
-      const n = Math.min(Number(e.currentTarget.value) || 0, max);
-      const padded = String(n).padStart(2, "0");
-      const next = part === "hh" ? `${padded}:${peerM}` : `${peerH}:${padded}`;
-      onChange(next);
-      onBlurValue?.(next);
-    },
-  });
-
-  return (
-    <div
-      className={`inline-flex items-center h-11 gap-0 border-1.5 rounded-full px-3 focus-within:border-brand/60 transition time-field ${
-        invalid ? "border-brand" : "border-cream/15 bg-cream/5"
-      }`}
-    >
-      <input
-        inputMode="numeric"
-        maxLength={2}
-        placeholder="00"
-        value={hh}
-        aria-label="Hora en formato 24hs"
-        className={segmentClass}
-        {...segmentHandlers("hh", 23)}
-      />
-      <span className="text-cream/40 font-bold select-none">:</span>
-      <input
-        ref={mmRef}
-        inputMode="numeric"
-        maxLength={2}
-        placeholder="00"
-        value={mm}
-        aria-label="Minutos"
-        className={segmentClass}
-        {...segmentHandlers("mm", 59)}
-      />
-    </div>
-  );
-}
-
 export default function AdminPromocionFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEditing = Boolean(id);
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
-  const [typeOpen, setTypeOpen] = useState(false);
 
   const { data: existingPromo, isLoading: loadingPromo, error: loadError, refetch } = usePromotion(id || "");
   const createPromotion = useCreatePromotion();
@@ -246,11 +177,6 @@ export default function AdminPromocionFormPage() {
     );
   }
 
-  const inputClass = (field: keyof PromotionFormData) =>
-    `w-full h-11 bg-cream/5 border-1.5 rounded-full px-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/60 ${
-      errors[field] ? "border-brand" : "border-cream/15"
-    }`;
-
   const previewName = watched.name.trim() || "Nombre de tu promoción";
 
   return (
@@ -281,9 +207,9 @@ export default function AdminPromocionFormPage() {
               productsCount={watched.productIds.length}
             />
 
-            <div className="mt-4 flex items-center justify-between">
-              <span className="text-sm font-bold text-cream">Promoción activa</span>
-              <AdminToggle
+            <div className="mt-4 flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
+              <span className="text-sm font-bold text-white">Promoción activa</span>
+              <InputToggle
                 checked={watched.isActive}
                 onChange={() => setValue("isActive", !watched.isActive, { shouldValidate: true })}
                 label="Promoción activa"
@@ -295,12 +221,11 @@ export default function AdminPromocionFormPage() {
                 Imagen URL
               </span>
               <div className="flex gap-2">
-                <input
-                  type="text"
+                <Input
                   placeholder="https://images.unsplash.com/..."
                   value={watched.imageUrl ?? ""}
                   onChange={(e) => setValue("imageUrl", e.target.value, { shouldValidate: true })}
-                  className="w-full h-10 bg-cream/5 border-1.5 border-cream/15 rounded-full px-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/60"
+                  error={errors.imageUrl?.message as string}
                 />
                 {watched.imageUrl && (
                   <button
@@ -336,66 +261,30 @@ export default function AdminPromocionFormPage() {
               </div>
             )}
 
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest text-cream/60">NOMBRE DE LA PROMOCIÓN *</span>
-              <input
-                type="text"
-                placeholder="Ej: 2x1 en Doble Chegusan"
-                {...register("name")}
-                className={inputClass("name")}
-              />
-              {errors.name && (
-                <span className="text-12 text-brand font-bold">{errors.name.message as string}</span>
-              )}
-            </label>
+            <Input
+              label="NOMBRE DE LA PROMOCIÓN"
+              required
+              placeholder="Ej: 2x1 en Doble Chegusan"
+              {...register("name")}
+              error={errors.name?.message as string}
+            />
+
+            <InputSelect
+              label="TIPO"
+              required
+              value={watched.type}
+              onChange={(v) => setValue("type", v as PromotionType, { shouldValidate: true })}
+              options={PROMOTION_TYPES.map((t) => ({
+                value: t,
+                label: t,
+                node: <PromotionBadge type={t as PromotionType} />,
+              }))}
+              size="md"
+              error={errors.type?.message as string}
+            />
 
             <div className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest text-cream/60">TIPO *</span>
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setTypeOpen((o) => !o)}
-                  className="w-full h-11 bg-cream/5 border-1.5 border-cream/15 rounded-full pl-4 pr-3 flex items-center justify-between outline-none focus:border-brand/60 cursor-pointer"
-                >
-                  <PromotionBadge type={watched.type} />
-                  <ChevronDown className={`w-4 h-4 text-cream/50 transition-transform ${typeOpen ? "rotate-180" : ""}`} />
-                </button>
-                {typeOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setTypeOpen(false)} />
-                    <div
-                      role="listbox"
-                      className="absolute z-50 mt-2 w-full bg-surface border border-cream/13 rounded-2xl p-2 shadow-2xl"
-                    >
-                      {PROMOTION_TYPES.map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          role="option"
-                          aria-selected={t === watched.type}
-                          onClick={() => {
-                            setValue("type", t as PromotionType, { shouldValidate: true });
-                            setTypeOpen(false);
-                          }}
-                          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition cursor-pointer ${
-                            t === watched.type ? "bg-cream/10" : "hover:bg-cream/5"
-                          }`}
-                        >
-                          <PromotionBadge type={t} />
-                          {t === watched.type && <Check className="w-4 h-4 text-brand" />}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-              {errors.type && (
-                <span className="text-12 text-brand font-bold">{errors.type.message as string}</span>
-              )}
-            </div>
-
-            <div className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest text-cream/60">VALIDEZ (DÍAS) *</span>
+              <span className="text-xs font-bold tracking-widest opacity-60">VALIDEZ (DÍAS) *</span>
               <DayPicker
                 value={watched.validDays}
                 onChange={(days) => setValue("validDays", days, { shouldValidate: true })}
@@ -406,40 +295,30 @@ export default function AdminPromocionFormPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold tracking-widest text-cream/60">DESDE *</span>
-                <TimeField
-                  value={watched.startTime}
-                  onChange={(v) => setValue("startTime", v)}
-                  onBlurValue={(v) => setValue("startTime", v, { shouldValidate: true })}
-                  invalid={!!errors.startTime}
-                />
-                {errors.startTime && (
-                  <span className="text-12 text-brand font-bold">{errors.startTime.message as string}</span>
-                )}
-              </label>
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold tracking-widest text-cream/60">HASTA *</span>
-                <TimeField
-                  value={watched.endTime}
-                  onChange={(v) => setValue("endTime", v)}
-                  onBlurValue={(v) => setValue("endTime", v, { shouldValidate: true })}
-                  invalid={!!errors.endTime}
-                />
-                {errors.endTime && (
-                  <span className="text-12 text-brand font-bold">{errors.endTime.message as string}</span>
-                )}
-              </label>
+              <InputTime
+                label="DESDE"
+                required
+                value={watched.startTime}
+                onChange={(v) => setValue("startTime", v)}
+                onBlurValue={(v) => setValue("startTime", v, { shouldValidate: true })}
+                error={errors.startTime?.message as string}
+              />
+              <InputTime
+                label="HASTA"
+                required
+                value={watched.endTime}
+                onChange={(v) => setValue("endTime", v)}
+                onBlurValue={(v) => setValue("endTime", v, { shouldValidate: true })}
+                error={errors.endTime?.message as string}
+              />
             </div>
 
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest text-cream/60">DESCRIPCIÓN</span>
-              <textarea
-                placeholder="Contanos de qué trata la promo..."
-                {...register("description")}
-                className="w-full bg-cream/5 border-1.5 border-cream/15 rounded-2xl px-4 py-3 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/60 min-h-[90px] resize-none"
-              />
-            </label>
+            <InputTextarea
+              label="DESCRIPCIÓN"
+              placeholder="Contanos de qué trata la promo..."
+              {...register("description")}
+              error={errors.description?.message as string}
+            />
 
             <div>
               <ProductMultiSelect

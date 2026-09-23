@@ -4,6 +4,7 @@ import { getErrorMessage } from "../../services/api";
 import ErrorState from "../../components/ui/ErrorState";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import { Plus, Pencil, Trash2, Check, X } from "lucide-react";
+import { Input } from "../../components/ui/Input";
 
 const SYSTEM_ROLES = ["usuario", "administrador"];
 
@@ -74,12 +75,11 @@ export default function AdminRolesPage() {
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <form onSubmit={handleCreate} className="p-4 border-b border-cream/10 flex gap-3">
-          <input
-            type="text"
+          <Input
             placeholder="Nombre del nuevo rol..."
             value={newRoleName}
             onChange={(e) => setNewRoleName(e.target.value)}
-            className="flex-1 h-10 bg-cream/5 border border-cream/15 rounded-full px-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/50"
+            className="flex-1 h-10 !py-0 text-sm"
           />
           <button
             type="submit"
@@ -149,15 +149,14 @@ export default function AdminRolesPage() {
                   <div className="flex items-center gap-1 ml-auto sm:ml-0">
                     {isEditing ? (
                       <>
-                        <input
-                          type="text"
+                        <Input
                           value={editingName}
                           onChange={(e) => setEditingName(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") handleUpdate(role.id);
                             if (e.key === "Escape") cancelEdit();
                           }}
-                          className="h-8 bg-cream/10 border border-cream/20 rounded-full px-3 text-sm text-cream outline-none focus:border-brand/50 w-40"
+                          className="h-8 !py-0 w-40 text-sm"
                           autoFocus
                         />
                         <button

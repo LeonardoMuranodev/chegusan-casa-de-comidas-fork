@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, PackageSearch, Search } from "lucide-react";
+import { Check, PackageSearch } from "lucide-react";
+import { InputSearch } from "../ui/InputSearch";
 import { useProducts } from "../../services/products";
 import { getErrorMessage } from "../../services/api";
 import { formatPrice } from "../../utils/format";
@@ -34,14 +35,11 @@ export default function ProductMultiSelect({
         )}
       </div>
 
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cream/40" />
-        <input
-          type="text"
+      <div className="mb-3">
+        <InputSearch
           placeholder="Buscar producto..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full h-10 bg-cream/5 border border-cream/15 rounded-full pl-9 pr-4 text-sm text-cream placeholder:text-cream/40 outline-none focus:border-brand/50"
         />
       </div>
 

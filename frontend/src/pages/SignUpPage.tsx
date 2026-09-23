@@ -6,6 +6,7 @@ import { UserPlus } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Input } from "../components/ui/Input";
+import { InputPassword } from "../components/ui/InputPassword";
 import * as authService from "../services/auth";
 import { ApiError, getErrorMessage } from "../services/api";
 
@@ -210,20 +211,12 @@ export default function SignUpPage() {
             )}
           </label>
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">
-              CONTRASEÑA *
-            </span>
-            <Input type="password"
-              placeholder="Tu contraseña"
-              {...register("password")}
-               error={!!errors.password} />
-            {errors.password && (
-              <span className="text-12 text-brand font-bold">
-                {errors.password.message as string}
-              </span>
-            )}
-          </label>
+          <InputPassword
+            label="CONTRASEÑA *"
+            placeholder="Tu contraseña"
+            {...register("password")}
+            error={errors.password?.message as string}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="grid gap-1.5">
@@ -256,20 +249,12 @@ export default function SignUpPage() {
             </label>
           </div>
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">
-              CONFIRMAR CONTRASEÑA *
-            </span>
-            <Input type="password"
-              placeholder="Confirmar"
-              {...register("confirmPassword")}
-               error={!!errors.confirmPassword} />
-            {errors.confirmPassword && (
-              <span className="text-12 text-brand font-bold">
-                {errors.confirmPassword.message as string}
-              </span>
-            )}
-          </label>
+          <InputPassword
+            label="CONFIRMAR CONTRASEÑA *"
+            placeholder="Confirmar"
+            {...register("confirmPassword")}
+            error={errors.confirmPassword?.message as string}
+          />
 
           <button
             type="submit"

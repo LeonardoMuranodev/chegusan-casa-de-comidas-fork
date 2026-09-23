@@ -6,6 +6,9 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import { useCreateUser, useUpdateUser, useUser, useRoles } from "../../services/admin";
 import { ApiError, getErrorMessage } from "../../services/api";
 import { Input } from "../../components/ui/Input";
+import { InputPassword } from "../../components/ui/InputPassword";
+import InputToggle from "../../components/ui/InputToggle";
+import { InputTextarea } from "../../components/ui/InputTextarea";
 import { ArrowLeft } from "lucide-react";
 
 const passwordValidation = z
@@ -104,6 +107,7 @@ export default function AdminUsuarioFormPage() {
     setValue,
     setError,
     reset,
+    watch,
     formState: { errors },
   } = useForm<CreateFormData | EditFormData>({
     resolver: zodResolver(isEditing ? editSchema : createSchema),
@@ -197,11 +201,6 @@ export default function AdminUsuarioFormPage() {
     );
   }
 
-  const inputClass = (field: keyof (CreateFormData | EditFormData)) =>
-    `h-11 bg-zinc-50 border-1.5 rounded-full px-4 text-sm focus:bg-white text-ink outline-none ${
-      errors[field] ? "border-brand" : "border-ink-light"
-    }`;
-
   return (
     <div className="max-w-2xl mx-auto">
       <Link
@@ -275,18 +274,12 @@ export default function AdminUsuarioFormPage() {
             )}
           </label>
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">
-              CONTRASEÑA {isEditing ? "(dejar vacío para no cambiar)" : "*"}
-            </span>
-            <Input type="password"
-              placeholder={isEditing ? "••••••••" : "Tu contraseña"}
-              {...register("password")}
-               error={!!errors.password} />
-            {errors.password && (
-              <span className="text-12 text-brand font-bold">{errors.password.message as string}</span>
-            )}
-          </label>
+          <InputPassword
+            label={`CONTRASEÑA ${isEditing ? "(dejar vacío para no cambiar)" : "*"}`}
+            placeholder={isEditing ? "••••••••" : "Tu contraseña"}
+            {...register("password")}
+            error={errors.password?.message as string}
+          />
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">ROL *</span>
@@ -329,17 +322,12 @@ export default function AdminUsuarioFormPage() {
             </label>
           </div>
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">BIOGRAFÍA</span>
-            <textarea
-              placeholder="Descripción del usuario..."
-              {...register("bio")}
-              className={`autofill-dark w-full bg-black border-1.5 ${errors.bio ? 'border-brand' : 'border-white/20'} rounded-2xl px-4 py-3 text-white focus:outline-none focus:border-brand transition-colors text-[15px] min-h-[80px] resize-none`}
-            />
-            {errors.bio && (
-              <span className="text-12 text-brand font-bold">{errors.bio.message as string}</span>
-            )}
-          </label>
+          <InputTextarea
+            label="BIOGRAFÍA"
+            placeholder="Descripción del usuario..."
+            {...register("bio")}
+            error={errors.bio?.message as string}
+          />
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">URL DEL AVATAR</span>
@@ -352,14 +340,14 @@ export default function AdminUsuarioFormPage() {
             )}
           </label>
 
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              {...register("isActive")}
-              className="w-5 h-5 rounded-lg accent-brand"
+          <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
+            <span className="text-sm font-bold text-white">Activo</span>
+            <InputToggle
+              checked={Boolean(watch("isActive" as any))}
+              onChange={() => setValue("isActive" as any, !watch("isActive" as any), { shouldValidate: true })}
+              label="Activo"
             />
-            <span className="text-sm font-bold text-cream">Activo</span>
-          </label>
+          </div>
 
           <div className="flex gap-3 mt-2">
             <Link
