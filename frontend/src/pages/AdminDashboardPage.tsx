@@ -15,12 +15,42 @@ import SectionHeader from "../components/ui/SectionHeader";
 import { useAuth } from "../context/AuthContext";
 
 const MODULES = [
-  { icon: Utensils, label: "Productos", description: "ABM del menú", to: "/admin/productos" },
-  { icon: LayoutGrid, label: "Categorías", description: "Organización del catálogo", to: "/admin/categorias" },
-  { icon: Tag, label: "Promociones", description: "Ofertas y descuentos", to: "/admin/promociones" },
-  { icon: Store, label: "Sucursales", description: "Puntos de venta", to: "/admin/sucursales" },
-  { icon: ShoppingCart, label: "Órdenes", description: "Gestión de pedidos", to: "/admin/pedidos" },
-  { icon: ShieldCheck, label: "Administradores", description: "Usuarios con acceso al panel", to: "/admin/usuarios" },
+  {
+    icon: Utensils,
+    label: "Productos",
+    description: "ABM del menú",
+    to: "/admin/productos",
+  },
+  {
+    icon: LayoutGrid,
+    label: "Categorías",
+    description: "Organización del catálogo",
+    to: "/admin/categorias",
+  },
+  {
+    icon: Tag,
+    label: "Promociones",
+    description: "Ofertas y descuentos",
+    to: "/admin/promociones",
+  },
+  {
+    icon: Store,
+    label: "Sucursales",
+    description: "Puntos de venta",
+    to: "/admin/sucursales",
+  },
+  {
+    icon: ShoppingCart,
+    label: "Órdenes",
+    description: "Gestión de pedidos",
+    to: "/admin/pedidos",
+  },
+  {
+    icon: ShieldCheck,
+    label: "Administradores",
+    description: "Usuarios con acceso al panel",
+    to: "/admin/usuarios",
+  },
 ];
 
 function AdminDashboardPage() {
@@ -87,7 +117,10 @@ function AdminDashboardPage() {
       </div>
 
       <div className="mt-8">
-        <Card className="rounded-20 flex flex-col sm:flex-row items-center justify-between gap-4" padding="p-5">
+        <Card
+          className="rounded-20 flex flex-col sm:flex-row items-center justify-between gap-4"
+          padding="p-5"
+        >
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-xl bg-brand/15 border-1.5 border-brand/25 text-brand flex items-center justify-center">
               <LayoutDashboard className="w-5 h-5" />
@@ -97,7 +130,8 @@ function AdminDashboardPage() {
                 Volver a la tienda
               </div>
               <div className="text-xs text-white/50">
-                El administrador también puede usar la web como cualquier cliente.
+                El administrador también puede usar la web como cualquier
+                cliente.
               </div>
             </div>
           </div>

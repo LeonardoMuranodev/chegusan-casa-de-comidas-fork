@@ -15,7 +15,11 @@ import { useCategories, useDeleteCategory } from "../../services/categories";
 const ACTIVE_FILTERS = [
   { value: "", label: "Todas", dot: "bg-cream/25" },
   { value: "true", label: "Activas", dot: "bg-emerald-400" },
-  { value: "false", label: "Inactivas", dot: "bg-cream/10 border border-cream/25" },
+  {
+    value: "false",
+    label: "Inactivas",
+    dot: "bg-cream/10 border border-cream/25",
+  },
 ];
 
 export default function AdminCategoriasPage() {
@@ -49,7 +53,8 @@ export default function AdminCategoriasPage() {
     page,
     limit,
     search: search || undefined,
-    isActive: isActive !== null && isActive !== "" ? isActive === "true" : undefined,
+    isActive:
+      isActive !== null && isActive !== "" ? isActive === "true" : undefined,
   });
 
   const deleteCategory = useDeleteCategory();
@@ -105,7 +110,11 @@ export default function AdminCategoriasPage() {
           <InputSelect
             value={isActive || ""}
             onChange={(v) => updateParam("isActive", v)}
-            options={ACTIVE_FILTERS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+            options={ACTIVE_FILTERS.map((f) => ({
+              value: f.value,
+              label: f.label,
+              dotClass: f.dot,
+            }))}
             size="sm"
           />
         </div>
@@ -120,10 +129,16 @@ export default function AdminCategoriasPage() {
           </div>
         ) : error ? (
           <div className="p-8">
-            <ErrorState title="Error al cargar categorías" error={error} onRetry={() => refetch()} />
+            <ErrorState
+              title="Error al cargar categorías"
+              error={error}
+              onRetry={() => refetch()}
+            />
           </div>
         ) : !data?.data.length ? (
-          <div className="p-8 text-center text-cream/40 text-sm font-bold">No hay categorías para mostrar.</div>
+          <div className="p-8 text-center text-cream/40 text-sm font-bold">
+            No hay categorías para mostrar.
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -131,23 +146,34 @@ export default function AdminCategoriasPage() {
                 <tr className="border-b border-cream/10 text-cream/50 text-xs tracking-wider uppercase">
                   <th className="text-left px-4 py-3 font-bold">Imagen</th>
                   <th className="text-left px-4 py-3 font-bold">Nombre</th>
-                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">Estado</th>
+                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">
+                    Estado
+                  </th>
                   <th className="text-right px-4 py-3 font-bold">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {data.data.map((c) => (
-                  <tr key={c.id} className="border-b border-cream/5 hover:bg-cream/5 transition-colors">
+                  <tr
+                    key={c.id}
+                    className="border-b border-cream/5 hover:bg-cream/5 transition-colors"
+                  >
                     <td className="px-4 py-3">
                       {c.imageUrl ? (
-                        <img src={c.imageUrl} alt={c.name} className="w-10 h-10 rounded-lg object-cover border border-cream/15" />
+                        <img
+                          src={c.imageUrl}
+                          alt={c.name}
+                          className="w-10 h-10 rounded-lg object-cover border border-cream/15"
+                        />
                       ) : (
                         <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
                           <LayoutGrid className="w-4 h-4 text-cream/30" />
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-cream font-bold whitespace-nowrap">{c.name}</td>
+                    <td className="px-4 py-3 text-cream font-bold whitespace-nowrap">
+                      {c.name}
+                    </td>
                     <td className="px-4 py-3 hidden md:table-cell">
                       <Badge variant={c.isActive ? "primary" : "gray"}>
                         {c.isActive ? "Activa" : "Inactiva"}
@@ -165,7 +191,9 @@ export default function AdminCategoriasPage() {
                           <Pencil className="w-3.5 h-3.5" />
                         </Button>
                         <Button
-                          onClick={() => handleDelete({ id: c.id, name: c.name })}
+                          onClick={() =>
+                            handleDelete({ id: c.id, name: c.name })
+                          }
                           variant="primary"
                           size="iconSm"
                           aria-label="Eliminar"
@@ -181,7 +209,6 @@ export default function AdminCategoriasPage() {
             </table>
           </div>
         )}
-
       </div>
 
       {data && data.pagination.total > 0 && (

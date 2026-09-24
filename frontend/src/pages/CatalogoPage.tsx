@@ -86,7 +86,9 @@ function CatalogoPage() {
                   prev === category.id ? undefined : category.id,
                 )
               }
-              variant={selectedCategory === category.id ? "primary" : "secondary"}
+              variant={
+                selectedCategory === category.id ? "primary" : "secondary"
+              }
               size="sm"
               aria-pressed={selectedCategory === category.id}
             >

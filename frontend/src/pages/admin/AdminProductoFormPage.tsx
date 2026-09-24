@@ -12,15 +12,34 @@ import { InputTextarea } from "../../components/ui/InputTextarea";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { ApiError, getErrorMessage } from "../../services/api";
-import { useAdminProduct, useCreateProduct, useUpdateProduct } from "../../services/adminProducts";
+import {
+  useAdminProduct,
+  useCreateProduct,
+  useUpdateProduct,
+} from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
 
 const productFormSchema = z.object({
-  name: z.string().trim().min(1, "Mínimo 1 carácter").max(200, "Máximo 200 caracteres"),
-  description: z.string().trim().max(5000, "Máximo 5000").optional().transform((v) => (v?.trim() ? v : null)),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Mínimo 1 carácter")
+    .max(200, "Máximo 200 caracteres"),
+  description: z
+    .string()
+    .trim()
+    .max(5000, "Máximo 5000")
+    .optional()
+    .transform((v) => (v?.trim() ? v : null)),
   price: z.coerce.number().positive("Precio debe ser positivo"),
   categoryId: z.string().uuid("Categoría inválida"),
-  imageUrl: z.string().trim().url("URL inválida").max(500, "Máximo 500").optional().transform((v) => (v?.trim() ? v : null)),
+  imageUrl: z
+    .string()
+    .trim()
+    .url("URL inválida")
+    .max(500, "Máximo 500")
+    .optional()
+    .transform((v) => (v?.trim() ? v : null)),
   isAvailable: z.boolean(),
 });
 
@@ -32,10 +51,18 @@ export default function AdminProductoFormPage() {
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const { data: existing, isLoading: loading, error: loadError, refetch } = useAdminProduct(id || "");
+  const {
+    data: existing,
+    isLoading: loading,
+    error: loadError,
+    refetch,
+  } = useAdminProduct(id || "");
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
-  const { data: categoriesData } = useCategories({ limit: 100, isActive: true });
+  const { data: categoriesData } = useCategories({
+    limit: 100,
+    isActive: true,
+  });
 
   const activeCategories = categoriesData?.data.filter((c) => c.isActive) ?? [];
 
@@ -50,7 +77,14 @@ export default function AdminProductoFormPage() {
   } = useForm<ProductFormData>({
     resolver: zodResolver(productFormSchema),
     mode: "onSubmit",
-    defaultValues: { name: "", description: null as unknown as string | null, price: 0 as unknown as number, categoryId: "", imageUrl: null as unknown as string | null, isAvailable: true },
+    defaultValues: {
+      name: "",
+      description: null as unknown as string | null,
+      price: 0 as unknown as number,
+      categoryId: "",
+      imageUrl: null as unknown as string | null,
+      isAvailable: true,
+    },
   });
 
   const watched = watch();
@@ -87,7 +121,10 @@ export default function AdminProductoFormPage() {
         if (err.code === "VALIDATION_ERROR" && err.issues) {
           err.issues.forEach((issue: unknown) => {
             const i = issue as { field?: string; message?: string };
-            setError((i.field as keyof ProductFormData) || "name", { type: "server", message: i.message });
+            setError((i.field as keyof ProductFormData) || "name", {
+              type: "server",
+              message: i.message,
+            });
           });
           setServerError("Revisá los campos marcados en rojo.");
         } else setServerError(err.message);
@@ -99,18 +136,22 @@ export default function AdminProductoFormPage() {
     return (
       <div className="max-w-4xl mx-auto animate-pulse space-y-4">
         <div className="h-8 bg-cream/10 rounded-xl w-56" />
-        <div className="h-[520px] bg-cream/5 rounded-20" />
+        <div className="h-130 bg-cream/5 rounded-20" />
       </div>
     );
   if (isEditing && loadError)
     return (
       <div className="max-w-4xl mx-auto">
-        <ErrorState title="No pudimos cargar el producto" error={loadError} onRetry={() => refetch()} />
+        <ErrorState
+          title="No pudimos cargar el producto"
+          error={loadError}
+          onRetry={() => refetch()}
+        />
       </div>
     );
 
   return (
-      <div className="max-w-4xl mx-auto">
+    <div className="max-w-4xl mx-auto">
       <Button to="/admin/productos" variant="link" className="mb-6 uppercase">
         <ArrowLeft className="w-4 h-4" /> Volver a productos
       </Button>
@@ -123,14 +164,24 @@ export default function AdminProductoFormPage() {
           />
         </div>
 
-        <form className="p-6 grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form
+          className="p-6 grid gap-4"
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+        >
           {serverError && (
             <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
               {serverError}
             </div>
           )}
 
-          <Input label="Nombre" required placeholder="Doble Chegusan" {...register("name")} error={errors.name?.message as string} />
+          <Input
+            label="Nombre"
+            required
+            placeholder="Doble Chegusan"
+            {...register("name")}
+            error={errors.name?.message as string}
+          />
 
           <InputTextarea
             label="Descripción"
@@ -140,14 +191,27 @@ export default function AdminProductoFormPage() {
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-            <Input label="Precio" required type="number" step="0.01" placeholder="9900" {...register("price")} error={errors.price?.message as string} />
+            <Input
+              label="Precio"
+              required
+              type="number"
+              step="0.01"
+              placeholder="9900"
+              {...register("price")}
+              error={errors.price?.message as string}
+            />
 
             <InputSelect
               label="Categoría"
               required
               value={watched.categoryId}
-              onChange={(v) => setValue("categoryId", v, { shouldValidate: true })}
-              options={activeCategories.map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(v) =>
+                setValue("categoryId", v, { shouldValidate: true })
+              }
+              options={activeCategories.map((c) => ({
+                value: c.id,
+                label: c.name,
+              }))}
               placeholder="Seleccioná categoría"
               size="md"
               error={errors.categoryId?.message as string}
@@ -155,20 +219,32 @@ export default function AdminProductoFormPage() {
           </div>
 
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest opacity-60">Imagen URL</span>
+            <span className="text-xs font-bold tracking-widest opacity-60">
+              Imagen URL
+            </span>
             {watched.imageUrl && (
-              <img src={watched.imageUrl} alt="Preview" className="w-full h-48 object-cover rounded-2xl border border-white/15" />
+              <img
+                src={watched.imageUrl}
+                alt="Preview"
+                className="w-full h-48 object-cover rounded-2xl border border-white/15"
+              />
             )}
             <Input
               placeholder="https://images.unsplash.com/..."
               value={watched.imageUrl ?? ""}
-              onChange={(e) => setValue("imageUrl", e.target.value, { shouldValidate: true })}
+              onChange={(e) =>
+                setValue("imageUrl", e.target.value, { shouldValidate: true })
+              }
               error={errors.imageUrl?.message as string}
             />
             {watched.imageUrl && (
               <Button
                 type="button"
-                onClick={() => setValue("imageUrl", null as unknown as string | null, { shouldValidate: true })}
+                onClick={() =>
+                  setValue("imageUrl", null as unknown as string | null, {
+                    shouldValidate: true,
+                  })
+                }
                 variant="link"
               >
                 <X className="w-3 h-3" /> Quitar imagen
@@ -178,20 +254,36 @@ export default function AdminProductoFormPage() {
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
             <span className="text-sm font-bold text-white">Disponible</span>
-            <InputToggle checked={watched.isAvailable} onChange={() => setValue("isAvailable", !watched.isAvailable)} label="Disponible" />
+            <InputToggle
+              checked={watched.isAvailable}
+              onChange={() => setValue("isAvailable", !watched.isAvailable)}
+              label="Disponible"
+            />
           </div>
 
           <div className="flex gap-3 pt-2">
-            <Button to="/admin/productos" variant="secondary" className="flex-1">
+            <Button
+              to="/admin/productos"
+              variant="secondary"
+              className="flex-1"
+            >
               Cancelar
             </Button>
             <Button
               type="submit"
               variant="primary"
-              disabled={isSubmitting || createProduct.isPending || updateProduct.isPending}
+              disabled={
+                isSubmitting ||
+                createProduct.isPending ||
+                updateProduct.isPending
+              }
               className="flex-1"
             >
-              {(isSubmitting || createProduct.isPending || updateProduct.isPending) && <Loader2 className="w-4 h-4 animate-spin" />}
+              {(isSubmitting ||
+                createProduct.isPending ||
+                updateProduct.isPending) && (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              )}
               {isEditing ? "Guardar cambios" : "Crear producto"}
             </Button>
           </div>

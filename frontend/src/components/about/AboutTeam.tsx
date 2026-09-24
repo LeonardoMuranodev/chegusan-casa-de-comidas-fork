@@ -18,12 +18,8 @@ export default function AboutTeam() {
           el verdadero sabor argentino.
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
-          <Badge variant="primary">
-            100% barrio
-          </Badge>
-          <Badge variant="secondary">
-            Fuego lento desde 2019
-          </Badge>
+          <Badge variant="primary">100% barrio</Badge>
+          <Badge variant="secondary">Fuego lento desde 2019</Badge>
         </div>
       </div>
     </section>

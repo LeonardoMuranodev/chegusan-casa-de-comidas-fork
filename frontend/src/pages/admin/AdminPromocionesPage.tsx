@@ -13,7 +13,11 @@ import { useDeletePromotion, usePromotions } from "../../services/promotions";
 const ACTIVE_FILTERS = [
   { value: "", label: "Todas", dot: "bg-cream/25" },
   { value: "true", label: "Activas", dot: "bg-emerald-400" },
-  { value: "false", label: "Inactivas", dot: "bg-cream/10 border border-cream/25" },
+  {
+    value: "false",
+    label: "Inactivas",
+    dot: "bg-cream/10 border border-cream/25",
+  },
 ];
 
 export default function AdminPromocionesPage() {
@@ -82,7 +86,11 @@ export default function AdminPromocionesPage() {
           <InputSelect
             value={isActive || ""}
             onChange={(v) => updateParam("isActive", v)}
-            options={ACTIVE_FILTERS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+            options={ACTIVE_FILTERS.map((f) => ({
+              value: f.value,
+              label: f.label,
+              dotClass: f.dot,
+            }))}
             size="sm"
           />
         </div>
@@ -90,12 +98,19 @@ export default function AdminPromocionesPage() {
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-56 bg-cream/5 rounded-2xl animate-pulse" />
+              <div
+                key={i}
+                className="h-56 bg-cream/5 rounded-2xl animate-pulse"
+              />
             ))}
           </div>
         ) : error ? (
           <div className="p-8">
-            <ErrorState title="Error al cargar promociones" error={error} onRetry={() => refetch()} />
+            <ErrorState
+              title="Error al cargar promociones"
+              error={error}
+              onRetry={() => refetch()}
+            />
           </div>
         ) : !data?.data.length ? (
           <div className="p-8 text-center text-cream/40 text-sm font-bold">
@@ -115,12 +130,13 @@ export default function AdminPromocionesPage() {
                 imageUrl={promo.imageUrl}
                 isActive={promo.isActive}
                 onEdit={() => navigate(`/admin/promociones/${promo.id}/editar`)}
-                onDelete={() => handleDelete({ id: promo.id, name: promo.name })}
+                onDelete={() =>
+                  handleDelete({ id: promo.id, name: promo.name })
+                }
               />
             ))}
           </div>
         )}
-
       </div>
 
       {data && data.pagination.total > 0 && (
@@ -134,7 +150,6 @@ export default function AdminPromocionesPage() {
           onNext={() => updateParam("page", String(page + 1))}
         />
       )}
-
     </>
   );
 }

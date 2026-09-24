@@ -9,7 +9,8 @@ type Size = "sm" | "md" | "lg" | "icon" | "iconSm";
 const variantStyles: Record<Variant, string> = {
   primary:
     "bg-brand text-white hover:bg-brand-hover border border-brand hover:border-brand-hover shadow-sm",
-  secondary: "bg-white text-ink border-1.5 border-white hover:bg-zinc-200 hover:border-white",
+  secondary:
+    "bg-white text-ink border-1.5 border-white hover:bg-zinc-200 hover:border-white",
   link: "bg-transparent text-cream underline decoration-1 underline-offset-2 hover:text-brand border-0 shadow-none p-0 font-bold text-xs rounded-none justify-start text-left",
 };
 
@@ -61,8 +62,14 @@ export default function Button(props: LinkProps | ButtonProps) {
   );
 
   if ("to" in props && props.to) {
-    const { to, variant: _v, size: _s, className: _c, children: _ch, ...rest } =
-      props as LinkProps & BaseProps;
+    const {
+      to,
+      variant: _v,
+      size: _s,
+      className: _c,
+      children: _ch,
+      ...rest
+    } = props as LinkProps & BaseProps;
     return (
       <Link to={to} className={styles} {...rest}>
         {children}

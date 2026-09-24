@@ -18,13 +18,15 @@ const passwordSchema = z
   .regex(/[A-Z]/, { message: "Debe contener al menos una mayúscula" })
   .regex(/[0-9]/, { message: "Debe contener un número" });
 
-const resetSchema = z.object({
-  password: passwordSchema,
-  confirmPassword: z.string().min(1, "Requerido"),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Las contraseñas no coinciden",
-  path: ["confirmPassword"],
-});
+const resetSchema = z
+  .object({
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, "Requerido"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Las contraseñas no coinciden",
+    path: ["confirmPassword"],
+  });
 
 type ResetFormData = z.infer<typeof resetSchema>;
 
@@ -65,8 +67,13 @@ export default function ResetPasswordPage() {
     setSuccessMsg(null);
     setIsLoading(true);
     try {
-      const response = await authService.resetPassword({ token, password: data.password });
-      setSuccessMsg(response.message || "Contraseña actualizada correctamente.");
+      const response = await authService.resetPassword({
+        token,
+        password: data.password,
+      });
+      setSuccessMsg(
+        response.message || "Contraseña actualizada correctamente.",
+      );
       setTimeout(() => navigate("/login"), 3000);
     } catch (err: any) {
       if (err instanceof ApiError) {
@@ -113,7 +120,9 @@ export default function ResetPasswordPage() {
             <div className="bg-emerald-500/10 border-1.5 border-emerald-500/30 text-emerald-400 flex flex-col items-center justify-center text-xs tracking-wider px-4 py-4 rounded-3xl font-bold uppercase w-full gap-2 text-center">
               <CheckCircle2 className="w-8 h-8" />
               {successMsg}
-              <span className="text-[10px] opacity-70">Redirigiendo al login...</span>
+              <span className="text-[10px] opacity-70">
+                Redirigiendo al login...
+              </span>
             </div>
           )}
 
@@ -141,7 +150,8 @@ export default function ResetPasswordPage() {
                 disabled={isLoading || !token}
                 className="w-full"
               >
-                {isLoading ? "Guardando..." : "Restablecer Contraseña"} <Lock className="w-4 h-4" />
+                {isLoading ? "Guardando..." : "Restablecer Contraseña"}{" "}
+                <Lock className="w-4 h-4" />
               </Button>
             </>
           )}

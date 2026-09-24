@@ -77,7 +77,7 @@ export default function AdminOrdersTable({
                 <td className="px-4 py-3 text-cream/50 text-xs hidden md:table-cell whitespace-nowrap">
                   {fecha}
                 </td>
-                <td className="px-4 py-3 text-cream/50 text-xs hidden lg:table-cell max-w-[200px] truncate">
+                <td className="px-4 py-3 text-cream/50 text-xs hidden lg:table-cell max-w-50 truncate">
                   {items}
                 </td>
                 <td className="px-4 py-3 font-body font-bold text-cream">

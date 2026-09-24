@@ -117,7 +117,8 @@ export default function ForgotPasswordPage() {
             disabled={isLoading}
             className="w-full"
           >
-            {isLoading ? "Enviando..." : "Enviar Correo"} <Send className="w-4 h-4" />
+            {isLoading ? "Enviando..." : "Enviar Correo"}{" "}
+            <Send className="w-4 h-4" />
           </Button>
         </form>
       </div>

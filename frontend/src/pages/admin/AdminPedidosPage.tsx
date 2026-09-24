@@ -89,16 +89,16 @@ export default function AdminPedidosPage() {
       </div>
 
       {data && data.pagination.total > 0 && (
-          <Pagination
-            page={page}
-            totalPages={data.pagination.totalPages}
-            total={data.pagination.total}
-            shown={data.data.length}
-            entityLabel="pedidos"
-            onPrev={() => updateParam("page", String(page - 1))}
-            onNext={() => updateParam("page", String(page + 1))}
-          />
-        )}
+        <Pagination
+          page={page}
+          totalPages={data.pagination.totalPages}
+          total={data.pagination.total}
+          shown={data.data.length}
+          entityLabel="pedidos"
+          onPrev={() => updateParam("page", String(page - 1))}
+          onNext={() => updateParam("page", String(page + 1))}
+        />
+      )}
     </>
   );
 }

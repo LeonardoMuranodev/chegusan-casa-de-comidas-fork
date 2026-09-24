@@ -18,20 +18,33 @@ export default function ProductMultiSelect({
   label = "Productos incluidos",
 }: ProductMultiSelectProps) {
   const [search, setSearch] = useState("");
-  const { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useProducts(search.trim() ? { search: search.trim() } : {});
+  const {
+    data,
+    isLoading,
+    error,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useProducts(search.trim() ? { search: search.trim() } : {});
 
   const products = data?.pages.flatMap((page) => page.data) ?? [];
   const toggle = (id: string) => {
-    onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+    onChange(
+      value.includes(id) ? value.filter((x) => x !== id) : [...value, id],
+    );
   };
 
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-bold text-cream/60 uppercase tracking-wider">{label}</span>
+        <span className="text-xs font-bold text-cream/60 uppercase tracking-wider">
+          {label}
+        </span>
         {value.length > 0 && (
-          <span className="text-xs font-bold text-brand">{value.length} seleccionado{value.length === 1 ? "" : "s"}</span>
+          <span className="text-xs font-bold text-brand">
+            {value.length} seleccionado{value.length === 1 ? "" : "s"}
+          </span>
         )}
       </div>
 
@@ -47,7 +60,10 @@ export default function ProductMultiSelect({
         {isLoading ? (
           <div className="p-4 space-y-2">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-10 bg-cream/5 rounded-lg animate-pulse" />
+              <div
+                key={i}
+                className="h-10 bg-cream/5 rounded-lg animate-pulse"
+              />
             ))}
           </div>
         ) : error ? (
@@ -62,7 +78,9 @@ export default function ProductMultiSelect({
         ) : !products.length ? (
           <div className="p-6 text-center">
             <PackageSearch className="w-8 h-8 mx-auto mb-2 text-cream/30" />
-            <p className="text-sm text-cream/40 font-bold">No hay productos que coincidan.</p>
+            <p className="text-sm text-cream/40 font-bold">
+              No hay productos que coincidan.
+            </p>
           </div>
         ) : (
           <>
@@ -83,18 +101,24 @@ export default function ProductMultiSelect({
                   />
                   <span
                     className={`w-5 h-5 rounded-md border grid place-items-center shrink-0 transition-colors ${
-                      selected ? "bg-brand border-brand text-white" : "border-cream/30"
+                      selected
+                        ? "bg-brand border-brand text-white"
+                        : "border-cream/30"
                     }`}
                   >
                     {selected && <Check className="w-3.5 h-3.5" />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-cream truncate">{product.name}</span>
+                    <span className="block text-sm font-bold text-cream truncate">
+                      {product.name}
+                    </span>
                     <span className="block text-xs text-cream/40">
                       {product.category?.name ?? "Producto"}
                     </span>
                   </span>
-                  <span className="text-sm font-bold text-cream/70">${formatPrice(product.price)}</span>
+                  <span className="text-sm font-bold text-cream/70">
+                    ${formatPrice(product.price)}
+                  </span>
                 </label>
               );
             })}

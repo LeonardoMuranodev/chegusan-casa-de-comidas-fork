@@ -6,7 +6,11 @@ type CardProps = {
   padding?: string;
 };
 
-export default function Card({ children, className, padding = "p-5" }: CardProps) {
+export default function Card({
+  children,
+  className,
+  padding = "p-5",
+}: CardProps) {
   return (
     <div
       className={twMerge(

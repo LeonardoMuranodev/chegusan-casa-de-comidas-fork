@@ -47,22 +47,28 @@ const registerSchema = z
     birth_date: z
       .string({ required_error: "La fecha de nacimiento es obligatoria" })
       .min(1, { message: "La fecha de nacimiento es obligatoria" })
-      .refine((val) => {
-        if (!val) return false;
-        const date = new Date(val);
-        return !isNaN(date.getTime()) && date < new Date();
-      }, { message: "Ingresa una fecha de nacimiento válida" })
-      .refine((val) => {
-        if (!val) return false;
-        const d = new Date(val);
-        const today = new Date();
-        let age = today.getFullYear() - d.getFullYear();
-        const m = today.getMonth() - d.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
-          age--;
-        }
-        return age >= 18;
-      }, { message: "Debes ser mayor de 18 años" }),
+      .refine(
+        (val) => {
+          if (!val) return false;
+          const date = new Date(val);
+          return !isNaN(date.getTime()) && date < new Date();
+        },
+        { message: "Ingresa una fecha de nacimiento válida" },
+      )
+      .refine(
+        (val) => {
+          if (!val) return false;
+          const d = new Date(val);
+          const today = new Date();
+          let age = today.getFullYear() - d.getFullYear();
+          const m = today.getMonth() - d.getMonth();
+          if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+            age--;
+          }
+          return age >= 18;
+        },
+        { message: "Debes ser mayor de 18 años" },
+      ),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Las contraseñas no coinciden",
@@ -152,11 +158,13 @@ export default function SignUpPage() {
               <span className="text-xs font-bold tracking-widest opacity-60">
                 Nombre *
               </span>
-              <Input type="text"
+              <Input
+                type="text"
                 placeholder="Juan"
                 {...register("name")}
                 onChange={handleNameInput}
-                 error={!!errors.name} />
+                error={!!errors.name}
+              />
               <FieldError message={errors.name?.message} />
             </label>
 
@@ -164,11 +172,13 @@ export default function SignUpPage() {
               <span className="text-xs font-bold tracking-widest opacity-60">
                 Apellido *
               </span>
-              <Input type="text"
+              <Input
+                type="text"
                 placeholder="Pérez"
                 {...register("lastName")}
                 onChange={handleLastNameInput}
-                 error={!!errors.lastName} />
+                error={!!errors.lastName}
+              />
               <FieldError message={errors.lastName?.message} />
             </label>
           </div>
@@ -177,23 +187,27 @@ export default function SignUpPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">
               Nro de teléfono *
             </span>
-            <Input type="text"
+            <Input
+              type="text"
               placeholder="1145678900"
               {...register("phone")}
               onChange={handlePhoneInput}
-               error={!!errors.phone} />
-              <FieldError message={errors.phone?.message} />
+              error={!!errors.phone}
+            />
+            <FieldError message={errors.phone?.message} />
           </label>
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">
               Email *
             </span>
-            <Input type="email"
+            <Input
+              type="email"
               placeholder="juan@ejemplo.com"
               {...register("email")}
-               error={!!errors.email} />
-              <FieldError message={errors.email?.message} />
+              error={!!errors.email}
+            />
+            <FieldError message={errors.email?.message} />
           </label>
 
           <InputPassword
@@ -208,10 +222,12 @@ export default function SignUpPage() {
               <span className="text-xs font-bold tracking-widest opacity-60">
                 Dirección *
               </span>
-              <Input type="text"
+              <Input
+                type="text"
                 placeholder="Av. Corrientes 1234, CABA"
                 {...register("address")}
-                 error={!!errors.address} />
+                error={!!errors.address}
+              />
               <FieldError message={errors.address?.message} />
             </label>
 
@@ -219,9 +235,11 @@ export default function SignUpPage() {
               <span className="text-xs font-bold tracking-widest opacity-60">
                 Fecha de nacimiento *
               </span>
-              <Input type="date"
+              <Input
+                type="date"
                 {...register("birth_date")}
-                 error={!!errors.birth_date} />
+                error={!!errors.birth_date}
+              />
               <FieldError message={errors.birth_date?.message} />
             </label>
           </div>

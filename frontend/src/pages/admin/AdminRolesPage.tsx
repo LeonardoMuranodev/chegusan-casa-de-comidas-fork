@@ -7,7 +7,12 @@ import { Input } from "../../components/ui/Input";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
-import { useCreateRole, useDeleteRole, useRoles, useUpdateRole } from "../../services/admin";
+import {
+  useCreateRole,
+  useDeleteRole,
+  useRoles,
+  useUpdateRole,
+} from "../../services/admin";
 
 const SYSTEM_ROLES = ["usuario", "administrador"];
 
@@ -83,7 +88,10 @@ export default function AdminRolesPage() {
       />
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
-        <form onSubmit={handleCreate} className="p-4 border-b border-cream/10 flex gap-3">
+        <form
+          onSubmit={handleCreate}
+          className="p-4 border-b border-cream/10 flex gap-3"
+        >
           <Input
             placeholder="Nombre del nuevo rol..."
             value={newRoleName}
@@ -116,7 +124,11 @@ export default function AdminRolesPage() {
           </div>
         ) : error ? (
           <div className="p-8">
-            <ErrorState title="Error al cargar roles" error={error} onRetry={() => refetch()} />
+            <ErrorState
+              title="Error al cargar roles"
+              error={error}
+              onRetry={() => refetch()}
+            />
           </div>
         ) : !roles?.length ? (
           <div className="p-8 text-center text-cream/40 text-sm font-bold">
@@ -201,7 +213,9 @@ export default function AdminRolesPage() {
                               <Pencil className="w-3.5 h-3.5" />
                             </Button>
                             <Button
-                              onClick={() => handleDelete({ id: role.id, name: role.name })}
+                              onClick={() =>
+                                handleDelete({ id: role.id, name: role.name })
+                              }
                               variant="primary"
                               size="iconSm"
                               aria-label="Eliminar"

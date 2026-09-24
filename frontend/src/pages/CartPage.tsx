@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, MapPin, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  MapPin,
+  Minus,
+  Plus,
+  ShoppingCart,
+  Trash2,
+} from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
@@ -95,16 +102,16 @@ function CartPage() {
   }
 
   return (
-      <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-        <div className="mb-6">
-          <h1 className="font-display font-extrabold text-32 tracking-tight">
-            Tu carrito
-          </h1>
-          <p className="text-sm text-white/60 mt-1">
-            Revisá tu pedido antes de confirmarlo.
-          </p>
-        </div>
-        <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
+    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
+      <div className="mb-6">
+        <h1 className="font-display font-extrabold text-32 tracking-tight">
+          Tu carrito
+        </h1>
+        <p className="text-sm text-white/60 mt-1">
+          Revisá tu pedido antes de confirmarlo.
+        </p>
+      </div>
+      <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div className="space-y-4">
           {items.map(({ product, quantity }) => (
             <Card key={product.id} className="p-4 flex gap-4">
@@ -179,11 +186,7 @@ function CartPage() {
             <Button to="/catalogo" variant="secondary" size="sm">
               ← Seguir comprando
             </Button>
-            <Button
-              onClick={clearCart}
-              variant="secondary"
-              size="sm"
-            >
+            <Button onClick={clearCart} variant="secondary" size="sm">
               <Trash2 className="w-4 h-4" />
               Vaciar carrito
             </Button>
@@ -223,13 +226,20 @@ function CartPage() {
                 <p className="text-xs text-zinc-500">
                   Se usará para asignar la sucursal más cercana.{" "}
                   {!user?.address && (
-                    <Link to="/perfil" className="underline text-zinc-700 hover:text-ink">
+                    <Link
+                      to="/perfil"
+                      className="underline text-zinc-700 hover:text-ink"
+                    >
                       Guardala en tu perfil
                     </Link>
                   )}
-                  {user?.address && deliveryAddress.trim() === user.address.trim() && (
-                    <span className="text-emerald-600 font-semibold"> · Usando tu dirección guardada</span>
-                  )}
+                  {user?.address &&
+                    deliveryAddress.trim() === user.address.trim() && (
+                      <span className="text-emerald-600 font-semibold">
+                        {" "}
+                        · Usando tu dirección guardada
+                      </span>
+                    )}
                 </p>
               </div>
               <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">

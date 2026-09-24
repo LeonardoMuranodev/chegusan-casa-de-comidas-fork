@@ -8,7 +8,11 @@ type Props = {
   userName?: string | null;
 };
 
-export default function DeliveryInfo({ deliveryAddress, branch, userName }: Props) {
+export default function DeliveryInfo({
+  deliveryAddress,
+  branch,
+  userName,
+}: Props) {
   const hasDelivery = Boolean(deliveryAddress?.trim());
   const hasBranch = Boolean(branch?.addressText);
 
@@ -30,7 +34,10 @@ export default function DeliveryInfo({ deliveryAddress, branch, userName }: Prop
           ) : (
             <p className="text-sm text-white/70 mt-1">
               Sin dirección registrada.{" "}
-              <Link to="/perfil" className="underline text-brand-200 hover:text-white">
+              <Link
+                to="/perfil"
+                className="underline text-brand-200 hover:text-white"
+              >
                 Completá tu dirección en Perfil
               </Link>
               .
@@ -45,7 +52,9 @@ export default function DeliveryInfo({ deliveryAddress, branch, userName }: Prop
           </div>
           {hasBranch ? (
             <>
-              <p className="text-sm font-bold text-white mt-1">{branch!.name}</p>
+              <p className="text-sm font-bold text-white mt-1">
+                {branch!.name}
+              </p>
               <p className="text-sm text-white/85">{branch!.addressText}</p>
             </>
           ) : (

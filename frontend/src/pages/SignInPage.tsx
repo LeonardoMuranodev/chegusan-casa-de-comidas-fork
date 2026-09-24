@@ -83,10 +83,11 @@ export default function SignInPage() {
             <span className="text-xs font-bold tracking-widest opacity-60">
               Email *
             </span>
-            <Input type="email"
+            <Input
+              type="email"
               placeholder="juan@ejemplo.com"
               {...register("email")}
-               error={!!errors.email}
+              error={!!errors.email}
             />
             <FieldError message={errors.email?.message} />
           </label>

@@ -52,7 +52,10 @@ export default function PedidosPage() {
       <StatsGrid />
 
       {isLoading && (
-        <Card className="mt-6 bg-cream/8 rounded-28 p-10 text-center" padding="p-10">
+        <Card
+          className="mt-6 bg-cream/8 rounded-28 p-10 text-center"
+          padding="p-10"
+        >
           Cargando pedidos...
         </Card>
       )}

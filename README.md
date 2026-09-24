@@ -10,6 +10,8 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 ---
 
 ## Capturas de pantalla
+
+### Vista de Usuario (Cliente)
 ![Hero final - Che Gusán](diseño/hero-final.png)
 *Hero final con video + navbar integrado*
 
@@ -19,25 +21,72 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 ![Sucursales final - Galería adaptada](diseño/sucursales-final.png)
 *Sucursales desktop expand + mobile carousel*
 
+![Vista perfil](diseño/vista-perfil.png)
+*Vista perfil*
+
+![Vista reclamos](diseño/vista-reclamos.png)<br>
+*Vista reclamos*
+
+### Vista de Administrador
+![Dashboard Admin - Pedidos](diseño/admin-dashboard-pedidos.png)
+*Panel principal de administración: Dashboard de pedidos con filtros*
+
+![Admin - Gestión de Categorías](diseño/admin-categorias.png)
+*Gestión completa del catálogo (CRUD)*
+
+![Admin - Gestión de Productos](diseño/admin-productos.png)
+*Gestión completa del catálogo (CRUD)*
+
+![Admin - Gestión de Promociones](diseño/admin-promociones.png)
+*Módulo de promociones y descuentos*
+
+![Admin - Gestión de Sucursales](diseño/admin-sucursales.png)
+*Módulo de sucursales*
+
+![Admin - Gestión de Usuarios](diseño/admin-usuarios.png)
+*Módulo de usuarios*
+
+![Admin - Atención de Reclamos](diseño/admin-reclamos.png)
+*Panel de atención y seguimiento de reclamos y quejas*
+
 > 📄 Proceso completo de diseño UI: ver [diseño/deciciones-diseño.md](diseño/deciciones-diseño.md)
 
 ---
 
 ## Alcance funcional
 
+### Funcionalidades de Usuario (Cliente)
 | Módulo | Funcionalidad |
 |---|---|
-| **Usuarios** | Registro e inicio de sesión de clientes, con sesión JWT (cookies `httpOnly`) y alta del administrador inicial mediante seed. |
-| **Productos** | CRUD completo de productos en la API (creación, consulta, edición y baja, restringidos a administradores) y catálogo público en el frontend con búsqueda, filtros por categoría y paginación. |
-| **Carrito y pedido** | Agregar, modificar cantidades y quitar productos; cálculo del total en tiempo real; confirmación que persiste el pedido en la base de datos. |
-| **Pedidos y seguimiento** | Estados contemplados: `Pendiente → Confirmado`. El cliente puede consultar el estado actual de un pedido y su línea de tiempo. |
-| **Historial de pedidos** | Listado de los pedidos realizados por el cliente autenticado, con paginación. |
+| **Usuarios** | Registro e inicio de sesión, con sesión JWT (`httpOnly`). Recuperación de contraseña por email y gestión avanzada de perfil. |
+| **Catálogo** | Catálogo público con búsqueda, filtros por categoría, paginación, promociones (con días de validez) y vista de productos. |
+| **Carrito y pedido** | Agregar, modificar cantidades y quitar productos; cálculo del total en tiempo real; confirmación que persiste el pedido con direcciones dinámicas. |
+| **Seguimiento** | Seguimiento protegido de estados (`Pendiente → Confirmado`). Historial de pedidos realizados con paginación. |
+| **Atención** | Formulario para ingresar reclamos y quejas de forma directa. |
 
-**Fuera de alcance Sprint 1 (explícitamente):**
-- Gestión de `Branch`/`Address` y selector de sucursal/dirección en `Cart` (hardcode `Honduras 5800` en `DeliveryInfo`/`BranchesSection`).
-- Selector de método de pago (`MercadoPago/Tarjeta`) — se guarda `"Efectivo"` fijo.
-- Panel admin de ABM de categorías/productos (solo `seed` 12 productos).
-- Paginación infinita, websockets de tracking, push notifications.
+### Funcionalidades de Administrador
+| Módulo | Funcionalidad |
+|---|---|
+| **Administración General** | Panel de administración protegido, alta de admin inicial (seed), gestión de usuarios y roles. |
+| **Productos y Categorías** | CRUD completo de productos y categorías en la API y vista de gestión centralizada. |
+| **Pedidos** | Dashboard de pedidos avanzado con filtros por estado y sucursal. |
+| **Sucursales** | CRUD de sucursales con asignación automática por cercanía a los pedidos. |
+| **Promociones** | Módulo de creación y edición de promociones, y asignación de productos promocionados. |
+| **Reclamos** | Vista especializada para revisar y gestionar los reclamos ingresados por los clientes. |
+
+**Fuera de alcance Sprint 2 (Funcionalidades planificadas para Sprint 3):**
+- **Catálogo y Productos:** Completar implementaciones de promociones de productos. Agregar configuraciones especiales para los productos al realizar pedidos (ingredientes adicionales, eliminación de ingredientes, tamaños, sabores).
+- **Usuarios y Direcciones:** Administración de múltiples direcciones del cliente almacenando la ubicación geográfica (latitud y longitud). Geolocalización para determinar la sucursal de preparación y mostrar sucursales disponibles. (Optativo: mapa interactivo con cliente, sucursal y recorrido).
+- **Pedidos y Seguimiento:**
+  - Permitir a los clientes repetir pedidos anteriores desde el historial.
+  - Estados avanzados del pedido: Pendiente, Confirmado, En preparación, Listo para entregar, En camino, Entregado, Cancelado.
+  - Registrar y mostrar fecha y hora de cada cambio de estado y el tiempo estimado de entrega.
+  - Factura virtual del pedido, descargable o enviada por email tras la compra.
+- **Administración y Reportes:**
+  - Consultas y estadísticas sobre productos: más vendidos, menos vendidos, sin stock y con mayor facturación.
+  - Gestión integral de Stock, Estados generales y Parámetros del sistema desde el panel admin.
+- **Infraestructura:** Sistema de logs estructurados en el backend.
+- **Otros pendientes:** Selector de método de pago (`MercadoPago/Tarjeta` en lugar de `"Efectivo"` fijo), paginación infinita, websockets de tracking y push notifications.
 
 ---
 
@@ -71,8 +120,8 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 
 | Capa | Tecnologías |
 |---|---|
-| Frontend | React 18, Vite 5, TypeScript, Tailwind CSS, React Router, TanStack Query, Axios, React Hook Form, Zod |
-| Backend | Node.js 20, Express, TypeScript, Sequelize, JWT (`jsonwebtoken`), `bcrypt`, Zod, Swagger |
+| Frontend | React 18, Vite 6, TypeScript, Tailwind CSS, React Router, TanStack Query, Axios, React Hook Form, Zod, Vitest |
+| Backend | Node.js 20, Express, TypeScript, Sequelize, JWT (`jsonwebtoken`), `bcrypt`, Zod, Swagger, Nodemailer, Vitest |
 | Base de datos | PostgreSQL 15 |
 | Infraestructura | Docker, Docker Compose |
 
@@ -217,6 +266,25 @@ docker compose up --build -d
 
 ---
 
+## Pruebas (Testing)
+
+El proyecto cuenta con un entorno de pruebas configurado usando **Vitest**. Para ejecutar las pruebas unitarias y de integración, puedes hacerlo de manera independiente en el frontend o backend:
+
+### Frontend
+```bash
+cd frontend
+npm run test
+```
+
+### Backend
+```bash
+cd backend
+npm run test
+```
+*(Los tests cubren navegación, UI/UX básico, autenticación de rutas, validaciones y lógica core).*
+
+---
+
 ## Desarrollo sin Docker (opcional)
 
 `npm run dev` levanta únicamente los procesos de Node/Vite; **no** levanta
@@ -257,6 +325,10 @@ PostgreSQL ni aplica migraciones. Para usarlo:
 | `ADMIN_EMAIL` | Email del administrador inicial (seed). | No (default `admin@chegusan.ar`) |
 | `ADMIN_PASSWORD` | Contraseña del administrador inicial (seed). | No (default `Admin123`) |
 | `ADMIN_PHONE` | Teléfono del administrador inicial (seed). | No |
+| `SMTP_HOST` | Servidor SMTP para el envío de correos (ej. recuperación de contraseña). | No |
+| `SMTP_PORT` | Puerto del servidor SMTP (ej. `587` o `465`). | No |
+| `SMTP_USER` | Usuario de autenticación del servicio SMTP. | No |
+| `SMTP_PASS` | Contraseña o App Password del servicio SMTP. | No |
 
 ---
 
@@ -275,15 +347,15 @@ PostgreSQL ni aplica migraciones. Para usarlo:
 
 ### Modelo Entidad-Relación (MER)
 
-<img src="diagrams/MER.jpg" alt="MER" width="700"/>
+<img src="diagrams/MER.png" alt="MER" width="700"/>
 
 ### Diagrama de Entidad-Relación (DER)
 
-<img src="diagrams/DER.jpg" alt="DER" width="700"/>
+<img src="diagrams/DER.png" alt="DER" width="700"/>
 
 ### Diagrama de clases
 
-<img src="diagrams/D-CLASES.jpg" alt="Diagrama de clases" width="700"/>
+<img src="diagrams/D-CLASES.png" alt="Diagrama de clases" width="700"/>
 
 Los archivos fuente en formato editable se encuentran en [`diagrams/`](diagrams/) (compatibles con draw.io).
 

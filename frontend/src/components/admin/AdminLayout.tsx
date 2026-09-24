@@ -43,7 +43,7 @@ export default function AdminLayout() {
             onClick={() => setMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="fixed inset-0 md:inset-y-0 md:left-auto md:right-0 md:w-[480px] md:max-w-[92vw] bg-surface text-cream border-cream/10 md:border-l z-100 p-5 flex flex-col gap-5 overflow-y-auto overflow-x-hidden animate-slide-in-right">
+          <aside className="fixed inset-0 md:inset-y-0 md:left-auto md:right-0 md:w-120 md:max-w-[92vw] bg-surface text-cream border-cream/10 md:border-l z-100 p-5 flex flex-col gap-5 overflow-y-auto overflow-x-hidden animate-slide-in-right">
             <div className="flex justify-between items-center">
               <Brand onClick={() => setMenuOpen(false)} />
               <button

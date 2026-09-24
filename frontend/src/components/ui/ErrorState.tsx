@@ -24,7 +24,9 @@ export default function ErrorState({
   const text = message ?? (error ? getErrorMessage(error) : undefined);
   return (
     <Card className="p-10 text-center">
-      {title ? <div className="font-display font-bold text-xl mb-2">{title}</div> : null}
+      {title ? (
+        <div className="font-display font-bold text-xl mb-2">{title}</div>
+      ) : null}
       {text && <p className="text-sm text-white/60 mb-4">{text}</p>}
       {onRetry && (
         <Button onClick={onRetry} variant="primary" size="sm" className="px-6">

@@ -25,9 +25,12 @@ export default function SeguimientoPage() {
   const pedidoId = id ?? "4821";
   const isInvalidId = Boolean(id && !UUID_RE.test(id));
   const { isAuthenticated, loading: authLoading } = useAuth();
-  const { data: order, isLoading, isError, error } = useOrder(
-    isInvalidId ? "" : (id ?? ""),
-  );
+  const {
+    data: order,
+    isLoading,
+    isError,
+    error,
+  } = useOrder(isInvalidId ? "" : (id ?? ""));
 
   if (authLoading) {
     return (
@@ -138,7 +141,9 @@ export default function SeguimientoPage() {
             deliveryAddress={order?.deliveryAddress ?? order?.user?.address}
             branch={order?.branch}
             userName={
-              order?.user ? `${order.user.first_name} ${order.user.last_name ?? ""}`.trim() : undefined
+              order?.user
+                ? `${order.user.first_name} ${order.user.last_name ?? ""}`.trim()
+                : undefined
             }
           />
         </div>

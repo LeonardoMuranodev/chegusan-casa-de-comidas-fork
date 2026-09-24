@@ -3,7 +3,10 @@ import type { LucideIcon } from "lucide-react";
 import { PROMOTION_TYPE_LABELS, PromotionType } from "../../types/promotion";
 import Badge from "../ui/Badge";
 
-const TYPE_VARIANTS: Record<PromotionType, "primary" | "violet" | "sun" | "blue"> = {
+const TYPE_VARIANTS: Record<
+  PromotionType,
+  "primary" | "violet" | "sun" | "blue"
+> = {
   two_for_one: "primary",
   off_15: "violet",
   happy_hour: "sun",
@@ -20,7 +23,10 @@ const TYPE_ICONS: Record<PromotionType, LucideIcon> = {
 export default function PromotionBadge({ type }: { type: PromotionType }) {
   const Icon = TYPE_ICONS[type];
   return (
-    <Badge variant={TYPE_VARIANTS[type]} className="inline-flex items-center gap-1 whitespace-nowrap">
+    <Badge
+      variant={TYPE_VARIANTS[type]}
+      className="inline-flex items-center gap-1 whitespace-nowrap"
+    >
       <Icon className="w-3.5 h-3.5" />
       {PROMOTION_TYPE_LABELS[type]}
     </Badge>

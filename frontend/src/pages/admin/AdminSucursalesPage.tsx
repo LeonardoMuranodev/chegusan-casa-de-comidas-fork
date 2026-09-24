@@ -15,7 +15,11 @@ import { useBranches, useDeleteBranch } from "../../services/branches";
 const ACTIVE_FILTERS = [
   { value: "", label: "Todas", dot: "bg-cream/25" },
   { value: "true", label: "Activas", dot: "bg-emerald-400" },
-  { value: "false", label: "Inactivas", dot: "bg-cream/10 border border-cream/25" },
+  {
+    value: "false",
+    label: "Inactivas",
+    dot: "bg-cream/10 border border-cream/25",
+  },
 ];
 
 export default function AdminSucursalesPage() {
@@ -50,7 +54,8 @@ export default function AdminSucursalesPage() {
     page,
     limit,
     search: search || undefined,
-    isActive: isActive !== null && isActive !== "" ? isActive === "true" : undefined,
+    isActive:
+      isActive !== null && isActive !== "" ? isActive === "true" : undefined,
   });
 
   const deleteBranch = useDeleteBranch();
@@ -105,9 +110,13 @@ export default function AdminSucursalesPage() {
           />
 
           <InputSelect
-            value={isActive || ''}
-            onChange={(v) => updateParam('isActive', v)}
-            options={ACTIVE_FILTERS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+            value={isActive || ""}
+            onChange={(v) => updateParam("isActive", v)}
+            options={ACTIVE_FILTERS.map((f) => ({
+              value: f.value,
+              label: f.label,
+              dotClass: f.dot,
+            }))}
             size="sm"
           />
         </div>
@@ -122,10 +131,16 @@ export default function AdminSucursalesPage() {
           </div>
         ) : error ? (
           <div className="p-8">
-            <ErrorState title="Error al cargar sucursales" error={error} onRetry={() => refetch()} />
+            <ErrorState
+              title="Error al cargar sucursales"
+              error={error}
+              onRetry={() => refetch()}
+            />
           </div>
         ) : !data?.data.length ? (
-          <div className="p-8 text-center text-cream/40 text-sm font-bold">No hay sucursales para mostrar.</div>
+          <div className="p-8 text-center text-cream/40 text-sm font-bold">
+            No hay sucursales para mostrar.
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -134,28 +149,46 @@ export default function AdminSucursalesPage() {
                   <th className="text-left px-4 py-3 font-bold">Imagen</th>
                   <th className="text-left px-4 py-3 font-bold">Nombre</th>
                   <th className="text-left px-4 py-3 font-bold">Dirección</th>
-                  <th className="text-left px-4 py-3 font-bold hidden sm:table-cell">Teléfono</th>
-                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">Estado</th>
+                  <th className="text-left px-4 py-3 font-bold hidden sm:table-cell">
+                    Teléfono
+                  </th>
+                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">
+                    Estado
+                  </th>
                   <th className="text-right px-4 py-3 font-bold">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {data.data.map((b) => (
-                  <tr key={b.id} className="border-b border-cream/5 hover:bg-cream/5 transition-colors">
+                  <tr
+                    key={b.id}
+                    className="border-b border-cream/5 hover:bg-cream/5 transition-colors"
+                  >
                     <td className="px-4 py-3">
                       {b.imageUrl ? (
-                        <img src={b.imageUrl} alt={b.name} className="w-10 h-10 rounded-lg object-cover border border-cream/15" />
+                        <img
+                          src={b.imageUrl}
+                          alt={b.name}
+                          className="w-10 h-10 rounded-lg object-cover border border-cream/15"
+                        />
                       ) : (
                         <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
                           <Store className="w-4 h-4 text-cream/30" />
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-cream font-bold whitespace-nowrap">{b.name}</td>
-                    <td className="px-4 py-3 text-cream/70 max-w-[180px] truncate" title={b.addressText}>
+                    <td className="px-4 py-3 text-cream font-bold whitespace-nowrap">
+                      {b.name}
+                    </td>
+                    <td
+                      className="px-4 py-3 text-cream/70 max-w-45 truncate"
+                      title={b.addressText}
+                    >
                       {b.addressText}
                     </td>
-                    <td className="px-4 py-3 text-cream/70 hidden sm:table-cell">{b.phone || "—"}</td>
+                    <td className="px-4 py-3 text-cream/70 hidden sm:table-cell">
+                      {b.phone || "—"}
+                    </td>
                     <td className="px-4 py-3 hidden md:table-cell">
                       <Badge variant={b.isActive ? "primary" : "gray"}>
                         {b.isActive ? "Activa" : "Inactiva"}
@@ -173,7 +206,9 @@ export default function AdminSucursalesPage() {
                           <Pencil className="w-3.5 h-3.5" />
                         </Button>
                         <Button
-                          onClick={() => handleDelete({ id: b.id, name: b.name })}
+                          onClick={() =>
+                            handleDelete({ id: b.id, name: b.name })
+                          }
                           variant="primary"
                           size="iconSm"
                           aria-label="Eliminar"
@@ -189,7 +224,6 @@ export default function AdminSucursalesPage() {
             </table>
           </div>
         )}
-
       </div>
 
       {data && data.pagination.total > 0 && (

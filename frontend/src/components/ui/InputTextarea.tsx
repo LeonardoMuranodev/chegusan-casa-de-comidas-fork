@@ -15,7 +15,7 @@ const InputTextarea = forwardRef<HTMLTextAreaElement, InputTextareaProps>(
         aria-invalid={hasError || undefined}
         className={`autofill-dark w-full bg-black border-1.5 ${
           hasError ? "border-brand" : "border-white/20"
-        } rounded-2xl px-5 py-2.5 text-white placeholder:text-white/40 focus:outline-none focus:border-brand transition-colors text-sm min-h-[90px] resize-none ${className || ""}`}
+        } rounded-2xl px-5 py-2.5 text-white placeholder:text-white/40 focus:outline-none focus:border-brand transition-colors text-sm min-h-22.5 resize-none ${className || ""}`}
         {...props}
       />
     );

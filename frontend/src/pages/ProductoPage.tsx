@@ -1,11 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Minus,
-  Plus,
-  ShoppingBag,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
@@ -31,9 +25,12 @@ export default function ProductoPage() {
   const { addItem } = useCart();
   const { isAuthenticated } = useAuth();
   const isInvalidId = Boolean(id && !UUID_RE.test(id));
-  const { data: product, isLoading, isError, error } = useProduct(
-    isInvalidId ? undefined : id,
-  );
+  const {
+    data: product,
+    isLoading,
+    isError,
+    error,
+  } = useProduct(isInvalidId ? undefined : id);
 
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -75,7 +72,7 @@ export default function ProductoPage() {
       <div className="max-w-7xl mx-auto px-4 py-8 w-full">
         <div className="h-4 w-28 bg-cream/10 rounded-full animate-pulse" />
         <div className="grid lg:grid-cols-2 gap-8 mt-8">
-          <div className="h-[340px] sm:h-[440px] rounded-[28px] bg-cream/6 animate-pulse" />
+          <div className="h-85 sm:h-110 rounded-28 bg-cream/6 animate-pulse" />
           <div className="space-y-4">
             <div className="h-6 w-32 bg-cream/10 rounded-full animate-pulse" />
             <div className="h-10 w-3/4 bg-cream/10 rounded-2xl animate-pulse" />
@@ -101,9 +98,9 @@ export default function ProductoPage() {
   if (isError || !product) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-          <Button to="/catalogo" variant="link" className="uppercase">
-            <ArrowLeft className="w-4 h-4" /> Volver al menú
-          </Button>
+        <Button to="/catalogo" variant="link" className="uppercase">
+          <ArrowLeft className="w-4 h-4" /> Volver al menú
+        </Button>
         <div className="mt-6 bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-10 text-center">
           <div className="font-display font-bold text-xl">
             No pudimos cargar el producto
@@ -135,7 +132,7 @@ export default function ProductoPage() {
         <div className="grid lg:grid-cols-2 gap-8 items-start">
           {/* imagen */}
           <div
-            className="relative w-full h-[340px] sm:h-[440px] rounded-[28px] overflow-hidden border-[1.5px] border-ink"
+            className="relative w-full h-85 sm:h-110 rounded-28 overflow-hidden border-1.5 border-ink"
             style={{ ["--theme-color" as string]: theme }}
           >
             {product.imageUrl ? (
@@ -166,9 +163,7 @@ export default function ProductoPage() {
           <div className="flex flex-col gap-5">
             <div>
               {product.category?.name && (
-                <Badge variant="secondary">
-                  {product.category.name}
-                </Badge>
+                <Badge variant="secondary">{product.category.name}</Badge>
               )}
               <h1 className="font-display font-extrabold text-[32px] sm:text-[40px] tracking-tight mt-3 leading-90">
                 {product.name}
@@ -194,7 +189,7 @@ export default function ProductoPage() {
 
             {/* qty + agregar */}
             <div className="flex items-center gap-4 mt-2">
-              <div className="flex items-center bg-brand text-white rounded-full p-1 border-[1.5px] border-brand shrink-0">
+              <div className="flex items-center bg-brand text-white rounded-full p-1 border-1.5 border-brand shrink-0">
                 <Button
                   type="button"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -270,7 +265,11 @@ export default function ProductoPage() {
                   <div className="text-xs text-white/60 font-semibold">
                     AR$ {formatPrice(p.price)}
                   </div>
-                  <Button variant="secondary" size="sm" className="mt-1.5 w-fit">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="mt-1.5 w-fit"
+                  >
                     Ver <ArrowRight className="w-3 h-3" />
                   </Button>
                 </div>

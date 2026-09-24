@@ -26,11 +26,7 @@ export default function AdminOrderDetailPage() {
   if (error || !order) {
     return (
       <>
-        <Button
-          to="/admin/pedidos"
-          variant="link"
-          className="mb-6 uppercase"
-        >
+        <Button to="/admin/pedidos" variant="link" className="mb-6 uppercase">
           <ArrowLeft className="w-4 h-4" />
           Volver a pedidos
         </Button>
@@ -54,11 +50,7 @@ export default function AdminOrderDetailPage() {
 
   return (
     <>
-      <Button
-        to="/admin/pedidos"
-        variant="link"
-        className="mb-6 uppercase"
-      >
+      <Button to="/admin/pedidos" variant="link" className="mb-6 uppercase">
         <ArrowLeft className="w-4 h-4" />
         Volver a pedidos
       </Button>
@@ -100,7 +92,11 @@ export default function AdminOrderDetailPage() {
               <span className="text-cream/60">Sucursal</span>
               <span className="text-cream font-bold">
                 {(order as unknown as Record<string, unknown>).branch
-                  ? ((order as unknown as Record<string, unknown>).branch as { name: string }).name
+                  ? (
+                      (order as unknown as Record<string, unknown>).branch as {
+                        name: string;
+                      }
+                    ).name
                   : "—"}
               </span>
             </div>
@@ -124,7 +120,11 @@ export default function AdminOrderDetailPage() {
               <span className="text-cream/60">Email</span>
               <span className="text-cream font-bold">
                 {(order as unknown as Record<string, unknown>).user
-                  ? ((order as unknown as Record<string, unknown>).user as { email: string }).email
+                  ? (
+                      (order as unknown as Record<string, unknown>).user as {
+                        email: string;
+                      }
+                    ).email
                   : "—"}
               </span>
             </div>

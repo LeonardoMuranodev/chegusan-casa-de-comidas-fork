@@ -1,10 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  Pencil,
-  Trash2,
-  UserPlus,
-} from "lucide-react";
+import { Pencil, Trash2, UserPlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
 import Badge from "../../components/ui/Badge";
@@ -20,14 +16,17 @@ import { useDeleteUser, useRoles, useUsers } from "../../services/admin";
 const ACTIVE_FILTERS = [
   { value: "", label: "Todos", dot: "bg-cream/25" },
   { value: "true", label: "Activos", dot: "bg-emerald-400" },
-  { value: "false", label: "Inactivos", dot: "bg-cream/10 border border-cream/25" },
+  {
+    value: "false",
+    label: "Inactivos",
+    dot: "bg-cream/10 border border-cream/25",
+  },
 ];
 
 export default function AdminUsuariosPage() {
   const { user: currentUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const { confirm, alert } = useModal();
-
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -42,7 +41,8 @@ export default function AdminUsuariosPage() {
     limit,
     search: search || undefined,
     roleId: roleId || undefined,
-    isActive: isActive !== null && isActive !== "" ? isActive === "true" : undefined,
+    isActive:
+      isActive !== null && isActive !== "" ? isActive === "true" : undefined,
   });
 
   const { data: roles } = useRoles();
@@ -114,13 +114,21 @@ export default function AdminUsuariosPage() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
-            <Button type="submit" variant="primary" size="md">Buscar</Button>
+            <Button type="submit" variant="primary" size="md">
+              Buscar
+            </Button>
           </form>
 
           <InputSelect
             value={roleId}
             onChange={(v) => updateParam("roleId", v)}
-            options={[{ value: "", label: "Todos los roles" }, ...(roles?.map((r) => ({ value: r.id, label: getRoleName(r.name) })) || [])]}
+            options={[
+              { value: "", label: "Todos los roles" },
+              ...(roles?.map((r) => ({
+                value: r.id,
+                label: getRoleName(r.name),
+              })) || []),
+            ]}
             placeholder="Todos los roles"
             size="sm"
           />
@@ -128,7 +136,11 @@ export default function AdminUsuariosPage() {
           <InputSelect
             value={isActive || ""}
             onChange={(v) => updateParam("isActive", v)}
-            options={ACTIVE_FILTERS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+            options={ACTIVE_FILTERS.map((f) => ({
+              value: f.value,
+              label: f.label,
+              dotClass: f.dot,
+            }))}
             size="sm"
           />
         </div>
@@ -143,7 +155,11 @@ export default function AdminUsuariosPage() {
           </div>
         ) : error ? (
           <div className="p-8">
-            <ErrorState title="Error al cargar usuarios" error={error} onRetry={() => refetch()} />
+            <ErrorState
+              title="Error al cargar usuarios"
+              error={error}
+              onRetry={() => refetch()}
+            />
           </div>
         ) : !data?.data.length ? (
           <div className="p-8 text-center text-cream/40 text-sm font-bold">
@@ -156,11 +172,19 @@ export default function AdminUsuariosPage() {
                 <tr className="border-b border-cream/10 text-cream/50 text-xs tracking-wider uppercase">
                   <th className="text-left px-4 py-3 font-bold">Nombre</th>
                   <th className="text-left px-4 py-3 font-bold">Email</th>
-                  <th className="text-left px-4 py-3 font-bold hidden sm:table-cell">Teléfono</th>
+                  <th className="text-left px-4 py-3 font-bold hidden sm:table-cell">
+                    Teléfono
+                  </th>
                   <th className="text-left px-4 py-3 font-bold">Rol</th>
-                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">Estado</th>
-                  <th className="text-left px-4 py-3 font-bold hidden lg:table-cell">Dirección</th>
-                  <th className="text-left px-4 py-3 font-bold hidden lg:table-cell">Creado</th>
+                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">
+                    Estado
+                  </th>
+                  <th className="text-left px-4 py-3 font-bold hidden lg:table-cell">
+                    Dirección
+                  </th>
+                  <th className="text-left px-4 py-3 font-bold hidden lg:table-cell">
+                    Creado
+                  </th>
                   <th className="text-right px-4 py-3 font-bold">Acciones</th>
                 </tr>
               </thead>
@@ -174,7 +198,9 @@ export default function AdminUsuariosPage() {
                       {u.first_name} {u.last_name}
                     </td>
                     <td className="px-4 py-3 text-cream/70">{u.email}</td>
-                    <td className="px-4 py-3 text-cream/70 hidden sm:table-cell">{u.phone}</td>
+                    <td className="px-4 py-3 text-cream/70 hidden sm:table-cell">
+                      {u.phone}
+                    </td>
                     <td className="px-4 py-3">
                       <Badge
                         variant={
@@ -193,7 +219,7 @@ export default function AdminUsuariosPage() {
                         {u.isActive ? "Activo" : "Inactivo"}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-cream/50 text-xs hidden lg:table-cell max-w-[150px] truncate">
+                    <td className="px-4 py-3 text-cream/50 text-xs hidden lg:table-cell max-w-37.5 truncate">
                       {u.address || "—"}
                     </td>
                     <td className="px-4 py-3 text-cream/50 text-xs hidden lg:table-cell whitespace-nowrap">
@@ -211,13 +237,13 @@ export default function AdminUsuariosPage() {
                           <Pencil className="w-3.5 h-3.5" />
                         </Button>
                         {u.id !== currentUser?.id && (
-                            <Button
-                              onClick={() =>
-                                handleDelete({
-                                  id: u.id,
-                                  name: `${u.first_name} ${u.last_name}`,
-                                })
-                              }
+                          <Button
+                            onClick={() =>
+                              handleDelete({
+                                id: u.id,
+                                name: `${u.first_name} ${u.last_name}`,
+                              })
+                            }
                             variant="primary"
                             size="iconSm"
                             aria-label="Eliminar"
@@ -234,7 +260,6 @@ export default function AdminUsuariosPage() {
             </table>
           </div>
         )}
-
       </div>
 
       {data && data.pagination.total > 0 && (

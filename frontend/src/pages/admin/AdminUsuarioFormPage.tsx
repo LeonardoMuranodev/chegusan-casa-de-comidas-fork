@@ -13,7 +13,12 @@ import { InputTextarea } from "../../components/ui/InputTextarea";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { ApiError, getErrorMessage } from "../../services/api";
-import { useCreateUser, useRoles, useUpdateUser, useUser } from "../../services/admin";
+import {
+  useCreateUser,
+  useRoles,
+  useUpdateUser,
+  useUser,
+} from "../../services/admin";
 
 const passwordValidation = z
   .string()
@@ -27,12 +32,16 @@ const commonUserSchema = {
     .string({ required_error: "El nombre es obligatorio" })
     .trim()
     .min(3, { message: "El nombre debe tener al menos 3 letras" })
-    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, { message: "Solo letras y espacios permitidos" }),
+    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, {
+      message: "Solo letras y espacios permitidos",
+    }),
   last_name: z
     .string({ required_error: "El apellido es obligatorio" })
     .trim()
     .min(2, { message: "El apellido debe tener al menos 2 letras" })
-    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, { message: "Solo letras y espacios permitidos" }),
+    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, {
+      message: "Solo letras y espacios permitidos",
+    }),
   phone: z
     .string({ required_error: "El teléfono es obligatorio" })
     .trim()
@@ -42,7 +51,9 @@ const commonUserSchema = {
     .string({ required_error: "El email es obligatorio" })
     .trim()
     .email({ message: "Email inválido, por ejemplo usuario@correo.com" }),
-  roleId: z.string({ required_error: "Seleccioná un rol" }).uuid({ message: "Seleccioná un rol válido" }),
+  roleId: z
+    .string({ required_error: "Seleccioná un rol" })
+    .uuid({ message: "Seleccioná un rol válido" }),
   isActive: z.boolean(),
   address: z
     .string({ required_error: "La dirección es obligatoria" })
@@ -52,22 +63,28 @@ const commonUserSchema = {
   birth_date: z
     .string({ required_error: "La fecha de nacimiento es obligatoria" })
     .min(1, { message: "La fecha de nacimiento es obligatoria" })
-    .refine((val) => {
-      if (!val) return false;
-      const date = new Date(val);
-      return !isNaN(date.getTime()) && date < new Date();
-    }, { message: "Ingresa una fecha de nacimiento válida" })
-    .refine((val) => {
-      if (!val) return false;
-      const d = new Date(val);
-      const today = new Date();
-      let age = today.getFullYear() - d.getFullYear();
-      const m = today.getMonth() - d.getMonth();
-      if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
-        age--;
-      }
-      return age >= 18;
-    }, { message: "Debes ser mayor de 18 años" }),
+    .refine(
+      (val) => {
+        if (!val) return false;
+        const date = new Date(val);
+        return !isNaN(date.getTime()) && date < new Date();
+      },
+      { message: "Ingresa una fecha de nacimiento válida" },
+    )
+    .refine(
+      (val) => {
+        if (!val) return false;
+        const d = new Date(val);
+        const today = new Date();
+        let age = today.getFullYear() - d.getFullYear();
+        const m = today.getMonth() - d.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+          age--;
+        }
+        return age >= 18;
+      },
+      { message: "Debes ser mayor de 18 años" },
+    ),
   bio: z.string().trim().optional().nullable(),
   avatar_url: z
     .string()
@@ -85,10 +102,18 @@ const createSchema = z.object({
 
 const editSchema = z.object({
   ...commonUserSchema,
-  password: z.string().optional().refine(
-    (val) => !val || (val.length >= 5 && /[a-z]/.test(val) && /[A-Z]/.test(val) && /[0-9]/.test(val)),
-    { message: "Mínimo 5 caracteres, 1 mayúscula, 1 minúscula y 1 número" }
-  ),
+  password: z
+    .string()
+    .optional()
+    .refine(
+      (val) =>
+        !val ||
+        (val.length >= 5 &&
+          /[a-z]/.test(val) &&
+          /[A-Z]/.test(val) &&
+          /[0-9]/.test(val)),
+      { message: "Mínimo 5 caracteres, 1 mayúscula, 1 minúscula y 1 número" },
+    ),
 });
 
 type CreateFormData = z.infer<typeof createSchema>;
@@ -147,9 +172,13 @@ export default function AdminUsuarioFormPage() {
       if (isEditing && id) {
         const payload: Record<string, unknown> = { id, ...data };
         if (!data.password) delete payload.password;
-        await updateUser.mutateAsync(payload as Parameters<typeof updateUser.mutateAsync>[0]);
+        await updateUser.mutateAsync(
+          payload as Parameters<typeof updateUser.mutateAsync>[0],
+        );
       } else {
-        await createUser.mutateAsync(data as Parameters<typeof createUser.mutateAsync>[0]);
+        await createUser.mutateAsync(
+          data as Parameters<typeof createUser.mutateAsync>[0],
+        );
       }
       navigate("/admin/usuarios");
     } catch (err: any) {
@@ -169,7 +198,10 @@ export default function AdminUsuarioFormPage() {
               avatar_url: "avatar_url",
             };
             const targetField = fieldMap[issue.field] || issue.field;
-            setError(targetField as any, { type: "server", message: issue.message });
+            setError(targetField as any, {
+              type: "server",
+              message: issue.message,
+            });
           });
           setServerError("Por favor, revisa los campos marcados en rojo.");
         } else if (err.code === "EMAIL_ALREADY_EXISTS") {
@@ -184,10 +216,12 @@ export default function AdminUsuarioFormPage() {
     }
   };
 
-  const handleNameInput = (field: "first_name" | "last_name") => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value.replace(/[^a-zA-ZáéíóúñÁÉÍÓÚÑ\s]/g, "");
-    setValue(field, val, { shouldValidate: true });
-  };
+  const handleNameInput =
+    (field: "first_name" | "last_name") =>
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const val = e.target.value.replace(/[^a-zA-ZáéíóúñÁÉÍÓÚÑ\s]/g, "");
+      setValue(field, val, { shouldValidate: true });
+    };
 
   const handlePhoneInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value.replace(/[^0-9]/g, "");
@@ -220,7 +254,11 @@ export default function AdminUsuarioFormPage() {
           />
         </div>
 
-        <form className="p-6 grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form
+          className="p-6 grid gap-4"
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+        >
           {serverError && (
             <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
               {serverError}
@@ -229,79 +267,105 @@ export default function AdminUsuarioFormPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">Nombre *</span>
-              <Input type="text"
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Nombre *
+              </span>
+              <Input
+                type="text"
                 placeholder="Juan"
                 {...register("first_name")}
                 onChange={handleNameInput("first_name")}
-                 error={!!errors.first_name} />
+                error={!!errors.first_name}
+              />
               <FieldError message={errors.first_name?.message} />
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">Apellido *</span>
-              <Input type="text"
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Apellido *
+              </span>
+              <Input
+                type="text"
                 placeholder="Pérez"
                 {...register("last_name")}
                 onChange={handleNameInput("last_name")}
-                 error={!!errors.last_name} />
+                error={!!errors.last_name}
+              />
               <FieldError message={errors.last_name?.message} />
             </label>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">Teléfono *</span>
-            <Input type="text"
-              placeholder="1145678900"
-              {...register("phone")}
-              onChange={handlePhoneInput}
-               error={!!errors.phone} />
-            <FieldError message={errors.phone?.message} />
-          </label>
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Teléfono *
+              </span>
+              <Input
+                type="text"
+                placeholder="1145678900"
+                {...register("phone")}
+                onChange={handlePhoneInput}
+                error={!!errors.phone}
+              />
+              <FieldError message={errors.phone?.message} />
+            </label>
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">Email *</span>
-            <Input type="email"
-              placeholder="juan@ejemplo.com"
-              {...register("email")}
-               error={!!errors.email} />
-            <FieldError message={errors.email?.message} />
-          </label>
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Email *
+              </span>
+              <Input
+                type="email"
+                placeholder="juan@ejemplo.com"
+                {...register("email")}
+                error={!!errors.email}
+              />
+              <FieldError message={errors.email?.message} />
+            </label>
 
-          <InputPassword
-            label={`Contraseña ${isEditing ? "(dejar vacío para no cambiar)" : "*"}`}
-            placeholder="••••••••"
-            {...register("password")}
-            error={errors.password?.message as string}
-          />
+            <InputPassword
+              label={`Contraseña ${isEditing ? "(dejar vacío para no cambiar)" : "*"}`}
+              placeholder="••••••••"
+              {...register("password")}
+              error={errors.password?.message as string}
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-          <InputSelect
-            label="Rol"
-            required
-            value={watch("roleId") ?? ""}
-            onChange={(v) => setValue("roleId", v, { shouldValidate: true })}
-            options={roles?.map((r) => ({ value: r.id, label: r.name })) || []}
-            placeholder="Seleccionar rol"
-            size="md"
-            error={errors.roleId?.message as string}
-          />
+            <InputSelect
+              label="Rol"
+              required
+              value={watch("roleId") ?? ""}
+              onChange={(v) => setValue("roleId", v, { shouldValidate: true })}
+              options={
+                roles?.map((r) => ({ value: r.id, label: r.name })) || []
+              }
+              placeholder="Seleccionar rol"
+              size="md"
+              error={errors.roleId?.message as string}
+            />
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">Dirección *</span>
-              <Input type="text"
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Dirección *
+              </span>
+              <Input
+                type="text"
                 placeholder="Av. Corrientes 1234"
                 {...register("address")}
-                 error={!!errors.address} />
+                error={!!errors.address}
+              />
               <FieldError message={errors.address?.message} />
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">Fecha de nacimiento *</span>
-              <Input type="date"
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Fecha de nacimiento *
+              </span>
+              <Input
+                type="date"
                 {...register("birth_date")}
-                 error={!!errors.birth_date} />
+                error={!!errors.birth_date}
+              />
               <FieldError message={errors.birth_date?.message} />
             </label>
           </div>
@@ -314,11 +378,15 @@ export default function AdminUsuarioFormPage() {
           />
 
           <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">URL del avatar</span>
-            <Input type="url"
+            <span className="text-xs font-bold tracking-widest opacity-60">
+              URL del avatar
+            </span>
+            <Input
+              type="url"
               placeholder="https://ejemplo.com/avatar.jpg"
               {...register("avatar_url")}
-               error={!!errors.avatar_url} />
+              error={!!errors.avatar_url}
+            />
             <FieldError message={errors.avatar_url?.message} />
           </label>
 
@@ -326,7 +394,11 @@ export default function AdminUsuarioFormPage() {
             <span className="text-sm font-bold text-white">Activo</span>
             <InputToggle
               checked={Boolean(watch("isActive" as any))}
-              onChange={() => setValue("isActive" as any, !watch("isActive" as any), { shouldValidate: true })}
+              onChange={() =>
+                setValue("isActive" as any, !watch("isActive" as any), {
+                  shouldValidate: true,
+                })
+              }
               label="Activo"
             />
           </div>
