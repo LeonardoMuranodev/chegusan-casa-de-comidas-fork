@@ -3,23 +3,23 @@ import { twMerge } from "tailwind-merge";
 
 import type { ButtonHTMLAttributes } from "react";
 
-type Variant = "primary" | "secondary" | "brand" | "ghost";
+type Variant = "primary" | "secondary" | "link";
 type Size = "sm" | "md" | "lg" | "icon" | "iconSm";
 
 const variantStyles: Record<Variant, string> = {
-  primary: "bg-ink text-white hover:bg-black border border-ink",
-  secondary: "bg-white text-ink border-1.5 border-ink hover:bg-zinc-50",
-  brand:
-    "bg-brand text-white hover:bg-brand-hover border border-brand shadow-sm",
-  ghost: "bg-zinc-900 text-white hover:bg-black border border-transparent",
+  primary:
+    "bg-brand text-white hover:bg-brand-hover border border-brand hover:border-brand-hover shadow-sm",
+  secondary:
+    "bg-white text-ink border-1.5 border-white hover:bg-zinc-200 hover:border-white",
+  link: "bg-transparent text-cream underline decoration-1 underline-offset-2 hover:text-brand border-0 shadow-none p-0 font-bold text-xs rounded-none justify-start text-left",
 };
 
 const sizeStyles: Record<Size, string> = {
   sm: "px-4 py-2 text-xs",
   md: "px-5 py-2.5 text-sm",
   lg: "px-7 h-[52px] text-sm",
-  icon: "w-10 h-10 p-0",
-  iconSm: "w-8 h-8 p-0",
+  icon: "w-[42px] h-[42px] p-0 shrink-0 aspect-square",
+  iconSm: "w-8 h-8 p-0 shrink-0 aspect-square",
 };
 
 type BaseProps = {
@@ -39,7 +39,7 @@ type ButtonProps = BaseProps & {
   disabled?: boolean;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">;
 
-export default function ActionButton(props: LinkProps | ButtonProps) {
+export default function Button(props: LinkProps | ButtonProps) {
   const {
     variant = "secondary",
     size = "md",
@@ -52,30 +52,52 @@ export default function ActionButton(props: LinkProps | ButtonProps) {
   };
   const base =
     "rounded-full font-bold text-center transition inline-flex items-center justify-center gap-2 cursor-pointer";
+  // compat alias
+
   const styles = twMerge(
     base,
     variantStyles[variant],
-    sizeStyles[size],
+    variant === "link" ? "" : sizeStyles[size],
     className,
   );
 
   if ("to" in props && props.to) {
-    const { to } = props as LinkProps;
+    const {
+      to,
+      variant: _v,
+      size: _s,
+      className: _c,
+      children: _ch,
+      ...rest
+    } = props as LinkProps & BaseProps;
     return (
-      <Link to={to} className={styles}>
+      <Link to={to} className={styles} {...rest}>
         {children}
       </Link>
     );
   }
 
-  const { disabled, onClick } = props as ButtonProps;
+  const {
+    disabled,
+    onClick,
+    type = "button",
+    variant: _bv,
+    size: _bs,
+    className: _bc,
+    children: _bch,
+    ...rest
+  } = props as ButtonProps & BaseProps;
   return (
     <button
+      type={type}
       onClick={onClick}
       disabled={disabled}
       className={`${styles} disabled:opacity-50 disabled:cursor-not-allowed`}
+      {...rest}
     >
       {children}
     </button>
   );
 }
+
+export { Button as ActionButton };

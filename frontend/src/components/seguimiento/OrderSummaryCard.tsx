@@ -1,5 +1,6 @@
-import Pill from "../ui/Pill";
-import ActionButton from "../ui/ActionButton";
+import OrderBadge from "../pedidos/OrderBadge";
+import type { PedidoEstado } from "../../types/pedido";
+import Button from "../ui/Button";
 import Card from "../ui/Card";
 import type { OrderDto } from "../../services/orders";
 import { formatPrice } from "../../utils/format";
@@ -23,7 +24,7 @@ export default function OrderSummaryCard({ order }: Props) {
         <span className="font-display font-bold">
           Pedido #{order.id.slice(0, 8).toUpperCase()}
         </span>
-        <Pill>{order.currentStatus}</Pill>
+        <OrderBadge estado={order.currentStatus as PedidoEstado} />
       </div>
       <div className="mt-3 grid gap-2 text-sm">
         {order.orderDetails?.map((d) => (
@@ -44,12 +45,12 @@ export default function OrderSummaryCard({ order }: Props) {
         </div>
       </div>
       <div className="mt-4 flex gap-2">
-        <ActionButton to="/pedidos" variant="primary" className="flex-1">
+        <Button to="/pedidos" variant="primary" className="flex-1">
           Ver historial
-        </ActionButton>
-        <ActionButton to="/catalogo" variant="secondary" className="flex-1">
+        </Button>
+        <Button to="/catalogo" variant="secondary" className="flex-1">
           Volver al menú
-        </ActionButton>
+        </Button>
       </div>
     </Card>
   );

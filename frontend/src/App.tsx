@@ -4,6 +4,8 @@ import Layout from "./components/Layout";
 import AdminRoute from "./components/AdminRoute";
 import AdminLayout from "./components/admin/AdminLayout";
 import ScrollToTop from "./components/ScrollToTop";
+import { ModalProvider } from "./context/ModalContext";
+import { AdminMenuProvider } from "./context/AdminMenuContext";
 import HomePage from "./pages/HomePage";
 
 const CatalogoPage = lazy(() => import("./pages/CatalogoPage"));
@@ -13,26 +15,48 @@ const SeguimientoPage = lazy(() => import("./pages/SeguimientoPage"));
 const PedidosPage = lazy(() => import("./pages/PedidosPage"));
 const SignInPage = lazy(() => import("./pages/SignInPage"));
 const SignUpPage = lazy(() => import("./pages/SignUpPage"));
-const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"));
+const ForgotPasswordPage = lazy(
+  () => import("./pages/auth/ForgotPasswordPage"),
+);
 const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
 const PerfilPage = lazy(() => import("./pages/PerfilPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const ReclamoFormPage = lazy(() => import("./pages/ReclamoFormPage"));
 const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 const AdminUsuariosPage = lazy(() => import("./pages/admin/AdminUsuariosPage"));
-const AdminUsuarioFormPage = lazy(() => import("./pages/admin/AdminUsuarioFormPage"));
+const AdminUsuarioFormPage = lazy(
+  () => import("./pages/admin/AdminUsuarioFormPage"),
+);
 const AdminReclamosPage = lazy(() => import("./pages/admin/AdminReclamosPage"));
 const AdminRolesPage = lazy(() => import("./pages/admin/AdminRolesPage"));
 const AdminPedidosPage = lazy(() => import("./pages/admin/AdminPedidosPage"));
-const AdminOrderDetailPage = lazy(() => import("./pages/admin/AdminOrderDetailPage"));
-const AdminPromocionesPage = lazy(() => import("./pages/admin/AdminPromocionesPage"));
-const AdminPromocionFormPage = lazy(() => import("./pages/admin/AdminPromocionFormPage"));
-const AdminSucursalesPage = lazy(() => import("./pages/admin/AdminSucursalesPage"));
-const AdminSucursalFormPage = lazy(() => import("./pages/admin/AdminSucursalFormPage"));
-const AdminCategoriasPage = lazy(() => import("./pages/admin/AdminCategoriasPage"));
-const AdminCategoriaFormPage = lazy(() => import("./pages/admin/AdminCategoriaFormPage"));
-const AdminProductosPage = lazy(() => import("./pages/admin/AdminProductosPage"));
-const AdminProductoFormPage = lazy(() => import("./pages/admin/AdminProductoFormPage"));
+const AdminOrderDetailPage = lazy(
+  () => import("./pages/admin/AdminOrderDetailPage"),
+);
+const AdminPromocionesPage = lazy(
+  () => import("./pages/admin/AdminPromocionesPage"),
+);
+const AdminPromocionFormPage = lazy(
+  () => import("./pages/admin/AdminPromocionFormPage"),
+);
+const AdminSucursalesPage = lazy(
+  () => import("./pages/admin/AdminSucursalesPage"),
+);
+const AdminSucursalFormPage = lazy(
+  () => import("./pages/admin/AdminSucursalFormPage"),
+);
+const AdminCategoriasPage = lazy(
+  () => import("./pages/admin/AdminCategoriasPage"),
+);
+const AdminCategoriaFormPage = lazy(
+  () => import("./pages/admin/AdminCategoriaFormPage"),
+);
+const AdminProductosPage = lazy(
+  () => import("./pages/admin/AdminProductosPage"),
+);
+const AdminProductoFormPage = lazy(
+  () => import("./pages/admin/AdminProductoFormPage"),
+);
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function PageLoader() {
@@ -46,6 +70,8 @@ function PageLoader() {
 function App() {
   return (
     <BrowserRouter>
+      <ModalProvider>
+      <AdminMenuProvider>
       <ScrollToTop />
       <Routes>
         <Route element={<Layout />}>
@@ -314,7 +340,7 @@ function App() {
                 </Suspense>
               }
             />
-           </Route>
+          </Route>
           <Route
             path="*"
             element={
@@ -325,6 +351,8 @@ function App() {
           />
         </Route>
       </Routes>
+      </AdminMenuProvider>
+      </ModalProvider>
     </BrowserRouter>
   );
 }

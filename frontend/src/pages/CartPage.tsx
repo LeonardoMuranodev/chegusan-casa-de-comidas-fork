@@ -1,16 +1,23 @@
 import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  MapPin,
+  Minus,
+  Plus,
+  ShoppingCart,
+  Trash2,
+} from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { MapPin, ShoppingCart, Trash2, Minus, Plus, ArrowRight } from "lucide-react";
-import { useCart } from "../context/CartContext";
-import { useAuth } from "../context/AuthContext";
-import { useCreateOrder } from "../services/orders";
-import { getErrorMessage } from "../services/api";
-import Pill from "../components/ui/Pill";
-import ActionButton from "../components/ui/ActionButton";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
-import { Skeleton } from "../components/ui/Skeleton";
-import { formatPrice } from "../utils/format";
 import { Input } from "../components/ui/Input";
+import { Skeleton } from "../components/ui/Skeleton";
+import { useAuth } from "../context/AuthContext";
+import { useCart } from "../context/CartContext";
+import { getErrorMessage } from "../services/api";
+import { useCreateOrder } from "../services/orders";
+import { formatPrice } from "../utils/format";
 
 function CartPage() {
   const {
@@ -68,22 +75,27 @@ function CartPage() {
   if (items.length === 0) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-        <h1 className="font-display font-extrabold text-32 tracking-tight mb-6">
-          Tu carrito
-        </h1>
+        <div className="mb-6">
+          <h1 className="font-display font-extrabold text-32 tracking-tight">
+            Tu carrito
+          </h1>
+          <p className="text-sm text-white/60 mt-1">
+            Revisá tu pedido antes de confirmarlo.
+          </p>
+        </div>
         <Card className="border-dashed p-10 text-center">
           <ShoppingCart className="w-12 h-12 mx-auto opacity-20" />
           <div className="font-display font-bold text-xl mt-2">
             Tu carrito está vacío
           </div>
-          <ActionButton
+          <Button
             to="/catalogo"
-            variant="brand"
+            variant="primary"
             size="sm"
             className="mt-3 px-6"
           >
             Ir al menú
-          </ActionButton>
+          </Button>
         </Card>
       </div>
     );
@@ -91,9 +103,14 @@ function CartPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-      <h1 className="font-display font-extrabold text-32 tracking-tight mb-6">
-        Tu carrito
-      </h1>
+      <div className="mb-6">
+        <h1 className="font-display font-extrabold text-32 tracking-tight">
+          Tu carrito
+        </h1>
+        <p className="text-sm text-white/60 mt-1">
+          Revisá tu pedido antes de confirmarlo.
+        </p>
+      </div>
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div className="space-y-4">
           {items.map(({ product, quantity }) => (
@@ -123,7 +140,7 @@ function CartPage() {
                       AR$ {formatPrice(product.price)}
                     </div>
                   </div>
-                  <ActionButton
+                  <Button
                     onClick={() => removeItem(product.id)}
                     variant="secondary"
                     size="iconSm"
@@ -131,11 +148,11 @@ function CartPage() {
                     aria-label={`Eliminar ${product.name}`}
                   >
                     <Trash2 className="w-4 h-4" />
-                  </ActionButton>
+                  </Button>
                 </div>
                 <div className="mt-3 flex items-center justify-between">
                   <div className="flex items-center bg-zinc-100 text-ink rounded-full p-1">
-                    <ActionButton
+                    <Button
                       onClick={() => updateQuantity(product.id, -1)}
                       variant="secondary"
                       size="iconSm"
@@ -143,11 +160,11 @@ function CartPage() {
                       aria-label="Reducir cantidad"
                     >
                       <Minus className="w-3.5 h-3.5" />
-                    </ActionButton>
+                    </Button>
                     <span className="w-10 text-center font-body font-bold">
                       {quantity}
                     </span>
-                    <ActionButton
+                    <Button
                       onClick={() => updateQuantity(product.id, 1)}
                       variant="secondary"
                       size="iconSm"
@@ -155,7 +172,7 @@ function CartPage() {
                       aria-label="Aumentar cantidad"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                    </ActionButton>
+                    </Button>
                   </div>
                   <div className="font-body font-bold text-lg">
                     AR$ <span>{formatPrice(product.price * quantity)}</span>
@@ -166,18 +183,13 @@ function CartPage() {
           ))}
 
           <div className="flex gap-2">
-            <ActionButton to="/catalogo" variant="secondary" size="sm">
+            <Button to="/catalogo" variant="secondary" size="sm">
               ← Seguir comprando
-            </ActionButton>
-            <ActionButton
-              onClick={clearCart}
-              variant="secondary"
-              size="sm"
-              className="gap-2 hover:bg-red-50"
-            >
+            </Button>
+            <Button onClick={clearCart} variant="secondary" size="sm">
               <Trash2 className="w-4 h-4" />
               Vaciar carrito
-            </ActionButton>
+            </Button>
           </div>
         </div>
 
@@ -185,7 +197,7 @@ function CartPage() {
           <Card className="rounded-28 p-0 overflow-hidden" padding="p-0">
             <div className="bg-ink text-white px-5 py-4 flex justify-between items-center">
               <span className="font-display font-bold">Resumen</span>
-              <Pill>{getTotalItems()} ítems</Pill>
+              <Badge>{getTotalItems()} ítems</Badge>
             </div>
             <div className="p-5 grid gap-3 text-sm">
               <div className="flex justify-between">
@@ -214,13 +226,20 @@ function CartPage() {
                 <p className="text-xs text-zinc-500">
                   Se usará para asignar la sucursal más cercana.{" "}
                   {!user?.address && (
-                    <Link to="/perfil" className="underline text-zinc-700 hover:text-ink">
+                    <Link
+                      to="/perfil"
+                      className="underline text-zinc-700 hover:text-ink"
+                    >
                       Guardala en tu perfil
                     </Link>
                   )}
-                  {user?.address && deliveryAddress.trim() === user.address.trim() && (
-                    <span className="text-emerald-600 font-semibold"> · Usando tu dirección guardada</span>
-                  )}
+                  {user?.address &&
+                    deliveryAddress.trim() === user.address.trim() && (
+                      <span className="text-emerald-600 font-semibold">
+                        {" "}
+                        · Usando tu dirección guardada
+                      </span>
+                    )}
                 </p>
               </div>
               <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">
@@ -229,16 +248,16 @@ function CartPage() {
                   AR$ {formatPrice(getTotal())}
                 </span>
               </div>
-              <ActionButton
+              <Button
                 onClick={handleConfirm}
                 disabled={isPending || items.length === 0}
-                variant="brand"
+                variant="primary"
                 size="md"
                 className="w-full py-3"
               >
                 {isPending ? "Confirmando..." : "Confirmar pedido"}
                 {!isPending && <ArrowRight className="w-4 h-4" />}
-              </ActionButton>
+              </Button>
               {error && (
                 <p className="text-xs text-red-400 text-center">
                   {getErrorMessage(error)}

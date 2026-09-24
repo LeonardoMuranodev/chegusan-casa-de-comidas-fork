@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { useRef } from "react";
+import FieldError from "./FieldError";
 
 export interface InputTimeProps {
   label?: string;
@@ -9,35 +10,43 @@ export interface InputTimeProps {
   required?: boolean;
 }
 
-export function InputTime({ label, value, onChange, onBlurValue, error, required }: InputTimeProps) {
+export function InputTime({
+  label,
+  value,
+  onChange,
+  onBlurValue,
+  error,
+  required,
+}: InputTimeProps) {
   const mmRef = useRef<HTMLInputElement>(null);
   const valueRef = useRef(value);
   valueRef.current = value;
-  const [hh, mm] = value.split(':');
+  const [hh, mm] = value.split(":");
   const hasError = !!error;
 
-  const emitPart = (part: 'hh' | 'mm', digits: string) => {
-    const [peerH, peerM] = valueRef.current.split(':');
-    const next = part === 'hh' ? `${digits}:${peerM}` : `${peerH}:${digits}`;
+  const emitPart = (part: "hh" | "mm", digits: string) => {
+    const [peerH, peerM] = valueRef.current.split(":");
+    const next = part === "hh" ? `${digits}:${peerM}` : `${peerH}:${digits}`;
     onChange(next);
-    if (part === 'hh' && digits.length === 2) mmRef.current?.focus();
+    if (part === "hh" && digits.length === 2) mmRef.current?.focus();
   };
 
   const segmentClass =
-    'w-10 h-11 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/30 outline-none';
+    "w-10 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/30 outline-none";
 
-  const handlers = (part: 'hh' | 'mm', max: number) => ({
-    onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select(),
+  const handlers = (part: "hh" | "mm", max: number) => ({
+    onFocus: (e: React.FocusEvent<HTMLInputElement>) =>
+      e.currentTarget.select(),
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      let digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+      let digits = e.target.value.replace(/\D/g, "").slice(0, 2);
       if (e.target.value !== digits) e.target.value = digits;
       emitPart(part, digits);
     },
     onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
       const n = Math.min(Number(e.currentTarget.value) || 0, max);
-      const padded = String(n).padStart(2, '0');
-      const [peerH, peerM] = valueRef.current.split(':');
-      const next = part === 'hh' ? `${padded}:${peerM}` : `${peerH}:${padded}`;
+      const padded = String(n).padStart(2, "0");
+      const [peerH, peerM] = valueRef.current.split(":");
+      const next = part === "hh" ? `${padded}:${peerM}` : `${peerH}:${padded}`;
       onChange(next);
       onBlurValue?.(next);
     },
@@ -45,8 +54,8 @@ export function InputTime({ label, value, onChange, onBlurValue, error, required
 
   const container = (
     <div
-      className={`inline-flex items-center h-11 gap-0 border-1.5 rounded-full px-3 focus-within:border-brand transition time-field ${
-        hasError ? 'border-brand bg-black' : 'border-white/20 bg-black'
+      className={`inline-flex items-center gap-0 border-1.5 rounded-full px-3 py-2.5 focus-within:border-brand transition time-field ${
+        hasError ? "border-brand bg-black" : "border-white/20 bg-black"
       }`}
     >
       <input
@@ -56,7 +65,7 @@ export function InputTime({ label, value, onChange, onBlurValue, error, required
         aria-label="Hora en formato 24hs"
         className={segmentClass}
         value={hh}
-        {...handlers('hh', 23)}
+        {...handlers("hh", 23)}
       />
       <span className="text-white/40 font-bold select-none">:</span>
       <input
@@ -67,24 +76,22 @@ export function InputTime({ label, value, onChange, onBlurValue, error, required
         aria-label="Minutos"
         className={segmentClass}
         value={mm}
-        {...handlers('mm', 59)}
+        {...handlers("mm", 59)}
       />
     </div>
   );
 
   if (label) {
-    const showStar = required || label.trim().endsWith('*');
-    const cleanLabel = label.trim().replace(/\s*\*$/, '');
+    const showStar = required || label.trim().endsWith("*");
+    const cleanLabel = label.trim().replace(/\s*\*$/, "");
     return (
       <label className="grid gap-1.5">
         <span className="text-xs font-bold tracking-widest opacity-60">
           {cleanLabel}
-          {showStar ? ' *' : ''}
+          {showStar ? " *" : ""}
         </span>
         {container}
-        {typeof error === 'string' && error && (
-          <span className="text-xs text-brand font-bold ml-2">{error}</span>
-        )}
+        <FieldError message={typeof error === "string" ? error : undefined} />
       </label>
     );
   }
@@ -92,7 +99,7 @@ export function InputTime({ label, value, onChange, onBlurValue, error, required
   return (
     <div className="grid gap-1.5">
       {container}
-      {typeof error === 'string' && error && (
+      {typeof error === "string" && error && (
         <span className="text-xs text-brand font-bold ml-2">{error}</span>
       )}
     </div>

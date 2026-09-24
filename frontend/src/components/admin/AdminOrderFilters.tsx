@@ -1,6 +1,6 @@
-
 import { InputSelect } from "../ui/InputSelect";
 import { InputSearch } from "../ui/InputSearch";
+import Button from "../ui/Button";
 
 interface AdminOrderFiltersProps {
   status: string;
@@ -27,7 +27,6 @@ const ALL_BRANCHES = { value: "", label: "Todas", dot: "bg-cream/25" };
 export default function AdminOrderFilters({
   status,
   branchId,
-  search,
   searchInput,
   onStatusChange,
   onBranchChange,
@@ -35,10 +34,6 @@ export default function AdminOrderFilters({
   onSearchSubmit,
   branches,
 }: AdminOrderFiltersProps) {
-
-
-
-
   return (
     <div className="p-4 border-b border-cream/10 flex flex-col sm:flex-row gap-3">
       <form onSubmit={onSearchSubmit} className="flex-1 flex gap-2">
@@ -47,25 +42,33 @@ export default function AdminOrderFilters({
           value={searchInput}
           onChange={(e) => onSearchInputChange(e.target.value)}
         />
-        <button
-          type="submit"
-          className="h-10 px-4 bg-brand/15 border border-brand/25 text-brand rounded-full text-sm font-bold hover:bg-brand/25 transition cursor-pointer"
-        >
+        <Button type="submit" variant="primary" size="md">
           Buscar
-        </button>
+        </Button>
       </form>
 
       <InputSelect
         value={status}
         onChange={onStatusChange}
-        options={STATUS_OPTIONS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+        options={STATUS_OPTIONS.map((f) => ({
+          value: f.value,
+          label: f.label,
+          dotClass: f.dot,
+        }))}
         size="sm"
       />
 
       <InputSelect
         value={branchId}
         onChange={onBranchChange}
-        options={[{ value: "", label: ALL_BRANCHES.label, dotClass: ALL_BRANCHES.dot }, ...branches.map((b) => ({ value: b.id, label: b.name, dotClass: ALL_BRANCHES.dot }))]}
+        options={[
+          { value: "", label: ALL_BRANCHES.label, dotClass: ALL_BRANCHES.dot },
+          ...branches.map((b) => ({
+            value: b.id,
+            label: b.name,
+            dotClass: ALL_BRANCHES.dot,
+          })),
+        ]}
         placeholder={ALL_BRANCHES.label}
         size="sm"
       />

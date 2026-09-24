@@ -22,8 +22,8 @@ function toPedido(order: OrderDto) {
     estado: order.currentStatus as
       | "Pendiente"
       | "Confirmado"
-      | "En camino"
-      | "Entregado",
+      | "Entregado"
+      | "Cancelado",
     tipoEntrega: order.paymentMethod ?? "Delivery",
     _rawId: order.id,
   };

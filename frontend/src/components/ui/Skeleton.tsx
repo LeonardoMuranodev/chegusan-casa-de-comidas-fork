@@ -1,6 +1,12 @@
 import { twMerge } from "tailwind-merge";
 
-type Variant = "page" | "card" | "catalogGrid" | "categoryGrid" | "stats" | "detailImage";
+type Variant =
+  | "page"
+  | "card"
+  | "catalogGrid"
+  | "categoryGrid"
+  | "stats"
+  | "detailImage";
 
 const variantMap: Record<Variant, string> = {
   page: "h-64",

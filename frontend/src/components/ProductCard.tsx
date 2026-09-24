@@ -4,8 +4,8 @@ import { Plus, ArrowRight } from "lucide-react";
 import type { Product } from "../types/product";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
-import Pill from "./ui/Pill";
-import ActionButton from "./ui/ActionButton";
+import Badge from "./ui/Badge";
+import Button from "./ui/Button";
 import { formatPrice } from "../utils/format";
 
 function ProductCard({ product }: { product: Product }) {
@@ -53,12 +53,9 @@ function ProductCard({ product }: { product: Product }) {
         />
         <div className="absolute inset-x-0 bottom-0 h-[52%] bg-linear-to-t from-black/55 via-black/25 to-transparent pointer-events-none" />
         <div className="relative flex flex-col justify-end h-full p-5 text-white">
-          <Pill
-            size="sm"
-            className="w-fit bg-white text-ink border-ink/15 shadow-sm"
-          >
+          <Badge variant="secondary" className="w-fit">
             {badge}
-          </Pill>
+          </Badge>
           <h3
             className="text-22 font-extrabold tracking-tight mt-2 drop-shadow wrap-break-word leading-110"
             style={{ fontFamily: "Syne, sans-serif" }}
@@ -70,14 +67,14 @@ function ProductCard({ product }: { product: Product }) {
               {product.description}
             </p>
           )}
-          <Pill className="mt-2 w-fit bg-black/35 backdrop-blur-sm border-white/15 text-white shadow-sm text-sm font-body px-2.5 py-1">
+          <Badge variant="primary" className="mt-2 w-fit">
             ${formatPrice(product.price)}
-          </Pill>
+          </Badge>
           <div className="mt-4 flex items-center gap-2">
-            <ActionButton
+            <Button
               onClick={handleAdd}
               disabled={added}
-              variant="ghost"
+              variant="primary"
               size="md"
               className="flex-1 bg-[hsl(var(--theme-color)/0.18)] border-[hsl(var(--theme-color)/0.28)] backdrop-blur-md hover:bg-[hsl(var(--theme-color)/0.32)] text-white justify-between"
             >
@@ -85,16 +82,11 @@ function ProductCard({ product }: { product: Product }) {
                 {added ? "Agregado ✓" : "Agregar"}
               </span>
               {!added && <Plus className="h-4 w-4" />}
-            </ActionButton>
-            <ActionButton
-              to={`/producto/${product.id}`}
-              variant="secondary"
-              size="sm"
-              className="bg-white/90 px-3.5 hover:bg-white border-0"
-            >
+            </Button>
+            <Button to={`/producto/${product.id}`} variant="secondary">
               Ver
               <ArrowRight className="h-3.5 w-3.5" />
-            </ActionButton>
+            </Button>
           </div>
         </div>
       </div>

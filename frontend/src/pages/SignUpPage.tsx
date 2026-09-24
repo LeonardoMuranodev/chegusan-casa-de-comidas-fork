@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { UserPlus } from "lucide-react";
-import { useNavigate, Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useForm } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import { z } from "zod";
+import Button from "../components/ui/Button";
+import FieldError from "../components/ui/FieldError";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
-import * as authService from "../services/auth";
+import SectionHeader from "../components/ui/SectionHeader";
+import { useAuth } from "../context/AuthContext";
 import { ApiError, getErrorMessage } from "../services/api";
+import * as authService from "../services/auth";
 
 const passwordSchema = z
   .string()
@@ -44,22 +47,28 @@ const registerSchema = z
     birth_date: z
       .string({ required_error: "La fecha de nacimiento es obligatoria" })
       .min(1, { message: "La fecha de nacimiento es obligatoria" })
-      .refine((val) => {
-        if (!val) return false;
-        const date = new Date(val);
-        return !isNaN(date.getTime()) && date < new Date();
-      }, { message: "Ingresa una fecha de nacimiento válida" })
-      .refine((val) => {
-        if (!val) return false;
-        const d = new Date(val);
-        const today = new Date();
-        let age = today.getFullYear() - d.getFullYear();
-        const m = today.getMonth() - d.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
-          age--;
-        }
-        return age >= 18;
-      }, { message: "Debes ser mayor de 18 años" }),
+      .refine(
+        (val) => {
+          if (!val) return false;
+          const date = new Date(val);
+          return !isNaN(date.getTime()) && date < new Date();
+        },
+        { message: "Ingresa una fecha de nacimiento válida" },
+      )
+      .refine(
+        (val) => {
+          if (!val) return false;
+          const d = new Date(val);
+          const today = new Date();
+          let age = today.getFullYear() - d.getFullYear();
+          const m = today.getMonth() - d.getMonth();
+          if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+            age--;
+          }
+          return age >= 18;
+        },
+        { message: "Debes ser mayor de 18 años" },
+      ),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Las contraseñas no coinciden",
@@ -127,12 +136,10 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex-1 max-w-2xl mx-auto w-full px-4 py-8 mt-12">
-      <div className="bg-cream/8 backdrop-blur-xl text-cream rounded-28 border-1.5 border-ink-light overflow-hidden">
-        <div className="bg-ink text-white px-6 py-5 flex justify-between items-center border-b border-ink-light">
-          <span className="font-display font-bold text-xl uppercase tracking-wider">
-            Registrarse
-          </span>
+    <div className="flex-1 max-w-4xl mx-auto w-full px-4 py-8 mt-12">
+      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
+        <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
+          <SectionHeader title="Registrarse" subtitle="Creá tu cuenta." />
         </div>
 
         <form
@@ -146,128 +153,113 @@ export default function SignUpPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">
-                NOMBRE *
+                Nombre *
               </span>
-              <Input type="text"
+              <Input
+                type="text"
                 placeholder="Juan"
                 {...register("name")}
                 onChange={handleNameInput}
-                 error={!!errors.name} />
-              {errors.name && (
-                <span className="text-12 text-brand font-bold">
-                  {errors.name.message as string}
-                </span>
-              )}
+                error={!!errors.name}
+              />
+              <FieldError message={errors.name?.message} />
             </label>
 
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">
-                APELLIDO *
+                Apellido *
               </span>
-              <Input type="text"
+              <Input
+                type="text"
                 placeholder="Pérez"
                 {...register("lastName")}
                 onChange={handleLastNameInput}
-                 error={!!errors.lastName} />
-              {errors.lastName && (
-                <span className="text-12 text-brand font-bold">
-                  {errors.lastName.message as string}
-                </span>
-              )}
+                error={!!errors.lastName}
+              />
+              <FieldError message={errors.lastName?.message} />
             </label>
           </div>
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">
-              NRO DE TELÉFONO *
+              Nro de teléfono *
             </span>
-            <Input type="text"
+            <Input
+              type="text"
               placeholder="1145678900"
               {...register("phone")}
               onChange={handlePhoneInput}
-               error={!!errors.phone} />
-            {errors.phone && (
-              <span className="text-12 text-brand font-bold">
-                {errors.phone.message as string}
-              </span>
-            )}
+              error={!!errors.phone}
+            />
+            <FieldError message={errors.phone?.message} />
           </label>
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">
-              EMAIL *
+              Email *
             </span>
-            <Input type="email"
+            <Input
+              type="email"
               placeholder="juan@ejemplo.com"
               {...register("email")}
-               error={!!errors.email} />
-            {errors.email && (
-              <span className="text-12 text-brand font-bold">
-                {errors.email.message as string}
-              </span>
-            )}
+              error={!!errors.email}
+            />
+            <FieldError message={errors.email?.message} />
           </label>
 
           <InputPassword
-            label="CONTRASEÑA *"
-            placeholder="Tu contraseña"
+            label="Contraseña *"
+            placeholder="••••••••"
             {...register("password")}
             error={errors.password?.message as string}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">
-                DIRECCIÓN *
+                Dirección *
               </span>
-              <Input type="text"
+              <Input
+                type="text"
                 placeholder="Av. Corrientes 1234, CABA"
                 {...register("address")}
-                 error={!!errors.address} />
-              {errors.address && (
-                <span className="text-12 text-brand font-bold">
-                  {errors.address.message as string}
-                </span>
-              )}
+                error={!!errors.address}
+              />
+              <FieldError message={errors.address?.message} />
             </label>
 
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">
-                FECHA DE NACIMIENTO *
+                Fecha de nacimiento *
               </span>
-              <Input type="date"
+              <Input
+                type="date"
                 {...register("birth_date")}
-                 error={!!errors.birth_date} />
-              {errors.birth_date && (
-                <span className="text-12 text-brand font-bold">
-                  {errors.birth_date.message as string}
-                </span>
-              )}
+                error={!!errors.birth_date}
+              />
+              <FieldError message={errors.birth_date?.message} />
             </label>
           </div>
 
           <InputPassword
-            label="CONFIRMAR CONTRASEÑA *"
-            placeholder="Confirmar"
+            label="Confirmar contraseña *"
+            placeholder="••••••••"
             {...register("confirmPassword")}
             error={errors.confirmPassword?.message as string}
           />
 
-          <button
-            type="submit"
-            className="bg-brand text-white rounded-full py-3 mt-2 font-bold flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
-          >
-            Crear Cuenta <UserPlus className="w-4 h-4" />
-          </button>
+          <Button type="submit" variant="primary">
+            Crear cuenta <UserPlus className="w-4 h-4" />
+          </Button>
 
           <div className="text-center text-xs font-bold mt-2">
             ¿Ya tienes una cuenta?{" "}
-            <Link to="/login" className="underline hover:text-sun cursor-pointer">
+            <Button to="/login" variant="link">
               Ingresa acá
-            </Link>
+            </Button>
           </div>
         </form>
       </div>

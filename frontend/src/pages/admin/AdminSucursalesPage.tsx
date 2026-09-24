@@ -1,31 +1,35 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { useBranches, useDeleteBranch } from "../../services/branches";
-import { getErrorMessage } from "../../services/api";
+import { useSearchParams } from "react-router-dom";
+import { MapPin, Pencil, Store, Trash2 } from "lucide-react";
+import Badge from "../../components/ui/Badge";
+import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
-import ConfirmModal from "../../components/ui/ConfirmModal";
-import AlertModal from "../../components/ui/AlertModal";
-import { Store, Pencil, Trash2, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
+import Pagination from "../../components/ui/Pagination";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { useModal } from "../../context/ModalContext";
+import { getErrorMessage } from "../../services/api";
+import { useBranches, useDeleteBranch } from "../../services/branches";
 
 const ACTIVE_FILTERS = [
   { value: "", label: "Todas", dot: "bg-cream/25" },
   { value: "true", label: "Activas", dot: "bg-emerald-400" },
-  { value: "false", label: "Inactivas", dot: "bg-cream/10 border border-cream/25" },
+  {
+    value: "false",
+    label: "Inactivas",
+    dot: "bg-cream/10 border border-cream/25",
+  },
 ];
 
 export default function AdminSucursalesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
-  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const { confirm, alert } = useModal();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
   const search = searchParams.get("search") || "";
   const isActive = searchParams.get("isActive");
-
-  const activeFilter = ACTIVE_FILTERS.find((f) => f.value === (isActive || "")) ?? ACTIVE_FILTERS[0];
 
   const [searchInput, setSearchInput] = useState(search);
 
@@ -50,7 +54,8 @@ export default function AdminSucursalesPage() {
     page,
     limit,
     search: search || undefined,
-    isActive: isActive !== null && isActive !== "" ? isActive === "true" : undefined,
+    isActive:
+      isActive !== null && isActive !== "" ? isActive === "true" : undefined,
   });
 
   const deleteBranch = useDeleteBranch();
@@ -63,29 +68,38 @@ export default function AdminSucursalesPage() {
     setSearchParams(next);
   };
 
-  const handleDelete = () => {
-    if (!confirmDelete) return;
-    deleteBranch.mutate(confirmDelete.id, {
-      onError: (err) => setAlertMessage(getErrorMessage(err)),
+  const handleDelete = async (target: { id: string; name: string }) => {
+    const ok = await confirm({
+      title: "Eliminar sucursal",
+      message: `¿Seguro que querés eliminar ${target.name}? Se bloqueará si tiene usuarios o pedidos.`,
+      confirmLabel: "Eliminar",
     });
-    setConfirmDelete(null);
+    if (!ok) return;
+    deleteBranch.mutate(target.id, {
+      onError: (err) => {
+        void alert({ title: "Atención", message: getErrorMessage(err) });
+      },
+    });
   };
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <h1 className="font-display font-extrabold text-28 tracking-tight text-cream flex items-center gap-3">
-          <Store className="w-7 h-7 text-brand" />
-          Sucursales
-        </h1>
-        <Link
-          to="/admin/sucursales/nuevo"
-          className="bg-brand text-white rounded-full px-5 py-2.5 text-sm font-bold flex items-center gap-2 hover:opacity-90 transition self-start"
-        >
-          <MapPin className="w-4 h-4" />
-          Nueva sucursal
-        </Link>
-      </div>
+    <>
+      <SectionHeader
+        level="h1"
+        title="Sucursales"
+        subtitle="Administrá los puntos de venta."
+        action={
+          <Button
+            to="/admin/sucursales/nuevo"
+            variant="primary"
+            size="md"
+            className="self-start"
+          >
+            <MapPin className="w-4 h-4" />
+            Nueva sucursal
+          </Button>
+        }
+      />
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <div className="p-4 border-b border-cream/10 flex flex-col sm:flex-row gap-3">
@@ -96,9 +110,13 @@ export default function AdminSucursalesPage() {
           />
 
           <InputSelect
-            value={isActive || ''}
-            onChange={(v) => updateParam('isActive', v)}
-            options={ACTIVE_FILTERS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+            value={isActive || ""}
+            onChange={(v) => updateParam("isActive", v)}
+            options={ACTIVE_FILTERS.map((f) => ({
+              value: f.value,
+              label: f.label,
+              dotClass: f.dot,
+            }))}
             size="sm"
           />
         </div>
@@ -113,10 +131,16 @@ export default function AdminSucursalesPage() {
           </div>
         ) : error ? (
           <div className="p-8">
-            <ErrorState title="Error al cargar sucursales" error={error} onRetry={() => refetch()} />
+            <ErrorState
+              title="Error al cargar sucursales"
+              error={error}
+              onRetry={() => refetch()}
+            />
           </div>
         ) : !data?.data.length ? (
-          <div className="p-8 text-center text-cream/40 text-sm font-bold">No hay sucursales para mostrar.</div>
+          <div className="p-8 text-center text-cream/40 text-sm font-bold">
+            No hay sucursales para mostrar.
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -125,55 +149,73 @@ export default function AdminSucursalesPage() {
                   <th className="text-left px-4 py-3 font-bold">Imagen</th>
                   <th className="text-left px-4 py-3 font-bold">Nombre</th>
                   <th className="text-left px-4 py-3 font-bold">Dirección</th>
-                  <th className="text-left px-4 py-3 font-bold hidden sm:table-cell">Teléfono</th>
-                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">Estado</th>
+                  <th className="text-left px-4 py-3 font-bold hidden sm:table-cell">
+                    Teléfono
+                  </th>
+                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">
+                    Estado
+                  </th>
                   <th className="text-right px-4 py-3 font-bold">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {data.data.map((b) => (
-                  <tr key={b.id} className="border-b border-cream/5 hover:bg-cream/5 transition-colors">
+                  <tr
+                    key={b.id}
+                    className="border-b border-cream/5 hover:bg-cream/5 transition-colors"
+                  >
                     <td className="px-4 py-3">
                       {b.imageUrl ? (
-                        <img src={b.imageUrl} alt={b.name} className="w-10 h-10 rounded-lg object-cover border border-cream/15" />
+                        <img
+                          src={b.imageUrl}
+                          alt={b.name}
+                          className="w-10 h-10 rounded-lg object-cover border border-cream/15"
+                        />
                       ) : (
                         <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
                           <Store className="w-4 h-4 text-cream/30" />
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-cream font-bold whitespace-nowrap">{b.name}</td>
-                    <td className="px-4 py-3 text-cream/70 max-w-[180px] truncate" title={b.addressText}>
+                    <td className="px-4 py-3 text-cream font-bold whitespace-nowrap">
+                      {b.name}
+                    </td>
+                    <td
+                      className="px-4 py-3 text-cream/70 max-w-45 truncate"
+                      title={b.addressText}
+                    >
                       {b.addressText}
                     </td>
-                    <td className="px-4 py-3 text-cream/70 hidden sm:table-cell">{b.phone || "—"}</td>
+                    <td className="px-4 py-3 text-cream/70 hidden sm:table-cell">
+                      {b.phone || "—"}
+                    </td>
                     <td className="px-4 py-3 hidden md:table-cell">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                          b.isActive
-                            ? "bg-emerald/15 text-emerald border-emerald/25"
-                            : "bg-cream/10 text-cream/50 border-cream/15"
-                        }`}
-                      >
+                      <Badge variant={b.isActive ? "primary" : "gray"}>
                         {b.isActive ? "Activa" : "Inactiva"}
-                      </span>
+                      </Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <Link
+                        <Button
                           to={`/admin/sucursales/${b.id}/editar`}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/50 hover:text-brand hover:bg-brand/10 transition"
+                          variant="primary"
+                          size="iconSm"
+                          aria-label="Editar"
                           title="Editar"
                         >
                           <Pencil className="w-3.5 h-3.5" />
-                        </Link>
-                        <button
-                          onClick={() => setConfirmDelete({ id: b.id, name: b.name })}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/50 hover:text-red-400 hover:bg-red-400/10 transition cursor-pointer"
+                        </Button>
+                        <Button
+                          onClick={() =>
+                            handleDelete({ id: b.id, name: b.name })
+                          }
+                          variant="primary"
+                          size="iconSm"
+                          aria-label="Eliminar"
                           title="Eliminar"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -182,50 +224,19 @@ export default function AdminSucursalesPage() {
             </table>
           </div>
         )}
-
-        {data && data.pagination.totalPages > 1 && (
-          <div className="p-4 border-t border-cream/10 flex items-center justify-between text-sm text-cream/50">
-            <span className="font-bold">
-              {data.pagination.total} sucursal{data.pagination.total !== 1 ? "es" : ""}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => updateParam("page", String(page - 1))}
-                disabled={page <= 1}
-                className="w-8 h-8 rounded-lg flex items-center justify-center border border-cream/15 hover:bg-cream/10 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="font-bold text-cream">
-                {page} / {data.pagination.totalPages}
-              </span>
-              <button
-                onClick={() => updateParam("page", String(page + 1))}
-                disabled={page >= data.pagination.totalPages}
-                className="w-8 h-8 rounded-lg flex items-center justify-center border border-cream/15 hover:bg-cream/10 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
-      <ConfirmModal
-        isOpen={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        onConfirm={handleDelete}
-        title="Eliminar sucursal"
-        message={`¿Seguro que querés eliminar ${confirmDelete?.name}? Se bloqueará si tiene usuarios o pedidos.`}
-        confirmLabel="Eliminar"
-      />
-
-      <AlertModal
-        isOpen={!!alertMessage}
-        onClose={() => setAlertMessage(null)}
-        title="Atención"
-        message={alertMessage || ""}
-      />
-    </div>
+      {data && data.pagination.total > 0 && (
+        <Pagination
+          page={page}
+          totalPages={data.pagination.totalPages}
+          total={data.pagination.total}
+          shown={data.data.length}
+          entityLabel="sucursales"
+          onPrev={() => updateParam("page", String(page - 1))}
+          onNext={() => updateParam("page", String(page + 1))}
+        />
+      )}
+    </>
   );
 }

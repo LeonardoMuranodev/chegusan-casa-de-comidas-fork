@@ -1,18 +1,30 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #E31B24;
-  --color-brand-hover: #B80F16;
-  --color-ink: #131313;
-  --color-cream: #FFFBEA;
-  --color-sun: #FFE600;
-  --color-cyan: #00E5CC;
-  --color-surface: #0F0F0F;
-  --color-ink-light: #1A1A1A;
+  --animate-slide-in-right: slide-in-right 0.2s ease-out;
 
-  --font-display: 'Syne', sans-serif;
-  --font-body: 'Instrument Sans', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(320px);
+      opacity: 0.4;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+  --color-brand: #e31b24;
+  --color-brand-hover: #b80f16;
+  --color-ink: #131313;
+  --color-cream: #fffbea;
+  --color-sun: #ffe600;
+  --color-cyan: #00e5cc;
+  --color-surface: #0f0f0f;
+  --color-ink-light: #1a1a1a;
+
+  --font-display: "Syne", sans-serif;
+  --font-body: "Instrument Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
 
   --radius-20: 20px;
   --radius-28: 28px;
@@ -60,8 +72,8 @@
 }
 
 body {
-  background: #0F0F0F;
-  color: #FFFBEA;
+  background: #0f0f0f;
+  color: #fffbea;
   font-family: var(--font-body);
   position: relative;
 }
@@ -82,12 +94,20 @@ body::after {
   pointer-events: none;
   z-index: -1;
   background:
-    radial-gradient(820px 520px at 78% -6%, rgba(227, 27, 36, 0.14) 0%, transparent 62%),
-    radial-gradient(620px 420px at 8% 18%, rgba(0, 229, 204, 0.09) 0%, transparent 58%);
+    radial-gradient(
+      820px 520px at 78% -6%,
+      rgba(227, 27, 36, 0.14) 0%,
+      transparent 62%
+    ),
+    radial-gradient(
+      620px 420px at 8% 18%,
+      rgba(0, 229, 204, 0.09) 0%,
+      transparent 58%
+    );
 }
 
 :focus-visible {
-  outline: 2px solid #00E5CC;
+  outline: 2px solid #00e5cc;
   outline-offset: 2px;
 }
 
@@ -95,7 +115,9 @@ body::after {
   outline: none;
 }
 
-button, a, [role="button"] {
+button,
+a,
+[role="button"] {
   cursor: pointer;
 }
 
@@ -112,7 +134,7 @@ button, a, [role="button"] {
   padding: 9px 16px;
   border-radius: 999px;
   border: 1.5px solid transparent;
-  color: #FFFBEA;
+  color: #fffbea;
   background: transparent;
   transition: all 0.15s;
 }
@@ -123,16 +145,16 @@ button, a, [role="button"] {
 }
 
 .nav-link.active {
-  background: #FFFBEA;
+  background: #fffbea;
   color: #131313;
-  border-color: #FFFBEA;
+  border-color: #fffbea;
 }
 
 .autofill-dark:-webkit-autofill,
-.autofill-dark:-webkit-autofill:hover, 
-.autofill-dark:-webkit-autofill:focus, 
+.autofill-dark:-webkit-autofill:hover,
+.autofill-dark:-webkit-autofill:focus,
 .autofill-dark:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 30px black inset !important;
-    -webkit-text-fill-color: white !important;
-    transition: background-color 5000s ease-in-out 0s;
+  -webkit-box-shadow: 0 0 0 30px black inset !important;
+  -webkit-text-fill-color: white !important;
+  transition: background-color 5000s ease-in-out 0s;
 }

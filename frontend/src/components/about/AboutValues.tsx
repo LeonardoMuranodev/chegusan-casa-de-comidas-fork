@@ -17,7 +17,7 @@ const values = [
 
 export default function AboutValues() {
   return (
-    <section className="max-w-7xl mx-auto px-4 py-12">
+    <section className="max-w-7xl mx-auto px-4 py-8">
       <div className="grid md:grid-cols-3 gap-6">
         {values.map((v) => (
           <Card key={v.title} className="p-6 text-center">

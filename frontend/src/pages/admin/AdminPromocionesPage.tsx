@@ -1,13 +1,14 @@
-import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { InputSelect } from "../../components/ui/InputSelect";
-import { usePromotions, useDeletePromotion } from "../../services/promotions";
-import { getErrorMessage } from "../../services/api";
-import ErrorState from "../../components/ui/ErrorState";
-import ConfirmModal from "../../components/ui/ConfirmModal";
-import AlertModal from "../../components/ui/AlertModal";
+import { Plus } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import PromotionCard from "../../components/admin/PromotionCard";
+import Button from "../../components/ui/Button";
+import ErrorState from "../../components/ui/ErrorState";
+import { InputSelect } from "../../components/ui/InputSelect";
+import Pagination from "../../components/ui/Pagination";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { useModal } from "../../context/ModalContext";
+import { getErrorMessage } from "../../services/api";
+import { useDeletePromotion, usePromotions } from "../../services/promotions";
 
 const ACTIVE_FILTERS = [
   { value: "", label: "Todas", dot: "bg-cream/25" },
@@ -22,8 +23,7 @@ const ACTIVE_FILTERS = [
 export default function AdminPromocionesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
-  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const { confirm, alert } = useModal();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 12;
@@ -48,37 +48,49 @@ export default function AdminPromocionesPage() {
     setSearchParams(next);
   };
 
-  const handleDelete = () => {
-    if (!confirmDelete) return;
-    deletePromotion.mutate(confirmDelete.id, {
+  const handleDelete = async (target: { id: string; name: string }) => {
+    const ok = await confirm({
+      title: "Eliminar promoción",
+      message: `¿Seguro que querés eliminar la promoción "${target.name}"? Esta acción no se puede deshacer.`,
+      confirmLabel: "Eliminar",
+    });
+    if (!ok) return;
+    deletePromotion.mutate(target.id, {
       onError: (err) => {
-        setAlertMessage(getErrorMessage(err));
+        void alert({ title: "Atención", message: getErrorMessage(err) });
       },
     });
-    setConfirmDelete(null);
   };
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <h1 className="font-display font-extrabold text-28 tracking-tight text-cream">
-          Promociones
-        </h1>
-        <Link
-          to="/admin/promociones/nuevo"
-          className="bg-brand text-white rounded-full px-5 py-2.5 text-sm font-bold flex items-center gap-2 hover:opacity-90 transition self-start"
-        >
-          <Plus className="w-4 h-4" />
-          Nueva promoción
-        </Link>
-      </div>
+    <>
+      <SectionHeader
+        level="h1"
+        title="Promociones"
+        subtitle="Creá y administrá las promociones."
+        action={
+          <Button
+            to="/admin/promociones/nuevo"
+            variant="primary"
+            size="md"
+            className="self-start"
+          >
+            <Plus className="w-4 h-4" />
+            Nueva promoción
+          </Button>
+        }
+      />
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden p-4">
-        <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center justify-end gap-3 mb-4">
           <InputSelect
             value={isActive || ""}
             onChange={(v) => updateParam("isActive", v)}
-            options={ACTIVE_FILTERS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
+            options={ACTIVE_FILTERS.map((f) => ({
+              value: f.value,
+              label: f.label,
+              dotClass: f.dot,
+            }))}
             size="sm"
           />
         </div>
@@ -117,60 +129,27 @@ export default function AdminPromocionesPage() {
                 endTime={promo.endTime}
                 imageUrl={promo.imageUrl}
                 isActive={promo.isActive}
-                productsCount={promo.products?.length}
                 onEdit={() => navigate(`/admin/promociones/${promo.id}/editar`)}
                 onDelete={() =>
-                  setConfirmDelete({ id: promo.id, name: promo.name })
+                  handleDelete({ id: promo.id, name: promo.name })
                 }
               />
             ))}
           </div>
         )}
-
-        {data && data.pagination.totalPages > 1 && (
-          <div className="mt-4 pt-4 border-t border-cream/10 flex items-center justify-between text-sm text-cream/50">
-            <span className="font-bold">
-              {data.pagination.total} promoción
-              {data.pagination.total !== 1 ? "es" : ""}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => updateParam("page", String(page - 1))}
-                disabled={page <= 1}
-                className="w-8 h-8 rounded-lg flex items-center justify-center border border-cream/15 hover:bg-cream/10 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="font-bold text-cream">
-                {page} / {data.pagination.totalPages}
-              </span>
-              <button
-                onClick={() => updateParam("page", String(page + 1))}
-                disabled={page >= data.pagination.totalPages}
-                className="w-8 h-8 rounded-lg flex items-center justify-center border border-cream/15 hover:bg-cream/10 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
-      <ConfirmModal
-        isOpen={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        onConfirm={handleDelete}
-        title="Eliminar promoción"
-        message={`¿Seguro que querés eliminar la promoción "${confirmDelete?.name}"? Esta acción no se puede deshacer.`}
-        confirmLabel="Eliminar"
-      />
-
-      <AlertModal
-        isOpen={!!alertMessage}
-        onClose={() => setAlertMessage(null)}
-        title="Atención"
-        message={alertMessage || ""}
-      />
-    </div>
+      {data && data.pagination.total > 0 && (
+        <Pagination
+          page={page}
+          totalPages={data.pagination.totalPages}
+          total={data.pagination.total}
+          shown={data.data.length}
+          entityLabel="promociones"
+          onPrev={() => updateParam("page", String(page - 1))}
+          onNext={() => updateParam("page", String(page + 1))}
+        />
+      )}
+    </>
   );
 }

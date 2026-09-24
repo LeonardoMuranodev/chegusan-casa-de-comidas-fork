@@ -1,8 +1,10 @@
-import { useParams, Link } from "react-router-dom";
-import { useOrder } from "../../services/orders";
+import { useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import OrderBadge from "../../components/pedidos/OrderBadge";
+import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { useOrder } from "../../services/orders";
 import { formatPrice } from "../../utils/format";
 
 export default function AdminOrderDetailPage() {
@@ -11,32 +13,29 @@ export default function AdminOrderDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto">
+      <>
         <div className="animate-pulse space-y-4">
           <div className="h-8 bg-cream/5 rounded-xl w-48" />
           <div className="h-40 bg-cream/5 rounded-20" />
           <div className="h-60 bg-cream/5 rounded-20" />
         </div>
-      </div>
+      </>
     );
   }
 
   if (error || !order) {
     return (
-      <div className="max-w-4xl mx-auto">
-        <Link
-          to="/admin/pedidos"
-          className="inline-flex items-center gap-2 text-cream/60 hover:text-cream text-sm font-bold mb-6 transition"
-        >
+      <>
+        <Button to="/admin/pedidos" variant="link" className="mb-6 uppercase">
           <ArrowLeft className="w-4 h-4" />
           Volver a pedidos
-        </Link>
+        </Button>
         <Card className="rounded-20 p-8 text-center">
           <p className="text-cream/60">
             {error?.message ?? "Pedido no encontrado."}
           </p>
         </Card>
-      </div>
+      </>
     );
   }
 
@@ -50,29 +49,28 @@ export default function AdminOrderDetailPage() {
   });
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <Link
-        to="/admin/pedidos"
-        className="inline-flex items-center gap-2 text-cream/60 hover:text-cream text-sm font-bold mb-6 transition"
-      >
+    <>
+      <Button to="/admin/pedidos" variant="link" className="mb-6 uppercase">
         <ArrowLeft className="w-4 h-4" />
         Volver a pedidos
-      </Link>
+      </Button>
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <h1 className="font-display font-extrabold text-28 tracking-tight text-cream">
-          Pedido #{shortId}
-        </h1>
-        <OrderBadge
-          estado={
-            order.currentStatus as
-              | "Pendiente"
-              | "Confirmado"
-              | "En camino"
-              | "Entregado"
-          }
-        />
-      </div>
+      <SectionHeader
+        level="h1"
+        title={`Pedido #${shortId}`}
+        subtitle="Detalle completo del pedido."
+        action={
+          <OrderBadge
+            estado={
+              order.currentStatus as
+                | "Pendiente"
+                | "Confirmado"
+                | "Entregado"
+                | "Cancelado"
+            }
+          />
+        }
+      />
 
       <div className="grid md:grid-cols-2 gap-4">
         <Card className="rounded-20" padding="p-5">
@@ -93,8 +91,12 @@ export default function AdminOrderDetailPage() {
             <div className="flex justify-between">
               <span className="text-cream/60">Sucursal</span>
               <span className="text-cream font-bold">
-                {(order as Record<string, unknown>).branch
-                  ? ((order as Record<string, unknown>).branch as { name: string }).name
+                {(order as unknown as Record<string, unknown>).branch
+                  ? (
+                      (order as unknown as Record<string, unknown>).branch as {
+                        name: string;
+                      }
+                    ).name
                   : "—"}
               </span>
             </div>
@@ -109,16 +111,20 @@ export default function AdminOrderDetailPage() {
             <div className="flex justify-between">
               <span className="text-cream/60">Nombre</span>
               <span className="text-cream font-bold">
-                {(order as Record<string, unknown>).user
-                  ? `${((order as Record<string, unknown>).user as { first_name: string }).first_name} ${((order as Record<string, unknown>).user as { last_name: string }).last_name}`
+                {(order as unknown as Record<string, unknown>).user
+                  ? `${((order as unknown as Record<string, unknown>).user as { first_name: string }).first_name} ${((order as unknown as Record<string, unknown>).user as { last_name: string }).last_name}`
                   : "—"}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-cream/60">Email</span>
               <span className="text-cream font-bold">
-                {(order as Record<string, unknown>).user
-                  ? ((order as Record<string, unknown>).user as { email: string }).email
+                {(order as unknown as Record<string, unknown>).user
+                  ? (
+                      (order as unknown as Record<string, unknown>).user as {
+                        email: string;
+                      }
+                    ).email
                   : "—"}
               </span>
             </div>
@@ -193,6 +199,6 @@ export default function AdminOrderDetailPage() {
           </div>
         </Card>
       )}
-    </div>
+    </>
   );
 }

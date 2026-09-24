@@ -1,16 +1,12 @@
 import { useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Minus,
-  Plus,
-  ShoppingBag,
-} from "lucide-react";
-import { useProduct, useProducts } from "../services/products";
-import { useCart } from "../context/CartContext";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
+import { useCart } from "../context/CartContext";
 import { ApiError, getErrorMessage } from "../services/api";
+import { useProduct, useProducts } from "../services/products";
 import { formatPrice } from "../utils/format";
 import NotFoundPage from "./NotFoundPage";
 
@@ -29,9 +25,12 @@ export default function ProductoPage() {
   const { addItem } = useCart();
   const { isAuthenticated } = useAuth();
   const isInvalidId = Boolean(id && !UUID_RE.test(id));
-  const { data: product, isLoading, isError, error } = useProduct(
-    isInvalidId ? undefined : id,
-  );
+  const {
+    data: product,
+    isLoading,
+    isError,
+    error,
+  } = useProduct(isInvalidId ? undefined : id);
 
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -70,10 +69,10 @@ export default function ProductoPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-[1280px] mx-auto px-4 py-8 w-full">
+      <div className="max-w-7xl mx-auto px-4 py-8 w-full">
         <div className="h-4 w-28 bg-cream/10 rounded-full animate-pulse" />
         <div className="grid lg:grid-cols-2 gap-8 mt-8">
-          <div className="h-[340px] sm:h-[440px] rounded-[28px] bg-cream/6 animate-pulse" />
+          <div className="h-85 sm:h-110 rounded-28 bg-cream/6 animate-pulse" />
           <div className="space-y-4">
             <div className="h-6 w-32 bg-cream/10 rounded-full animate-pulse" />
             <div className="h-10 w-3/4 bg-cream/10 rounded-2xl animate-pulse" />
@@ -98,13 +97,10 @@ export default function ProductoPage() {
 
   if (isError || !product) {
     return (
-      <div className="max-w-[1280px] mx-auto px-4 py-10">
-        <Link
-          to="/catalogo"
-          className="inline-flex items-center gap-2 text-xs font-bold text-white/60 hover:text-white transition"
-        >
+      <div className="max-w-7xl mx-auto px-4 py-8 w-full">
+        <Button to="/catalogo" variant="link" className="uppercase">
           <ArrowLeft className="w-4 h-4" /> Volver al menú
-        </Link>
+        </Button>
         <div className="mt-6 bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-10 text-center">
           <div className="font-display font-bold text-xl">
             No pudimos cargar el producto
@@ -113,12 +109,9 @@ export default function ProductoPage() {
             {isError ? getErrorMessage(error) : "Producto no encontrado."}
           </p>
           <div className="flex justify-center gap-3 mt-4">
-            <Link
-              to="/catalogo"
-              className="inline-flex bg-white text-ink rounded-full px-6 py-2.5 text-sm font-bold border-1.5 border-ink hover:bg-zinc-50 transition"
-            >
+            <Button to="/catalogo" variant="link" className="uppercase">
               Volver al menú
-            </Link>
+            </Button>
           </div>
         </div>
       </div>
@@ -126,23 +119,20 @@ export default function ProductoPage() {
   }
 
   return (
-    <div className="flex-1 w-full">
+    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
       {/* breadcrumb */}
-      <div className="max-w-[1280px] mx-auto px-4 pt-6">
-        <Link
-          to="/catalogo"
-          className="inline-flex items-center gap-2 text-xs font-bold text-white/60 hover:text-white transition"
-        >
+      <div>
+        <Button to="/catalogo" variant="link" className="uppercase">
           <ArrowLeft className="w-4 h-4" /> Volver al menú
-        </Link>
+        </Button>
       </div>
 
       {/* detalle */}
-      <section className="max-w-[1280px] mx-auto px-4 py-8">
+      <section className="mt-6">
         <div className="grid lg:grid-cols-2 gap-8 items-start">
           {/* imagen */}
           <div
-            className="relative w-full h-[340px] sm:h-[440px] rounded-[28px] overflow-hidden border-[1.5px] border-ink"
+            className="relative w-full h-85 sm:h-110 rounded-28 overflow-hidden border-1.5 border-ink"
             style={{ ["--theme-color" as string]: theme }}
           >
             {product.imageUrl ? (
@@ -162,15 +152,10 @@ export default function ProductoPage() {
               <div className="absolute inset-0 bg-linear-to-br from-brand/40 to-zinc-900" />
             )}
             {/* badge categoría / disponibilidad */}
-            {product.category?.name && (
-              <span className="absolute top-4 left-4 inline-flex bg-white text-ink rounded-full px-3 py-1 text-[11px] font-bold border border-black/5">
-                {product.category.name}
-              </span>
-            )}
             {!product.isAvailable && (
-              <span className="absolute top-4 right-4 inline-flex bg-ink text-white rounded-full px-3 py-1 text-[11px] font-bold">
+              <Badge variant="gray" className="absolute top-4 right-4">
                 No disponible
-              </span>
+              </Badge>
             )}
           </div>
 
@@ -178,9 +163,7 @@ export default function ProductoPage() {
           <div className="flex flex-col gap-5">
             <div>
               {product.category?.name && (
-                <span className="inline-flex bg-[#FFF2D8] text-brand rounded-full px-3 py-1 text-[11px] font-bold">
-                  {product.category.name}
-                </span>
+                <Badge variant="secondary">{product.category.name}</Badge>
               )}
               <h1 className="font-display font-extrabold text-[32px] sm:text-[40px] tracking-tight mt-3 leading-90">
                 {product.name}
@@ -205,38 +188,40 @@ export default function ProductoPage() {
             </div>
 
             {/* qty + agregar */}
-            <div className="flex items-center justify-between gap-4 mt-2">
-              <div className="flex items-center bg-white text-ink rounded-full p-1 border-[1.5px] border-ink shrink-0">
-                <button
+            <div className="flex items-center gap-4 mt-2">
+              <div className="flex items-center bg-brand text-white rounded-full p-1 border-1.5 border-brand shrink-0">
+                <Button
                   type="button"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="w-10 h-10 rounded-full bg-zinc-50 shadow-sm grid place-items-center hover:bg-zinc-100 transition"
+                  variant="primary"
+                  size="icon"
                   aria-label="Reducir cantidad"
                 >
-                  <Minus className="w-4 h-4" />
-                </button>
+                  <Minus className="w-4 h-4" strokeWidth={2.5} />
+                </Button>
                 <span className="w-12 text-center font-body font-bold text-lg">
                   {qty}
                 </span>
-                <button
+                <Button
                   type="button"
                   onClick={() => setQty((q) => q + 1)}
-                  className="w-10 h-10 rounded-full bg-zinc-50 shadow-sm grid place-items-center hover:bg-zinc-100 transition"
+                  variant="primary"
+                  size="icon"
                   aria-label="Aumentar cantidad"
                 >
-                  <Plus className="w-4 h-4" />
-                </button>
+                  <Plus className="w-4 h-4" strokeWidth={2.5} />
+                </Button>
               </div>
 
-              <button
-                type="button"
+              <Button
                 onClick={handleAdd}
                 disabled={!product.isAvailable}
-                className="flex-1 h-14 inline-flex items-center justify-center gap-2 bg-brand text-white rounded-full font-bold text-sm hover:bg-brand-hover transition disabled:opacity-50 disabled:cursor-not-allowed"
+                variant="primary"
+                size="lg"
               >
                 <ShoppingBag className="w-4 h-4" />
                 {added ? "Agregado ✓" : "Agregar"} · AR$ {formatPrice(total)}
-              </button>
+              </Button>
             </div>
 
             {!product.isAvailable && (
@@ -250,7 +235,7 @@ export default function ProductoPage() {
 
       {/* te puede tentar */}
       {related.length > 0 && (
-        <section className="max-w-[1280px] mx-auto px-4 pb-10">
+        <section className="mt-8">
           <h3 className="font-display font-bold text-lg">Te puede tentar</h3>
           <div className="grid sm:grid-cols-3 gap-4 mt-3">
             {related.map((p) => (
@@ -278,11 +263,15 @@ export default function ProductoPage() {
                     {p.name}
                   </div>
                   <div className="text-xs text-white/60 font-semibold">
-                    Desde AR$ {formatPrice(p.price)}
+                    AR$ {formatPrice(p.price)}
                   </div>
-                  <span className="inline-flex mt-1.5 bg-white text-ink rounded-full px-2.5 py-1 text-[11px] font-bold w-fit items-center gap-1 border border-ink/10">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="mt-1.5 w-fit"
+                  >
                     Ver <ArrowRight className="w-3 h-3" />
-                  </span>
+                  </Button>
                 </div>
               </Link>
             ))}

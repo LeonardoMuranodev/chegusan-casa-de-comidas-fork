@@ -5,7 +5,12 @@ interface InputToggleProps {
   disabled?: boolean;
 }
 
-export function InputToggle({ checked, onChange, label, disabled }: InputToggleProps) {
+export function InputToggle({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: InputToggleProps) {
   return (
     <button
       type="button"

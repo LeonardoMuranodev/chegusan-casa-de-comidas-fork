@@ -1,85 +1,90 @@
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Clock,
-  PackageX,
-  UtensilsCrossed,
-  MessageCircle,
-  CreditCard,
-  Lightbulb,
-  HelpCircle,
-  CheckCircle2,
   ArrowLeft,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  HelpCircle,
+  Lightbulb,
+  MessageCircle,
+  PackageX,
   Send,
   UserCheck,
-} from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import * as claimsService from '../services/claims';
-import { ApiError, getErrorMessage } from '../services/api';
-import { Input } from '../components/ui/Input';
-import { InputTextarea } from '../components/ui/InputTextarea';
+  UtensilsCrossed,
+} from "lucide-react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
+import { InputTextarea } from "../components/ui/InputTextarea";
+import { useAuth } from "../context/AuthContext";
+import { ApiError, getErrorMessage } from "../services/api";
+import * as claimsService from "../services/claims";
 
 const CLAIM_OPTIONS = [
   {
-    id: 'PEDIDO_DEMORADO',
-    label: 'Demora en la entrega',
-    description: 'El pedido tardó más de lo pactado',
+    id: "PEDIDO_DEMORADO",
+    label: "Demora en la entrega",
+    description: "El pedido tardó más de lo pactado",
     icon: Clock,
   },
   {
-    id: 'PRODUCTO_ERRONEO',
-    label: 'Pedido incorrecto o incompleto',
-    description: 'Faltó algún producto o llegó equivocado',
+    id: "PRODUCTO_ERRONEO",
+    label: "Pedido incorrecto o incompleto",
+    description: "Faltó algún producto o llegó equivocado",
     icon: PackageX,
   },
   {
-    id: 'CALIDAD_ALIMENTOS',
-    label: 'Calidad de la comida',
-    description: 'Temperatura, cocción o estado del producto',
+    id: "CALIDAD_ALIMENTOS",
+    label: "Calidad de la comida",
+    description: "Temperatura, cocción o estado del producto",
     icon: UtensilsCrossed,
   },
   {
-    id: 'ATENCION_AL_CLIENTE',
-    label: 'Atención al cliente',
-    description: 'Inconvenientes con el personal o repartidor',
+    id: "ATENCION_AL_CLIENTE",
+    label: "Atención al cliente",
+    description: "Inconvenientes con el personal o repartidor",
     icon: MessageCircle,
   },
   {
-    id: 'PROBLEMA_PAGO',
-    label: 'Problema con el pago',
-    description: 'Doble cobro, error en tarjeta o vuelto',
+    id: "PROBLEMA_PAGO",
+    label: "Problema con el pago",
+    description: "Doble cobro, error en tarjeta o vuelto",
     icon: CreditCard,
   },
   {
-    id: 'SUGERENCIA',
-    label: 'Sugerencia o felicitación',
-    description: 'Ideas de nuevos platos o mejoras',
+    id: "SUGERENCIA",
+    label: "Sugerencia o felicitación",
+    description: "Ideas de nuevos platos o mejoras",
     icon: Lightbulb,
   },
   {
-    id: 'OTRO',
-    label: 'Otro motivo',
-    description: 'Cualquier otra consulta o reclamo',
+    id: "OTRO",
+    label: "Otro motivo",
+    description: "Cualquier otra consulta o reclamo",
     icon: HelpCircle,
   },
 ];
 
 const claimSchema = z.object({
-  type: z.string().min(1, { message: 'Por favor selecciona el motivo de tu reclamo.' }),
+  type: z
+    .string()
+    .min(1, { message: "Por favor selecciona el motivo de tu reclamo." }),
   orderNumber: z.string().optional(),
   subject: z
     .string()
     .trim()
-    .min(3, { message: 'El asunto debe tener al menos 3 caracteres.' })
-    .max(150, { message: 'Máximo 150 caracteres.' }),
+    .min(3, { message: "El asunto debe tener al menos 3 caracteres." })
+    .max(150, { message: "Máximo 150 caracteres." }),
   description: z
     .string()
     .trim()
-    .min(10, { message: 'Por favor detalla tu reclamo con al menos 10 caracteres.' })
-    .max(3000, { message: 'Máximo 3000 caracteres.' }),
+    .min(10, {
+      message: "Por favor detalla tu reclamo con al menos 10 caracteres.",
+    })
+    .max(3000, { message: "Máximo 3000 caracteres." }),
   guestName: z.string().optional(),
   guestEmail: z.string().optional(),
   guestPhone: z.string().optional(),
@@ -104,15 +109,17 @@ export default function ReclamoFormPage() {
   } = useForm<ClaimFormData>({
     resolver: zodResolver(claimSchema),
     defaultValues: {
-      type: 'PEDIDO_DEMORADO',
-      guestName: user ? `${user.first_name} ${user.last_name || ''}`.trim() : '',
-      guestEmail: user ? user.email : '',
-      guestPhone: user ? user.phone : '',
+      type: "PEDIDO_DEMORADO",
+      guestName: user
+        ? `${user.first_name} ${user.last_name || ""}`.trim()
+        : "",
+      guestEmail: user ? user.email : "",
+      guestPhone: user ? user.phone : "",
     },
-    mode: 'onTouched',
+    mode: "onTouched",
   });
 
-  const selectedType = watch('type');
+  const selectedType = watch("type");
 
   const onSubmit = async (data: ClaimFormData) => {
     setServerError(null);
@@ -120,12 +127,18 @@ export default function ReclamoFormPage() {
     // Si no está autenticado, validar que complete nombre y email
     if (!isAuthenticated) {
       if (!data.guestName || data.guestName.trim().length < 2) {
-        setError('guestName', { type: 'manual', message: 'Ingresa tu nombre completo.' });
+        setError("guestName", {
+          type: "manual",
+          message: "Ingresa tu nombre completo.",
+        });
         return;
       }
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!data.guestEmail || !emailRegex.test(data.guestEmail)) {
-        setError('guestEmail', { type: 'manual', message: 'Ingresa un correo electrónico válido.' });
+        setError("guestEmail", {
+          type: "manual",
+          message: "Ingresa un correo electrónico válido.",
+        });
         return;
       }
     }
@@ -166,22 +179,18 @@ export default function ReclamoFormPage() {
             ¡Reclamo recibido!
           </h2>
           <p className="text-cream/70 text-sm sm:text-base mt-4 max-w-md mx-auto leading-relaxed">
-            Hemos registrado tu mensaje con éxito. Nuestro equipo revisará lo ocurrido y se contactará con vos a la brevedad para brindarte una solución.
+            Hemos registrado tu mensaje con éxito. Nuestro equipo revisará lo
+            ocurrido y se contactará con vos a la brevedad para brindarte una
+            solución.
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-            <button
-              onClick={() => setSubmitted(false)}
-              className="px-6 py-3 rounded-full border border-cream/20 text-cream text-xs uppercase font-bold tracking-wider hover:bg-cream/10 transition cursor-pointer"
-            >
+            <Button onClick={() => setSubmitted(false)} variant="primary">
               Enviar otro reclamo
-            </button>
-            <Link
-              to="/"
-              className="px-6 py-3 rounded-full bg-brand text-ink text-xs uppercase font-bold tracking-wider hover:brightness-110 transition shadow-lg shadow-brand/20 cursor-pointer"
-            >
+            </Button>
+            <Button to="/" variant="secondary">
               Volver al inicio
-            </Link>
+            </Button>
           </div>
         </div>
       </div>
@@ -191,34 +200,39 @@ export default function ReclamoFormPage() {
   return (
     <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 mt-4">
       {/* Volver */}
-      <Link
-        to="/"
-        className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cream/60 hover:text-cream transition-colors mb-6 cursor-pointer"
-      >
+      <Button to="/" variant="link" className="mb-6 uppercase">
         <ArrowLeft className="w-4 h-4" />
         Volver al inicio
-      </Link>
+      </Button>
 
       <div className="bg-cream/5 backdrop-blur-xl text-cream rounded-3xl border border-cream/10 overflow-hidden shadow-2xl">
         {/* Header de la tarjeta */}
         <div className="bg-ink px-6 py-5 border-b border-cream/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <span className="font-display font-bold text-xl uppercase tracking-wider text-cream">
+            <span className="font-display font-bold text-xl uppercase tracking-wider">
               Libro de Quejas y Sugerencias
             </span>
             <p className="text-xs text-cream/50 mt-0.5">
-              Tu opinión nos ayuda a brindarte la mejor experiencia gastronómica.
+              Tu opinión nos ayuda a brindarte la mejor experiencia
+              gastronómica.
             </p>
           </div>
           {isAuthenticated && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream/10 border border-cream/15 text-xs text-cream/80 w-fit">
+            <Badge
+              variant="secondary"
+              className="inline-flex items-center gap-1.5 w-fit"
+            >
               <UserCheck className="w-3.5 h-3.5 text-brand" />
               <span>{user?.first_name}</span>
-            </div>
+            </Badge>
           )}
         </div>
 
-        <form className="p-6 sm:p-8 grid gap-6" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form
+          className="p-6 sm:p-8 grid gap-6"
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+        >
           {serverError && (
             <div className="bg-red-500/10 border border-red-500/30 text-red-400 text-xs px-4 py-3 rounded-xl font-bold uppercase">
               {serverError}
@@ -237,22 +251,28 @@ export default function ReclamoFormPage() {
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setValue('type', id, { shouldValidate: true })}
+                    onClick={() =>
+                      setValue("type", id, { shouldValidate: true })
+                    }
                     className={`flex items-start gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer ${
                       isSelected
-                        ? 'bg-brand/15 border-brand text-cream shadow-md shadow-brand/10'
-                        : 'bg-white/5 border-cream/10 text-cream/70 hover:bg-white/10 hover:border-cream/20'
+                        ? "bg-brand/15 border-brand text-cream shadow-md shadow-brand/10"
+                        : "bg-white/5 border-cream/10 text-cream/70 hover:bg-white/10 hover:border-cream/20"
                     }`}
                   >
                     <div
                       className={`p-2 rounded-xl shrink-0 ${
-                        isSelected ? 'bg-brand text-ink' : 'bg-white/10 text-cream/70'
+                        isSelected
+                          ? "bg-brand text-ink"
+                          : "bg-white/10 text-cream/70"
                       }`}
                     >
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
-                      <span className="block text-xs font-bold leading-snug">{label}</span>
+                      <span className="block text-xs font-bold leading-snug">
+                        {label}
+                      </span>
                       <span className="block text-[11px] opacity-60 mt-0.5 leading-tight">
                         {description}
                       </span>
@@ -262,7 +282,9 @@ export default function ReclamoFormPage() {
               })}
             </div>
             {errors.type && (
-              <span className="text-xs text-brand font-bold">{errors.type.message}</span>
+              <span className="text-xs text-brand font-bold">
+                {errors.type.message}
+              </span>
             )}
           </div>
 
@@ -280,7 +302,7 @@ export default function ReclamoFormPage() {
                   <Input
                     type="text"
                     placeholder="Ej. Juan Pérez"
-                    {...register('guestName')}
+                    {...register("guestName")}
                     error={!!errors.guestName}
                   />
                   {errors.guestName && (
@@ -297,7 +319,7 @@ export default function ReclamoFormPage() {
                   <Input
                     type="email"
                     placeholder="juan@ejemplo.com"
-                    {...register('guestEmail')}
+                    {...register("guestEmail")}
                     error={!!errors.guestEmail}
                   />
                   {errors.guestEmail && (
@@ -315,7 +337,7 @@ export default function ReclamoFormPage() {
                 <Input
                   type="tel"
                   placeholder="1145678900"
-                  {...register('guestPhone')}
+                  {...register("guestPhone")}
                   error={!!errors.guestPhone}
                 />
               </label>
@@ -325,7 +347,9 @@ export default function ReclamoFormPage() {
           {/* 3. Detalle del reclamo */}
           <div className="grid gap-4">
             <span className="text-xs font-bold tracking-widest uppercase text-cream/70">
-              {isAuthenticated ? '2. Detalle del reclamo' : '3. Detalle del reclamo'}
+              {isAuthenticated
+                ? "2. Detalle del reclamo"
+                : "3. Detalle del reclamo"}
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -336,7 +360,7 @@ export default function ReclamoFormPage() {
                 <Input
                   type="text"
                   placeholder="Ej. Pedido #1234 llegó con 45 minutos de demora"
-                  {...register('subject')}
+                  {...register("subject")}
                   error={!!errors.subject}
                 />
                 {errors.subject && (
@@ -353,7 +377,7 @@ export default function ReclamoFormPage() {
                 <Input
                   type="text"
                   placeholder="Ej. #0452"
-                  {...register('orderNumber')}
+                  {...register("orderNumber")}
                   error={!!errors.orderNumber}
                 />
               </label>
@@ -362,27 +386,22 @@ export default function ReclamoFormPage() {
             <InputTextarea
               label="Descripción detallada *"
               placeholder="Contanos con el mayor detalle posible qué sucedió..."
-              {...register('description')}
+              {...register("description")}
               error={errors.description?.message as string}
             />
           </div>
 
-          {/* Botón de Enviar */}
           <div className="pt-2 flex justify-end">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-brand text-ink text-xs uppercase font-bold tracking-wider hover:brightness-110 active:scale-95 transition disabled:opacity-50 disabled:pointer-events-none shadow-lg shadow-brand/20 cursor-pointer"
-            >
+            <Button type="submit" variant="primary" disabled={isSubmitting}>
               {isSubmitting ? (
                 <>Enviando reclamo...</>
               ) : (
                 <>
                   <Send className="w-4 h-4" />
-                  Enviar Reclamo
+                  Enviar reclamo
                 </>
               )}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

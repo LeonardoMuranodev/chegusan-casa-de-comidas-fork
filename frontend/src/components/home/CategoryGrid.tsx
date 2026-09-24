@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { useProducts } from "../../services/products";
-import Pill from "../ui/Pill";
+import Badge from "../ui/Badge";
+import SectionHeader from "../ui/SectionHeader";
 import { Skeleton } from "../ui/Skeleton";
 
 const FALLBACK_IMAGE =
@@ -42,11 +43,10 @@ export default function CategoryGrid() {
 
   return (
     <section className="max-w-7xl mx-auto px-4 py-12">
-      <div className="flex items-end justify-between gap-4">
-        <h2 className="font-display font-extrabold text-32 tracking-tight">
-          Elegí tu antojo
-        </h2>
-      </div>
+      <SectionHeader
+        title="Elegí tu antojo"
+        subtitle="Explorá el menú por categoría."
+      />
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mt-6">
         {showSkeleton
           ? Array.from({ length: 5 }).map((_, i) => (
@@ -81,10 +81,10 @@ export default function CategoryGrid() {
             <br />
             el menú
           </div>
-          <Pill className="mt-4 inline-flex items-center gap-2 w-fit">
+          <Badge variant="secondary" className="mt-4 inline-flex items-center gap-2 w-fit">
             Explorar
             <ArrowRight className="w-3 h-3" />
-          </Pill>
+          </Badge>
         </Link>
       </div>
     </section>

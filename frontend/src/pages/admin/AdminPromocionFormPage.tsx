@@ -2,28 +2,27 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  ArrowLeft,
-  Loader2,
-  X,
-} from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Loader2, X } from "lucide-react";
+import DayPicker from "../../components/admin/DayPicker";
+import ProductMultiSelect from "../../components/admin/ProductMultiSelect";
+import PromotionBadge from "../../components/admin/PromotionBadge";
+import PromotionCard from "../../components/admin/PromotionCard";
+import Button from "../../components/ui/Button";
+import ErrorState from "../../components/ui/ErrorState";
+import FieldError from "../../components/ui/FieldError";
+import { Input } from "../../components/ui/Input";
+import { InputSelect } from "../../components/ui/InputSelect";
+import { InputTextarea } from "../../components/ui/InputTextarea";
+import { InputTime } from "../../components/ui/InputTime";
+import InputToggle from "../../components/ui/InputToggle";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { ApiError, getErrorMessage } from "../../services/api";
 import {
   useCreatePromotion,
   usePromotion,
   useUpdatePromotion,
 } from "../../services/promotions";
-import { ApiError, getErrorMessage } from "../../services/api";
-import ErrorState from "../../components/ui/ErrorState";
-import PromotionCard from "../../components/admin/PromotionCard";
-import PromotionBadge from "../../components/admin/PromotionBadge";
-import InputToggle from "../../components/ui/InputToggle";
-import DayPicker from "../../components/admin/DayPicker";
-import ProductMultiSelect from "../../components/admin/ProductMultiSelect";
-import { Input } from "../../components/ui/Input";
-import { InputTime } from "../../components/ui/InputTime";
-import { InputTextarea } from "../../components/ui/InputTextarea";
-import { InputSelect } from "../../components/ui/InputSelect";
 import { PROMOTION_TYPES, PromotionType } from "../../types/promotion";
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -43,7 +42,9 @@ const promotionFormSchema = z
       .max(2000, { message: "Máximo 2000 caracteres" })
       .optional()
       .transform((v) => (v?.trim() ? v : null)),
-    validDays: z.array(z.number()).min(1, { message: "Seleccioná al menos un día" }),
+    validDays: z
+      .array(z.number())
+      .min(1, { message: "Seleccioná al menos un día" }),
     startTime: z.string().regex(TIME_REGEX, { message: "Formato HH:mm" }),
     endTime: z.string().regex(TIME_REGEX, { message: "Formato HH:mm" }),
     imageUrl: z
@@ -54,7 +55,9 @@ const promotionFormSchema = z
       .optional()
       .transform((v) => (v?.trim() ? v : null)),
     isActive: z.boolean(),
-    productIds: z.array(z.string().uuid()).min(1, { message: "Seleccioná al menos un producto" }),
+    productIds: z
+      .array(z.string().uuid())
+      .min(1, { message: "Seleccioná al menos un producto" }),
   })
   .refine((d) => d.endTime > d.startTime, {
     message: "El horario de fin debe ser posterior al de inicio",
@@ -64,7 +67,9 @@ const promotionFormSchema = z
 type PromotionFormData = z.infer<typeof promotionFormSchema>;
 
 const scrollToErrors = () => {
-  const firstError = document.querySelector(".ring-2,.outline-2,[class*=border-brand]");
+  const firstError = document.querySelector(
+    ".ring-2,.outline-2,[class*=border-brand]",
+  );
   firstError?.scrollIntoView({ behavior: "smooth", block: "center" });
 };
 
@@ -74,7 +79,12 @@ export default function AdminPromocionFormPage() {
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const { data: existingPromo, isLoading: loadingPromo, error: loadError, refetch } = usePromotion(id || "");
+  const {
+    data: existingPromo,
+    isLoading: loadingPromo,
+    error: loadError,
+    refetch,
+  } = usePromotion(id || "");
   const createPromotion = useCreatePromotion();
   const updatePromotion = useUpdatePromotion();
 
@@ -153,10 +163,10 @@ export default function AdminPromocionFormPage() {
 
   if (isEditing && loadingPromo) {
     return (
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-4xl mx-auto">
         <div className="animate-pulse space-y-4">
           <div className="h-8 bg-cream/10 rounded-xl w-56" />
-          <div className="h-[420px] bg-cream/5 rounded-20" />
+          <div className="h-105 bg-cream/5 rounded-20" />
         </div>
       </div>
     );
@@ -164,7 +174,7 @@ export default function AdminPromocionFormPage() {
 
   if (isEditing && loadError) {
     return (
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-4xl mx-auto">
         <ErrorState
           title="No pudimos cargar la promoción"
           error={loadError}
@@ -180,14 +190,11 @@ export default function AdminPromocionFormPage() {
   const previewName = watched.name.trim() || "Nombre de tu promoción";
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <Link
-        to="/admin/promociones"
-        className="inline-flex items-center gap-2 text-sm text-cream/60 hover:text-cream mb-6 transition"
-      >
+    <div className="max-w-4xl mx-auto">
+      <Button to="/admin/promociones" variant="link" className="mb-6 uppercase">
         <ArrowLeft className="w-4 h-4" />
         Volver a promociones
-      </Link>
+      </Button>
 
       <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
         <div className="lg:sticky lg:top-6 space-y-4">
@@ -204,14 +211,19 @@ export default function AdminPromocionFormPage() {
               endTime={watched.endTime}
               imageUrl={watched.imageUrl}
               isActive={watched.isActive}
-              productsCount={watched.productIds.length}
             />
 
             <div className="mt-4 flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
-              <span className="text-sm font-bold text-white">Promoción activa</span>
+              <span className="text-sm font-bold text-white">
+                Promoción activa
+              </span>
               <InputToggle
                 checked={watched.isActive}
-                onChange={() => setValue("isActive", !watched.isActive, { shouldValidate: true })}
+                onChange={() =>
+                  setValue("isActive", !watched.isActive, {
+                    shouldValidate: true,
+                  })
+                }
                 label="Promoción activa"
               />
             </div>
@@ -224,37 +236,44 @@ export default function AdminPromocionFormPage() {
                 <Input
                   placeholder="https://images.unsplash.com/..."
                   value={watched.imageUrl ?? ""}
-                  onChange={(e) => setValue("imageUrl", e.target.value, { shouldValidate: true })}
+                  onChange={(e) =>
+                    setValue("imageUrl", e.target.value, {
+                      shouldValidate: true,
+                    })
+                  }
                   error={errors.imageUrl?.message as string}
                 />
                 {watched.imageUrl && (
-                  <button
+                  <Button
                     type="button"
-                    onClick={() => setValue("imageUrl", "", { shouldValidate: true })}
-                    className="w-10 h-10 shrink-0 rounded-full border-1.5 border-cream/15 text-cream/50 hover:text-red-400 hover:border-red-400/40 transition grid place-items-center cursor-pointer"
+                    onClick={() =>
+                      setValue("imageUrl", "", { shouldValidate: true })
+                    }
+                    variant="link"
                     title="Quitar imagen"
                   >
-                    <X className="w-4 h-4" />
-                  </button>
+                    <X className="w-4 h-4" /> Quitar imagen
+                  </Button>
                 )}
               </div>
-              {errors.imageUrl && (
-                <span className="block text-12 text-brand font-bold mt-1">
-                  {errors.imageUrl.message as string}
-                </span>
-              )}
+              <FieldError message={errors.imageUrl?.message} className="mt-1" />
             </div>
           </div>
         </div>
 
         <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
           <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
-            <span className="font-display font-bold text-xl uppercase tracking-wider">
-              {isEditing ? "Editar promoción" : "Nueva promoción"}
-            </span>
+            <SectionHeader
+              title={isEditing ? "Editar promoción" : "Nueva promoción"}
+              subtitle="Configurá los datos de la promoción."
+            />
           </div>
 
-          <form className="p-6 grid gap-6" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <form
+            className="p-6 grid gap-4"
+            onSubmit={handleSubmit(onSubmit)}
+            noValidate
+          >
             {serverError && (
               <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
                 {serverError}
@@ -262,7 +281,7 @@ export default function AdminPromocionFormPage() {
             )}
 
             <Input
-              label="NOMBRE DE LA PROMOCIÓN"
+              label="Nombre de la promoción"
               required
               placeholder="Ej: 2x1 en Doble Chegusan"
               {...register("name")}
@@ -270,10 +289,12 @@ export default function AdminPromocionFormPage() {
             />
 
             <InputSelect
-              label="TIPO"
+              label="Tipo"
               required
               value={watched.type}
-              onChange={(v) => setValue("type", v as PromotionType, { shouldValidate: true })}
+              onChange={(v) =>
+                setValue("type", v as PromotionType, { shouldValidate: true })
+              }
               options={PROMOTION_TYPES.map((t) => ({
                 value: t,
                 label: t,
@@ -284,37 +305,43 @@ export default function AdminPromocionFormPage() {
             />
 
             <div className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">VALIDEZ (DÍAS) *</span>
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Validez (días) *
+              </span>
               <DayPicker
                 value={watched.validDays}
-                onChange={(days) => setValue("validDays", days, { shouldValidate: true })}
+                onChange={(days) =>
+                  setValue("validDays", days, { shouldValidate: true })
+                }
               />
-              {errors.validDays && (
-                <span className="text-12 text-brand font-bold">{errors.validDays.message as string}</span>
-              )}
+              <FieldError message={errors.validDays?.message} />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
               <InputTime
-                label="DESDE"
+                label="Desde"
                 required
                 value={watched.startTime}
                 onChange={(v) => setValue("startTime", v)}
-                onBlurValue={(v) => setValue("startTime", v, { shouldValidate: true })}
+                onBlurValue={(v) =>
+                  setValue("startTime", v, { shouldValidate: true })
+                }
                 error={errors.startTime?.message as string}
               />
               <InputTime
-                label="HASTA"
+                label="Hasta"
                 required
                 value={watched.endTime}
                 onChange={(v) => setValue("endTime", v)}
-                onBlurValue={(v) => setValue("endTime", v, { shouldValidate: true })}
+                onBlurValue={(v) =>
+                  setValue("endTime", v, { shouldValidate: true })
+                }
                 error={errors.endTime?.message as string}
               />
             </div>
 
             <InputTextarea
-              label="DESCRIPCIÓN"
+              label="Descripción"
               placeholder="Contanos de qué trata la promo..."
               {...register("description")}
               error={errors.description?.message as string}
@@ -323,28 +350,37 @@ export default function AdminPromocionFormPage() {
             <div>
               <ProductMultiSelect
                 value={watched.productIds}
-                onChange={(ids) => setValue("productIds", ids, { shouldValidate: true })}
+                onChange={(ids) =>
+                  setValue("productIds", ids, { shouldValidate: true })
+                }
               />
-              {errors.productIds && (
-                <span className="block text-12 text-brand font-bold mt-1">
-                  {errors.productIds.message as string}
-                </span>
-              )}
+              <FieldError
+                message={errors.productIds?.message}
+                className="mt-1"
+              />
             </div>
 
             <div className="flex gap-3 pt-2">
-              <Link
+              <Button
                 to="/admin/promociones"
-                className="flex-1 bg-white text-ink border-1.5 border-ink-light font-bold py-3 rounded-full hover:bg-zinc-200 transition text-center"
+                variant="secondary"
+                className="flex-1"
               >
                 Cancelar
-              </Link>
-              <button
+              </Button>
+              <Button
                 type="submit"
-                disabled={isSubmitting || createPromotion.isPending || updatePromotion.isPending}
-                className="flex-1 bg-brand text-white border-1.5 border-brand font-bold py-3 rounded-full hover:opacity-90 transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                variant="primary"
+                disabled={
+                  isSubmitting ||
+                  createPromotion.isPending ||
+                  updatePromotion.isPending
+                }
+                className="flex-1"
               >
-                {isSubmitting || createPromotion.isPending || updatePromotion.isPending ? (
+                {isSubmitting ||
+                createPromotion.isPending ||
+                updatePromotion.isPending ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
                     Guardando...
@@ -354,7 +390,7 @@ export default function AdminPromocionFormPage() {
                 ) : (
                   "Crear promoción"
                 )}
-              </button>
+              </Button>
             </div>
           </form>
         </div>

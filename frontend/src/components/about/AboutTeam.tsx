@@ -1,10 +1,10 @@
-import Pill from "../ui/Pill";
+import Badge from "../ui/Badge";
 import Logo from "../../assets/logo-solid-small.svg?react";
 
 export default function AboutTeam() {
   return (
     <section id="equipo" className="border-t-1.5 border-cream/13 scroll-mt-20">
-      <div className="max-w-7xl mx-auto px-4 py-12 text-center">
+      <div className="max-w-7xl mx-auto px-4 py-8 text-center">
         <Logo className="w-16 h-16 object-contain mx-auto" />
         <h2 className="mt-4 font-display font-extrabold text-28 sm:text-36 tracking-tight">
           Hecho por gente de barrio.
@@ -18,12 +18,8 @@ export default function AboutTeam() {
           el verdadero sabor argentino.
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
-          <Pill variant="brand" size="sm">
-            100% barrio
-          </Pill>
-          <Pill variant="default" size="sm">
-            Fuego lento desde 2019
-          </Pill>
+          <Badge variant="primary">100% barrio</Badge>
+          <Badge variant="secondary">Fuego lento desde 2019</Badge>
         </div>
       </div>
     </section>

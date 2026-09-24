@@ -1,8 +1,9 @@
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
 import { ShoppingBag } from "lucide-react";
 import { useProducts } from "../../services/products";
 import ProductCard from "../ProductCard";
+import Button from "../ui/Button";
+import SectionHeader from "../ui/SectionHeader";
 import { Skeleton } from "../ui/Skeleton";
 import ErrorState from "../ui/ErrorState";
 
@@ -22,7 +23,7 @@ export default function FeaturedSection() {
           <h3 className="font-display font-extrabold text-26">
             Los más pedidos
           </h3>
-          <div className="grid md:grid-cols-3 gap-6 mt-6">
+        <div className="grid lg:grid-cols-3 gap-6 mt-6">
             {Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} variant="card" />
             ))}
@@ -52,24 +53,20 @@ export default function FeaturedSection() {
   return (
     <section className="bg-transparent border-y-1.5 border-cream/13">
       <div className="max-w-7xl mx-auto px-4 py-12">
-        <div className="flex items-center justify-between">
-          <h3 className="font-display font-extrabold text-26">
-            Los más pedidos
-          </h3>
-        </div>
-        <div className="grid md:grid-cols-3 gap-6 mt-6">
+        <SectionHeader
+          title="Los más pedidos"
+          subtitle="Los favoritos del barrio."
+        />
+        <div className="grid lg:grid-cols-3 gap-6 mt-6">
           {products.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
         </div>
         <div className="mt-8 flex justify-center">
-          <Link
-            to="/catalogo"
-            className="bg-ink text-white rounded-full px-7 py-3 font-bold inline-flex items-center gap-2 hover:bg-black transition"
-          >
+          <Button to="/catalogo" variant="primary">
             Ver menú completo
             <ShoppingBag className="w-4 h-4" />
-          </Link>
+          </Button>
         </div>
       </div>
     </section>

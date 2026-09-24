@@ -8,7 +8,8 @@ function formatSchedule(branch: Branch): string {
   const today = new Date().getDay();
   const todaySched = schedules.find((s) => s.dayOfWeek === today);
   const fmt = (t: string) => t.slice(0, 5);
-  if (todaySched) return `${fmt(todaySched.openingTime)} – ${fmt(todaySched.closingTime)}`;
+  if (todaySched)
+    return `${fmt(todaySched.openingTime)} – ${fmt(todaySched.closingTime)}`;
   return `${fmt(schedules[0].openingTime)} – ${fmt(schedules[0].closingTime)}`;
 }
 
@@ -16,7 +17,10 @@ const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80";
 
 export default function BranchesSection() {
-  const { data, isLoading, isError } = usePublicBranches({ isActive: true, limit: 20 });
+  const { data, isLoading, isError } = usePublicBranches({
+    isActive: true,
+    limit: 20,
+  });
   const branches: Branch[] = data?.data ?? [];
 
   if (isLoading) {
@@ -26,11 +30,16 @@ export default function BranchesSection() {
           <h3 className="font-display font-extrabold text-28 tracking-tight">
             Visitanos en nuestras sucursales
           </h3>
-          <p className="text-sm text-white/60 mt-1">Elegí la más cercana a vos</p>
+          <p className="text-sm text-white/60 mt-1">
+            Elegí la más cercana a vos
+          </p>
         </div>
         <div className="hidden md:flex gap-2 h-80 lg:h-95 w-full mt-6">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="grow w-40 lg:w-56 h-full rounded-20 overflow-hidden bg-white/5 border border-white/10 animate-pulse" />
+            <div
+              key={i}
+              className="grow w-40 lg:w-56 h-full rounded-20 overflow-hidden bg-white/5 border border-white/10 animate-pulse"
+            />
           ))}
         </div>
         <div className="md:hidden mt-6 h-80 rounded-20 bg-white/5 border border-white/10 animate-pulse" />
@@ -45,9 +54,13 @@ export default function BranchesSection() {
           <h3 className="font-display font-extrabold text-28 tracking-tight">
             Visitanos en nuestras sucursales
           </h3>
-          <p className="text-sm text-white/60 mt-1">Elegí la más cercana a vos</p>
+          <p className="text-sm text-white/60 mt-1">
+            Elegí la más cercana a vos
+          </p>
         </div>
-        <p className="text-sm text-white/60 mt-6">No se pudieron cargar las sucursales. Intentá nuevamente más tarde.</p>
+        <p className="text-sm text-white/60 mt-6">
+          No se pudieron cargar las sucursales. Intentá nuevamente más tarde.
+        </p>
       </section>
     );
   }
@@ -59,9 +72,13 @@ export default function BranchesSection() {
           <h3 className="font-display font-extrabold text-28 tracking-tight">
             Visitanos en nuestras sucursales
           </h3>
-          <p className="text-sm text-white/60 mt-1">Elegí la más cercana a vos</p>
+          <p className="text-sm text-white/60 mt-1">
+            Elegí la más cercana a vos
+          </p>
         </div>
-        <p className="text-sm text-white/60 mt-6">No hay sucursales activas por el momento.</p>
+        <p className="text-sm text-white/60 mt-6">
+          No hay sucursales activas por el momento.
+        </p>
       </section>
     );
   }
@@ -130,7 +147,9 @@ export default function BranchesSection() {
                     {b.addressText}
                   </span>
                   <span className="hidden sm:inline w-1 h-1 rounded-full bg-white/60"></span>
-                  <span className="font-body text-sm text-white/90">{formatSchedule(b)}</span>
+                  <span className="font-body text-sm text-white/90">
+                    {formatSchedule(b)}
+                  </span>
                 </div>
               </div>
             </article>

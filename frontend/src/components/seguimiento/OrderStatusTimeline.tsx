@@ -1,5 +1,5 @@
 import { Check, Flame, Package } from "lucide-react";
-import Pill from "../ui/Pill";
+import Badge from "../ui/Badge";
 
 type EstadoItem = {
   label: string;
@@ -90,7 +90,7 @@ export default function OrderStatusTimeline({
             >
               <div className="flex justify-between items-center">
                 <span className="font-display font-bold">{e.label}</span>
-                <Pill>{e.time}</Pill>
+                <Badge>{e.time}</Badge>
               </div>
               <p
                 className={`text-sm ${e.variant === "done" ? "text-white/80" : e.variant === "muted" ? "text-white/70" : "text-white"}`}
@@ -99,13 +99,9 @@ export default function OrderStatusTimeline({
               </p>
               {e.variant === "active" && (
                 <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-                  <span className="bg-white text-ink rounded-full px-2.5 py-1 border">
-                    ⏱ 18–25 min
-                  </span>
+                  <Badge variant="secondary">⏱ 18–25 min</Badge>
                   {branchAddress && (
-                    <span className="bg-white text-ink rounded-full px-2.5 py-1 border">
-                      {branchAddress}
-                    </span>
+                    <Badge variant="secondary">{branchAddress}</Badge>
                   )}
                 </div>
               )}
