@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { LogIn } from "lucide-react";
-import { useNavigate, Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useForm } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import { z } from "zod";
+import Button from "../components/ui/Button";
+import FieldError from "../components/ui/FieldError";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
-import * as authService from "../services/auth";
+import SectionHeader from "../components/ui/SectionHeader";
+import { useAuth } from "../context/AuthContext";
 import { ApiError, getErrorMessage } from "../services/api";
+import * as authService from "../services/auth";
 
 const passwordSchema = z
   .string()
@@ -59,12 +62,10 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="flex-1 max-w-2xl mx-auto w-full px-4 py-8 mt-12">
-      <div className="bg-cream/8 backdrop-blur-xl text-cream rounded-28 border-1.5 border-ink-light overflow-hidden">
-        <div className="bg-ink text-white px-6 py-5 flex justify-between items-center border-b border-ink-light">
-          <span className="font-display font-bold text-xl uppercase tracking-wider">
-            Ingresar
-          </span>
+    <div className="flex-1 max-w-4xl mx-auto w-full px-4 py-8 mt-12">
+      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
+        <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
+          <SectionHeader title="Ingresar" subtitle="Accedé a tu cuenta." />
         </div>
 
         <form
@@ -80,44 +81,37 @@ export default function SignInPage() {
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">
-              EMAIL *
+              Email *
             </span>
             <Input type="email"
               placeholder="juan@ejemplo.com"
               {...register("email")}
                error={!!errors.email}
             />
-            {errors.email && (
-              <span className="text-12 text-brand font-bold">
-                {errors.email.message as string}
-              </span>
-            )}
+            <FieldError message={errors.email?.message} />
           </label>
 
           <InputPassword
-            label="CONTRASEÑA *"
-            placeholder="Tu contraseña"
+            label="Contraseña *"
+            placeholder="••••••••"
             {...register("password")}
             error={errors.password?.message as string}
           />
           <div className="flex justify-end">
-            <Link to="/recuperar-contrasenia" className="text-xs font-bold text-cream/70 hover:text-brand transition cursor-pointer">
+            <Button to="/recuperar-contrasenia" variant="link">
               ¿Olvidaste tu contraseña?
-            </Link>
+            </Button>
           </div>
 
-          <button
-            type="submit"
-            className="bg-brand text-white rounded-full py-3 mt-2 font-bold flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
-          >
+          <Button type="submit" variant="primary">
             Ingresar <LogIn className="w-4 h-4" />
-          </button>
+          </Button>
 
           <div className="text-center text-xs font-bold mt-2">
             ¿No tenés cuenta?{" "}
-            <Link to="/signup" className="underline hover:text-sun cursor-pointer">
+            <Button to="/signup" variant="link">
               Creá una acá
-            </Link>
+            </Button>
           </div>
         </form>
       </div>

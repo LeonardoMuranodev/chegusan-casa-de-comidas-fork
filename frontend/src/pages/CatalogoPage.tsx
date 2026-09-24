@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { useProducts } from "../services/products";
-import { InputSearch } from "../components/ui/InputSearch";
 import ProductCard from "../components/ProductCard";
-import ActionButton from "../components/ui/ActionButton";
+import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
-import { CatalogSkeleton } from "../components/ui/Skeleton";
 import ErrorState from "../components/ui/ErrorState";
+import { InputSearch } from "../components/ui/InputSearch";
+import SectionHeader from "../components/ui/SectionHeader";
+import { CatalogSkeleton } from "../components/ui/Skeleton";
+import { useProducts } from "../services/products";
 import type { CategoryRef } from "../types/product";
 
 function CatalogoPage() {
@@ -52,9 +53,11 @@ function CatalogoPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-      <h1 className="font-display font-extrabold text-32 tracking-tight mb-6">
-        Menú
-      </h1>
+      <SectionHeader
+        level="h1"
+        title="Menú"
+        subtitle="Explorá el menú y encontrá tu antojo."
+      />
 
       <div className="flex flex-col md:flex-row md:items-center gap-3 mb-6">
         <div className="flex-1 max-w-sm">
@@ -67,28 +70,28 @@ function CatalogoPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <ActionButton
+          <Button
             onClick={() => setSelectedCategory(undefined)}
-            variant={selectedCategory === undefined ? "brand" : "secondary"}
+            variant={selectedCategory === undefined ? "primary" : "secondary"}
             size="sm"
             aria-pressed={selectedCategory === undefined}
           >
             Todas
-          </ActionButton>
+          </Button>
           {categories.map((category) => (
-            <ActionButton
+            <Button
               key={category.id}
               onClick={() =>
                 setSelectedCategory((prev) =>
                   prev === category.id ? undefined : category.id,
                 )
               }
-              variant={selectedCategory === category.id ? "brand" : "secondary"}
+              variant={selectedCategory === category.id ? "primary" : "secondary"}
               size="sm"
               aria-pressed={selectedCategory === category.id}
             >
               {category.name}
-            </ActionButton>
+            </Button>
           ))}
         </div>
       </div>
@@ -124,7 +127,7 @@ function CatalogoPage() {
 
           {hasNextPage && (
             <div className="flex justify-center mt-8">
-              <ActionButton
+              <Button
                 onClick={() => fetchNextPage()}
                 disabled={isFetchingNextPage}
                 variant="secondary"
@@ -132,7 +135,7 @@ function CatalogoPage() {
                 className="px-8 py-3"
               >
                 {isFetchingNextPage ? "Cargando…" : "Cargar más"}
-              </ActionButton>
+              </Button>
             </div>
           )}
         </>

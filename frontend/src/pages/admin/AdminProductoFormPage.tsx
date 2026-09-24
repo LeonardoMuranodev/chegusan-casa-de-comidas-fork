@@ -2,16 +2,18 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2, X } from "lucide-react";
+import Button from "../../components/ui/Button";
+import ErrorState from "../../components/ui/ErrorState";
+import { Input } from "../../components/ui/Input";
+import { InputSelect } from "../../components/ui/InputSelect";
+import { InputTextarea } from "../../components/ui/InputTextarea";
+import InputToggle from "../../components/ui/InputToggle";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { ApiError, getErrorMessage } from "../../services/api";
 import { useAdminProduct, useCreateProduct, useUpdateProduct } from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
-import { ApiError, getErrorMessage } from "../../services/api";
-import ErrorState from "../../components/ui/ErrorState";
-import InputToggle from "../../components/ui/InputToggle";
-import { Input } from "../../components/ui/Input";
-import { InputTextarea } from "../../components/ui/InputTextarea";
-import { InputSelect } from "../../components/ui/InputSelect";
 
 const productFormSchema = z.object({
   name: z.string().trim().min(1, "Mínimo 1 carácter").max(200, "Máximo 200 caracteres"),
@@ -95,52 +97,53 @@ export default function AdminProductoFormPage() {
 
   if (isEditing && loading)
     return (
-      <div className="max-w-3xl mx-auto animate-pulse space-y-4">
+      <div className="max-w-4xl mx-auto animate-pulse space-y-4">
         <div className="h-8 bg-cream/10 rounded-xl w-56" />
         <div className="h-[520px] bg-cream/5 rounded-20" />
       </div>
     );
   if (isEditing && loadError)
     return (
-      <div className="max-w-3xl mx-auto">
+      <div className="max-w-4xl mx-auto">
         <ErrorState title="No pudimos cargar el producto" error={loadError} onRetry={() => refetch()} />
       </div>
     );
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <Link to="/admin/productos" className="inline-flex items-center gap-2 text-sm text-cream/60 hover:text-cream mb-6 transition">
+      <div className="max-w-4xl mx-auto">
+      <Button to="/admin/productos" variant="link" className="mb-6 uppercase">
         <ArrowLeft className="w-4 h-4" /> Volver a productos
-      </Link>
+      </Button>
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
-          <span className="font-display font-bold text-xl uppercase tracking-wider">
-            {isEditing ? "Editar producto" : "Nuevo producto"}
-          </span>
+          <SectionHeader
+            title={isEditing ? "Editar producto" : "Nuevo producto"}
+            subtitle="Completá los datos del producto."
+          />
         </div>
 
-        <form className="p-6 grid gap-6" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form className="p-6 grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
           {serverError && (
             <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
               {serverError}
             </div>
           )}
 
-          <Input label="NOMBRE" required placeholder="Doble Chegusan" {...register("name")} error={errors.name?.message as string} />
+          <Input label="Nombre" required placeholder="Doble Chegusan" {...register("name")} error={errors.name?.message as string} />
 
           <InputTextarea
-            label="DESCRIPCIÓN"
+            label="Descripción"
             placeholder="Doble carne, cheddar..."
             {...register("description")}
             error={errors.description?.message as string}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input label="PRECIO" required type="number" step="0.01" placeholder="9900" {...register("price")} error={errors.price?.message as string} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <Input label="Precio" required type="number" step="0.01" placeholder="9900" {...register("price")} error={errors.price?.message as string} />
 
             <InputSelect
-              label="CATEGORÍA"
+              label="Categoría"
               required
               value={watched.categoryId}
               onChange={(v) => setValue("categoryId", v, { shouldValidate: true })}
@@ -152,7 +155,7 @@ export default function AdminProductoFormPage() {
           </div>
 
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest opacity-60">IMAGEN URL</span>
+            <span className="text-xs font-bold tracking-widest opacity-60">Imagen URL</span>
             {watched.imageUrl && (
               <img src={watched.imageUrl} alt="Preview" className="w-full h-48 object-cover rounded-2xl border border-white/15" />
             )}
@@ -163,13 +166,13 @@ export default function AdminProductoFormPage() {
               error={errors.imageUrl?.message as string}
             />
             {watched.imageUrl && (
-              <button
+              <Button
                 type="button"
                 onClick={() => setValue("imageUrl", null as unknown as string | null, { shouldValidate: true })}
-                className="text-xs font-bold text-red-400 hover:text-red-300 flex items-center gap-1 cursor-pointer w-fit"
+                variant="link"
               >
                 <X className="w-3 h-3" /> Quitar imagen
-              </button>
+              </Button>
             )}
           </div>
 
@@ -179,17 +182,18 @@ export default function AdminProductoFormPage() {
           </div>
 
           <div className="flex gap-3 pt-2">
-            <Link to="/admin/productos" className="flex-1 bg-white text-ink border-1.5 border-ink-light font-bold py-3 rounded-full hover:bg-zinc-200 transition text-center">
+            <Button to="/admin/productos" variant="secondary" className="flex-1">
               Cancelar
-            </Link>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
               disabled={isSubmitting || createProduct.isPending || updateProduct.isPending}
-              className="flex-1 bg-brand text-white border-1.5 border-brand font-bold py-3 rounded-full hover:opacity-90 transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              className="flex-1"
             >
               {(isSubmitting || createProduct.isPending || updateProduct.isPending) && <Loader2 className="w-4 h-4 animate-spin" />}
               {isEditing ? "Guardar cambios" : "Crear producto"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

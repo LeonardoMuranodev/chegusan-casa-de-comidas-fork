@@ -2,15 +2,18 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2 } from "lucide-react";
-import { useBranch, useCreateBranch, useUpdateBranch } from "../../services/branches";
-import { ApiError, getErrorMessage } from "../../services/api";
-import ErrorState from "../../components/ui/ErrorState";
-import InputToggle from "../../components/ui/InputToggle";
 import DayPicker from "../../components/admin/DayPicker";
+import Button from "../../components/ui/Button";
+import ErrorState from "../../components/ui/ErrorState";
+import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
 import { InputTime } from "../../components/ui/InputTime";
+import InputToggle from "../../components/ui/InputToggle";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { ApiError, getErrorMessage } from "../../services/api";
+import { useBranch, useCreateBranch, useUpdateBranch } from "../../services/branches";
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -130,48 +133,48 @@ export default function AdminSucursalFormPage() {
 
   if (isEditing && loading)
     return (
-      <div className="max-w-3xl mx-auto animate-pulse space-y-4">
+      <div className="max-w-4xl mx-auto animate-pulse space-y-4">
         <div className="h-8 bg-cream/10 rounded-xl w-56" />
         <div className="h-[520px] bg-cream/5 rounded-20" />
       </div>
     );
   if (isEditing && loadError)
     return (
-      <div className="max-w-3xl mx-auto">
+      <div className="max-w-4xl mx-auto">
         <ErrorState title="No pudimos cargar la sucursal" error={loadError} onRetry={() => refetch()} />
       </div>
     );
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <Link to="/admin/sucursales" className="inline-flex items-center gap-2 text-sm text-cream/60 hover:text-cream mb-6 transition">
+      <div className="max-w-4xl mx-auto">
+      <Button to="/admin/sucursales" variant="link" className="mb-6 uppercase">
         <ArrowLeft className="w-4 h-4" />
         Volver a sucursales
-      </Link>
+      </Button>
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
-          <span className="font-display font-bold text-xl uppercase tracking-wider">
-            {isEditing ? "Editar sucursal" : "Nueva sucursal"}
-          </span>
-          <p className="text-xs text-cream/50 mt-1">La ubicación se calcula automáticamente desde la dirección.</p>
+          <SectionHeader
+            title={isEditing ? "Editar sucursal" : "Nueva sucursal"}
+            subtitle="La ubicación se calcula automáticamente desde la dirección."
+          />
         </div>
 
-        <form className="p-6 grid gap-6" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form className="p-6 grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
           {serverError && (
             <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
               {serverError}
             </div>
           )}
 
-          <Input label="NOMBRE" required placeholder="Casa Central" {...register("name")} error={errors.name?.message as string} />
+          <Input label="Nombre" required placeholder="Casa Central" {...register("name")} error={errors.name?.message as string} />
 
-          <Input label="DIRECCIÓN" required placeholder="Av. Corrientes 1234, CABA" {...register("addressText")} error={errors.addressText?.message as string} />
+          <Input label="Dirección" required placeholder="Av. Corrientes 1234, CABA" {...register("addressText")} error={errors.addressText?.message as string} />
 
-          <Input label="TELÉFONO" required placeholder="1140000000" {...register("phone")} error={errors.phone?.message as string} />
+          <Input label="Teléfono" required placeholder="1140000000" {...register("phone")} error={errors.phone?.message as string} />
 
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest opacity-60">IMAGEN URL *</span>
+            <span className="text-xs font-bold tracking-widest opacity-60">Imagen URL *</span>
             {watched.imageUrl && (
               <img src={watched.imageUrl} alt="Preview" className="w-full h-40 object-cover rounded-2xl border border-white/15" />
             )}
@@ -190,27 +193,28 @@ export default function AdminSucursalFormPage() {
           </div>
 
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest opacity-60">HORARIOS *</span>
+            <span className="text-xs font-bold tracking-widest opacity-60">Horarios *</span>
             <DayPicker value={selectedDays} onChange={setSelectedDays} />
-            {errors.schedules && <span className="text-12 text-brand font-bold">{errors.schedules.message as string}</span>}
-            <div className="grid grid-cols-2 gap-4">
-              <InputTime label="APERTURA" required value={openingTime} onChange={setOpeningTime} />
-              <InputTime label="CIERRE" required value={closingTime} onChange={setClosingTime} />
+            <FieldError message={errors.schedules?.message} />
+            <div className="grid grid-cols-2 gap-4 items-start">
+              <InputTime label="Apertura" required value={openingTime} onChange={setOpeningTime} />
+              <InputTime label="Cierre" required value={closingTime} onChange={setClosingTime} />
             </div>
           </div>
 
           <div className="flex gap-3 pt-2">
-            <Link to="/admin/sucursales" className="flex-1 bg-white text-ink border-1.5 border-ink-light font-bold py-3 rounded-full hover:bg-zinc-200 transition text-center">
+            <Button to="/admin/sucursales" variant="secondary" className="flex-1">
               Cancelar
-            </Link>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
               disabled={isSubmitting || createBranch.isPending || updateBranch.isPending}
-              className="flex-1 bg-brand text-white border-1.5 border-brand font-bold py-3 rounded-full hover:opacity-90 transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              className="flex-1"
             >
               {(isSubmitting || createBranch.isPending || updateBranch.isPending) && <Loader2 className="w-4 h-4 animate-spin" />}
               {isEditing ? "Guardar cambios" : "Crear sucursal"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

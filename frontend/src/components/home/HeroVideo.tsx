@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import ActionButton from "../ui/ActionButton";
+import Button from "../ui/Button";
 
 export default function HeroVideo() {
   return (
@@ -37,18 +37,18 @@ export default function HeroVideo() {
             retirar o te lo llevamos calentito.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <ActionButton
+            <Button
               to="/catalogo"
-              variant="brand"
+              variant="primary"
               size="lg"
               className="shadow-lg"
             >
               Pedir ahora
               <ArrowRight className="w-5 h-5" />
-            </ActionButton>
-            <ActionButton to="/nosotros" variant="secondary" size="lg">
+            </Button>
+            <Button to="/nosotros" variant="secondary" size="lg">
               Sobre nosotros
-            </ActionButton>
+            </Button>
           </div>
         </div>
       </div>

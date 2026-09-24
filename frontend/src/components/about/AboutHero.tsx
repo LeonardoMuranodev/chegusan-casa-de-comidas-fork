@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
-import ActionButton from "../ui/ActionButton";
-import Pill from "../ui/Pill";
+import Button from "../ui/Button";
+import Badge from "../ui/Badge";
 import Logo from "../../assets/logo-solid-small.svg?react";
 
 export default function AboutHero() {
@@ -16,9 +16,9 @@ export default function AboutHero() {
       />
       <div className="relative max-w-7xl mx-auto px-4 w-full">
         <div className="max-w-2xl">
-          <Pill variant="sun" size="sm">
+          <Badge variant="sun">
             Casa de comidas — desde 2019
-          </Pill>
+          </Badge>
           <h1 className="mt-4 font-display font-extrabold text-36 md:text-56 lg:text-64 leading-90 tracking-minus03 text-cream">
             Cocina,
             <br />
@@ -34,10 +34,10 @@ export default function AboutHero() {
             bueno.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <ActionButton to="/catalogo" variant="brand" size="lg">
+            <Button to="/catalogo" variant="primary" size="lg">
               Pedir ahora
               <ArrowRight className="w-5 h-5" />
-            </ActionButton>
+            </Button>
           </div>
         </div>
       </div>

@@ -1,6 +1,7 @@
 
 import { InputSelect } from "../ui/InputSelect";
 import { InputSearch } from "../ui/InputSearch";
+import Button from "../ui/Button";
 
 interface AdminOrderFiltersProps {
   status: string;
@@ -27,7 +28,6 @@ const ALL_BRANCHES = { value: "", label: "Todas", dot: "bg-cream/25" };
 export default function AdminOrderFilters({
   status,
   branchId,
-  search,
   searchInput,
   onStatusChange,
   onBranchChange,
@@ -47,12 +47,7 @@ export default function AdminOrderFilters({
           value={searchInput}
           onChange={(e) => onSearchInputChange(e.target.value)}
         />
-        <button
-          type="submit"
-          className="h-10 px-4 bg-brand/15 border border-brand/25 text-brand rounded-full text-sm font-bold hover:bg-brand/25 transition cursor-pointer"
-        >
-          Buscar
-        </button>
+        <Button type="submit" variant="primary" size="md">Buscar</Button>
       </form>
 
       <InputSelect

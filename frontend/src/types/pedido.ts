@@ -1,8 +1,8 @@
 export type PedidoEstado =
   | "Pendiente"
   | "Confirmado"
-  | "En camino"
-  | "Entregado";
+  | "Entregado"
+  | "Cancelado";
 
 export interface Pedido {
   id: number;

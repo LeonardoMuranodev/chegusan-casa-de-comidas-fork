@@ -35,6 +35,14 @@ You are a Senior Full Stack Developer working on a food delivery application. Yo
 * Implement code splitting by route using Vite to prevent unnecessary downloads of the administrative bundle.
 * Handle simple idempotency by disabling the "Confirm order" button while the HTTP request is in progress.
 * Implement a Rate Limiting middleware (e.g., `express-rate-limit`) on all API routes to prevent abuse, DDoS attacks, and brute-force attempts on authentication endpoints.
+* Reuse shared UI components (mandatory): any new page or component needing inputs, buttons, modals, pagination, badges or headers must use those in `frontend/src/components/ui/` instead of creating its own. If no existing component covers the case, propose it before creating a new one.
+  * `Button.tsx` — variants `primary | secondary | link`. Save/create/action = `primary`, cancel/secondary = `secondary`, textual back/close = `link` (only allowed override: `uppercase`). Do not create new variants (Delete uses `primary`).
+  * `Badge.tsx` — variants `primary | secondary | gray | blue | sun | violet | indigo | emerald | rose` (default `primary`), no `size` prop.
+  * Inputs `Input`, `InputPassword`, `InputSearch`, `InputSelect`, `InputTextarea`, `InputTime`, `InputToggle` with `FieldError` for errors; `Pagination`, `Card`, `ErrorState`, `Skeleton`.
+  * `SectionHeader.tsx` (`title | subtitle? | action? | level?: "h1" | "h2"`, default `"h2"`) — single header component: page titles use `level="h1"`, card and home-section headers use default `h2`. Do not hand-write headers.
+  * Modals only via `Modal.tsx` + `ModalContext` (`confirm / alert / openLogout / openDeleteAccount`); do not create local modals.
+* Standard layouts: pages use the `max-w-7xl mx-auto px-4 py-8 w-full` container; admin forms use `max-w-4xl mx-auto` with card `bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden`, header `bg-ink text-white px-6 py-5 border-b border-ink-light`, form `p-6 grid gap-4` and button row `flex gap-3 pt-2` with both buttons `flex-1`.
+* Imports: `react` → external libraries (alphabetical) → internal modules (alphabetical), alphabetical members, double quotes. Verify with `npx tsc -p tsconfig.json` (zero errors in `src/pages`) and `npx vite build --mode development`.
 
 ## 5. Data Format and Documentation
 * All dates shared between the frontend and backend must strictly be in ISO 8601 format (e.g., `2026-08-27T19:42:00Z`).

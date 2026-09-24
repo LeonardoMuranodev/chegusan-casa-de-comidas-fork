@@ -1,26 +1,27 @@
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Clock,
-  PackageX,
-  UtensilsCrossed,
-  MessageCircle,
-  CreditCard,
-  Lightbulb,
-  HelpCircle,
-  CheckCircle2,
   ArrowLeft,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  HelpCircle,
+  Lightbulb,
+  MessageCircle,
+  PackageX,
   Send,
   UserCheck,
-} from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import * as claimsService from '../services/claims';
-import { ApiError, getErrorMessage } from '../services/api';
-import { Input } from '../components/ui/Input';
-import { InputTextarea } from '../components/ui/InputTextarea';
+  UtensilsCrossed,
+} from "lucide-react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
+import { InputTextarea } from "../components/ui/InputTextarea";
+import { useAuth } from "../context/AuthContext";
+import { ApiError, getErrorMessage } from "../services/api";
+import * as claimsService from "../services/claims";
 
 const CLAIM_OPTIONS = [
   {
@@ -170,18 +171,15 @@ export default function ReclamoFormPage() {
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-            <button
+            <Button
               onClick={() => setSubmitted(false)}
-              className="px-6 py-3 rounded-full border border-cream/20 text-cream text-xs uppercase font-bold tracking-wider hover:bg-cream/10 transition cursor-pointer"
+              variant="primary"
             >
               Enviar otro reclamo
-            </button>
-            <Link
-              to="/"
-              className="px-6 py-3 rounded-full bg-brand text-ink text-xs uppercase font-bold tracking-wider hover:brightness-110 transition shadow-lg shadow-brand/20 cursor-pointer"
-            >
+            </Button>
+            <Button to="/" variant="secondary">
               Volver al inicio
-            </Link>
+            </Button>
           </div>
         </div>
       </div>
@@ -191,19 +189,16 @@ export default function ReclamoFormPage() {
   return (
     <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 mt-4">
       {/* Volver */}
-      <Link
-        to="/"
-        className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cream/60 hover:text-cream transition-colors mb-6 cursor-pointer"
-      >
+      <Button to="/" variant="link" className="mb-6 uppercase">
         <ArrowLeft className="w-4 h-4" />
         Volver al inicio
-      </Link>
+      </Button>
 
       <div className="bg-cream/5 backdrop-blur-xl text-cream rounded-3xl border border-cream/10 overflow-hidden shadow-2xl">
         {/* Header de la tarjeta */}
         <div className="bg-ink px-6 py-5 border-b border-cream/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <span className="font-display font-bold text-xl uppercase tracking-wider text-cream">
+            <span className="font-display font-bold text-xl uppercase tracking-wider">
               Libro de Quejas y Sugerencias
             </span>
             <p className="text-xs text-cream/50 mt-0.5">
@@ -211,10 +206,10 @@ export default function ReclamoFormPage() {
             </p>
           </div>
           {isAuthenticated && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream/10 border border-cream/15 text-xs text-cream/80 w-fit">
+            <Badge variant="secondary" className="inline-flex items-center gap-1.5 w-fit">
               <UserCheck className="w-3.5 h-3.5 text-brand" />
               <span>{user?.first_name}</span>
-            </div>
+            </Badge>
           )}
         </div>
 
@@ -367,22 +362,21 @@ export default function ReclamoFormPage() {
             />
           </div>
 
-          {/* Botón de Enviar */}
           <div className="pt-2 flex justify-end">
-            <button
+            <Button
               type="submit"
+              variant="primary"
               disabled={isSubmitting}
-              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full bg-brand text-ink text-xs uppercase font-bold tracking-wider hover:brightness-110 active:scale-95 transition disabled:opacity-50 disabled:pointer-events-none shadow-lg shadow-brand/20 cursor-pointer"
             >
               {isSubmitting ? (
                 <>Enviando reclamo...</>
               ) : (
                 <>
                   <Send className="w-4 h-4" />
-                  Enviar Reclamo
+                  Enviar reclamo
                 </>
               )}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

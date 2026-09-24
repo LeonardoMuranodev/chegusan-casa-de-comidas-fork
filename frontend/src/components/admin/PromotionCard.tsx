@@ -2,6 +2,8 @@ import { Pencil, Trash2, UtensilsCrossed } from "lucide-react";
 import type { PromotionType } from "../../types/promotion";
 import { formatTimeRange, formatValidDays } from "../../utils/promotion";
 import PromotionBadge from "./PromotionBadge";
+import Badge from "../ui/Badge";
+import Button from "../ui/Button";
 
 interface PromotionCardProps {
   name: string;
@@ -12,7 +14,6 @@ interface PromotionCardProps {
   endTime: string;
   imageUrl?: string | null;
   isActive: boolean;
-  productsCount?: number;
   onEdit?: () => void;
   onDelete?: () => void;
 }
@@ -26,7 +27,6 @@ export default function PromotionCard({
   endTime,
   imageUrl,
   isActive,
-  productsCount,
   onEdit,
   onDelete,
 }: PromotionCardProps) {
@@ -62,40 +62,29 @@ export default function PromotionCard({
       </div>
 
       <div className="mt-6 flex justify-between items-center border-t border-cream/10 pt-4">
-        <div className="flex items-center gap-3">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-12 font-bold border ${
-              isActive
-                ? "bg-emerald-500/15 text-emerald border-emerald-500/30"
-                : "bg-cream/5 text-cream/40 border-cream/15"
-            }`}
-          >
+        <div className="flex items-center gap-2">
+          <Badge variant={isActive ? "primary" : "gray"}>
             <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400" : "bg-cream/30"}`} />
             {isActive ? "Activa" : "Inactiva"}
-          </span>
-          <span className="text-sm text-cream/50 font-bold">
-            {productsCount ? `${productsCount} producto${productsCount === 1 ? "" : "s"}` : "Sin productos"}
-          </span>
+          </Badge>
         </div>
         {onEdit || onDelete ? (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             {onEdit && (
-              <button
-                onClick={onEdit}
-                className="px-4 py-2 rounded-full bg-cyan/10 border border-cyan/30 text-cyan hover:bg-cyan hover:text-black transition-colors text-[13px] font-bold flex items-center gap-2 cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                Editar
-              </button>
+              <Button onClick={onEdit} variant="primary">
+                <Pencil className="w-3.5 h-3.5" /> Editar
+              </Button>
             )}
             {onDelete && (
-              <button
+              <Button
                 onClick={onDelete}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/40 hover:text-red-400 hover:bg-red-400/10 transition cursor-pointer"
+                variant="primary"
+                size="icon"
+                aria-label="Eliminar"
                 title="Eliminar"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             )}
           </div>
         ) : null}

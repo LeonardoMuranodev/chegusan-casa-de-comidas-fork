@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { useRoles, useCreateRole, useUpdateRole, useDeleteRole } from "../../services/admin";
-import { getErrorMessage } from "../../services/api";
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import Badge from "../../components/ui/Badge";
+import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
-import ConfirmModal from "../../components/ui/ConfirmModal";
-import { Plus, Pencil, Trash2, Check, X } from "lucide-react";
 import { Input } from "../../components/ui/Input";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { useModal } from "../../context/ModalContext";
+import { getErrorMessage } from "../../services/api";
+import { useCreateRole, useDeleteRole, useRoles, useUpdateRole } from "../../services/admin";
 
 const SYSTEM_ROLES = ["usuario", "administrador"];
 
@@ -17,7 +20,7 @@ export default function AdminRolesPage() {
   const [newRoleName, setNewRoleName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
+  const { confirm } = useModal();
   const [serverError, setServerError] = useState<string | null>(null);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -46,15 +49,19 @@ export default function AdminRolesPage() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!confirmDelete) return;
+  const handleDelete = async (target: { id: string; name: string }) => {
+    const ok = await confirm({
+      title: "Eliminar rol",
+      message: `¿Seguro que querés eliminar el rol "${target.name}"? No se puede eliminar si tiene usuarios asignados.`,
+      confirmLabel: "Eliminar",
+    });
+    if (!ok) return;
     setServerError(null);
     try {
-      await deleteRole.mutateAsync(confirmDelete.id);
+      await deleteRole.mutateAsync(target.id);
     } catch (err) {
       setServerError(getErrorMessage(err));
     }
-    setConfirmDelete(null);
   };
 
   const startEdit = (id: string, name: string) => {
@@ -68,10 +75,12 @@ export default function AdminRolesPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <h1 className="font-display font-extrabold text-28 tracking-tight text-cream mb-6">
-        Roles
-      </h1>
+    <>
+      <SectionHeader
+        level="h1"
+        title="Roles"
+        subtitle="Definí los roles y sus accesos."
+      />
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <form onSubmit={handleCreate} className="p-4 border-b border-cream/10 flex gap-3">
@@ -79,16 +88,16 @@ export default function AdminRolesPage() {
             placeholder="Nombre del nuevo rol..."
             value={newRoleName}
             onChange={(e) => setNewRoleName(e.target.value)}
-            className="flex-1 h-10 !py-0 text-sm"
+            className="flex-1"
           />
-          <button
+          <Button
             type="submit"
             disabled={!newRoleName.trim() || createRole.isPending}
-            className="h-10 px-4 bg-brand text-white rounded-full text-sm font-bold flex items-center gap-2 hover:opacity-90 transition disabled:opacity-50 cursor-pointer"
+            variant="primary"
           >
             <Plus className="w-4 h-4" />
             Crear
-          </button>
+          </Button>
         </form>
 
         {serverError && (
@@ -124,17 +133,17 @@ export default function AdminRolesPage() {
                   key={role.id}
                   className="px-4 py-3 flex items-center gap-3 hover:bg-cream/5 transition-colors"
                 >
-                  <span
-                    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold min-w-[80px] text-center ${
+                  <Badge
+                    variant={
                       role.name === "administrador"
-                        ? "bg-brand/15 text-brand border border-brand/25"
+                        ? "primary"
                         : role.name === "delivery"
-                          ? "bg-cyan/15 text-cyan border border-cyan/25"
-                          : "bg-emerald/15 text-emerald border border-emerald/25"
-                    }`}
+                          ? "emerald"
+                          : "secondary"
+                    }
                   >
                     {role.name}
-                  </span>
+                  </Badge>
 
                   {isSystem && (
                     <span className="text-[11px] font-bold text-cream/30 tracking-wider uppercase">
@@ -156,42 +165,50 @@ export default function AdminRolesPage() {
                             if (e.key === "Enter") handleUpdate(role.id);
                             if (e.key === "Escape") cancelEdit();
                           }}
-                          className="h-8 !py-0 w-40 text-sm"
+                          className="w-40"
                           autoFocus
                         />
-                        <button
+                        <Button
                           onClick={() => handleUpdate(role.id)}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-emerald hover:bg-emerald/10 transition cursor-pointer"
+                          variant="primary"
+                          size="iconSm"
+                          aria-label="Guardar"
                           title="Guardar"
                         >
                           <Check className="w-4 h-4" />
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           onClick={cancelEdit}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/50 hover:bg-cream/10 transition cursor-pointer"
+                          variant="primary"
+                          size="iconSm"
+                          aria-label="Cancelar"
                           title="Cancelar"
                         >
                           <X className="w-4 h-4" />
-                        </button>
+                        </Button>
                       </>
                     ) : (
                       <>
                         {!isSystem && (
                           <>
-                            <button
+                            <Button
                               onClick={() => startEdit(role.id, role.name)}
-                              className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/50 hover:text-brand hover:bg-brand/10 transition cursor-pointer"
+                              variant="primary"
+                              size="iconSm"
+                              aria-label="Renombrar"
                               title="Renombrar"
                             >
                               <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => setConfirmDelete({ id: role.id, name: role.name })}
-                              className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/50 hover:text-red-400 hover:bg-red-400/10 transition cursor-pointer"
+                            </Button>
+                            <Button
+                              onClick={() => handleDelete({ id: role.id, name: role.name })}
+                              variant="primary"
+                              size="iconSm"
+                              aria-label="Eliminar"
                               title="Eliminar"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            </Button>
                           </>
                         )}
                       </>
@@ -203,15 +220,6 @@ export default function AdminRolesPage() {
           </div>
         )}
       </div>
-
-      <ConfirmModal
-        isOpen={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        onConfirm={handleDelete}
-        title="Eliminar rol"
-        message={`¿Seguro que querés eliminar el rol "${confirmDelete?.name}"? No se puede eliminar si tiene usuarios asignados.`}
-        confirmLabel="Eliminar"
-      />
-    </div>
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import FieldError from './FieldError';
 
 export interface InputTimeProps {
   label?: string;
@@ -24,7 +25,7 @@ export function InputTime({ label, value, onChange, onBlurValue, error, required
   };
 
   const segmentClass =
-    'w-10 h-11 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/30 outline-none';
+    'w-10 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/30 outline-none';
 
   const handlers = (part: 'hh' | 'mm', max: number) => ({
     onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select(),
@@ -45,7 +46,7 @@ export function InputTime({ label, value, onChange, onBlurValue, error, required
 
   const container = (
     <div
-      className={`inline-flex items-center h-11 gap-0 border-1.5 rounded-full px-3 focus-within:border-brand transition time-field ${
+      className={`inline-flex items-center gap-0 border-1.5 rounded-full px-3 py-2.5 focus-within:border-brand transition time-field ${
         hasError ? 'border-brand bg-black' : 'border-white/20 bg-black'
       }`}
     >
@@ -82,9 +83,7 @@ export function InputTime({ label, value, onChange, onBlurValue, error, required
           {showStar ? ' *' : ''}
         </span>
         {container}
-        {typeof error === 'string' && error && (
-          <span className="text-xs text-brand font-bold ml-2">{error}</span>
-        )}
+        <FieldError message={typeof error === 'string' ? error : undefined} />
       </label>
     );
   }

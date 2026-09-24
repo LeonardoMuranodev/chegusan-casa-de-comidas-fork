@@ -1,13 +1,15 @@
-import { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft, CheckCircle2, Lock } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
-import { Lock, ArrowLeft, CheckCircle2 } from "lucide-react";
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import Button from "../../components/ui/Button";
 import { InputPassword } from "../../components/ui/InputPassword";
-import * as authService from "../../services/auth";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { useAuth } from "../../context/AuthContext";
 import { ApiError, getErrorMessage } from "../../services/api";
+import * as authService from "../../services/auth";
 
 const passwordSchema = z
   .string()
@@ -78,18 +80,18 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="flex-1 max-w-2xl mx-auto w-full px-4 py-8 mt-12">
-      <div className="bg-cream/8 backdrop-blur-xl text-cream rounded-28 border-1.5 border-ink-light overflow-hidden relative">
-        <div className="bg-ink text-white px-6 py-5 flex justify-between items-center border-b border-ink-light">
-          <span className="font-display font-bold text-xl uppercase tracking-wider">
-            Nueva Contraseña
-          </span>
-          <Link
-            to="/login"
-            className="flex items-center gap-1.5 text-xs font-bold text-cream/70 hover:text-brand transition cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" /> Volver al Login
-          </Link>
+    <div className="flex-1 max-w-4xl mx-auto w-full px-4 py-8 mt-12">
+      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
+        <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
+          <SectionHeader
+            title="Nueva contraseña"
+            subtitle="Elegí una contraseña segura."
+            action={
+              <Button to="/login" variant="link" className="uppercase">
+                <ArrowLeft className="w-4 h-4" /> Volver al Login
+              </Button>
+            }
+          />
         </div>
 
         <form
@@ -118,28 +120,29 @@ export default function ResetPasswordPage() {
           {!successMsg && (
             <>
               <InputPassword
-                label="NUEVA CONTRASEÑA *"
-                placeholder="Tu nueva contraseña"
+                label="Nueva contraseña *"
+                placeholder="••••••••"
                 {...register("password")}
                 error={errors.password?.message as string}
                 disabled={isLoading || !token}
               />
 
               <InputPassword
-                label="CONFIRMAR CONTRASEÑA *"
-                placeholder="Repetí la contraseña"
+                label="Confirmar contraseña *"
+                placeholder="••••••••"
                 {...register("confirmPassword")}
                 error={errors.confirmPassword?.message as string}
                 disabled={isLoading || !token}
               />
 
-              <button
+              <Button
                 type="submit"
+                variant="primary"
                 disabled={isLoading || !token}
-                className="bg-brand text-white rounded-full py-3 mt-2 font-bold flex items-center justify-center gap-2 hover:opacity-90 transition disabled:opacity-50 cursor-pointer"
+                className="w-full"
               >
                 {isLoading ? "Guardando..." : "Restablecer Contraseña"} <Lock className="w-4 h-4" />
-              </button>
+              </Button>
             </>
           )}
         </form>

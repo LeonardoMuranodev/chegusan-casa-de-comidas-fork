@@ -1,14 +1,16 @@
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft, Send } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { Send, ArrowLeft } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
-import { useEffect } from "react";
+import Button from "../../components/ui/Button";
+import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
-import * as authService from "../../services/auth";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { useAuth } from "../../context/AuthContext";
 import { ApiError, getErrorMessage } from "../../services/api";
+import * as authService from "../../services/auth";
 
 const forgotSchema = z.object({
   email: z
@@ -59,18 +61,18 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="flex-1 max-w-2xl mx-auto w-full px-4 py-8 mt-12">
-      <div className="bg-cream/8 backdrop-blur-xl text-cream rounded-28 border-1.5 border-ink-light overflow-hidden relative">
-        <div className="bg-ink text-white px-6 py-5 flex justify-between items-center border-b border-ink-light">
-          <span className="font-display font-bold text-xl uppercase tracking-wider">
-            Recuperar Contraseña
-          </span>
-          <Link
-            to="/login"
-            className="flex items-center gap-1.5 text-xs font-bold text-cream/70 hover:text-brand transition cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" /> Volver al Login
-          </Link>
+    <div className="flex-1 max-w-4xl mx-auto w-full px-4 py-8 mt-12">
+      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
+        <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
+          <SectionHeader
+            title="Recuperar contraseña"
+            subtitle="Te enviamos un enlace de recuperación."
+            action={
+              <Button to="/login" variant="link" className="uppercase">
+                <ArrowLeft className="w-4 h-4" /> Volver al Login
+              </Button>
+            }
+          />
         </div>
 
         <form
@@ -97,7 +99,7 @@ export default function ForgotPasswordPage() {
 
           <label className="grid gap-1.5">
             <span className="text-xs font-bold tracking-widest opacity-60">
-              EMAIL *
+              Email *
             </span>
             <Input
               type="email"
@@ -106,20 +108,17 @@ export default function ForgotPasswordPage() {
               error={!!errors.email}
               disabled={isLoading}
             />
-            {errors.email && (
-              <span className="text-12 text-brand font-bold">
-                {errors.email.message as string}
-              </span>
-            )}
+            <FieldError message={errors.email?.message} />
           </label>
 
-          <button
+          <Button
             type="submit"
+            variant="primary"
             disabled={isLoading}
-            className="bg-brand text-white rounded-full py-3 mt-2 font-bold flex items-center justify-center gap-2 hover:opacity-90 transition disabled:opacity-50 cursor-pointer"
+            className="w-full"
           >
             {isLoading ? "Enviando..." : "Enviar Correo"} <Send className="w-4 h-4" />
-          </button>
+          </Button>
         </form>
       </div>
     </div>

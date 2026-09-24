@@ -1,14 +1,14 @@
-import { Link, Navigate, useParams } from "react-router-dom";
 import { CheckCircle } from "lucide-react";
+import { Link, Navigate, useParams } from "react-router-dom";
 import OrderStatusTimeline from "../components/seguimiento/OrderStatusTimeline";
 import OrderSummaryCard from "../components/seguimiento/OrderSummaryCard";
 import DeliveryInfo from "../components/seguimiento/DeliveryInfo";
-import ActionButton from "../components/ui/ActionButton";
+import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import { Skeleton } from "../components/ui/Skeleton";
-import { useOrder } from "../services/orders";
-import { ApiError, getErrorMessage } from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { ApiError, getErrorMessage } from "../services/api";
+import { useOrder } from "../services/orders";
 import NotFoundPage from "./NotFoundPage";
 
 const UUID_RE =
@@ -44,10 +44,10 @@ export default function SeguimientoPage() {
   if (!id) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <h1 className="font-display font-extrabold text-32 tracking-tight mb-2">
+        <h1 className="font-display font-extrabold text-32 tracking-tight">
           Seguimiento de pedido
         </h1>
-        <p className="text-sm text-white/60">
+        <p className="text-sm text-white/60 mt-1">
           Seleccioná un pedido desde tu historial.
         </p>
         <Link
@@ -78,17 +78,17 @@ export default function SeguimientoPage() {
       (error.status === 404 ||
         error.status === 403 ||
         error.code.includes("NOT_FOUND") ||
-        error.code.includes("FORBIDDEN") ||
+        error.code.includes("Forbidden") ||
         (error.status === 400 && isValidationIdError(error)));
     if (isNotFound) {
       return <NotFoundPage />;
     }
     return (
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <h1 className="font-display font-extrabold text-32 tracking-tight mb-2">
+        <h1 className="font-display font-extrabold text-32 tracking-tight">
           Pedido #{pedidoId}
         </h1>
-        <Card className="bg-cream/8 p-6 text-center" padding="p-6">
+        <Card className="bg-cream/8 p-6 text-center mt-6" padding="p-6">
           <p className="text-sm text-white/60">{getErrorMessage(error)}</p>
           <Link
             to="/pedidos"
@@ -103,10 +103,10 @@ export default function SeguimientoPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-      <h1 className="font-display font-extrabold text-32 tracking-tight mb-2">
+      <h1 className="font-display font-extrabold text-32 tracking-tight">
         Seguimiento de pedido
       </h1>
-      <p className="text-sm text-white/60">
+      <p className="text-sm text-white/60 mt-1">
         Pedido{" "}
         <span className="font-bold text-cream">
           #{order?.id.slice(0, 8).toUpperCase() ?? pedidoId}
@@ -126,9 +126,9 @@ export default function SeguimientoPage() {
             branchAddress={order?.branch?.addressText}
           />
           <div className="mt-6 flex">
-            <ActionButton to="/pedidos" variant="secondary">
+            <Button to="/pedidos" variant="secondary">
               Ver todos los pedidos
-            </ActionButton>
+            </Button>
           </div>
         </Card>
 

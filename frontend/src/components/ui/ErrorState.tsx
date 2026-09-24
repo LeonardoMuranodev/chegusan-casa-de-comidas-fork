@@ -1,6 +1,6 @@
 import { getErrorMessage } from "../../services/api";
 import Card from "./Card";
-import ActionButton from "./ActionButton";
+import Button from "./Button";
 
 type Props = {
   title?: string;
@@ -27,14 +27,14 @@ export default function ErrorState({
       {title ? <div className="font-display font-bold text-xl mb-2">{title}</div> : null}
       {text && <p className="text-sm text-white/60 mb-4">{text}</p>}
       {onRetry && (
-        <ActionButton onClick={onRetry} variant="brand" size="sm" className="px-6">
+        <Button onClick={onRetry} variant="primary" size="sm" className="px-6">
           {retryLabel}
-        </ActionButton>
+        </Button>
       )}
       {actionTo && actionLabel && (
-        <ActionButton to={actionTo} variant="brand" size="sm" className="px-6">
+        <Button to={actionTo} variant="primary" size="sm" className="px-6">
           {actionLabel}
-        </ActionButton>
+        </Button>
       )}
     </Card>
   );

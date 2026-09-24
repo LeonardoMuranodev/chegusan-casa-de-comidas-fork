@@ -1,7 +1,7 @@
-import { Link } from "react-router-dom";
 import { Eye } from "lucide-react";
 import type { AdminOrderDto } from "../../services/orders";
 import OrderBadge from "../pedidos/OrderBadge";
+import Button from "../ui/Button";
 import { formatPrice } from "../../utils/format";
 
 export default function AdminOrdersTable({
@@ -89,19 +89,21 @@ export default function AdminOrdersTable({
                       o.currentStatus as
                         | "Pendiente"
                         | "Confirmado"
-                        | "En camino"
                         | "Entregado"
+                        | "Cancelado"
                     }
                   />
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <Link
+                  <Button
                     to={`/admin/pedidos/${o.id}`}
-                    className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-cream/50 hover:text-brand hover:bg-brand/10 transition"
+                    variant="primary"
+                    size="iconSm"
+                    aria-label="Ver detalle"
                     title="Ver detalle"
                   >
                     <Eye className="w-3.5 h-3.5" />
-                  </Link>
+                  </Button>
                 </td>
               </tr>
             );

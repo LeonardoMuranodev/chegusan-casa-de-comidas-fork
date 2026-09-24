@@ -1,54 +1,50 @@
-import { useState, useEffect, useCallback } from 'react';
-import { InputSearch } from '../../components/ui/InputSearch';
-import { InputSelect } from '../../components/ui/InputSelect';
-import { InputTextarea } from '../../components/ui/InputTextarea';
+import { useCallback, useEffect, useState } from "react";
 import {
-  MessageSquareWarning,
+  AlertTriangle,
   CheckCircle2,
   Clock,
-  AlertTriangle,
-  XCircle,
   Eye,
-  Filter,
-  User,
-  Phone,
   Mail,
+  MessageSquareWarning,
+  Phone,
   Receipt,
-  X,
   RefreshCw,
-  Check,
-  ChevronDown
-} from 'lucide-react';
-import * as claimsService from '../../services/claims';
-import { ClaimItem } from '../../services/claims';
-import { getErrorMessage } from '../../services/api';
+  User,
+  X,
+  XCircle,
+} from "lucide-react";
+import Badge from "../../components/ui/Badge";
+import Button from "../../components/ui/Button";
+import { InputSearch } from "../../components/ui/InputSearch";
+import { InputSelect } from "../../components/ui/InputSelect";
+import { InputTextarea } from "../../components/ui/InputTextarea";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { ClaimItem } from "../../services/claims";
+import * as claimsService from "../../services/claims";
+import { getErrorMessage } from "../../services/api";
 
 const STATUS_CONFIG: Record<
   string,
-  { label: string; badgeClass: string; dotClass: string; icon: any }
+  { label: string; variant: "sun" | "blue" | "emerald" | "gray"; icon: any }
 > = {
   PENDIENTE: {
     label: 'Pendiente',
-    badgeClass: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
-    dotClass: 'bg-amber-400',
+    variant: 'sun',
     icon: Clock,
   },
   EN_REVISION: {
     label: 'En revisión',
-    badgeClass: 'bg-sky-500/10 border-sky-500/30 text-sky-400',
-    dotClass: 'bg-sky-400',
+    variant: 'blue',
     icon: AlertTriangle,
   },
   RESUELTO: {
     label: 'Resuelto',
-    badgeClass: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
-    dotClass: 'bg-emerald-400',
+    variant: 'emerald',
     icon: CheckCircle2,
   },
   DESESTIMADO: {
     label: 'Desestimado',
-    badgeClass: 'bg-zinc-500/10 border-zinc-500/30 text-zinc-400',
-    dotClass: 'bg-zinc-400',
+    variant: 'gray',
     icon: XCircle,
   },
 };
@@ -137,7 +133,6 @@ export default function AdminReclamosPage() {
     setEditStatus(claim.status);
     setEditNotes(claim.adminNotes || '');
     setSaveSuccess(false);
-    setEditStatusOpen(false);
   };
 
   const handleSaveResolution = async () => {
@@ -162,32 +157,22 @@ export default function AdminReclamosPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold font-display uppercase tracking-wider text-cream">
-              Reclamos y Sugerencias
-            </h1>
-            <span className="text-xs px-2.5 py-0.5 rounded-full bg-brand/20 border border-brand/30 text-brand font-bold">
-              {total}
-            </span>
-          </div>
-          <p className="text-xs text-cream/60 mt-1">
-            Gestión de quejas, disconformidades y aportes enviados por los clientes.
-          </p>
-        </div>
-
-        <button
-          onClick={fetchClaims}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-cream/10 text-xs font-bold text-cream hover:bg-white/10 transition cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Actualizar
-        </button>
-      </div>
+    <div className="space-y-6">
+      <SectionHeader
+        level="h1"
+        title="Reclamos y Sugerencias"
+        subtitle={`Cantidad de reportes (${total})`}
+        action={
+          <Button
+            onClick={fetchClaims}
+            disabled={loading}
+            variant="primary"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Actualizar
+          </Button>
+        }
+      />
 
       {/* Barra de Filtros y Búsqueda */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 rounded-2xl bg-surface/50 border border-cream/10">
@@ -274,9 +259,9 @@ export default function AdminReclamosPage() {
                       </td>
 
                       <td className="p-3.5">
-                        <span className="inline-block px-2.5 py-1 rounded-lg bg-white/5 border border-cream/10 text-[11px] font-bold text-cream/90 whitespace-nowrap">
+                        <Badge variant="secondary" className="whitespace-nowrap">
                           {TYPE_LABELS[claim.type] || claim.type}
-                        </span>
+                        </Badge>
                       </td>
 
                       <td className="p-3.5 max-w-xs">
@@ -308,22 +293,20 @@ export default function AdminReclamosPage() {
                       </td>
 
                       <td className="p-3.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${statusInfo.badgeClass}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${statusInfo.dotClass}`} />
+                        <Badge variant={statusInfo.variant} className="inline-flex items-center gap-1.5">
                           {statusInfo.label}
-                        </span>
+                        </Badge>
                       </td>
 
                       <td className="p-3.5 text-right whitespace-nowrap">
-                        <button
+                        <Button
                           onClick={() => handleOpenModal(claim)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 border border-cream/10 text-xs font-bold text-cream hover:bg-brand hover:text-ink hover:border-brand transition cursor-pointer"
+                          variant="secondary"
+                          size="sm"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           Gestionar
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   );
@@ -348,12 +331,12 @@ export default function AdminReclamosPage() {
                   {selectedClaim.subject}
                 </h3>
               </div>
-              <button
+              <Button
                 onClick={() => setSelectedClaim(null)}
-                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-cream/60 hover:text-cream transition cursor-pointer"
+                size="iconSm"
               >
                 <X className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
 
             {/* Contenido del Modal */}
@@ -401,7 +384,7 @@ export default function AdminReclamosPage() {
                     </span>
                     {selectedClaim.user && (
                       <span className="text-[9px] px-1.5 py-0.5 rounded bg-brand/20 text-brand font-bold">
-                        Usuario Registrado
+                        Usuario registrado
                       </span>
                     )}
                   </div>
@@ -444,7 +427,7 @@ export default function AdminReclamosPage() {
                 </div>
 
                 <InputSelect
-                  label="Cambiar Estado"
+                  label="Cambiar estado"
                   value={editStatus}
                   onChange={setEditStatus}
                   options={EDIT_STATUS_OPTIONS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
@@ -452,7 +435,7 @@ export default function AdminReclamosPage() {
                 />
 
                 <InputTextarea
-                  label="Notas internas / Resolución"
+                  label="Notas internas / resolución"
                   placeholder="Escribí notas internas sobre cómo se gestionó o resolvió el reclamo..."
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
@@ -463,19 +446,21 @@ export default function AdminReclamosPage() {
 
             {/* Footer Modal */}
             <div className="p-4 border-t border-cream/10 flex justify-end gap-2 bg-surface/50">
-              <button
+              <Button
                 onClick={() => setSelectedClaim(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-cream/70 hover:text-cream transition cursor-pointer"
+                variant="secondary"
+                size="sm"
               >
                 Cerrar
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={handleSaveResolution}
                 disabled={isSaving}
-                className="px-6 py-2 rounded-xl bg-brand text-ink text-xs font-bold uppercase tracking-wider hover:brightness-110 transition disabled:opacity-50 cursor-pointer"
+                variant="primary"
+                size="sm"
               >
                 {isSaving ? 'Guardando...' : 'Guardar Cambios'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

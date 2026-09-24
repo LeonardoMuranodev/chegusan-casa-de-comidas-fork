@@ -7,7 +7,6 @@ import { Order } from './Order';
 import { OrderDetail } from './OrderDetail';
 import { StatusHistory } from './StatusHistory';
 import { Role } from './Role';
-
 import { User } from './User';
 import { Promotion } from './Promotion';
 import { PromotionProduct } from './PromotionProduct';

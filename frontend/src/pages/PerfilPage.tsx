@@ -1,17 +1,19 @@
-import { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { AlertTriangle, Check, KeyRound, LogOut, MessageSquareWarning, Save } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { useAuth } from "../context/AuthContext";
-import { useNavigate, Link } from "react-router-dom";
-import * as authService from "../services/auth";
-import { ArrowLeft, Link as LinkIcon, Save, KeyRound, LogOut, Check, Lock, MessageSquareWarning } from "lucide-react";
-import { getErrorMessage } from "../services/api";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import FieldError from "../components/ui/FieldError";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
 import { InputTextarea } from "../components/ui/InputTextarea";
-import LogoutModal from "../components/LogoutModal";
-import DeleteAccountModal from "../components/DeleteAccountModal";
+import { useAuth } from "../context/AuthContext";
+import { useModal } from "../context/ModalContext";
+import { getErrorMessage } from "../services/api";
+import * as authService from "../services/auth";
 
 const updateProfileSchema = z.object({
   first_name: z
@@ -80,7 +82,7 @@ type ProfileFormData = z.infer<typeof updateProfileSchema>;
 type PasswordFormData = z.infer<typeof changePasswordSchema>;
 
 export default function PerfilPage() {
-  const { user, logout, loading, isAuthenticated, updateUser } = useAuth();
+  const { user, loading, isAuthenticated, updateUser } = useAuth();
   const navigate = useNavigate();
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
@@ -89,8 +91,7 @@ export default function PerfilPage() {
 
 
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string>("");
-  const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const { openLogout, openDeleteAccount } = useModal();
 
   const {
     register: registerProfile,
@@ -216,14 +217,11 @@ export default function PerfilPage() {
   const currentLastName = watchProfile("last_name") || user.last_name || "";
 
   return (
-    <main className="flex-1 py-8 pb-20 md:pb-8 z-10 max-w-7xl mx-auto w-full px-4 sm:px-6">
+    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
       <section className="flex flex-col gap-6">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="w-10 h-10 rounded-full bg-[#111111] border border-white/15 flex items-center justify-center text-cream/60 hover:text-white hover:border-white hover:bg-white/5 transition-colors cursor-pointer">
-            <ArrowLeft className="w-5 h-5" />
-          </button>
           <div>
-            <h2 className="text-[26px] sm:text-[32px] font-extrabold tracking-tighter text-white leading-tight font-display">Mi Perfil</h2>
+            <h2 className="text-[26px] sm:text-[32px] font-extrabold tracking-tighter text-white leading-tight font-display">Mi perfil</h2>
             <p className="text-[14px] sm:text-[15px] text-cream/60">Gestiona tu información personal y seguridad.</p>
           </div>
         </div>
@@ -248,10 +246,10 @@ export default function PerfilPage() {
                 <p className="text-[20px] font-bold text-white font-display">{currentFirstName} {currentLastName}</p>
                 <p className="text-[13px] text-cream/60">{user.email}</p>
                 <div className="mt-2 flex items-center justify-center gap-2">
-                  <span className="bg-brand/20 text-brand border border-brand/30 px-3 py-1 rounded-full text-[10px] tracking-widest font-extrabold uppercase">{user.rol}</span>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/10 text-green-500 border border-green-500/30 text-[10px] tracking-widest font-extrabold uppercase">
+                  <Badge variant="primary" className="uppercase">{user.rol}</Badge>
+                  <Badge variant="emerald" className="uppercase">
                     <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span> Activo
-                  </span>
+                  </Badge>
                 </div>
               </div>
             </div>
@@ -263,15 +261,15 @@ export default function PerfilPage() {
             </div>
             <div className="space-y-2">
               <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">URL de la Imagen</label>
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-center">
                 <Input type="url" 
                   placeholder="https://ejemplo.com/avatar.jpg" 
                   {...registerProfile("avatar_url")}
                    error={!!profileErrors.avatar_url}
                 />
-                <button type="button" onClick={applyAvatarUrl} className="bg-[#1a1a1a] border border-white/15 text-white rounded-full px-4 py-3 text-[13px] font-bold hover:bg-white/5 hover:border-brand transition-colors cursor-pointer"><LinkIcon className="w-4 h-4" /></button>
+                <Button type="button" onClick={applyAvatarUrl} variant="primary" size="icon"><Save className="w-5 h-5" /></Button>
               </div>
-              {profileErrors.avatar_url && <span className="text-xs text-brand font-bold ml-2">{profileErrors.avatar_url.message}</span>}
+              <FieldError message={profileErrors.avatar_url?.message} />
             </div>
 
 
@@ -279,7 +277,7 @@ export default function PerfilPage() {
 
           <div className="lg:col-span-2 flex flex-col gap-6">
             <div className="bg-[#111111] border border-white/15 rounded-3xl p-6">
-              <h3 className="text-[22px] font-bold text-white font-display mb-6">Información Personal</h3>
+              <h3 className="text-[22px] font-bold text-white font-display mb-6">Información personal</h3>
               <form onSubmit={handleProfileSubmit(onProfileSubmit)} noValidate className="grid grid-cols-1 gap-6">
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -290,7 +288,7 @@ export default function PerfilPage() {
                       onChange={(e) => setProfileValue("first_name", e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, ""), { shouldValidate: true })}
                        error={!!profileErrors.first_name} 
                     />
-                    {profileErrors.first_name && <span className="text-xs text-brand font-bold ml-2">{profileErrors.first_name.message}</span>}
+                    <FieldError message={profileErrors.first_name?.message} />
                   </div>
                   <div className="space-y-2">
                     <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Apellido *</label>
@@ -299,7 +297,7 @@ export default function PerfilPage() {
                       onChange={(e) => setProfileValue("last_name", e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, ""), { shouldValidate: true })}
                        error={!!profileErrors.last_name} 
                     />
-                    {profileErrors.last_name && <span className="text-xs text-brand font-bold ml-2">{profileErrors.last_name.message}</span>}
+                    <FieldError message={profileErrors.last_name?.message} />
                   </div>
                 </div>
 
@@ -312,7 +310,7 @@ export default function PerfilPage() {
                        error={!!profileErrors.phone} 
                       placeholder="+54 9 11 1234-5678" 
                     />
-                    {profileErrors.phone && <span className="text-xs text-brand font-bold ml-2">{profileErrors.phone.message}</span>}
+                    <FieldError message={profileErrors.phone?.message} />
                   </div>
                   <div className="space-y-2">
                     <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">Fecha de Nacimiento *</label>
@@ -320,7 +318,7 @@ export default function PerfilPage() {
                       {...registerProfile("birth_date")}
                        error={!!profileErrors.birth_date} 
                     />
-                    {profileErrors.birth_date && <span className="text-xs text-brand font-bold ml-2">{profileErrors.birth_date.message}</span>}
+                    <FieldError message={profileErrors.birth_date?.message} />
                   </div>
                 </div>
 
@@ -331,7 +329,7 @@ export default function PerfilPage() {
                      error={!!profileErrors.address} 
                     placeholder="Av. Corrientes 1234, CABA" 
                   />
-                  {profileErrors.address && <span className="text-xs text-brand font-bold ml-2">{profileErrors.address.message}</span>}
+                  <FieldError message={profileErrors.address?.message} />
                 </div>
 
                 <InputTextarea
@@ -341,51 +339,41 @@ export default function PerfilPage() {
                   error={profileErrors.bio?.message as string}
                 />
 
-                <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                  <button 
-                    type="submit"
-                    disabled={isProfileSubmitting}
-                    className="w-full sm:flex-1 bg-brand text-white text-[13px] font-bold px-6 py-3 rounded-full hover:opacity-90 transition-opacity border border-brand flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    {profileSuccess ? <Check className="w-5 h-5" /> : <Save className="w-5 h-5" />}
-                    {profileSuccess ? "GUARDADO" : "GUARDAR CAMBIOS"}
-                  </button>
-                </div>
+                <Button type="submit" disabled={isProfileSubmitting} variant="primary">
+                  {profileSuccess ? <Check className="w-5 h-5" /> : <Save className="w-5 h-5" />}
+                  {profileSuccess ? "Guardado" : "Guardar cambios"}
+                </Button>
               </form>
             </div>
 
             <div className="bg-[#111111] border border-white/15 rounded-3xl p-6">
-              <h3 className="text-[18px] font-bold text-white mb-4 font-display">Cambiar Contraseña</h3>
-              <form onSubmit={handlePasswordSubmit(onPasswordSubmit)} noValidate className="grid grid-cols-1 gap-4">
+              <h3 className="text-[18px] font-bold text-white mb-4 font-display">Cambiar contraseña</h3>
+               <form onSubmit={handlePasswordSubmit(onPasswordSubmit)} noValidate className="grid grid-cols-1 gap-4">
                 <InputPassword
-                  label="Contraseña Actual"
+                  label="Contraseña actual"
                   placeholder="••••••••"
                   {...registerPassword("currentPassword")}
                   error={passwordErrors.currentPassword?.message as string}
                 />
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                   <InputPassword
-                    label="Nueva Contraseña"
+                    label="Nueva contraseña"
                     placeholder="••••••••"
                     {...registerPassword("newPassword")}
                     error={passwordErrors.newPassword?.message as string}
                   />
                   <InputPassword
-                    label="Confirmar Contraseña"
+                    label="Confirmar contraseña"
                     placeholder="••••••••"
                     {...registerPassword("confirmPassword")}
                     error={passwordErrors.confirmPassword?.message as string}
                   />
                 </div>
-                <button 
-                  type="submit"
-                  disabled={isPasswordSubmitting}
-                  className="w-full bg-[#1a1a1a] border border-white/15 text-white rounded-full px-6 py-3 text-[13px] font-bold hover:bg-white/5 hover:border-brand transition-colors flex items-center justify-center gap-2 mt-2 cursor-pointer disabled:opacity-50"
-                >
+                <Button type="submit" disabled={isPasswordSubmitting} variant="primary">
                   {passwordSuccess ? <Check className="w-4 h-4" /> : <KeyRound className="w-4 h-4" />}
-                  {passwordSuccess ? "ACTUALIZADA" : "ACTUALIZAR CONTRASEÑA"}
-                </button>
+                  {passwordSuccess ? "Actualizada" : "Actualizar contraseña"}
+                </Button>
               </form>
             </div>
 
@@ -394,12 +382,9 @@ export default function PerfilPage() {
                 <h4 className="text-[15px] font-bold text-white">Reclamos y Sugerencias</h4>
                 <p className="text-[13px] text-cream/60">Contanos si tuviste algún problema con un pedido o atención.</p>
               </div>
-              <Link 
-                to="/reclamos"
-                className="w-full sm:w-auto bg-white/5 border border-white/15 text-white hover:bg-white/10 hover:border-white/30 rounded-full px-6 py-3 text-[13px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-              >
+              <Button to="/reclamos" variant="secondary">
                 <MessageSquareWarning className="w-4 h-4" /> Hacer un reclamo
-              </Link>
+              </Button>
             </div>
 
             <div className="bg-[#111111] border border-brand/30 rounded-3xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -408,26 +393,17 @@ export default function PerfilPage() {
                 <p className="text-[13px] text-cream/60">Cerrar sesión o eliminar tu cuenta permanentemente.</p>
               </div>
               <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-                <button 
-                  onClick={() => setShowLogoutModal(true)}
-                  className="w-full sm:w-auto bg-white/5 border border-white/15 text-white hover:bg-white/10 hover:border-white/30 rounded-full px-6 py-3 text-[13px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <LogOut className="w-4 h-4" /> Cerrar Sesión
-                </button>
-                <button 
-                  onClick={() => setShowDeleteModal(true)}
-                  className="w-full sm:w-auto bg-brand/10 border border-brand/30 text-brand hover:bg-brand hover:text-white hover:border-brand rounded-full px-6 py-3 text-[13px] font-bold flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Eliminar Cuenta
-                </button>
+                <Button onClick={() => openLogout()} variant="secondary">
+                  <LogOut className="w-4 h-4" /> Cerrar sesión
+                </Button>
+                <Button onClick={() => openDeleteAccount((err) => setServerError(err))} variant="primary">
+                  <AlertTriangle className="w-4 h-4" /> Eliminar cuenta
+                </Button>
               </div>
             </div>
           </div>
         </div>
       </section>
-
-      <LogoutModal isOpen={showLogoutModal} onClose={() => setShowLogoutModal(false)} />
-      <DeleteAccountModal isOpen={showDeleteModal} onClose={() => setShowDeleteModal(false)} onError={(err) => setServerError(err)} />
-    </main>
+    </div>
   );
 }

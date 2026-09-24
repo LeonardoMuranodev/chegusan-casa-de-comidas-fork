@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useAdminOrders } from "../../services/orders";
-import { useBranches } from "../../services/branches";
-import ErrorState from "../../components/ui/ErrorState";
 import AdminOrderFilters from "../../components/admin/AdminOrderFilters";
 import AdminOrdersTable from "../../components/admin/AdminOrdersTable";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import ErrorState from "../../components/ui/ErrorState";
+import Pagination from "../../components/ui/Pagination";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { useBranches } from "../../services/branches";
+import { useAdminOrders } from "../../services/orders";
 
 export default function AdminPedidosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -46,17 +47,12 @@ export default function AdminPedidosPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <h1 className="font-display font-extrabold text-28 tracking-tight text-cream">
-          Pedidos
-        </h1>
-        {data && (
-          <span className="text-sm text-cream/50 font-bold">
-            {data.pagination.total} pedido{data.pagination.total !== 1 ? "s" : ""}
-          </span>
-        )}
-      </div>
+    <>
+      <SectionHeader
+        level="h1"
+        title="Pedidos"
+        subtitle="Supervisá todos los pedidos."
+      />
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <AdminOrderFilters
@@ -90,34 +86,19 @@ export default function AdminPedidosPage() {
         ) : (
           <AdminOrdersTable orders={data?.data ?? []} />
         )}
-
-        {data && data.pagination.totalPages > 1 && (
-          <div className="p-4 border-t border-cream/10 flex items-center justify-between text-sm text-cream/50">
-            <span className="font-bold">
-              Página {page} de {data.pagination.totalPages}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => updateParam("page", String(page - 1))}
-                disabled={page <= 1}
-                className="w-8 h-8 rounded-lg flex items-center justify-center border border-cream/15 hover:bg-cream/10 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="font-bold text-cream">
-                {page} / {data.pagination.totalPages}
-              </span>
-              <button
-                onClick={() => updateParam("page", String(page + 1))}
-                disabled={page >= data.pagination.totalPages}
-                className="w-8 h-8 rounded-lg flex items-center justify-center border border-cream/15 hover:bg-cream/10 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
-    </div>
+
+      {data && data.pagination.total > 0 && (
+          <Pagination
+            page={page}
+            totalPages={data.pagination.totalPages}
+            total={data.pagination.total}
+            shown={data.data.length}
+            entityLabel="pedidos"
+            onPrev={() => updateParam("page", String(page - 1))}
+            onNext={() => updateParam("page", String(page + 1))}
+          />
+        )}
+    </>
   );
 }

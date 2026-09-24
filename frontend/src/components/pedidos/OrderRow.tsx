@@ -1,7 +1,7 @@
-import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import type { Pedido } from "../../types/pedido";
 import OrderBadge from "./OrderBadge";
+import Button from "../ui/Button";
 import { formatPrice } from "../../utils/format";
 
 export default function OrderRow({ pedido }: { pedido: Pedido }) {
@@ -11,13 +11,15 @@ export default function OrderRow({ pedido }: { pedido: Pedido }) {
         <div className="font-body font-bold">
           #{String(pedido.id).slice(0, 8).toUpperCase()}
         </div>
-        <Link
+        <Button
           to={`/seguimiento/${pedido.id}`}
-          className="mt-1 inline-flex items-center gap-1 bg-brand text-white rounded-full px-3 py-1.5 text-xs font-bold hover:bg-brand-hover transition shadow-sm"
+          variant="primary"
+          size="sm"
+          className="mt-1 px-3 py-1.5 text-xs gap-1"
         >
           Ver seguimiento
           <ArrowRight className="w-3 h-3" />
-        </Link>
+        </Button>
       </div>
       <div className="text-sm">
         <div className="font-bold">{pedido.fecha}</div>
