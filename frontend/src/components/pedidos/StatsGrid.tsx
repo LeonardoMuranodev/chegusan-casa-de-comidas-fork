@@ -11,7 +11,7 @@ export default function StatsGrid() {
   }
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <Card className="rounded-20 px-5 py-4" padding="px-5 py-4">
         <div className="text-xs font-bold tracking-widest text-cream">
           TOTAL PEDIDOS

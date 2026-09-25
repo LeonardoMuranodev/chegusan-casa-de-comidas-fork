@@ -1,18 +1,6 @@
 @import "tailwindcss";
 
 @theme {
-  --animate-slide-in-right: slide-in-right 0.2s ease-out;
-
-  @keyframes slide-in-right {
-    from {
-      transform: translateX(320px);
-      opacity: 0.4;
-    }
-    to {
-      transform: translateX(0);
-      opacity: 1;
-    }
-  }
   --color-brand: #e31b24;
   --color-brand-hover: #b80f16;
   --color-ink: #131313;
@@ -157,4 +145,44 @@ a,
   -webkit-box-shadow: 0 0 0 30px black inset !important;
   -webkit-text-fill-color: white !important;
   transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Entrada giratoria para el icono de cerrar del menú mobile. */
+@keyframes menu-icon-in {
+  from {
+    transform: rotate(-90deg) scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-menu-icon-in {
+  animation: menu-icon-in 0.25s ease-out;
+}
+
+/* Scrollbar fina y oscura para listas con scroll (ej. dropdowns). */
+.scroll-area {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 251, 234, 0.2) transparent;
+}
+
+.scroll-area::-webkit-scrollbar {
+  display: block;
+  width: 6px;
+}
+
+.scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-area::-webkit-scrollbar-thumb {
+  background: rgba(255, 251, 234, 0.15);
+  border-radius: 999px;
+}
+
+.scroll-area::-webkit-scrollbar-thumb:hover {
+  background: rgba(227, 27, 36, 0.6);
 }

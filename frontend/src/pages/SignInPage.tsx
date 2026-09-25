@@ -51,7 +51,9 @@ export default function SignInPage() {
         password: data.password,
       });
       authenticateUser(responseData);
-      navigate("/");
+      navigate(responseData.rol === "administrador" ? "/admin" : "/", {
+        replace: true,
+      });
     } catch (err: any) {
       if (err instanceof ApiError) {
         setServerError(err.message);

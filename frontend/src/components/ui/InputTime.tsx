@@ -32,7 +32,7 @@ export function InputTime({
   };
 
   const segmentClass =
-    "w-10 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/30 outline-none";
+    "w-10 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/40 outline-none";
 
   const handlers = (part: "hh" | "mm", max: number) => ({
     onFocus: (e: React.FocusEvent<HTMLInputElement>) =>

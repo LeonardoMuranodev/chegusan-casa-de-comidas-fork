@@ -43,6 +43,7 @@ describe('CartPage auth guard', () => {
       loading: false,
       login: vi.fn(),
       logout: vi.fn(),
+      updateUser: vi.fn(),
     });
 
     renderCartPage();
@@ -63,6 +64,7 @@ describe('CartPage auth guard', () => {
       loading: false,
       login: vi.fn(),
       logout: vi.fn(),
+      updateUser: vi.fn(),
     });
 
     renderCartPage();
@@ -71,3 +73,4 @@ describe('CartPage auth guard', () => {
     expect(screen.getByRole('heading', {name: /tu carrito/i})).toBeVisible();
   });
 });
+

@@ -1,0 +1,92 @@
+import { useEffect } from "react";
+import { NavLink, useLocation } from "react-router-dom";
+import { LogOut } from "lucide-react";
+import { useModal } from "../../context/ModalContext";
+import { ADMIN_SECTIONS } from "./adminSections";
+
+interface AdminSidebarProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+/**
+ * Sidebar fija de administración (estilo Central Hub):
+ * visible siempre en desktop, drawer con overlay en mobile.
+ */
+function AdminSidebar({ open, onClose }: AdminSidebarProps) {
+  const location = useLocation();
+  const { openLogout } = useModal();
+
+  // Cierra el drawer al navegar o con Escape
+  useEffect(() => {
+    onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  return (
+    <>
+      <aside
+        id="adminSidebar"
+        aria-label="Administración"
+        className={`fixed inset-y-0 left-0 w-60 bg-surface border-r border-cream/13 z-50 p-6 flex flex-col gap-10 transform transition-transform duration-300 ${
+          open ? "translate-x-0" : "-translate-x-full"
+        } lg:translate-x-0`}
+      >
+        <div>
+          <p className="font-display font-extrabold text-xl tracking-tight text-cream leading-tight text-center">
+            Panel Central
+          </p>
+        </div>
+
+        <nav className="flex-1 flex flex-col gap-2 overflow-y-auto" aria-label="Secciones">
+          {ADMIN_SECTIONS.map(({ to, label, end, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-4 py-2 rounded-xl text-[13px] tracking-[0.02em] font-bold transition-all duration-200 ${
+                  isActive
+                    ? "bg-brand text-white shadow-[2px_2px_0px_rgba(0,0,0,0.5)]"
+                    : "text-cream/60 hover:text-cream hover:bg-cream/6"
+                }`
+              }
+            >
+              <Icon className="w-5 h-5 shrink-0" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="pt-4 border-t border-cream/13">
+          <button
+            onClick={() => openLogout()}
+            className="w-full flex items-center gap-3 px-4 py-2 rounded-xl text-[13px] tracking-[0.02em] font-bold text-brand hover:bg-cream/6 transition-all duration-200 cursor-pointer"
+          >
+            <LogOut className="w-5 h-5 shrink-0" />
+            <span>Cerrar sesión</span>
+          </button>
+        </div>
+      </aside>
+
+      {open && (
+        <div
+          className="fixed inset-0 bg-black/60 z-40 lg:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+    </>
+  );
+}
+
+export default AdminSidebar;

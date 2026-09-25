@@ -1,0 +1,46 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  ClipboardList,
+  KeyRound,
+  LayoutDashboard,
+  LayoutGrid,
+  MessageSquareWarning,
+  Store,
+  Tag,
+  Users,
+  Utensils,
+} from "lucide-react";
+
+export interface AdminSection {
+  to: string;
+  label: string;
+  end: boolean;
+  icon: LucideIcon;
+}
+
+export const ADMIN_SECTIONS: AdminSection[] = [
+  { to: "/admin", label: "Dashboard", end: true, icon: LayoutDashboard },
+  { to: "/admin/pedidos", label: "Pedidos", end: false, icon: ClipboardList },
+  { to: "/admin/sucursales", label: "Sucursales", end: false, icon: Store },
+  {
+    to: "/admin/categorias",
+    label: "Categorías",
+    end: false,
+    icon: LayoutGrid,
+  },
+  { to: "/admin/productos", label: "Productos", end: false, icon: Utensils },
+  {
+    to: "/admin/promociones",
+    label: "Promociones",
+    end: false,
+    icon: Tag,
+  },
+  { to: "/admin/usuarios", label: "Usuarios", end: false, icon: Users },
+  { to: "/admin/roles", label: "Roles", end: false, icon: KeyRound },
+  {
+    to: "/admin/reclamos",
+    label: "Reclamos",
+    end: false,
+    icon: MessageSquareWarning,
+  },
+];
