@@ -9,6 +9,7 @@ import CatalogoPage from '../pages/CatalogoPage';
 import AboutPage from '../pages/AboutPage';
 import SignInPage from '../pages/SignInPage';
 import { CartProvider } from '../context/CartContext';
+import { ModalProvider } from '../context/ModalContext';
 import { useAuth } from '../context/AuthContext';
 
 vi.mock('../context/AuthContext', async (importOriginal) => {
@@ -70,14 +71,16 @@ function renderRealApp(initialPath = '/') {
     <QueryClientProvider client={queryClient}>
       <CartProvider>
         <MemoryRouter initialEntries={[initialPath]}>
-          <LocationSpy />
-          <Header />
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/catalogo" element={<CatalogoPage />} />
-            <Route path="/nosotros" element={<AboutPage />} />
-            <Route path="/login" element={<SignInPage />} />
-          </Routes>
+          <ModalProvider>
+            <LocationSpy />
+            <Header />
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/catalogo" element={<CatalogoPage />} />
+              <Route path="/nosotros" element={<AboutPage />} />
+              <Route path="/login" element={<SignInPage />} />
+            </Routes>
+          </ModalProvider>
         </MemoryRouter>
       </CartProvider>
     </QueryClientProvider>
@@ -91,6 +94,7 @@ function mockGuest() {
     loading: false,
     login: vi.fn(),
     logout: vi.fn(),
+    updateUser: vi.fn(),
   });
 }
 
@@ -136,3 +140,5 @@ describe('navegación real con páginas reales', () => {
     expect(currentPath).toBe('/login');
   });
 });
+
+

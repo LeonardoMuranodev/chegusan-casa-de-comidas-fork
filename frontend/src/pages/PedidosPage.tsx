@@ -49,7 +49,9 @@ export default function PedidosPage() {
         }
       />
 
-      <StatsGrid />
+      <div className="mt-6">
+        <StatsGrid />
+      </div>
 
       {isLoading && (
         <Card

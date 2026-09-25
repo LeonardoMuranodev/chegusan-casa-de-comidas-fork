@@ -120,39 +120,40 @@ export default function AdminProductosPage() {
         }
       />
 
-      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
-        <div className="p-4 border-b border-cream/10 flex flex-col lg:flex-row gap-3">
-          <InputSearch
-            placeholder="Buscar producto..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-          />
+      <div className="mt-6 flex flex-col lg:flex-row gap-3">
+        <InputSearch
+          placeholder="Buscar producto..."
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+        />
 
-          <InputSelect
-            value={categoryId}
-            onChange={(v) => updateParam("categoryId", v)}
-            options={[
-              { value: "", label: "Todas las categorías" },
-              ...(categoriesData?.data.map((c) => ({
-                value: c.id,
-                label: c.name,
-              })) || []),
-            ]}
-            placeholder="Todas las categorías"
-            size="sm"
-          />
+        <InputSelect
+          value={categoryId}
+          onChange={(v) => updateParam("categoryId", v)}
+          options={[
+            { value: "", label: "Todas las categorías" },
+            ...(categoriesData?.data.map((c) => ({
+              value: c.id,
+              label: c.name,
+            })) || []),
+          ]}
+          placeholder="Todas las categorías"
+          size="sm"
+        />
 
-          <InputSelect
-            value={isAvailable || ""}
-            onChange={(v) => updateParam("isAvailable", v)}
-            options={ACTIVE_FILTERS.map((f) => ({
-              value: f.value,
-              label: f.label,
-              dotClass: f.dot,
-            }))}
-            size="sm"
-          />
-        </div>
+        <InputSelect
+          value={isAvailable || ""}
+          onChange={(v) => updateParam("isAvailable", v)}
+          options={ACTIVE_FILTERS.map((f) => ({
+            value: f.value,
+            label: f.label,
+            dotClass: f.dot,
+          }))}
+          size="sm"
+        />
+      </div>
+
+      <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0 mt-4">
 
         {isLoading ? (
           <div className="p-8 text-center text-cream/40">
@@ -175,85 +176,81 @@ export default function AdminProductosPage() {
             No hay productos para mostrar.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-cream/10 text-cream/50 text-xs tracking-wider uppercase">
-                  <th className="text-left px-4 py-3 font-bold">Imagen</th>
-                  <th className="text-left px-4 py-3 font-bold">Nombre</th>
-                  <th className="text-left px-4 py-3 font-bold">Categoría</th>
-                  <th className="text-left px-4 py-3 font-bold">Precio</th>
-                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">
-                    Disponible
-                  </th>
-                  <th className="text-right px-4 py-3 font-bold">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.data.map((p) => (
-                  <tr
-                    key={p.id}
-                    className="border-b border-cream/5 hover:bg-cream/5 transition-colors"
-                  >
-                    <td className="px-4 py-3">
-                      {p.imageUrl ? (
-                        <img
-                          src={p.imageUrl}
-                          alt={p.name}
-                          className="w-10 h-10 rounded-lg object-cover border border-cream/15"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
-                          <Utensils className="w-4 h-4 text-cream/30" />
-                        </div>
-                      )}
-                    </td>
-                    <td
-                      className="px-4 py-3 text-cream font-bold whitespace-nowrap max-w-50 truncate"
-                      title={p.name}
-                    >
+          <>
+            <div className="hidden md:grid grid-cols-[3rem_1.4fr_1fr_0.9fr_0.8fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10">
+              <span>Imagen</span>
+              <span>Nombre</span>
+              <span>Categoría</span>
+              <span>Precio</span>
+              <span>Disponible</span>
+              <span className="text-right">Acciones</span>
+            </div>
+            <div className="divide-y divide-white/10">
+              {data.data.map((p) => (
+                <div
+                  key={p.id}
+                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.4fr_1fr_0.9fr_0.8fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                >
+                  <div className="row-span-2 md:row-span-1">
+                    {p.imageUrl ? (
+                      <img
+                        src={p.imageUrl}
+                        alt={p.name}
+                        className="w-10 h-10 rounded-lg object-cover border border-cream/15"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
+                        <Utensils className="w-4 h-4 text-cream/30" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="font-bold truncate" title={p.name}>
                       {p.name}
-                    </td>
-                    <td className="px-4 py-3 text-cream/70">
-                      {p.category?.name || "—"}
-                    </td>
-                    <td className="px-4 py-3 text-cream font-bold whitespace-nowrap">
-                      {formatPrice(p.price)}
-                    </td>
-                    <td className="px-4 py-3 hidden md:table-cell">
+                    </span>
+                    <span className="md:hidden shrink-0">
                       <Badge variant={p.isAvailable ? "primary" : "gray"}>
                         {p.isAvailable ? "Sí" : "No"}
                       </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          to={`/admin/productos/${p.id}/editar`}
-                          variant="primary"
-                          size="iconSm"
-                          aria-label="Editar"
-                          title="Editar"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          onClick={() =>
-                            handleDelete({ id: p.id, name: p.name })
-                          }
-                          variant="primary"
-                          size="iconSm"
-                          aria-label="Eliminar"
-                          title="Eliminar"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </span>
+                  </div>
+                  <div className="text-sm text-cream/70 truncate">
+                    {p.category?.name || "—"}
+                  </div>
+                  <div className="col-span-2 md:col-span-1 font-bold">
+                    {formatPrice(p.price)}
+                  </div>
+                  <div className="hidden md:block">
+                    <Badge variant={p.isAvailable ? "primary" : "gray"}>
+                      {p.isAvailable ? "Sí" : "No"}
+                    </Badge>
+                  </div>
+                  <div className="col-span-2 md:col-span-1 flex items-center justify-end gap-1">
+                    <Button
+                      to={`/admin/productos/${p.id}/editar`}
+                      variant="primary"
+                      size="iconSm"
+                      aria-label="Editar"
+                      title="Editar"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      onClick={() =>
+                        handleDelete({ id: p.id, name: p.name })
+                      }
+                      variant="primary"
+                      size="iconSm"
+                      aria-label="Eliminar"
+                      title="Eliminar"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
 
@@ -271,3 +268,5 @@ export default function AdminProductosPage() {
     </>
   );
 }
+
+

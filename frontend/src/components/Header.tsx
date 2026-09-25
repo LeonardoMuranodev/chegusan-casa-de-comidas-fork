@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
@@ -7,22 +7,28 @@ import Badge from "./ui/Badge";
 import Brand from "./Brand";
 import { LogOut, User, ShoppingCart, X, Menu } from "lucide-react";
 import { useModal } from "../context/ModalContext";
-import { useAdminMenu } from "../context/AdminMenuContext";
 
+/**
+ * Header exclusivo de la tienda (usuarios e invitados).
+ * La rama de administración usa su propio AdminHeader.
+ */
 function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const location = useLocation();
   const { getTotalItems } = useCart();
   const { user, isAuthenticated } = useAuth();
-  const isAdmin = user?.rol === "administrador";
   const { openLogout } = useModal();
-  const { setMenuOpen } = useAdminMenu();
-  const isAdminSection = location.pathname.startsWith("/admin");
   const totalItems = getTotalItems();
 
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(path + "/");
+
+  // "/" solo coincide exacto (evita que Inicio quede activo en todas las rutas)
+  const isRootActive = (path: string) =>
+    path === "/" ? location.pathname === "/" : isActive(path);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -30,6 +36,29 @@ function Header() {
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  // Cierre con animación: primero gira la X y funde el overlay,
+  // recién después se desmonta.
+  const closeMenu = () => {
+    if (!mobileOpen || closing) return;
+    setClosing(true);
+    closeTimer.current = setTimeout(() => {
+      setMobileOpen(false);
+      setClosing(false);
+    }, 200);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    };
+  }, []);
+
+  // Cierra el menú mobile al cambiar de ruta
+  useEffect(() => {
+    setMobileOpen(false);
+    setClosing(false);
+  }, [location.pathname]);
 
   return (
     <>
@@ -50,7 +79,7 @@ function Header() {
           >
             <Link
               to="/"
-              className={`nav-link ${isActive("/") ? "active" : ""}`}
+              className={`nav-link ${isRootActive("/") ? "active" : ""}`}
             >
               Inicio
             </Link>
@@ -75,14 +104,6 @@ function Header() {
                   Mi perfil
                 </Link>
               </>
-            )}
-            {isAdmin && (
-              <Link
-                to="/admin"
-                className={`nav-link ${isActive("/admin") ? "active" : ""}`}
-              >
-                Dashboard
-              </Link>
             )}
             <Link
               to="/nosotros"
@@ -136,28 +157,6 @@ function Header() {
                 )}
               </Button>
             )}
-            {isAdminSection && (
-              <button
-                className="w-10 h-10 rounded-full border-1.5 border-cream/13 bg-cream/6 text-cream flex items-center justify-center cursor-pointer"
-                onClick={() => setMenuOpen(true)}
-                aria-label="Menú admin"
-              >
-                <svg
-                  className="w-5 h-5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="4" y="4" width="7" height="7" rx="1.3" />
-                  <rect x="13" y="4" width="7" height="7" rx="1.3" />
-                  <rect x="4" y="13" width="7" height="7" rx="1.3" />
-                  <rect x="13" y="13" width="7" height="7" rx="1.3" />
-                </svg>
-              </button>
-            )}
             <button
               className="lg:hidden w-10 h-10 rounded-full border-1.5 border-cream/13 bg-cream/6 text-cream flex items-center justify-center cursor-pointer"
               onClick={() => setMobileOpen(!mobileOpen)}
@@ -170,28 +169,29 @@ function Header() {
       </header>
 
       {mobileOpen && (
-          <div className="lg:hidden fixed inset-0 bg-surface text-cream z-100 p-5 flex flex-col gap-5 overflow-y-auto animate-slide-in-right">
-          <div className="flex justify-between items-center">
-            <Brand onClick={() => setMobileOpen(false)} />
+          <div className={`lg:hidden fixed inset-0 bg-surface text-cream z-100 flex flex-col transition-opacity duration-200 ${closing ? "opacity-0" : "opacity-100"}`}>
+          <div className="max-w-7xl mx-auto px-4 h-18 w-full flex items-center justify-between gap-4 shrink-0">
+            <Brand onClick={closeMenu} />
             <button
               className="w-10 h-10 rounded-full border-1.5 border-cream/13 bg-cream/6 text-cream flex items-center justify-center cursor-pointer"
-              onClick={() => setMobileOpen(false)}
+              onClick={closeMenu}
               aria-label="Cerrar"
             >
-              <X className="w-5 h-5" />
+              <X className={`w-5 h-5 ${closing ? "rotate-90 opacity-0 transition-all duration-200" : "animate-menu-icon-in"}`} />
             </button>
           </div>
+          <div className="flex flex-col gap-5 px-5 pb-5 overflow-y-auto">
           <Link
             to="/"
             className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
-            onClick={() => setMobileOpen(false)}
+            onClick={closeMenu}
           >
             Inicio
           </Link>
           <Link
             to="/catalogo"
             className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
-            onClick={() => setMobileOpen(false)}
+            onClick={closeMenu}
           >
             Menú
           </Link>
@@ -200,39 +200,30 @@ function Header() {
               <Link
                 to="/carrito"
                 className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
-                onClick={() => setMobileOpen(false)}
+                onClick={closeMenu}
               >
                 Carrito
               </Link>
               <Link
                 to="/pedidos"
                 className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
-                onClick={() => setMobileOpen(false)}
+                onClick={closeMenu}
               >
                 Pedidos
               </Link>
               <Link
                 to="/perfil"
                 className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
-                onClick={() => setMobileOpen(false)}
+                onClick={closeMenu}
               >
                 Mi perfil
               </Link>
-              {isAdmin && (
-                <Link
-                  to="/admin"
-                  className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Dashboard
-                </Link>
-              )}
             </>
           )}
           <Link
             to="/nosotros"
             className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
-            onClick={() => setMobileOpen(false)}
+            onClick={closeMenu}
           >
             Nosotros
           </Link>
@@ -241,7 +232,7 @@ function Header() {
             <button
               className="font-display font-extrabold text-34 uppercase tracking-tight text-left text-brand cursor-pointer"
               onClick={() => {
-                setMobileOpen(false);
+                closeMenu();
                 openLogout();
               }}
             >
@@ -251,11 +242,12 @@ function Header() {
             <Link
               to="/login"
               className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
-              onClick={() => setMobileOpen(false)}
+              onClick={closeMenu}
             >
               Ingresar
             </Link>
           )}
+          </div>
         </div>
       )}
 
