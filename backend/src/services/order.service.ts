@@ -4,7 +4,7 @@ import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch } from '../utils/haversine';
-import { Op } from 'sequelize';
+import { Op, QueryTypes } from 'sequelize';
 
 const resolveOrderBranchId = async (
   branchId?: string | null,
@@ -42,7 +42,7 @@ const resolveOrderBranchId = async (
   if (!deliveryAddress && authUserId) {
     const addresses = await sequelize.query(
       'SELECT street, number, city FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
-      { replacements: { userId: authUserId }, type: import('sequelize').QueryTypes.SELECT }
+      { replacements: { userId: authUserId }, type: QueryTypes.SELECT }
     ) as { street: string; number: string; city: string }[];
     if (addresses.length > 0) {
       const a = addresses[0];
@@ -125,7 +125,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     if (!snapshotAddress && authUserId) {
       const addresses = await sequelize.query(
         'SELECT street, number, city, postal_code FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
-        { replacements: { userId: authUserId }, type: import('sequelize').QueryTypes.SELECT, transaction: t }
+        { replacements: { userId: authUserId }, type: QueryTypes.SELECT, transaction: t }
       ) as { street: string; number: string; city: string; postal_code: string }[];
       if (addresses.length > 0) {
         const a = addresses[0];

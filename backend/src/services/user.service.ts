@@ -105,7 +105,21 @@ export const getUserById = async (id: string) => {
     if (!user) {
         throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.');
     }
-    return user;
+
+    const { Address } = await import('../models/Address');
+    const mainAddress = await Address.findOne({ where: { userId: id, isMain: true } });
+
+    const userData = user.toJSON();
+    if (mainAddress) {
+        userData.street = mainAddress.street;
+        userData.number = mainAddress.number;
+        userData.city = mainAddress.city;
+        userData.postalCode = mainAddress.postalCode;
+        userData.apartment = mainAddress.apartment;
+        userData.instructions = mainAddress.instructions;
+    }
+
+    return userData;
 };
 
 export const createUser = async (input: CreateUserInput) => {
@@ -115,6 +129,20 @@ export const createUser = async (input: CreateUserInput) => {
     const password = await hashPassword(input.password);
     const branchId = await resolveBranchId(input.branchId ?? null);
     const user = await User.create({ ...input, branchId, password });
+
+    if (input.street && input.number && input.city && input.postalCode) {
+        const { Address } = await import('../models/Address');
+        await Address.create({
+            userId: user.id,
+            street: input.street,
+            number: input.number,
+            city: input.city,
+            postalCode: input.postalCode,
+            apartment: input.apartment || null,
+            instructions: input.instructions || null,
+            isMain: true,
+        });
+    }
 
     return getUserById(user.id);
 };
@@ -139,8 +167,41 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
     } else {
         delete data.password;
     }
+    delete data.street;
+    delete data.number;
+    delete data.city;
+    delete data.postalCode;
+    delete data.apartment;
+    delete data.instructions;
 
     await user.update(data);
+
+    if (input.street && input.number && input.city && input.postalCode) {
+        const { Address } = await import('../models/Address');
+        const mainAddress = await Address.findOne({ where: { userId: id, isMain: true } });
+        if (mainAddress) {
+            await mainAddress.update({
+                street: input.street,
+                number: input.number,
+                city: input.city,
+                postalCode: input.postalCode,
+                apartment: input.apartment || null,
+                instructions: input.instructions || null,
+            });
+        } else {
+            await Address.create({
+                userId: id,
+                street: input.street,
+                number: input.number,
+                city: input.city,
+                postalCode: input.postalCode,
+                apartment: input.apartment || null,
+                instructions: input.instructions || null,
+                isMain: true,
+            });
+        }
+    }
+
     return getUserById(id);
 };
 

@@ -12,6 +12,8 @@ import { InputSelect } from "../../components/ui/InputSelect";
 import { InputTextarea } from "../../components/ui/InputTextarea";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
+import AddressFields from "../../components/AddressFields";
+import AddressManager from "../../components/AddressManager";
 import { ApiError, getErrorMessage } from "../../services/api";
 import {
   useCreateUser,
@@ -55,11 +57,28 @@ const commonUserSchema = {
     .string({ required_error: "Seleccioná un rol" })
     .uuid({ message: "Seleccioná un rol válido" }),
   isActive: z.boolean(),
-  address: z
-    .string({ required_error: "La dirección es obligatoria" })
+  street: z
+    .string()
     .trim()
-    .min(3, { message: "La dirección debe tener al menos 3 caracteres" })
-    .max(255, { message: "Máximo 255 caracteres" }),
+    .min(3, "Mínimo 3 caracteres")
+    .max(150, "Máximo 150 caracteres"),
+  number: z
+    .string()
+    .trim()
+    .min(1, "Requerido")
+    .max(20, "Máximo 20 caracteres"),
+  city: z
+    .string()
+    .trim()
+    .min(2, "Mínimo 2 caracteres")
+    .max(100, "Máximo 100 caracteres"),
+  postalCode: z
+    .string()
+    .trim()
+    .min(3, "Requerido")
+    .max(20, "Máximo 20 caracteres"),
+  apartment: z.string().trim().optional(),
+  instructions: z.string().trim().optional(),
   birth_date: z
     .string({ required_error: "La fecha de nacimiento es obligatoria" })
     .min(1, { message: "La fecha de nacimiento es obligatoria" })
@@ -124,6 +143,7 @@ export default function AdminUsuarioFormPage() {
   const isEditing = Boolean(id);
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showAddressManager, setShowAddressManager] = useState(false);
 
   const { data: existingUser, isLoading: loadingUser } = useUser(id || "");
   const { data: roles } = useRoles();
@@ -143,7 +163,12 @@ export default function AdminUsuarioFormPage() {
     mode: "onTouched",
     defaultValues: {
       isActive: true,
-      address: "",
+      street: "",
+      number: "",
+      city: "",
+      postalCode: "",
+      apartment: "",
+      instructions: "",
     },
   });
 
@@ -157,7 +182,12 @@ export default function AdminUsuarioFormPage() {
         password: "",
         roleId: existingUser.roleId,
         isActive: existingUser.isActive,
-        address: existingUser.address || "",
+        street: existingUser.street || "",
+        number: existingUser.number || "",
+        city: existingUser.city || "",
+        postalCode: existingUser.postalCode || "",
+        apartment: existingUser.apartment || "",
+        instructions: existingUser.instructions || "",
         birth_date: existingUser.birth_date || "",
         bio: existingUser.bio || "",
         avatar_url: existingUser.avatar_url || "",
@@ -192,7 +222,12 @@ export default function AdminUsuarioFormPage() {
               email: "email",
               password: "password",
               roleId: "roleId",
-              address: "address",
+              street: "street",
+              number: "number",
+              city: "city",
+              postalCode: "postalCode",
+              apartment: "apartment",
+              instructions: "instructions",
               birth_date: "birth_date",
               bio: "bio",
               avatar_url: "avatar_url",
@@ -346,19 +381,6 @@ export default function AdminUsuarioFormPage() {
             />
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">
-                Dirección *
-              </span>
-              <Input
-                type="text"
-                placeholder="Av. Corrientes 1234"
-                {...register("address")}
-                error={!!errors.address}
-              />
-              <FieldError message={errors.address?.message} />
-            </label>
-
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
                 Fecha de nacimiento *
               </span>
               <Input
@@ -368,6 +390,38 @@ export default function AdminUsuarioFormPage() {
               />
               <FieldError message={errors.birth_date?.message} />
             </label>
+          </div>
+
+          <div className="pt-4 border-t border-white/10 mt-2">
+            <div className="flex items-center justify-between mb-4">
+              <h4 className="text-sm font-bold text-white uppercase tracking-widest opacity-80">
+                Dirección Principal
+              </h4>
+              {isEditing && (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-cream/70 uppercase">Ver todas</span>
+                  <InputToggle
+                    checked={showAddressManager}
+                    onChange={() => setShowAddressManager(!showAddressManager)}
+                    label="Mostrar gestor de direcciones"
+                  />
+                </div>
+              )}
+            </div>
+            
+            {showAddressManager && id ? (
+              <div className="bg-ink-light/50 p-4 rounded-xl border border-white/5 mb-4">
+                <AddressManager userId={id} />
+              </div>
+            ) : (
+              <AddressFields register={register} errors={errors} showApartmentAndInstructions={true} />
+            )}
+          </div>
+
+          <div className="pt-4 border-t border-white/10 mt-2">
+            <h4 className="text-sm font-bold text-white mb-4 uppercase tracking-widest opacity-80">
+              Otros Datos
+            </h4>
           </div>
 
           <InputTextarea

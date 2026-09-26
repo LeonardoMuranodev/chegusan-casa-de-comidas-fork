@@ -15,14 +15,30 @@ export const listUserAddresses = async (userId: string) => {
 export const createAddress = async (userId: string, input: any) => {
   const existingCount = await Address.count({ where: { userId } });
 
+  const isDuplicate = await Address.findOne({
+    where: {
+      userId,
+      street: input.street,
+      number: input.number,
+      city: input.city,
+      postalCode: input.postalCode,
+      apartment: input.apartment || null,
+      instructions: input.instructions || null,
+    }
+  });
+
+  if (isDuplicate) {
+    throw new ApiError('DUPLICATE_ADDRESS', 'Esta dirección ya existe en tu libreta con los mismos datos.', 400);
+  }
+
   const address = await Address.create({
     userId,
     street: input.street,
     number: input.number,
     city: input.city,
     postalCode: input.postalCode,
-    apartment: input.apartment,
-    instructions: input.instructions,
+    apartment: input.apartment || null,
+    instructions: input.instructions || null,
     isMain: existingCount === 0, // First address is always main
   });
 

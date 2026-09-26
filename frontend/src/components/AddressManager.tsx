@@ -7,6 +7,7 @@ import Button from "./ui/Button";
 import { Input } from "./ui/Input";
 import FieldError from "./ui/FieldError";
 import * as addressService from "../services/address";
+import AddressFields from "./AddressFields";
 
 const addressSchema = z.object({
   street: z
@@ -35,7 +36,11 @@ const addressSchema = z.object({
 
 type AddressFormData = z.infer<typeof addressSchema>;
 
-export default function AddressManager() {
+interface AddressManagerProps {
+  userId?: string;
+}
+
+export default function AddressManager({ userId }: AddressManagerProps) {
   const [addresses, setAddresses] = useState<addressService.Address[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,16 +56,17 @@ export default function AddressManager() {
     resolver: zodResolver(addressSchema),
   });
 
-  const loadAddresses = async () => {
+  const loadAddresses = async (showLoading = true) => {
     try {
-      setLoading(true);
-      const data = await addressService.getAddresses();
+      if (showLoading) setLoading(true);
+      const data = await addressService.getAddresses(userId);
       setAddresses(data);
       setError(null);
     } catch (err: any) {
-      setError("Error al cargar las direcciones.");
+      console.error("GET ADDRESSES ERROR:", err);
+      setError("Error al cargar las direcciones: " + (err.message || String(err)));
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
@@ -71,11 +77,12 @@ export default function AddressManager() {
   const onSubmit = async (data: AddressFormData) => {
     try {
       setSubmitting(true);
-      await addressService.createAddress(data);
+      await addressService.createAddress(data, userId);
       reset();
       setShowAddForm(false);
-      await loadAddresses();
+      await loadAddresses(false);
     } catch (err: any) {
+      console.error("CREATE ADDRESS ERROR:", err);
       setError(err.message || "Error al guardar la dirección.");
     } finally {
       setSubmitting(false);
@@ -84,8 +91,8 @@ export default function AddressManager() {
 
   const handleDelete = async (id: string) => {
     try {
-      await addressService.deleteAddress(id);
-      await loadAddresses();
+      await addressService.deleteAddress(id, userId);
+      await loadAddresses(false);
     } catch (err: any) {
       setError(err.message || "Error al eliminar la dirección.");
     }
@@ -93,8 +100,8 @@ export default function AddressManager() {
 
   const handleSetMain = async (id: string) => {
     try {
-      await addressService.setMainAddress(id);
-      await loadAddresses();
+      await addressService.setMainAddress(id, userId);
+      await loadAddresses(false);
     } catch (err: any) {
       setError(err.message || "Error al establecer como principal.");
     }
@@ -196,89 +203,8 @@ export default function AddressManager() {
       {showAddForm && (
         <div className="mt-6 bg-white/5 border border-white/10 p-5 rounded-2xl">
           <h4 className="text-white font-bold mb-4">Nueva Dirección</h4>
-          <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-              <label className="grid gap-1.5 lg:col-span-2">
-                <span className="text-xs font-bold tracking-widest opacity-60">
-                  Calle *
-                </span>
-                <Input
-                  type="text"
-                  placeholder="Ej. Av. Corrientes"
-                  {...register("street")}
-                  error={!!errors.street}
-                />
-                <FieldError message={errors.street?.message} />
-              </label>
-
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold tracking-widest opacity-60">
-                  Número *
-                </span>
-                <Input
-                  type="text"
-                  placeholder="Ej. 1234"
-                  {...register("number")}
-                  error={!!errors.number}
-                />
-                <FieldError message={errors.number?.message} />
-              </label>
-
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold tracking-widest opacity-60">
-                  Depto/Piso
-                </span>
-                <Input
-                  type="text"
-                  placeholder="Ej. 4 B"
-                  {...register("apartment")}
-                  error={!!errors.apartment}
-                />
-                <FieldError message={errors.apartment?.message} />
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold tracking-widest opacity-60">
-                  Localidad/Ciudad *
-                </span>
-                <Input
-                  type="text"
-                  placeholder="Ej. CABA"
-                  {...register("city")}
-                  error={!!errors.city}
-                />
-                <FieldError message={errors.city?.message} />
-              </label>
-
-              <label className="grid gap-1.5">
-                <span className="text-xs font-bold tracking-widest opacity-60">
-                  Código Postal *
-                </span>
-                <Input
-                  type="text"
-                  placeholder="Ej. C1043AAZ"
-                  {...register("postalCode")}
-                  error={!!errors.postalCode}
-                />
-                <FieldError message={errors.postalCode?.message} />
-              </label>
-            </div>
-
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
-                Aclaraciones (opcional)
-              </span>
-              <Input
-                type="text"
-                placeholder="Dejar en recepción..."
-                {...register("instructions")}
-                error={!!errors.instructions}
-              />
-              <FieldError message={errors.instructions?.message} />
-            </label>
-
+          <div className="grid gap-4">
+            <AddressFields register={register} errors={errors} showApartmentAndInstructions={true} />
             <div className="flex items-center justify-end gap-3 mt-2">
               <Button
                 variant="outline"
@@ -290,11 +216,11 @@ export default function AddressManager() {
               >
                 Cancelar
               </Button>
-              <Button variant="primary" type="submit" disabled={submitting}>
+              <Button variant="primary" type="button" disabled={submitting} onClick={handleSubmit(onSubmit)}>
                 {submitting ? "Guardando..." : "Guardar"}
               </Button>
             </div>
-          </form>
+          </div>
         </div>
       )}
     </div>

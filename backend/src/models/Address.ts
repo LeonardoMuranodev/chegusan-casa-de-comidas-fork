@@ -18,18 +18,18 @@ interface AddressAttributes {
 interface AddressCreationAttributes extends Optional<AddressAttributes, 'id' | 'createdAt' | 'updatedAt' | 'isMain'> {}
 
 export class Address extends Model<AddressAttributes, AddressCreationAttributes> implements AddressAttributes {
-  public id!: string;
-  public userId!: string;
-  public street!: string;
-  public number!: string;
-  public city!: string;
-  public postalCode!: string;
-  public apartment!: string | null;
-  public instructions!: string | null;
-  public isMain!: boolean;
+  declare public id: string;
+  declare public userId: string;
+  declare public street: string;
+  declare public number: string;
+  declare public city: string;
+  declare public postalCode: string;
+  declare public apartment: string | null;
+  declare public instructions: string | null;
+  declare public isMain: boolean;
   
-  public readonly createdAt!: Date;
-  public readonly updatedAt!: Date;
+  declare public readonly createdAt: Date;
+  declare public readonly updatedAt: Date;
 }
 
 Address.init(

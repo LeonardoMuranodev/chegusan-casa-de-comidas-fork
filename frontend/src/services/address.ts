@@ -23,13 +23,15 @@ export interface CreateAddressInput {
   instructions?: string;
 }
 
-export const getAddresses = async (): Promise<Address[]> => {
-  const { data } = await api.get("/addresses");
+export const getAddresses = async (userId?: string): Promise<Address[]> => {
+  const endpoint = userId ? `/admin/users/${userId}/addresses` : "/addresses";
+  const { data } = await api.get(endpoint);
   return data;
 };
 
-export const createAddress = async (address: CreateAddressInput): Promise<Address> => {
-  const { data } = await api.post("/addresses", address);
+export const createAddress = async (address: CreateAddressInput, userId?: string): Promise<Address> => {
+  const endpoint = userId ? `/admin/users/${userId}/addresses` : "/addresses";
+  const { data } = await api.post(endpoint, address);
   return data;
 };
 
@@ -38,11 +40,13 @@ export const updateAddress = async (id: string, address: CreateAddressInput): Pr
   return data;
 };
 
-export const deleteAddress = async (id: string): Promise<void> => {
-  await api.delete(`/addresses/${id}`);
+export const deleteAddress = async (id: string, userId?: string): Promise<void> => {
+  const endpoint = userId ? `/admin/users/${userId}/addresses/${id}` : `/addresses/${id}`;
+  await api.delete(endpoint);
 };
 
-export const setMainAddress = async (id: string): Promise<Address> => {
-  const { data } = await api.patch(`/addresses/${id}/main`);
+export const setMainAddress = async (id: string, userId?: string): Promise<Address> => {
+  const endpoint = userId ? `/admin/users/${userId}/addresses/${id}/main` : `/addresses/${id}/main`;
+  const { data } = await api.patch(endpoint);
   return data;
 };

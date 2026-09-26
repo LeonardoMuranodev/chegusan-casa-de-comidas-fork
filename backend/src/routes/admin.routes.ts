@@ -210,6 +210,40 @@ router.delete(
   asyncHandler(userController.deleteUser),
 );
 
+// --- Admin Address Routes ---
+router.get(
+  '/users/:userId/addresses',
+  asyncHandler(async (req, res) => {
+    const addresses = await import('../services/address.service').then(m => m.listUserAddresses(req.params.userId));
+    res.json(addresses);
+  })
+);
+
+router.post(
+  '/users/:userId/addresses',
+  asyncHandler(async (req, res) => {
+    const address = await import('../services/address.service').then(m => m.createAddress(req.params.userId, req.body));
+    res.status(201).json(address);
+  })
+);
+
+router.delete(
+  '/users/:userId/addresses/:id',
+  asyncHandler(async (req, res) => {
+    await import('../services/address.service').then(m => m.removeAddress(req.params.userId, req.params.id));
+    res.json({ message: 'Dirección eliminada' });
+  })
+);
+
+router.patch(
+  '/users/:userId/addresses/:id/main',
+  asyncHandler(async (req, res) => {
+    const address = await import('../services/address.service').then(m => m.setMainAddress(req.params.userId, req.params.id));
+    res.json(address);
+  })
+);
+
+
 /**
  * @swagger
  * /admin/roles:
