@@ -12,6 +12,7 @@ import adminRoutes from './routes/admin.routes';
 import branchRoutes from './routes/branch.routes';
 import categoryRoutes from './routes/category.routes';
 import claimRoutes from './routes/claim.routes';
+import addressRoutes from './routes/address.routes';
 import cookieParser from 'cookie-parser';
 
 import path from 'path';
@@ -36,6 +37,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/branches', branchRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/claims', claimRoutes);
+app.use('/api/addresses', addressRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use((_req: Request, res: Response) => {

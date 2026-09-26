@@ -5,7 +5,10 @@ import { decimalGetter } from "../utils/decimalGetter";
 export class Branch extends Model {
   declare id: string;
   declare name: string;
-  declare addressText: string;
+  declare street: string;
+  declare number: string;
+  declare city: string;
+  declare postalCode: string;
   declare phone: string;
   declare imageUrl: string;
   declare latitude: number | null;
@@ -28,10 +31,23 @@ Branch.init(
       allowNull: false,
       unique: true,
     },
-    addressText: {
-      type: DataTypes.STRING(255),
+    street: {
+      type: DataTypes.STRING(150),
       allowNull: false,
-      field: "address_text",
+    },
+    number: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+    },
+    city: {
+      type: DataTypes.STRING(100),
+      allowNull: false,
+    },
+    postalCode: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      field: 'postal_code',
+      defaultValue: '0000',
     },
     phone: {
       type: DataTypes.STRING(30),

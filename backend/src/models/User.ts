@@ -12,7 +12,6 @@ export class User extends Model {
     declare roleId: string;
     declare branchId: string;
     declare isActive: boolean;
-    declare address: string | null;
     declare birth_date: Date | string | null;
     declare bio: string | null;
     declare avatar_url: string | null;
@@ -72,10 +71,6 @@ User.init(
             allowNull: false,
             defaultValue: true,
             field: 'is_active',
-        },
-        address: {
-            type: DataTypes.STRING(255),
-            allowNull: true,
         },
         birth_date: {
             type: DataTypes.DATEONLY,

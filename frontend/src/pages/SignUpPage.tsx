@@ -39,11 +39,28 @@ const registerSchema = z
       .email({ message: "Email inválido, utiliza el formato correcto." }),
     password: passwordSchema,
     confirmPassword: z.string().min(1, "Requerido"),
-    address: z
-      .string({ required_error: "La dirección es obligatoria" })
+    street: z
+      .string({ required_error: "La calle es obligatoria" })
       .trim()
-      .min(3, { message: "La dirección es obligatoria (mínimo 3 caracteres)" })
-      .max(255, { message: "Máximo 255 caracteres" }),
+      .min(3, { message: "Mínimo 3 caracteres" })
+      .max(150, { message: "Máximo 150 caracteres" }),
+    number: z
+      .string({ required_error: "El número es obligatorio" })
+      .trim()
+      .min(1, { message: "Requerido" })
+      .max(20, { message: "Máximo 20 caracteres" }),
+    city: z
+      .string({ required_error: "La ciudad/localidad es obligatoria" })
+      .trim()
+      .min(2, { message: "Mínimo 2 caracteres" })
+      .max(100, { message: "Máximo 100 caracteres" }),
+    postalCode: z
+      .string({ required_error: "El código postal es obligatorio" })
+      .trim()
+      .min(3, { message: "Requerido" })
+      .max(20, { message: "Máximo 20 caracteres" }),
+    apartment: z.string().trim().max(50, "Máximo 50 caracteres").optional(),
+    instructions: z.string().trim().max(255, "Máximo 255 caracteres").optional(),
     birth_date: z
       .string({ required_error: "La fecha de nacimiento es obligatoria" })
       .min(1, { message: "La fecha de nacimiento es obligatoria" })
@@ -217,19 +234,89 @@ export default function SignUpPage() {
             error={errors.password?.message as string}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-            <label className="grid gap-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+            <label className="grid gap-1.5 lg:col-span-2">
               <span className="text-xs font-bold tracking-widest opacity-60">
-                Dirección *
+                Calle *
               </span>
               <Input
                 type="text"
-                placeholder="Av. Corrientes 1234, CABA"
-                {...register("address")}
-                error={!!errors.address}
+                placeholder="Av. Corrientes"
+                {...register("street")}
+                error={!!errors.street}
               />
-              <FieldError message={errors.address?.message} />
+              <FieldError message={errors.street?.message} />
             </label>
+
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Número *
+              </span>
+              <Input
+                type="text"
+                placeholder="1234"
+                {...register("number")}
+                error={!!errors.number}
+              />
+              <FieldError message={errors.number?.message} />
+            </label>
+
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Depto/Piso
+              </span>
+              <Input
+                type="text"
+                placeholder="4 B"
+                {...register("apartment")}
+                error={!!errors.apartment}
+              />
+              <FieldError message={errors.apartment?.message} />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Localidad/Ciudad *
+              </span>
+              <Input
+                type="text"
+                placeholder="CABA"
+                {...register("city")}
+                error={!!errors.city}
+              />
+              <FieldError message={errors.city?.message} />
+            </label>
+
+            <label className="grid gap-1.5">
+              <span className="text-xs font-bold tracking-widest opacity-60">
+                Código Postal *
+              </span>
+              <Input
+                type="text"
+                placeholder="C1043AAZ"
+                {...register("postalCode")}
+                error={!!errors.postalCode}
+              />
+              <FieldError message={errors.postalCode?.message} />
+            </label>
+          </div>
+
+          <label className="grid gap-1.5">
+            <span className="text-xs font-bold tracking-widest opacity-60">
+              Aclaraciones de entrega (opcional)
+            </span>
+            <Input
+              type="text"
+              placeholder="Dejar en recepción..."
+              {...register("instructions")}
+              error={!!errors.instructions}
+            />
+            <FieldError message={errors.instructions?.message} />
+          </label>
+
+          <div className="grid grid-cols-1 gap-4 items-start">
 
             <label className="grid gap-1.5">
               <span className="text-xs font-bold tracking-widest opacity-60">

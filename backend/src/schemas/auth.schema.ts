@@ -30,11 +30,29 @@ export const emailValidation = z
     .trim()
     .email('Debe ser un correo electrónico válido, por ejemplo: usuario@correo.com.');
 
-export const addressValidation = z
-    .string({ required_error: 'La dirección es obligatoria.' })
+export const streetValidation = z
+    .string({ required_error: 'La calle es obligatoria.' })
     .trim()
-    .min(3, 'La dirección debe tener al menos 3 caracteres.')
-    .max(255, 'La dirección no puede superar los 255 caracteres.');
+    .min(3, 'La calle debe tener al menos 3 caracteres.')
+    .max(150, 'La calle no puede superar los 150 caracteres.');
+
+export const numberValidation = z
+    .string({ required_error: 'El número es obligatorio.' })
+    .trim()
+    .min(1, 'El número debe tener al menos 1 carácter.')
+    .max(20, 'El número no puede superar los 20 caracteres.');
+
+export const cityValidation = z
+    .string({ required_error: 'La localidad es obligatoria.' })
+    .trim()
+    .min(2, 'La localidad debe tener al menos 2 caracteres.')
+    .max(100, 'La localidad no puede superar los 100 caracteres.');
+
+export const postalCodeValidation = z
+    .string({ required_error: 'El código postal es obligatorio.' })
+    .trim()
+    .min(3, 'El código postal debe tener al menos 3 caracteres.')
+    .max(20, 'El código postal no puede superar los 20 caracteres.');
 
 export const birthDateValidation = z
     .string({ required_error: 'La fecha de nacimiento es obligatoria.' })
@@ -78,7 +96,12 @@ export const registerSchema = z.object({
     phone: phoneValidation,
     email: emailValidation,
     password: passwordValidation,
-    address: addressValidation,
+    street: streetValidation,
+    number: numberValidation,
+    city: cityValidation,
+    postalCode: postalCodeValidation,
+    apartment: z.string().trim().max(50).optional(),
+    instructions: z.string().trim().max(255).optional(),
     birth_date: birthDateValidation,
 });
 
@@ -86,7 +109,6 @@ export const updateProfileSchema = z.object({
     first_name: nameValidation,
     last_name: lastNameValidation,
     phone: phoneValidation,
-    address: addressValidation,
     birth_date: birthDateValidation,
     bio: bioValidation,
     avatar_url: avatarUrlValidation,
