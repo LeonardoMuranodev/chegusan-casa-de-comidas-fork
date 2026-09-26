@@ -202,6 +202,18 @@ export default function AdminUsuarioFormPage() {
       if (isEditing && id) {
         const payload: Record<string, unknown> = { id, ...data };
         if (!data.password) delete payload.password;
+        
+        // Si el admin está usando el gestor de direcciones, no enviamos los campos
+        // rápidos para no sobreescribir los cambios que ya se guardaron en tiempo real.
+        if (showAddressManager) {
+          delete payload.street;
+          delete payload.number;
+          delete payload.city;
+          delete payload.postalCode;
+          delete payload.apartment;
+          delete payload.instructions;
+        }
+
         await updateUser.mutateAsync(
           payload as Parameters<typeof updateUser.mutateAsync>[0],
         );

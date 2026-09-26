@@ -120,6 +120,7 @@ export default function AddressManager({ userId }: AddressManagerProps) {
         </div>
         {!showAddForm && (
           <Button
+            type="button"
             variant="primary"
             onClick={() => setShowAddForm(true)}
             className="text-sm px-4 py-2"
@@ -172,6 +173,7 @@ export default function AddressManager({ userId }: AddressManagerProps) {
               <div className="flex items-center gap-2 sm:self-start">
                 {!addr.isMain && (
                   <button
+                    type="button"
                     onClick={() => handleSetMain(addr.id)}
                     className="p-2 text-cream/60 hover:text-white hover:bg-white/10 rounded-full transition-colors"
                     title="Establecer como principal"
@@ -181,6 +183,7 @@ export default function AddressManager({ userId }: AddressManagerProps) {
                 )}
                 {!addr.isMain && (
                   <button
+                    type="button"
                     onClick={() => handleDelete(addr.id)}
                     className="p-2 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-full transition-colors"
                     title="Eliminar"
