@@ -27,7 +27,6 @@ const USER_ATTRIBUTES = [
     'roleId',
     'branchId',
     'isActive',
-    'address',
     'birth_date',
     'bio',
     'avatar_url',

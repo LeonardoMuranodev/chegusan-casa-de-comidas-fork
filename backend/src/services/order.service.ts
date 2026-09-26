@@ -38,11 +38,15 @@ const resolveOrderBranchId = async (
     const nearestId = await tryGeocodeNearest(deliveryAddress);
     if (nearestId) return nearestId;
   }
-  // 2b. Intentar con User.address si no se envió deliveryAddress
+  // 2b. Intentar con Address principal si no se envió deliveryAddress
   if (!deliveryAddress && authUserId) {
-    const addrUser = (await sequelize.models.User.findByPk(authUserId, { attributes: ['address'] })) as unknown as { address: string | null } | null;
-    const userAddress = addrUser?.address?.trim();
-    if (userAddress) {
+    const addresses = await sequelize.query(
+      'SELECT street, number, city FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
+      { replacements: { userId: authUserId }, type: import('sequelize').QueryTypes.SELECT }
+    ) as { street: string; number: string; city: string }[];
+    if (addresses.length > 0) {
+      const a = addresses[0];
+      const userAddress = `${a.street} ${a.number}, ${a.city}`;
       const nearestId = await tryGeocodeNearest(userAddress);
       if (nearestId) return nearestId;
     }
@@ -79,13 +83,13 @@ const STATUS_INCLUDE = {
 const USER_INCLUDE = {
   model: User,
   as: 'user',
-  attributes: ['id', 'first_name', 'last_name', 'email', 'address'],
+  attributes: ['id', 'first_name', 'last_name', 'email'],
 };
 
 const BRANCH_INCLUDE = {
   model: Branch,
   as: 'branch',
-  attributes: ['id', 'name', 'addressText'],
+  attributes: ['id', 'name', 'street', 'number', 'city'],
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
@@ -119,9 +123,14 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
     let snapshotAddress: string | null = rawDelivery && rawDelivery.length >= 5 ? rawDelivery : null;
     if (!snapshotAddress && authUserId) {
-      const addrUser = (await User.findByPk(authUserId, { attributes: ['address'], transaction: t })) as unknown as { address: string | null } | null;
-      const ua = addrUser?.address?.trim() ?? null;
-      if (ua && ua.length >= 5) snapshotAddress = ua;
+      const addresses = await sequelize.query(
+        'SELECT street, number, city, postal_code FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
+        { replacements: { userId: authUserId }, type: import('sequelize').QueryTypes.SELECT, transaction: t }
+      ) as { street: string; number: string; city: string; postal_code: string }[];
+      if (addresses.length > 0) {
+        const a = addresses[0];
+        snapshotAddress = `${a.street} ${a.number}, ${a.city} ${a.postal_code}`;
+      }
     }
 
     const order = await Order.create(
@@ -247,7 +256,7 @@ export const listOrders = async (query: ListOrdersQuery, authUserId?: string, is
     ? {
         model: User,
         as: 'user',
-        attributes: ['id', 'first_name', 'last_name', 'email', 'address'],
+        attributes: ['id', 'first_name', 'last_name', 'email'],
         where: {
           [Op.or]: [
             { first_name: { [Op.iLike]: `%${search}%` } },

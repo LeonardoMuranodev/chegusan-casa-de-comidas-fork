@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-    addressValidation,
     avatarUrlValidation,
     bioValidation,
     birthDateValidation,
@@ -22,7 +21,6 @@ export const createUserSchema = z.object({
     roleId: z.string({ required_error: 'Seleccioná un rol.' }).uuid(uuidMessage),
     branchId: z.string().uuid(uuidMessage).optional().nullable(),
     isActive: z.boolean().optional().default(true),
-    address: addressValidation,
     birth_date: birthDateValidation,
     bio: bioValidation,
     avatar_url: avatarUrlValidation,
@@ -37,7 +35,6 @@ export const updateUserSchema = z.object({
     roleId: z.string({ required_error: 'Seleccioná un rol.' }).uuid(uuidMessage),
     branchId: z.string().uuid(uuidMessage).optional().nullable(),
     isActive: z.boolean().optional(),
-    address: addressValidation,
     birth_date: birthDateValidation,
     bio: bioValidation,
     avatar_url: avatarUrlValidation,

@@ -563,10 +563,12 @@ router.get('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name, addressText]
+ *             required: [name, street, number, city]
  *             properties:
  *               name: { type: string, minLength: 2, maxLength: 120 }
- *               addressText: { type: string, minLength: 5, maxLength: 255 }
+ *               street: { type: string, minLength: 3, maxLength: 150 }
+ *               number: { type: string, minLength: 1, maxLength: 20 }
+ *               city: { type: string, minLength: 2, maxLength: 100 }
  *               phone: { type: string, nullable: true }
  *               latitude: { type: number, nullable: true }
  *               longitude: { type: number, nullable: true }

@@ -9,7 +9,9 @@ import { geocodeAddress } from '../utils/geocode';
 const BRANCH_ATTRIBUTES = [
   'id',
   'name',
-  'addressText',
+  'street',
+  'number',
+  'city',
   'phone',
   'imageUrl',
   'latitude',
@@ -26,13 +28,15 @@ const SCHEDULE_INCLUDE = {
 };
 
 const resolveCoordinates = async (
-  addressText: string | undefined,
+  street: string | undefined,
+  number: string | undefined,
+  city: string | undefined,
   latitude: number | null | undefined,
   longitude: number | null | undefined,
 ): Promise<{ latitude: number | null; longitude: number | null }> => {
   if (latitude != null && longitude != null) return { latitude, longitude };
-  if (addressText) {
-    const coords = await geocodeAddress(addressText);
+  if (street && number && city) {
+    const coords = await geocodeAddress(`${street} ${number}, ${city}`);
     return coords;
   }
   return { latitude: latitude ?? null, longitude: longitude ?? null };
@@ -46,7 +50,8 @@ export const listBranches = async (query: ListBranchesQuery) => {
   if (search) {
     (where as Record<symbol, unknown>)[Op.or] = [
       { name: { [Op.iLike]: `%${search}%` } },
-      { addressText: { [Op.iLike]: `%${search}%` } },
+      { street: { [Op.iLike]: `%${search}%` } },
+      { city: { [Op.iLike]: `%${search}%` } },
     ];
   }
 
@@ -76,15 +81,17 @@ export const createBranch = async (input: CreateBranchInput) => {
 
   let latitude = input.latitude ?? null;
   let longitude = input.longitude ?? null;
-  if ((latitude == null || longitude == null) && input.addressText) {
-    const coords = await resolveCoordinates(input.addressText, latitude, longitude);
+  if ((latitude == null || longitude == null) && input.street && input.number && input.city) {
+    const coords = await resolveCoordinates(input.street, input.number, input.city, latitude, longitude);
     latitude = coords.latitude;
     longitude = coords.longitude;
   }
 
   const branch = await Branch.create({
     name: input.name,
-    addressText: input.addressText,
+    street: input.street,
+    number: input.number,
+    city: input.city,
     phone: input.phone,
     imageUrl: input.imageUrl,
     latitude,
@@ -114,7 +121,9 @@ export const updateBranch = async (id: string, input: UpdateBranchInput) => {
 
   const data: Record<string, unknown> = {};
   if (input.name !== undefined) data.name = input.name;
-  if (input.addressText !== undefined) data.addressText = input.addressText;
+  if (input.street !== undefined) data.street = input.street;
+  if (input.number !== undefined) data.number = input.number;
+  if (input.city !== undefined) data.city = input.city;
   if (input.phone !== undefined) data.phone = input.phone;
   if (input.imageUrl !== undefined) data.imageUrl = input.imageUrl;
   if (input.isActive !== undefined) data.isActive = input.isActive;
@@ -124,8 +133,9 @@ export const updateBranch = async (id: string, input: UpdateBranchInput) => {
   if (input.latitude !== undefined) data.latitude = input.latitude;
   if (input.longitude !== undefined) data.longitude = input.longitude;
 
-  if (input.addressText && !hasExplicitLatLng) {
-    const coords = await geocodeAddress(input.addressText);
+  if ((input.street || input.number || input.city) && !hasExplicitLatLng) {
+    const addressString = `${input.street ?? branch.street} ${input.number ?? branch.number}, ${input.city ?? branch.city}`;
+    const coords = await geocodeAddress(addressString);
     data.latitude = coords.latitude;
     data.longitude = coords.longitude;
   }

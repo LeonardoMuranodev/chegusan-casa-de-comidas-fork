@@ -36,12 +36,28 @@ export const createUser = async (userData: any) => {
         if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
     }
 
-    return await User.create({
+    const user = await User.create({
         ...userData,
         branchId,
         password: hashedPassword,
         roleId: usuarioRole ? usuarioRole.id : null,
     });
+
+    if (userData.street && userData.number && userData.city && userData.postalCode) {
+        const { Address } = await import('../models/Address');
+        await Address.create({
+            userId: user.id,
+            street: userData.street,
+            number: userData.number,
+            city: userData.city,
+            postalCode: userData.postalCode,
+            apartment: userData.apartment || null,
+            instructions: userData.instructions || null,
+            isMain: true,
+        });
+    }
+
+    return user;
 };
 
 export const updateProfile = async (userId: string, data: any) => {
