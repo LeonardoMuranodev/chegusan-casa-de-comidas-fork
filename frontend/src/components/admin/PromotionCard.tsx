@@ -14,6 +14,7 @@ interface PromotionCardProps {
   endTime: string;
   imageUrl?: string | null;
   isActive: boolean;
+  showStatus?: boolean;
   onEdit?: () => void;
   onDelete?: () => void;
 }
@@ -27,12 +28,13 @@ export default function PromotionCard({
   endTime,
   imageUrl,
   isActive,
+  showStatus = true,
   onEdit,
   onDelete,
 }: PromotionCardProps) {
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl p-6 bg-cream/5 backdrop-blur-xl border border-cream/13 transition-colors ${
+      className={`relative overflow-hidden rounded-2xl p-6 bg-cream/5 backdrop-blur-xl border border-cream/13 h-full transition-colors ${
         isActive ? "hover:border-brand/40" : "opacity-75 grayscale-[0.4]"
       }`}
     >
@@ -70,36 +72,40 @@ export default function PromotionCard({
         </div>
       </div>
 
-      <div className="mt-6 flex justify-between items-center border-t border-cream/10 pt-4">
-        <div className="flex items-center gap-2">
-          <Badge variant={isActive ? "primary" : "gray"}>
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400" : "bg-cream/30"}`}
-            />
-            {isActive ? "Activa" : "Inactiva"}
-          </Badge>
-        </div>
-        {onEdit || onDelete ? (
+      {showStatus || onEdit || onDelete ? (
+        <div className="mt-6 flex justify-between items-center border-t border-cream/10 pt-4">
           <div className="flex items-center gap-2">
-            {onEdit && (
-              <Button onClick={onEdit} variant="primary">
-                <Pencil className="w-3.5 h-3.5" /> Editar
-              </Button>
-            )}
-            {onDelete && (
-              <Button
-                onClick={onDelete}
-                variant="primary"
-                size="icon"
-                aria-label="Eliminar"
-                title="Eliminar"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </Button>
+            {showStatus && (
+              <Badge variant={isActive ? "primary" : "gray"}>
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400" : "bg-cream/30"}`}
+                />
+                {isActive ? "Activa" : "Inactiva"}
+              </Badge>
             )}
           </div>
-        ) : null}
-      </div>
+          {onEdit || onDelete ? (
+            <div className="flex items-center gap-2">
+              {onEdit && (
+                <Button onClick={onEdit} variant="primary">
+                  <Pencil className="w-3.5 h-3.5" /> Editar
+                </Button>
+              )}
+              {onDelete && (
+                <Button
+                  onClick={onDelete}
+                  variant="primary"
+                  size="icon"
+                  aria-label="Eliminar"
+                  title="Eliminar"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </Button>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

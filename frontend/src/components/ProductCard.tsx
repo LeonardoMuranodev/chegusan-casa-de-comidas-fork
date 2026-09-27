@@ -6,6 +6,7 @@ import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import Badge from "./ui/Badge";
 import Button from "./ui/Button";
+import PromotionTag from "./PromotionTag";
 import { formatPrice } from "../utils/format";
 
 function ProductCard({ product }: { product: Product }) {
@@ -52,6 +53,7 @@ function ProductCard({ product }: { product: Product }) {
           }}
         />
         <div className="absolute inset-x-0 bottom-0 h-[52%] bg-linear-to-t from-black/55 via-black/25 to-transparent pointer-events-none" />
+        <PromotionTag promotions={product.promotions} />
         <div className="relative flex flex-col justify-end h-full p-5 text-white">
           <Badge variant="secondary" className="w-fit">
             {badge}

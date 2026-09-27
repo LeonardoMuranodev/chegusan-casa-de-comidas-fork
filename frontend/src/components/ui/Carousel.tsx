@@ -15,6 +15,7 @@ type CarouselProps = {
   prevLabel?: string;
   nextLabel?: string;
   getDotLabel?: (index: number) => string;
+  autoplayMs?: number;
   onIndexChange?: (index: number) => void;
 };
 
@@ -34,6 +35,7 @@ export default function Carousel({
   prevLabel = "Anterior",
   nextLabel = "Siguiente",
   getDotLabel = (i) => `Ir a la diapositiva ${i + 1}`,
+  autoplayMs,
   onIndexChange,
 }: CarouselProps) {
   const slides = Children.toArray(children);
@@ -42,6 +44,7 @@ export default function Carousel({
     count === 0 ? 0 : Math.min(Math.max(defaultIndex, 0), count - 1),
   );
   const [nudge, setNudge] = useState(false);
+  const [autoplayPaused, setAutoplayPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -70,14 +73,23 @@ export default function Carousel({
     [count, loop, onIndexChange],
   );
 
+  useEffect(() => {
+    if (!autoplayMs || count <= 1 || autoplayPaused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => goTo(index + 1), autoplayMs);
+    return () => window.clearInterval(id);
+  }, [autoplayMs, count, autoplayPaused, index, goTo]);
+
   const handleTouchStart = (e: TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
+    setAutoplayPaused(true);
   };
 
   const handleTouchEnd = (e: TouchEvent) => {
     if (touchStartX.current === null) return;
     const delta = touchStartX.current - e.changedTouches[0].clientX;
     touchStartX.current = null;
+    setAutoplayPaused(false);
     if (Math.abs(delta) < SWIPE_THRESHOLD_PX) return;
     goTo(index + (delta > 0 ? 1 : -1));
   };
@@ -94,6 +106,10 @@ export default function Carousel({
       aria-roledescription="carousel"
       aria-label={label}
       className={className}
+      onMouseEnter={() => setAutoplayPaused(true)}
+      onMouseLeave={() => setAutoplayPaused(false)}
+      onFocusCapture={() => setAutoplayPaused(true)}
+      onBlurCapture={() => setAutoplayPaused(false)}
     >
       <div
         className="relative overflow-hidden rounded-20"
