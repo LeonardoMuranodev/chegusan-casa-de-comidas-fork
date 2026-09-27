@@ -30,8 +30,8 @@ export default function PromotionsShowcase() {
       <section className="bg-transparent border-y-1.5 border-cream/13">
         <div className="max-w-7xl mx-auto px-4 py-12">
           <SectionHeader
-            title="Promociones de hoy"
-            subtitle="Descuentos y 2x1 vigentes por tiempo limitado."
+            title="Promociones"
+            subtitle="Descuentos y 2x1 del Che Gusán. Revisá el horario de vigencia de cada oferta."
           />
           <div className="mt-6">
             <ErrorState error={error} onRetry={() => refetch()} />
@@ -47,12 +47,12 @@ export default function PromotionsShowcase() {
     <section className="bg-transparent border-y-1.5 border-cream/13">
       <div className="max-w-7xl mx-auto px-4 py-12">
         <SectionHeader
-          title="Promociones de hoy"
-          subtitle="Descuentos y 2x1 vigentes por tiempo limitado."
+          title="Promociones"
+          subtitle="Descuentos y 2x1 del Che Gusán. Revisá el horario de vigencia de cada oferta."
         />
         <div className="mt-6">
           <Carousel
-            label="Promociones de hoy"
+            label="Promociones"
             prevLabel="Promoción anterior"
             nextLabel="Promoción siguiente"
             autoplayMs={5000}
@@ -72,6 +72,7 @@ export default function PromotionsShowcase() {
                 imageUrl={promo.imageUrl}
                 isActive={true}
                 showStatus={false}
+                live={promo.isLive}
               />
             ))}
           </Carousel>

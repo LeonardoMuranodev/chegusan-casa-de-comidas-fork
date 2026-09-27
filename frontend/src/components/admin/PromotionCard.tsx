@@ -15,6 +15,7 @@ interface PromotionCardProps {
   imageUrl?: string | null;
   isActive: boolean;
   showStatus?: boolean;
+  live?: boolean;
   onEdit?: () => void;
   onDelete?: () => void;
 }
@@ -29,6 +30,7 @@ export default function PromotionCard({
   imageUrl,
   isActive,
   showStatus = true,
+  live,
   onEdit,
   onDelete,
 }: PromotionCardProps) {
@@ -72,7 +74,7 @@ export default function PromotionCard({
         </div>
       </div>
 
-      {showStatus || onEdit || onDelete ? (
+      {showStatus || live !== undefined || onEdit || onDelete ? (
         <div className="mt-6 flex justify-between items-center border-t border-cream/10 pt-4">
           <div className="flex items-center gap-2">
             {showStatus && (
@@ -81,6 +83,14 @@ export default function PromotionCard({
                   className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400" : "bg-cream/30"}`}
                 />
                 {isActive ? "Activa" : "Inactiva"}
+              </Badge>
+            )}
+            {!showStatus && live !== undefined && (
+              <Badge variant={live ? "primary" : "gray"}>
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${live ? "bg-emerald-400" : "bg-cream/30"}`}
+                />
+                {live ? "Vigente ahora" : "Fuera de horario"}
               </Badge>
             )}
           </div>

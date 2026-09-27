@@ -48,6 +48,7 @@ export interface PublicPromotion {
   startTime: string;
   endTime: string;
   imageUrl: string | null;
+  isLive: boolean;
 }
 
 const normalizeTime = (time: string): string => String(time || '').slice(0, 5).padStart(5, '0');
@@ -64,7 +65,7 @@ export const isPromotionLive = (
   return current >= start && current < end;
 };
 
-const serializePublicPromotion = (promotion: Promotion): PublicPromotion => ({
+const serializePublicPromotion = (promotion: Promotion, now: Date): PublicPromotion => ({
   id: promotion.id,
   name: promotion.name,
   type: promotion.type as PromotionType,
@@ -74,6 +75,7 @@ const serializePublicPromotion = (promotion: Promotion): PublicPromotion => ({
   startTime: promotion.startTime,
   endTime: promotion.endTime,
   imageUrl: promotion.imageUrl,
+  isLive: isPromotionLive(promotion, now),
 });
 
 const fetchLivePromotions = async (now: Date): Promise<Promotion[]> => {
@@ -86,9 +88,16 @@ const fetchLivePromotions = async (now: Date): Promise<Promotion[]> => {
   return promotions.filter((promotion) => isPromotionLive(promotion, now));
 };
 
-export const getLivePromotions = async (now: Date = new Date()): Promise<PublicPromotion[]> => {
-  const promotions = await fetchLivePromotions(now);
-  return promotions.map(serializePublicPromotion);
+export const getActivePromotions = async (now: Date = new Date()): Promise<PublicPromotion[]> => {
+  const promotions = await Promotion.findAll({
+    where: { isActive: true },
+    attributes: PROMOTION_ATTRIBUTES,
+    include: [LIVE_PRODUCTS_INCLUDE],
+    order: [['name', 'ASC']],
+  });
+  return promotions
+    .map((promotion) => serializePublicPromotion(promotion, now))
+    .sort((a, b) => Number(b.isLive) - Number(a.isLive) || a.name.localeCompare(b.name));
 };
 
 export const buildProductPromotionsMap = async (
@@ -97,7 +106,7 @@ export const buildProductPromotionsMap = async (
   const promotions = await fetchLivePromotions(now);
   const map = new Map<string, PublicPromotion[]>();
   for (const promotion of promotions) {
-    const publicPromotion = serializePublicPromotion(promotion);
+    const publicPromotion = serializePublicPromotion(promotion, now);
     for (const product of promotion.products ?? []) {
       const list = map.get(product.id) ?? [];
       list.push(publicPromotion);
