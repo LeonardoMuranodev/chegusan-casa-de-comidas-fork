@@ -18,6 +18,7 @@ import { useCart } from "../context/CartContext";
 import { getErrorMessage } from "../services/api";
 import { useCreateOrder } from "../services/orders";
 import { formatPrice } from "../utils/format";
+import { lineDiscount } from "../utils/promotion";
 
 function CartPage() {
   const {
@@ -25,6 +26,8 @@ function CartPage() {
     updateQuantity,
     removeItem,
     clearCart,
+    getSubtotal,
+    getDiscount,
     getTotal,
     getTotalItems,
   } = useCart();
@@ -113,7 +116,11 @@ function CartPage() {
       </div>
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div className="space-y-4">
-          {items.map(({ product, quantity }) => (
+          {items.map(({ product, quantity }) => {
+            const isDrink = product.category?.name === "Bebidas";
+            const promo = lineDiscount(product.price, quantity, product.promotions, isDrink);
+            const lineTotal = product.price * quantity;
+            return (
             <Card key={product.id} className="p-4 flex gap-4">
               <div className="w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
                 {product.imageUrl ? (
@@ -137,7 +144,16 @@ function CartPage() {
                       {product.description}
                     </div>
                     <div className="text-xs font-bold mt-1 text-white">
-                      AR$ {formatPrice(product.price)}
+                      {promo.amount > 0 ? (
+                        <>
+                          <span className="line-through text-white/40 mr-1.5">
+                            AR$ {formatPrice(product.price)}
+                          </span>
+                          AR$ {formatPrice(Math.max(0, product.price - promo.amount / quantity))}
+                        </>
+                      ) : (
+                        <>AR$ {formatPrice(product.price)}</>
+                      )}
                     </div>
                   </div>
                   <Button
@@ -174,13 +190,26 @@ function CartPage() {
                       <Plus className="w-3.5 h-3.5" />
                     </Button>
                   </div>
-                  <div className="font-body font-bold text-lg">
-                    AR$ <span>{formatPrice(product.price * quantity)}</span>
-                  </div>
+                  <div className="font-body font-bold text-lg text-right">
+                      {promo.amount > 0 && (
+                        <div className="block text-[10px] uppercase tracking-wider font-bold text-emerald-500 mb-0.5">
+                          {promo.label}
+                        </div>
+                      )}
+                      <span>
+                        {promo.amount > 0 && (
+                          <span className="line-through text-white/40 mr-1.5 text-sm font-normal">
+                            {formatPrice(lineTotal)}
+                          </span>
+                        )}
+                        AR$ {formatPrice(lineTotal - promo.amount)}
+                      </span>
+                    </div>
                 </div>
               </div>
             </Card>
-          ))}
+            );
+          })}
 
           <div className="flex gap-2">
             <Button to="/catalogo" variant="secondary" size="sm">
@@ -202,8 +231,16 @@ function CartPage() {
             <div className="p-5 grid gap-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-white/60">Subtotal</span>
-                <span className="font-bold">AR$ {formatPrice(getTotal())}</span>
+                <span className="font-bold">AR$ {formatPrice(getSubtotal())}</span>
               </div>
+              {getDiscount() > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-white/60">Descuentos</span>
+                  <span className="font-bold text-emerald-400">
+                    − AR$ {formatPrice(getDiscount())}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-white/60">Envío</span>
                 <span className="font-bold text-emerald-400">Gratis</span>

@@ -159,6 +159,14 @@ export default function AdminOrderDetailPage() {
             </div>
           ))}
         </div>
+        {Number(order.discount) > 0 && (
+          <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center text-sm">
+            <span className="text-cream/60">Descuentos</span>
+            <span className="font-bold text-emerald-400">
+              − AR$ {formatPrice(Number(order.discount))}
+            </span>
+          </div>
+        )}
         <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center">
           <span className="font-display font-bold text-cream">Total</span>
           <span className="font-extrabold text-xl text-cream">

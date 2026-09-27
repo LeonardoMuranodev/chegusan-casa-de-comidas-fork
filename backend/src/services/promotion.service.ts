@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Product, Promotion } from '../models';
+import { Category, Product, Promotion } from '../models';
 import {
   CreatePromotionInput,
   ListPromotionsQuery,
@@ -10,6 +10,8 @@ import {
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
+
+export const DRINK_CATEGORY_NAME = 'Bebidas';
 
 const PROMOTION_ATTRIBUTES = [
   'id',
@@ -70,7 +72,7 @@ const serializePublicPromotion = (promotion: Promotion, now: Date): PublicPromot
   name: promotion.name,
   type: promotion.type as PromotionType,
   description: promotion.description,
-  discountPercent: promotion.discountPercent,
+  discountPercent: resolveDiscount(promotion.type as PromotionType, promotion.discountPercent),
   validDays: promotion.validDays,
   startTime: promotion.startTime,
   endTime: promotion.endTime,
@@ -116,6 +118,58 @@ export const buildProductPromotionsMap = async (
   return map;
 };
 
+export const getDrinkProductIds = async (): Promise<Set<string>> => {
+  const products = await Product.findAll({
+    attributes: ['id'],
+    include: [
+      { model: Category, as: 'category', where: { name: DRINK_CATEGORY_NAME }, attributes: [] },
+    ],
+  });
+  return new Set(products.map((product) => product.id));
+};
+
+export const computeBestLineDiscount = (
+  price: number,
+  quantity: number,
+  promotions: PublicPromotion[],
+  isDrink: boolean,
+): number => {
+  let best = 0;
+  for (const promotion of promotions) {
+    if (promotion.type === 'happy_hour' && !isDrink) continue;
+    if (promotion.type === 'two_for_one') {
+      const freeUnits = Math.floor(quantity / 2);
+      best = Math.max(best, freeUnits * price);
+    } else {
+      const percent = promotion.discountPercent ?? PROMOTION_TYPE_DISCOUNT[promotion.type] ?? 0;
+      best = Math.max(best, (price * quantity * percent) / 100);
+    }
+  }
+  return Math.round(best * 100) / 100;
+};
+
+const assertPromotionProducts = async (productIds: string[], type: string): Promise<void> => {
+  const products = await Product.findAll({
+    where: { id: { [Op.in]: productIds } },
+    attributes: ['id'],
+  });
+  if (products.length !== productIds.length) {
+    throw new ApiError('PRODUCT_NOT_FOUND', 'Uno o más productos seleccionados no existen.', 400);
+  }
+
+  if (type === 'happy_hour') {
+    const drinkIds = await getDrinkProductIds();
+    const hasNonDrink = productIds.some((id) => !drinkIds.has(id));
+    if (hasNonDrink) {
+      throw new ApiError(
+        'HAPPY_HOUR_DRINKS_ONLY',
+        'En Happy Hour solo se pueden incluir bebidas de la categoría "Bebidas".',
+        400,
+      );
+    }
+  }
+};
+
 const resolveDiscount = (type: PromotionType, discountPercent: number | null | undefined): number | null =>
   PROMOTION_TYPE_DISCOUNT[type] ?? discountPercent ?? null;
 
@@ -146,16 +200,9 @@ export const getPromotionById = async (id: string) => {
   return promotion.reload({ attributes: PROMOTION_ATTRIBUTES, include: [PRODUCTS_INCLUDE] });
 };
 
-const assertProductsExist = async (productIds: string[]): Promise<void> => {
-  const count = await Product.count({ where: { id: { [Op.in]: productIds } } });
-  if (count !== productIds.length) {
-    throw new ApiError('PRODUCT_NOT_FOUND', 'Uno o más productos seleccionados no existen.', 400);
-  }
-};
-
 export const createPromotion = async (input: CreatePromotionInput) => {
   const { productIds, ...fields } = input;
-  await assertProductsExist(productIds);
+  await assertPromotionProducts(productIds, fields.type);
 
   const promotion = await Promotion.create({
     ...fields,
@@ -180,7 +227,7 @@ export const updatePromotion = async (id: string, input: UpdatePromotionInput) =
   }
 
   if (productIds) {
-    await assertProductsExist(productIds);
+    await assertPromotionProducts(productIds, fields.type ?? promotion.type);
     await promotion.setProducts(productIds);
   }
 

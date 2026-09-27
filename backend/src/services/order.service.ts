@@ -4,6 +4,7 @@ import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch } from '../utils/haversine';
+import { buildProductPromotionsMap, computeBestLineDiscount, getDrinkProductIds } from './promotion.service';
 import { Op, QueryTypes } from 'sequelize';
 
 const resolveOrderBranchId = async (
@@ -65,7 +66,7 @@ const resolveOrderBranchId = async (
   return fallback.id;
 };
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
@@ -118,6 +119,23 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       return sum + Number(product.price) * item.quantity;
     }, 0);
 
+    const [drinkIds, promotionsMap] = await Promise.all([
+      getDrinkProductIds(),
+      buildProductPromotionsMap(new Date()),
+    ]);
+    const discount = input.items.reduce((sum, item) => {
+      const product = productMap.get(item.productId)!;
+      return (
+        sum +
+        computeBestLineDiscount(
+          Number(product.price),
+          item.quantity,
+          promotionsMap.get(item.productId) ?? [],
+          drinkIds.has(item.productId),
+        )
+      );
+    }, 0);
+
     const resolvedBranchId = await resolveOrderBranchId(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
 
     const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
@@ -140,7 +158,8 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         addressId: input.addressId ?? null,
         deliveryAddress: snapshotAddress,
         currentStatus: 'Pendiente',
-        total: Number(total.toFixed(2)),
+        total: Number((total - discount).toFixed(2)),
+        discount: Number(discount.toFixed(2)),
         paymentMethod: input.paymentMethod ?? null,
         creationDate: new Date(),
       },

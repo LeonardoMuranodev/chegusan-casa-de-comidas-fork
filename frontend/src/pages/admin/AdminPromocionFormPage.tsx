@@ -24,6 +24,8 @@ import {
   useUpdatePromotion,
 } from "../../services/promotions";
 import { PROMOTION_TYPES, PromotionType } from "../../types/promotion";
+import type { Product } from "../../types/product";
+import { DRINK_CATEGORY_NAME } from "../../utils/promotion";
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -192,6 +194,9 @@ export default function AdminPromocionFormPage() {
   }
 
   const previewName = watched.name.trim() || "Nombre de tu promoción";
+  const isHappyHour = watched.type === "happy_hour";
+  const drinkFilter = (product: Product) =>
+    product.category?.name === DRINK_CATEGORY_NAME;
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -357,6 +362,12 @@ export default function AdminPromocionFormPage() {
                 onChange={(ids) =>
                   setValue("productIds", ids, { shouldValidate: true })
                 }
+                label={
+                  isHappyHour
+                    ? "Solo bebidas (Happy Hour)"
+                    : "Productos incluidos"
+                }
+                filter={isHappyHour ? drinkFilter : undefined}
               />
               <FieldError
                 message={errors.productIds?.message}

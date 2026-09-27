@@ -5,6 +5,7 @@ import type { Paginated } from "../types/user";
 export interface OrderDto {
   id: string;
   total: number;
+  discount: number;
   currentStatus: string;
   paymentMethod: string | null;
   creationDate: string;

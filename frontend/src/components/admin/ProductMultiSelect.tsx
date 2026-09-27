@@ -1,21 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, PackageSearch } from "lucide-react";
 import { InputSearch } from "../ui/InputSearch";
 import { useProducts } from "../../services/products";
 import { getErrorMessage } from "../../services/api";
 import { formatPrice } from "../../utils/format";
+import type { Product } from "../../types/product";
 import ErrorState from "../ui/ErrorState";
 
 interface ProductMultiSelectProps {
   value: string[];
   onChange: (ids: string[]) => void;
   label?: string;
+  filter?: (product: Product) => boolean;
 }
 
 export default function ProductMultiSelect({
   value,
   onChange,
   label = "Productos incluidos",
+  filter,
 }: ProductMultiSelectProps) {
   const [search, setSearch] = useState("");
   const {
@@ -28,7 +31,21 @@ export default function ProductMultiSelect({
     isFetchingNextPage,
   } = useProducts(search.trim() ? { search: search.trim() } : {});
 
-  const products = data?.pages.flatMap((page) => page.data) ?? [];
+  const filtered = (data?.pages.flatMap((page) => page.data) ?? []).filter(
+    (product) => (filter ? filter(product) : true),
+  );
+
+  useEffect(() => {
+    if (!filter) return;
+    if (!data?.pages.length) return;
+    const loaded = data.pages.flatMap((page) => page.data);
+    const kept = value.filter((id) =>
+      loaded.some((product) => product.id === id && filter(product)),
+    );
+    if (kept.length !== value.length) {
+      onChange(kept);
+    }
+  }, [filter, onChange, value]);
   const toggle = (id: string) => {
     onChange(
       value.includes(id) ? value.filter((x) => x !== id) : [...value, id],
@@ -75,7 +92,7 @@ export default function ProductMultiSelect({
               retryLabel="Reintentar"
             />
           </div>
-        ) : !products.length ? (
+        ) : !filtered.length ? (
           <div className="p-6 text-center">
             <PackageSearch className="w-8 h-8 mx-auto mb-2 text-cream/30" />
             <p className="text-sm text-cream/40 font-bold">
@@ -84,7 +101,7 @@ export default function ProductMultiSelect({
           </div>
         ) : (
           <>
-            {products.map((product) => {
+            {filtered.map((product) => {
               const selected = value.includes(product.id);
               return (
                 <label
