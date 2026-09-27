@@ -48,12 +48,16 @@ const promotionFormSchema = z
     startTime: z.string().regex(TIME_REGEX, { message: "Formato HH:mm" }),
     endTime: z.string().regex(TIME_REGEX, { message: "Formato HH:mm" }),
     imageUrl: z
-      .string()
-      .trim()
-      .url("URL inválida")
-      .max(500, "Máximo 500 caracteres")
-      .optional()
-      .transform((v) => (v?.trim() ? v : null)),
+      .preprocess(
+        (v) => (typeof v === "string" && !v.trim() ? null : v),
+        z
+          .string()
+          .trim()
+          .url("URL inválida")
+          .max(500, "Máximo 500 caracteres")
+          .nullable()
+          .optional(),
+      ),
     isActive: z.boolean(),
     productIds: z
       .array(z.string().uuid())
@@ -230,7 +234,7 @@ export default function AdminPromocionFormPage() {
 
             <div className="mt-4">
               <span className="block text-xs font-bold text-cream/60 uppercase tracking-wider mb-2">
-                Imagen URL
+                Imagen URL <span className="text-cream/30">(opcional)</span>
               </span>
               <div className="flex gap-2">
                 <Input
