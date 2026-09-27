@@ -163,6 +163,22 @@ a,
   animation: menu-icon-in 0.25s ease-out;
 }
 
+/* Slide-in para banners de filtro */
+@keyframes slide-in {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.3s ease-out;
+}
+
 /* Scrollbar fina y oscura para listas con scroll (ej. dropdowns). */
 .scroll-area {
   scrollbar-width: thin;

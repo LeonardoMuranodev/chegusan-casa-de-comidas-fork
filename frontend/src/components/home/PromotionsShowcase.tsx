@@ -1,7 +1,7 @@
 import Carousel from "../ui/Carousel";
 import SectionHeader from "../ui/SectionHeader";
 import ErrorState from "../ui/ErrorState";
-import PromotionCard from "../admin/PromotionCard";
+import HomePromotionCard from "./HomePromotionCard";
 import { usePublicPromotions } from "../../services/promotions";
 import type { PublicPromotion } from "../../types/promotion";
 
@@ -61,19 +61,7 @@ export default function PromotionsShowcase() {
             }
           >
             {promotions.map((promo) => (
-              <PromotionCard
-                key={promo.id}
-                name={promo.name}
-                type={promo.type}
-                description={promo.description}
-                validDays={promo.validDays}
-                startTime={promo.startTime}
-                endTime={promo.endTime}
-                imageUrl={promo.imageUrl}
-                isActive={true}
-                showStatus={false}
-                live={promo.isLive}
-              />
+              <HomePromotionCard key={promo.id} promotion={promo} />
             ))}
           </Carousel>
         </div>
