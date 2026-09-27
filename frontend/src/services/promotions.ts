@@ -1,6 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Paginated, Promotion, PromotionPayload, PromotionsQuery } from "../types/promotion";
+import type {
+  Paginated,
+  Promotion,
+  PromotionPayload,
+  PromotionsQuery,
+  PublicPromotion,
+} from "../types/promotion";
+
+export function usePublicPromotions() {
+  return useQuery({
+    queryKey: ["public-promotions"],
+    queryFn: () =>
+      api.get<{ data: PublicPromotion[] }>("/promotions").then((r) => r.data.data),
+    refetchInterval: 60_000,
+    staleTime: 0,
+  });
+}
 
 export function usePromotions(query: PromotionsQuery = {}) {
   const { page = 1, limit = 20, isActive, search } = query;
@@ -32,6 +48,7 @@ export function useCreatePromotion() {
       api.post<{ data: Promotion }>("/admin/promotions", payload).then((r) => r.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["promotions"] });
+      qc.invalidateQueries({ queryKey: ["public-promotions"] });
     },
   });
 }
@@ -44,6 +61,7 @@ export function useUpdatePromotion() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["promotions"] });
       qc.invalidateQueries({ queryKey: ["promotion"] });
+      qc.invalidateQueries({ queryKey: ["public-promotions"] });
     },
   });
 }
@@ -55,6 +73,7 @@ export function useDeletePromotion() {
       api.delete(`/admin/promotions/${id}`).then(() => undefined),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["promotions"] });
+      qc.invalidateQueries({ queryKey: ["public-promotions"] });
     },
   });
 }

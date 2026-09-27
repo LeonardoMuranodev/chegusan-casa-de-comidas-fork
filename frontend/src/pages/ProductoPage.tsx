@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
+import PromotionTag from "../components/PromotionTag";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { ApiError, getErrorMessage } from "../services/api";
@@ -151,6 +152,7 @@ export default function ProductoPage() {
             ) : (
               <div className="absolute inset-0 bg-linear-to-br from-brand/40 to-zinc-900" />
             )}
+            <PromotionTag promotions={product.promotions} />
             {/* badge categoría / disponibilidad */}
             {!product.isAvailable && (
               <Badge variant="gray" className="absolute top-4 right-4">

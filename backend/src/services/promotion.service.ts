@@ -33,6 +33,80 @@ const PRODUCTS_INCLUDE = {
   through: { attributes: [] },
 };
 
+const LIVE_PRODUCTS_INCLUDE = {
+  ...PRODUCTS_INCLUDE,
+  where: { isAvailable: true },
+};
+
+export interface PublicPromotion {
+  id: string;
+  name: string;
+  type: PromotionType;
+  description: string | null;
+  discountPercent: number | null;
+  validDays: number[];
+  startTime: string;
+  endTime: string;
+  imageUrl: string | null;
+}
+
+const normalizeTime = (time: string): string => String(time || '').slice(0, 5).padStart(5, '0');
+
+export const isPromotionLive = (
+  promotion: Pick<Promotion, 'isActive' | 'validDays' | 'startTime' | 'endTime'>,
+  now: Date = new Date(),
+): boolean => {
+  if (!promotion.isActive) return false;
+  if (!promotion.validDays.includes(now.getDay())) return false;
+  const current = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const start = normalizeTime(promotion.startTime);
+  const end = normalizeTime(promotion.endTime);
+  return current >= start && current < end;
+};
+
+const serializePublicPromotion = (promotion: Promotion): PublicPromotion => ({
+  id: promotion.id,
+  name: promotion.name,
+  type: promotion.type as PromotionType,
+  description: promotion.description,
+  discountPercent: promotion.discountPercent,
+  validDays: promotion.validDays,
+  startTime: promotion.startTime,
+  endTime: promotion.endTime,
+  imageUrl: promotion.imageUrl,
+});
+
+const fetchLivePromotions = async (now: Date): Promise<Promotion[]> => {
+  const promotions = await Promotion.findAll({
+    where: { isActive: true },
+    attributes: PROMOTION_ATTRIBUTES,
+    include: [LIVE_PRODUCTS_INCLUDE],
+    order: [['name', 'ASC']],
+  });
+  return promotions.filter((promotion) => isPromotionLive(promotion, now));
+};
+
+export const getLivePromotions = async (now: Date = new Date()): Promise<PublicPromotion[]> => {
+  const promotions = await fetchLivePromotions(now);
+  return promotions.map(serializePublicPromotion);
+};
+
+export const buildProductPromotionsMap = async (
+  now: Date = new Date(),
+): Promise<Map<string, PublicPromotion[]>> => {
+  const promotions = await fetchLivePromotions(now);
+  const map = new Map<string, PublicPromotion[]>();
+  for (const promotion of promotions) {
+    const publicPromotion = serializePublicPromotion(promotion);
+    for (const product of promotion.products ?? []) {
+      const list = map.get(product.id) ?? [];
+      list.push(publicPromotion);
+      map.set(product.id, list);
+    }
+  }
+  return map;
+};
+
 const resolveDiscount = (type: PromotionType, discountPercent: number | null | undefined): number | null =>
   PROMOTION_TYPE_DISCOUNT[type] ?? discountPercent ?? null;
 

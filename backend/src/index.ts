@@ -11,6 +11,7 @@ import authRoutes from './routes/auth.routes';
 import adminRoutes from './routes/admin.routes';
 import branchRoutes from './routes/branch.routes';
 import categoryRoutes from './routes/category.routes';
+import promotionRoutes from './routes/promotion.routes';
 import claimRoutes from './routes/claim.routes';
 import addressRoutes from './routes/address.routes';
 import cookieParser from 'cookie-parser';
@@ -37,6 +38,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/branches', branchRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/claims', claimRoutes);
+app.use('/api/promotions', promotionRoutes);
 app.use('/api/addresses', addressRoutes);
 app.use('/api/admin', adminRoutes);
 

@@ -7,6 +7,11 @@ export const listPromotions = async (req: Request, res: Response) => {
     res.json(promotions);
 };
 
+export const listLivePromotions = async (_req: Request, res: Response) => {
+    const promotions = await promotionService.getLivePromotions();
+    res.json({ data: promotions });
+};
+
 export const getPromotion = async (req: Request, res: Response) => {
     const promotion = await promotionService.getPromotionById(req.params.id);
     res.json({ data: promotion });
