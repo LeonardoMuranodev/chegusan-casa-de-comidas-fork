@@ -9,7 +9,10 @@ export default function FieldError({
 }: FieldErrorProps) {
   if (!message) return null;
   return (
-    <span className={`block text-xs text-brand font-bold ${className}`}>
+    <span
+      data-field-error
+      className={`block text-xs text-brand font-bold ${className}`}
+    >
       {message}
     </span>
   );

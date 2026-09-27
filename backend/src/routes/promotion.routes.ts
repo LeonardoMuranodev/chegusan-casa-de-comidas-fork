@@ -9,12 +9,12 @@ const router = Router();
  * /promotions:
  *   get:
  *     tags: [Promotions]
- *     summary: Listar promociones vigentes (público)
- *     description: Devuelve solo las promociones activas para el día y franja horaria actuales.
+ *     summary: Listar promociones activas (público)
+ *     description: Devuelve todas las promociones activas. Cada una incluye el campo isLive, que indica si la promoción aplica en el día y franja horaria actuales.
  *     responses:
  *       200:
- *         description: Lista de promociones vigentes
+ *         description: Lista de promociones activas
  */
-router.get('/', asyncHandler(promotionController.listLivePromotions));
+router.get('/', asyncHandler(promotionController.listActivePromotions));
 
 export default router;

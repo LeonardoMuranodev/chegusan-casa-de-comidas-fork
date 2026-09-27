@@ -1,21 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, PackageSearch } from "lucide-react";
 import { InputSearch } from "../ui/InputSearch";
 import { useProducts } from "../../services/products";
 import { getErrorMessage } from "../../services/api";
 import { formatPrice } from "../../utils/format";
+import type { Product } from "../../types/product";
 import ErrorState from "../ui/ErrorState";
 
 interface ProductMultiSelectProps {
   value: string[];
   onChange: (ids: string[]) => void;
   label?: string;
+  filter?: (product: Product) => boolean;
 }
 
 export default function ProductMultiSelect({
   value,
   onChange,
   label = "Productos incluidos",
+  filter,
 }: ProductMultiSelectProps) {
   const [search, setSearch] = useState("");
   const {
@@ -26,9 +29,24 @@ export default function ProductMultiSelect({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useProducts(search.trim() ? { search: search.trim() } : {});
+  } = useProducts(search.trim() ? { search: search.trim() } : {}, 100);
 
-  const products = data?.pages.flatMap((page) => page.data) ?? [];
+  const filtered = (data?.pages.flatMap((page) => page.data) ?? []).filter(
+    (product) => (filter ? filter(product) : true),
+  );
+
+  useEffect(() => {
+    if (!filter) return;
+    const loaded = data?.pages.flatMap((page) => page.data) ?? [];
+    const kept = value.filter((id) => {
+      const product = loaded.find((p) => p.id === id);
+      return !product || filter(product);
+    });
+    if (kept.length !== value.length) {
+      onChange(kept);
+    }
+  }, [filter, data, value]);
+
   const toggle = (id: string) => {
     onChange(
       value.includes(id) ? value.filter((x) => x !== id) : [...value, id],
@@ -56,7 +74,10 @@ export default function ProductMultiSelect({
         />
       </div>
 
-      <div className="bg-cream/5 border border-cream/13 rounded-2xl overflow-hidden max-h-64 overflow-y-auto">
+      <div
+        className="bg-cream/5 border border-cream/13 rounded-2xl overflow-hidden max-h-64 overflow-y-auto"
+        style={{ overflowAnchor: "none" }}
+      >
         {isLoading ? (
           <div className="p-4 space-y-2">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -75,7 +96,7 @@ export default function ProductMultiSelect({
               retryLabel="Reintentar"
             />
           </div>
-        ) : !products.length ? (
+        ) : !filtered.length ? (
           <div className="p-6 text-center">
             <PackageSearch className="w-8 h-8 mx-auto mb-2 text-cream/30" />
             <p className="text-sm text-cream/40 font-bold">
@@ -84,21 +105,28 @@ export default function ProductMultiSelect({
           </div>
         ) : (
           <>
-            {products.map((product) => {
+            {filtered.map((product) => {
               const selected = value.includes(product.id);
               return (
-                <label
+                <div
                   key={product.id}
-                  className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors border-b border-cream/5 last:border-b-0 ${
+                  role="checkbox"
+                  aria-checked={selected}
+                  tabIndex={0}
+                  onMouseDown={(e) => {
+                    if (e.button === 0) e.preventDefault();
+                  }}
+                  onClick={() => toggle(product.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") {
+                      e.preventDefault();
+                      toggle(product.id);
+                    }
+                  }}
+                  className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors border-b border-cream/5 last:border-b-0 select-none ${
                     selected ? "bg-brand/10" : "hover:bg-cream/5"
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    onChange={() => toggle(product.id)}
-                    className="sr-only"
-                  />
                   <span
                     className={`w-5 h-5 rounded-md border grid place-items-center shrink-0 transition-colors ${
                       selected
@@ -119,11 +147,12 @@ export default function ProductMultiSelect({
                   <span className="text-sm font-bold text-cream/70">
                     ${formatPrice(product.price)}
                   </span>
-                </label>
+                </div>
               );
             })}
             {hasNextPage && (
               <button
+                type="button"
                 onClick={() => fetchNextPage()}
                 disabled={isFetchingNextPage}
                 className="w-full py-3 text-center text-xs font-bold text-cream/50 hover:text-cream hover:bg-cream/5 transition cursor-pointer disabled:opacity-50"

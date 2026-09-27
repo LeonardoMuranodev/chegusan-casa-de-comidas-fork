@@ -57,6 +57,7 @@ export interface PublicPromotion {
   startTime: string;
   endTime: string;
   imageUrl: string | null;
+  isLive: boolean;
 }
 
 export interface Promotion {

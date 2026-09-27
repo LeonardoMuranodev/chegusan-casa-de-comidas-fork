@@ -8,6 +8,7 @@ import Badge from "./ui/Badge";
 import Button from "./ui/Button";
 import PromotionTag from "./PromotionTag";
 import { formatPrice } from "../utils/format";
+import { lineDiscount } from "../utils/promotion";
 
 function ProductCard({ product }: { product: Product }) {
   const { addItem } = useCart();
@@ -28,6 +29,9 @@ function ProductCard({ product }: { product: Product }) {
   const theme =
     product.category?.name === "Combos" ? "45 100% 50%" : "0 85% 55%";
   const badge = product.category?.name ?? "Disponible";
+  const isDrink = product.category?.name === "Bebidas";
+  const promo = lineDiscount(product.price, 1, product.promotions, isDrink);
+  const discountedPrice = Math.max(0, product.price - promo.amount);
 
   return (
     <article
@@ -69,9 +73,21 @@ function ProductCard({ product }: { product: Product }) {
               {product.description}
             </p>
           )}
-          <Badge variant="primary" className="mt-2 w-fit">
-            ${formatPrice(product.price)}
-          </Badge>
+          <div className="mt-2 flex items-center gap-2">
+            {promo.amount > 0 && (
+              <Badge variant="emerald" className="w-fit">
+                {promo.label}
+              </Badge>
+            )}
+            <Badge variant="primary" className="w-fit">
+              <span className="font-bold">${formatPrice(discountedPrice)}</span>
+              {promo.amount > 0 && (
+                <span className="font-normal line-through opacity-70 ml-1.5">
+                  ${formatPrice(product.price)}
+                </span>
+              )}
+            </Badge>
+          </div>
           <div className="mt-4 flex items-center gap-2">
             <Button
               onClick={handleAdd}

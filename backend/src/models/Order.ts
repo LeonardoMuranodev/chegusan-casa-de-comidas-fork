@@ -10,6 +10,7 @@ export class Order extends Model {
   declare deliveryAddress: string | null;
   declare currentStatus: string;
   declare total: number;
+  declare discount: number;
   declare paymentMethod: string | null;
   declare creationDate: Date;
   declare readonly createdAt: Date;
@@ -56,6 +57,14 @@ Order.init(
       defaultValue: 0,
       get() {
         return decimalGetter.call(this, 'total');
+      },
+    },
+    discount: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: false,
+      defaultValue: 0,
+      get() {
+        return decimalGetter.call(this, 'discount');
       },
     },
     paymentMethod: {
