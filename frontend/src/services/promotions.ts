@@ -38,6 +38,8 @@ export function usePromotion(id: string) {
     queryFn: () =>
       api.get<{ data: Promotion }>(`/admin/promotions/${id}`).then((r) => r.data.data),
     enabled: Boolean(id),
+    refetchOnMount: false,
+    refetchOnReconnect: false,
   });
 }
 

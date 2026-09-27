@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -49,17 +49,16 @@ const promotionFormSchema = z
       .min(1, { message: "Seleccioná al menos un día" }),
     startTime: z.string().regex(TIME_REGEX, { message: "Formato HH:mm" }),
     endTime: z.string().regex(TIME_REGEX, { message: "Formato HH:mm" }),
-    imageUrl: z
-      .preprocess(
-        (v) => (typeof v === "string" && !v.trim() ? null : v),
-        z
-          .string()
-          .trim()
-          .url("URL inválida")
-          .max(500, "Máximo 500 caracteres")
-          .nullable()
-          .optional(),
-      ),
+    imageUrl: z.preprocess(
+      (v) => (typeof v === "string" && !v.trim() ? null : v),
+      z
+        .string()
+        .trim()
+        .url("URL inválida")
+        .max(500, "Máximo 500 caracteres")
+        .nullable()
+        .optional(),
+    ),
     isActive: z.boolean(),
     productIds: z
       .array(z.string().uuid())
@@ -73,9 +72,7 @@ const promotionFormSchema = z
 type PromotionFormData = z.infer<typeof promotionFormSchema>;
 
 const scrollToErrors = () => {
-  const firstError = document.querySelector(
-    ".ring-2,.outline-2,[class*=border-brand]",
-  );
+  const firstError = document.querySelector("[data-field-error]");
   firstError?.scrollIntoView({ behavior: "smooth", block: "center" });
 };
 
@@ -118,10 +115,23 @@ export default function AdminPromocionFormPage() {
     },
   });
 
-  const watched = watch();
+  const watched = {
+    name: watch("name"),
+    type: watch("type"),
+    description: watch("description"),
+    validDays: watch("validDays"),
+    startTime: watch("startTime"),
+    endTime: watch("endTime"),
+    imageUrl: watch("imageUrl"),
+    isActive: watch("isActive"),
+    productIds: watch("productIds"),
+  };
+  const initializingPromoId = useRef<string | null>(null);
 
   useEffect(() => {
     if (isEditing && existingPromo) {
+      if (initializingPromoId.current === existingPromo.id) return;
+      initializingPromoId.current = existingPromo.id;
       reset({
         name: existingPromo.name,
         type: existingPromo.type,
@@ -163,7 +173,7 @@ export default function AdminPromocionFormPage() {
       } else {
         setServerError(getErrorMessage(err));
       }
-      scrollToErrors();
+      setTimeout(scrollToErrors, 0);
     }
   };
 
@@ -206,7 +216,7 @@ export default function AdminPromocionFormPage() {
       </Button>
 
       <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
-        <div className="lg:sticky lg:top-6 space-y-4">
+        <div className="space-y-4">
           <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 p-5">
             <div className="text-xs font-bold text-cream/50 uppercase tracking-wider mb-4">
               Vista previa
@@ -360,7 +370,7 @@ export default function AdminPromocionFormPage() {
               <ProductMultiSelect
                 value={watched.productIds}
                 onChange={(ids) =>
-                  setValue("productIds", ids, { shouldValidate: true })
+                  setValue("productIds", ids, { shouldValidate: errors.productIds ? true : false })
                 }
                 label={
                   isHappyHour
