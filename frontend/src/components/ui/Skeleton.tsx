@@ -38,7 +38,7 @@ export function Skeleton({
 
 export function CatalogSkeleton() {
   return (
-    <div role="status" aria-label="Cargandoâ€¦" className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    <div role="status" aria-label="Cargando…" className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
       {Array.from({ length: 6 }).map((_, i) => (
         <Skeleton key={i} variant="catalogGrid" />
       ))}
@@ -48,7 +48,7 @@ export function CatalogSkeleton() {
 
 export function CategoryGridSkeleton() {
   return (
-    <div role="status" aria-label="Cargandoâ€¦" className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+    <div role="status" aria-label="Cargando…" className="grid grid-cols-2 sm:grid-cols-5 gap-3">
       {Array.from({ length: 5 }).map((_, i) => (
         <Skeleton key={i} variant="categoryGrid" />
       ))}
@@ -58,7 +58,7 @@ export function CategoryGridSkeleton() {
 
 export function StatsSkeleton() {
   return (
-    <div role="status" aria-label="Cargandoâ€¦" className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
+    <div role="status" aria-label="Cargando…" className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
       {[1, 2, 3, 4].map((index) => (
         <div
           key={index}
@@ -74,7 +74,7 @@ export function StatsSkeleton() {
 
 export function PageLoaderSkeleton() {
   return (
-    <div role="status" aria-label="Cargandoâ€¦" className="max-w-7xl mx-auto px-4 sm:px-8 py-8"><Skeleton variant="page" />
+    <div role="status" aria-label="Cargando…" className="max-w-7xl mx-auto px-4 sm:px-8 sm:px-8 py-8"><Skeleton variant="page" />
     </div>
   );
 }

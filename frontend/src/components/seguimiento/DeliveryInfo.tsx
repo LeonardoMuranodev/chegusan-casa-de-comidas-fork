@@ -32,7 +32,7 @@ export default function DeliveryInfo({
 
       <div className="mt-3 grid gap-3">
         <div className="rounded-2xl bg-white/5 border border-white/10 p-3">
-          <div className="flex items-center gap-2 text-xs font-bold tracking-wide uppercase text-white/60">
+          <div className="flex items-center gap-2 text-xs font-bold tracking-wide uppercase text-white">
             <User className="w-3.5 h-3.5" aria-hidden="true" />
             Dirección de entrega {userName ? `- ${userName}` : ""}
           </div>
@@ -55,7 +55,7 @@ export default function DeliveryInfo({
         </div>
 
         <div className="rounded-2xl bg-white/5 border border-white/10 p-3">
-          <div className="flex items-center gap-2 text-xs font-bold tracking-wide uppercase text-white/60">
+          <div className="flex items-center gap-2 text-xs font-bold tracking-wide uppercase text-white">
             <Store className="w-3.5 h-3.5" aria-hidden="true" />
             Sucursal asignada
           </div>

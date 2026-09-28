@@ -106,10 +106,10 @@ export default function AddressManager({ userId }: AddressManagerProps) {
   };
 
   return (
-    <div className="bg-[#111111] border border-white/15 rounded-3xl p-6">
+    <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
         <div>
-          <h3 className="text-[18px] font-bold text-white font-display">
+          <h3 className="text-xl font-bold text-white font-display">
             Mis Direcciones
           </h3>
           <p className="text-[13px] text-cream/60">
@@ -224,6 +224,6 @@ export default function AddressManager({ userId }: AddressManagerProps) {
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

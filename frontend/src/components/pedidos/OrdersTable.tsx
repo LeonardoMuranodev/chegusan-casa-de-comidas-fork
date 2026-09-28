@@ -1,6 +1,7 @@
 import type { OrderDto } from "../../services/orders";
 import Card from "../ui/Card";
 import OrderRow from "./OrderRow";
+import { useRepeatOrder } from "./useRepeatOrder";
 
 function toPedido(order: OrderDto) {
   const fecha = new Date(order.creationDate).toLocaleString("es-AR", {
@@ -25,12 +26,13 @@ function toPedido(order: OrderDto) {
       | "Confirmado"
       | "Entregado"
       | "Cancelado",
-    tipoEntrega: order.paymentMethod ?? "Delivery",
     _rawId: order.id,
   };
 }
 
 export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
+  const repeatOrder = useRepeatOrder();
+
   if (orders.length === 0) {
     return (
       <div role="status" className="mt-6 bg-cream/8 rounded-28 p-10 text-center">
@@ -44,13 +46,16 @@ export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
       <div role="table" aria-label="Mis pedidos">
         <div
           role="row"
-          className="hidden md:grid grid-cols-[1.2fr_1fr_1fr_0.9fr_0.9fr] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85"
+          className="hidden md:grid grid-cols-[1.2fr_1fr_1fr_0.9fr_0.9fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85"
         >
           <span role="columnheader">Pedido</span>
           <span role="columnheader">Fecha</span>
           <span role="columnheader">Ítems</span>
           <span role="columnheader">Total</span>
           <span role="columnheader">Estado</span>
+          <span role="columnheader" className="text-right">
+            Acciones
+          </span>
         </div>
         <div className="divide-y divide-white/10">
           {orders.map((order) => {
@@ -59,6 +64,8 @@ export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
               <OrderRow
                 key={order.id}
                 pedido={{ ...pedido, id: pedido._rawId as unknown as number } as never}
+                order={order}
+                onRepeat={repeatOrder}
               />
             );
           })}
