@@ -54,8 +54,10 @@ export function InputSelect({
   const errorId = useId();
   const listboxId = useId();
   // El label visible es un span sin asociar: se usa como nombre accesible.
+  // Si hay label visible, no se fuerza aria-label para que el nombre
+  // accesible del botón incluya el valor seleccionado (contenido).
   const accessibleName =
-    ariaLabel ?? label?.replace(/\s*\*$/, "") ?? placeholder ?? "Seleccionar…";
+    ariaLabel ?? (label ? undefined : (placeholder ?? "Seleccionar…"));
   const selected = options.find((option) => option.value === value) || null;
 
   const buttonClass =

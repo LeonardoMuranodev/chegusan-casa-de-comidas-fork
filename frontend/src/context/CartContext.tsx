@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { Product } from "../types/product";
 import type { CartItem } from "../types/cart";
+import { DRINK_CATEGORY_NAME, lineDiscount } from "../utils/promotion";
 
 interface CartContextValue {
   items: CartItem[];
@@ -16,6 +17,8 @@ interface CartContextValue {
   updateQuantity: (productId: string, delta: number) => void;
   removeItem: (productId: string) => void;
   clearCart: () => void;
+  getSubtotal: () => number;
+  getDiscount: () => number;
   getTotal: () => number;
   getTotalItems: () => number;
 }
@@ -74,10 +77,31 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems([]);
   }, []);
 
-  const getTotal = useCallback(
-    () =>
-      items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
+  const getSubtotal = useCallback(
+    () => items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
     [items],
+  );
+
+  const getDiscount = useCallback(
+    () =>
+      items.reduce((sum, item) => {
+        const isDrink = item.product.category?.name === DRINK_CATEGORY_NAME;
+        return (
+          sum +
+          lineDiscount(
+            item.product.price,
+            item.quantity,
+            item.product.promotions,
+            isDrink,
+          ).amount
+        );
+      }, 0),
+    [items],
+  );
+
+  const getTotal = useCallback(
+    () => getSubtotal() - getDiscount(),
+    [getSubtotal, getDiscount],
   );
 
   const getTotalItems = useCallback(
@@ -92,6 +116,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       updateQuantity,
       removeItem,
       clearCart,
+      getSubtotal,
+      getDiscount,
       getTotal,
       getTotalItems,
     }),
@@ -101,6 +127,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       updateQuantity,
       removeItem,
       clearCart,
+      getSubtotal,
+      getDiscount,
       getTotal,
       getTotalItems,
     ],

@@ -13,7 +13,11 @@ export default function AdminOrderDetailPage() {
   if (isLoading) {
     return (
       <>
-        <div role="status" aria-label="Cargando…" className="animate-pulse motion-reduce:animate-none space-y-4">
+        <div
+          role="status"
+          aria-label="Cargando…"
+          className="animate-pulse motion-reduce:animate-none space-y-4"
+        >
           <div className="h-8 bg-cream/5 rounded-xl w-48" />
           <div className="h-40 bg-cream/5 rounded-20" />
           <div className="h-60 bg-cream/5 rounded-20" />
@@ -25,9 +29,7 @@ export default function AdminOrderDetailPage() {
   if (error || !order) {
     return (
       <>
-        <Breadcrumb
-          items={[{ label: "Pedidos", to: "/admin/pedidos" }]}
-        />
+        <Breadcrumb items={[{ label: "Pedidos", to: "/admin/pedidos" }]} />
         <Card className="rounded-20 p-8 text-center">
           <p className="text-cream/60">
             {error?.message ?? "Pedido no encontrado."}
@@ -163,6 +165,14 @@ export default function AdminOrderDetailPage() {
             </li>
           ))}
         </ul>
+        {Number(order.discount) > 0 && (
+          <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center text-sm">
+            <span className="text-cream/60">Descuentos</span>
+            <span className="font-bold text-emerald-400">
+              − AR$ {formatPrice(Number(order.discount))}
+            </span>
+          </div>
+        )}
         <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center">
           <span className="font-display font-semibold text-white">Total</span>
           <span className="font-extrabold text-xl text-white">
@@ -189,7 +199,9 @@ export default function AdminOrderDetailPage() {
                   key={history.id}
                   className="flex items-center justify-between text-sm"
                 >
-                  <span className="text-white font-semibold">{history.status}</span>
+                  <span className="text-white font-semibold">
+                    {history.status}
+                  </span>
                   <time
                     dateTime={history.dateTime}
                     className="text-white tabular-nums"
@@ -209,6 +221,3 @@ export default function AdminOrderDetailPage() {
     </>
   );
 }
-
-
-

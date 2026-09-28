@@ -5,6 +5,7 @@ import type { Paginated } from "../types/user";
 export interface OrderDto {
   id: string;
   total: number;
+  discount: number;
   currentStatus: string;
   paymentMethod: string | null;
   creationDate: string;
@@ -13,7 +14,13 @@ export interface OrderDto {
   branchId?: string;
   addressId?: string | null;
   deliveryAddress?: string | null;
-  branch?: { id: string; name: string; addressText: string } | null;
+  branch?: {
+    id: string;
+    name: string;
+    street?: string | null;
+    number?: string | null;
+    city?: string | null;
+  } | null;
   user?: { id: string; first_name: string; last_name: string; email: string; address?: string | null } | null;
   orderDetails?: {
     id: string;
@@ -27,7 +34,13 @@ export interface OrderDto {
 
 export interface AdminOrderDto extends OrderDto {
   user?: { id: string; first_name: string; last_name: string; email: string; address?: string | null };
-  branch?: { id: string; name: string; addressText: string } | null;
+  branch?: {
+    id: string;
+    name: string;
+    street?: string | null;
+    number?: string | null;
+    city?: string | null;
+  } | null;
 }
 
 export interface AdminOrdersQuery {

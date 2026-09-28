@@ -6,7 +6,9 @@ import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import Badge from "./ui/Badge";
 import Button from "./ui/Button";
+import PromotionTag from "./PromotionTag";
 import { formatPrice } from "../utils/format";
+import { lineDiscount } from "../utils/promotion";
 
 function ProductCard({ product }: { product: Product }) {
   const { addItem } = useCart();
@@ -25,6 +27,9 @@ function ProductCard({ product }: { product: Product }) {
   };
 
   const badge = product.category?.name ?? "Disponible";
+  const isDrink = product.category?.name === "Bebidas";
+  const promo = lineDiscount(product.price, 1, product.promotions, isDrink);
+  const discountedPrice = Math.max(0, product.price - promo.amount);
 
   return (
     <article className="group w-full h-full">
@@ -47,6 +52,7 @@ function ProductCard({ product }: { product: Product }) {
           }}
         />
         <div className="absolute inset-x-0 bottom-0 h-[52%] bg-linear-to-t from-black/55 via-black/25 to-transparent pointer-events-none" />
+        <PromotionTag promotions={product.promotions} />
         <div className="relative flex flex-col justify-end h-full p-5 text-white">
           <Badge variant="secondary" className="w-fit">
             {badge}
@@ -60,9 +66,21 @@ function ProductCard({ product }: { product: Product }) {
           {product.description && (
             <span className="sr-only">{product.description}</span>
           )}
-          <Badge variant="primary" className="mt-2 w-fit">
-            ${formatPrice(product.price)}
-          </Badge>
+          <div className="mt-2 flex items-center gap-2">
+            {promo.amount > 0 && (
+              <Badge variant="emerald" className="w-fit">
+                {promo.label}
+              </Badge>
+            )}
+            <Badge variant="primary" className="w-fit">
+              <span className="font-bold">${formatPrice(discountedPrice)}</span>
+              {promo.amount > 0 && (
+                <span className="font-normal line-through opacity-70 ml-1.5">
+                  ${formatPrice(product.price)}
+                </span>
+              )}
+            </Badge>
+          </div>
           <div className="mt-4 flex items-center gap-2">
             <Button
               onClick={handleAdd}

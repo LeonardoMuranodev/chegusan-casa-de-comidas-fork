@@ -22,6 +22,7 @@ import { useAuth } from "../context/AuthContext";
 import { useModal } from "../context/ModalContext";
 import { getErrorMessage } from "../services/api";
 import * as authService from "../services/auth";
+import AddressManager from "../components/AddressManager";
 
 const updateProfileSchema = z.object({
   first_name: z
@@ -39,11 +40,6 @@ const updateProfileSchema = z.object({
     .trim()
     .min(6, "El teléfono debe tener al menos 6 números")
     .regex(/^[0-9]+$/, "Solo números permitidos"),
-  address: z
-    .string({ required_error: "La dirección es obligatoria" })
-    .trim()
-    .min(3, "La dirección debe tener al menos 3 caracteres")
-    .max(255, "Máximo 255 caracteres"),
   birth_date: z
     .string({ required_error: "La fecha de nacimiento es obligatoria" })
     .min(1, "La fecha de nacimiento es obligatoria")
@@ -139,7 +135,6 @@ export default function PerfilPage() {
         first_name: user.first_name,
         last_name: user.last_name || "",
         phone: user.phone || "",
-        address: user.address || "",
         birth_date: user.birth_date || "",
         bio: user.bio || "",
         avatar_url: user.avatar_url || "",
@@ -208,7 +203,6 @@ export default function PerfilPage() {
           first_name: watchProfile("first_name"),
           last_name: watchProfile("last_name"),
           phone: watchProfile("phone"),
-          address: watchProfile("address"),
           birth_date: watchProfile("birth_date"),
           bio: watchProfile("bio"),
           avatar_url: url,
@@ -459,24 +453,6 @@ export default function PerfilPage() {
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label
-                    htmlFor="address"
-                    className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
-                  >
-                    Dirección *
-                  </label>
-                  <Input
-                    id="address"
-                    type="text"
-                    autoComplete="street-address"
-                    {...registerProfile("address")}
-                    error={!!profileErrors.address}
-                    placeholder="Av. Corrientes 1234, CABA"
-                  />
-                  <FieldError message={profileErrors.address?.message} />
-                </div>
-
                 <InputTextarea
                   label="Biografía"
                   placeholder="Cuéntanos sobre ti"
@@ -498,6 +474,8 @@ export default function PerfilPage() {
                 </Button>
               </form>
             </div>
+
+            <AddressManager />
 
             <div className="bg-[#111111] border border-white/15 rounded-3xl p-6">
               <h2 className="text-[18px] font-bold text-white mb-4 font-display">

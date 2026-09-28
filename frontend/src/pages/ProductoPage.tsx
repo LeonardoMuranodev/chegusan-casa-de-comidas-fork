@@ -4,11 +4,13 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
 import Breadcrumb from "../components/ui/Breadcrumb";
+import PromotionTag from "../components/PromotionTag";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { ApiError, getErrorMessage } from "../services/api";
 import { useProduct, useProducts } from "../services/products";
 import { formatPrice } from "../utils/format";
+import { lineDiscount } from "../utils/promotion";
 import NotFoundPage from "./NotFoundPage";
 
 const UUID_RE =
@@ -48,6 +50,10 @@ export default function ProductoPage() {
 
   const unitPrice = product?.price ?? 0;
   const total = unitPrice * qty;
+  const isDrink = product?.category?.name === "Bebidas";
+  const promo = lineDiscount(unitPrice, qty, product?.promotions, isDrink);
+  const discountedTotal = Math.max(0, total - promo.amount);
+  const discountedUnit = Math.max(0, unitPrice - promo.amount / qty);
   const theme =
     product?.category?.name === "Combos" ? "45 100% 50%" : "0 85% 55%";
 
@@ -152,6 +158,7 @@ export default function ProductoPage() {
             ) : (
               <div className="absolute inset-0 bg-linear-to-br from-brand/40 to-zinc-900" />
             )}
+            <PromotionTag promotions={product.promotions} />
             {/* badge categoría / disponibilidad */}
             {!product.isAvailable && (
               <Badge variant="gray" className="absolute top-4 right-4">
@@ -183,9 +190,17 @@ export default function ProductoPage() {
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="font-body font-extrabold text-3xl tabular-nums">
-                AR$ {formatPrice(unitPrice)}
+              {promo.amount > 0 && (
+                <span className="line-through text-white/40 font-body font-semibold text-xl">
+                  AR$ {formatPrice(unitPrice)}
+                </span>
+              )}
+              <span className="font-body font-extrabold text-3xl">
+                AR$ {formatPrice(discountedUnit)}
               </span>
+              {promo.amount > 0 && promo.label && (
+                <Badge variant="emerald">{promo.label}</Badge>
+              )}
             </div>
 
             {/* qty + agregar */}
@@ -221,7 +236,7 @@ export default function ProductoPage() {
                 size="lg"
               >
                 <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                {added ? "Agregado ✓" : "Agregar"} · AR$ {formatPrice(total)}
+                {added ? "Agregado ✓" : "Agregar"} · AR$ {formatPrice(discountedTotal)}
               </Button>
             </div>
 

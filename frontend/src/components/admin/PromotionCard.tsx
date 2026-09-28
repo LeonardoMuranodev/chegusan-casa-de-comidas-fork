@@ -2,6 +2,7 @@ import { Pencil, Trash2, UtensilsCrossed } from "lucide-react";
 import type { PromotionType } from "../../types/promotion";
 import { formatTimeRange, formatValidDays } from "../../utils/promotion";
 import PromotionBadge from "./PromotionBadge";
+import Badge from "../ui/Badge";
 import Button from "../ui/Button";
 
 interface PromotionCardProps {
@@ -13,6 +14,8 @@ interface PromotionCardProps {
   endTime: string;
   imageUrl?: string | null;
   isActive: boolean;
+  showStatus?: boolean;
+  live?: boolean;
   onEdit?: () => void;
   onDelete?: () => void;
 }
@@ -26,12 +29,14 @@ export default function PromotionCard({
   endTime,
   imageUrl,
   isActive,
+  showStatus = true,
+  live,
   onEdit,
   onDelete,
 }: PromotionCardProps) {
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl p-6 bg-cream/5 backdrop-blur-xl border border-cream/13 transition-colors ${
+      className={`relative overflow-hidden rounded-2xl p-6 bg-cream/5 backdrop-blur-xl border border-cream/13 h-full transition-colors ${
         isActive ? "hover:border-brand/40" : "opacity-75 grayscale-[0.4]"
       }`}
     >
@@ -70,22 +75,42 @@ export default function PromotionCard({
         </div>
       </div>
 
-      <div className="mt-6 flex justify-end items-center border-t border-cream/10 pt-4">
-        {onEdit || onDelete ? (
+      {showStatus || live !== undefined || onEdit || onDelete ? (
+        <div className="mt-6 flex justify-between items-center border-t border-cream/10 pt-4">
           <div className="flex items-center gap-2">
-            {onEdit && (
-              <Button onClick={onEdit} variant="primary">
-                <Pencil className="w-3.5 h-3.5" aria-hidden="true" /> Editar
-              </Button>
+            {showStatus && (
+              <Badge variant={isActive ? "primary" : "gray"}>
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-400" : "bg-cream/30"}`}
+                />
+                {isActive ? "Activa" : "Inactiva"}
+              </Badge>
             )}
-            {onDelete && (
-              <Button onClick={onDelete} variant="primary">
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Eliminar
-              </Button>
+            {!showStatus && live !== undefined && (
+              <Badge variant={live ? "primary" : "gray"}>
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${live ? "bg-emerald-400" : "bg-cream/30"}`}
+                />
+                {live ? "Vigente ahora" : "Fuera de horario"}
+              </Badge>
             )}
           </div>
-        ) : null}
-      </div>
+          {onEdit || onDelete ? (
+            <div className="flex items-center gap-2">
+              {onEdit && (
+                <Button onClick={onEdit} variant="primary">
+                  <Pencil className="w-3.5 h-3.5" /> Editar
+                </Button>
+              )}
+              {onDelete && (
+                <Button onClick={onDelete} variant="primary">
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Eliminar
+                </Button>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

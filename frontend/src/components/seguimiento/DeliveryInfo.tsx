@@ -1,10 +1,17 @@
 import { MapPin, Store, User } from "lucide-react";
 import { Link } from "react-router-dom";
 import Card from "../ui/Card";
+import { formatBranchAddress } from "../../utils/format";
 
 type Props = {
   deliveryAddress?: string | null;
-  branch?: { id: string; name: string; addressText: string } | null;
+  branch?: {
+    id: string;
+    name: string;
+    street?: string | null;
+    number?: string | null;
+    city?: string | null;
+  } | null;
   userName?: string | null;
 };
 
@@ -14,7 +21,7 @@ export default function DeliveryInfo({
   userName,
 }: Props) {
   const hasDelivery = Boolean(deliveryAddress?.trim());
-  const hasBranch = Boolean(branch?.addressText);
+  const hasBranch = Boolean(branch && formatBranchAddress(branch) !== "—");
 
   return (
     <Card>
@@ -57,7 +64,7 @@ export default function DeliveryInfo({
               <p className="text-sm font-bold text-white mt-1">
                 {branch!.name}
               </p>
-              <p className="text-sm text-white/85">{branch!.addressText}</p>
+              <p className="text-sm text-white/85">{formatBranchAddress(branch!)}</p>
             </address>
           ) : (
             <p className="text-sm text-white/70 mt-1">No asignada aún.</p>

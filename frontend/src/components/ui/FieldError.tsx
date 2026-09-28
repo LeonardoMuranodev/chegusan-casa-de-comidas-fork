@@ -15,6 +15,7 @@ export default function FieldError({
       id={id}
       role="alert"
       className={`block text-xs text-[#ff6b72] font-bold ${className}`}
+      data-field-error
     >
       {message}
     </span>

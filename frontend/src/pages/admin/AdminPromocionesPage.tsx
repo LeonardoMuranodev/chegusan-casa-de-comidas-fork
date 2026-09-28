@@ -125,16 +125,17 @@ export default function AdminPromocionesPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {data.data.map((promo) => (
-            <PromotionCard
-              key={promo.id}
-              name={promo.name}
-              type={promo.type}
-              description={promo.description}
-              validDays={promo.validDays}
-              startTime={promo.startTime}
-              endTime={promo.endTime}
-              imageUrl={promo.imageUrl}
-              isActive={promo.isActive}
+              <PromotionCard
+                key={promo.id}
+                name={promo.name}
+                type={promo.type}
+                description={promo.description}
+                validDays={promo.validDays}
+                startTime={promo.startTime}
+                endTime={promo.endTime}
+                imageUrl={promo.imageUrl}
+                isActive={promo.isActive}
+                showStatus={false}
               onEdit={() => navigate(`/admin/promociones/${promo.id}/editar`)}
               onDelete={() =>
                 handleDelete({ id: promo.id, name: promo.name })

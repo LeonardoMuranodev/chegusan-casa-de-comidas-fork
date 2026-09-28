@@ -17,7 +17,12 @@ export const register = async (userData: any) => {
     phone: userData.phone,
     email: userData.email,
     password: userData.password,
-    address: userData.address,
+    street: userData.street,
+    number: userData.number,
+    city: userData.city,
+    postalCode: userData.postalCode,
+    apartment: userData.apartment,
+    instructions: userData.instructions,
     birth_date: userData.birth_date,
   };
   const response = await api.post("/auth/register", payload);

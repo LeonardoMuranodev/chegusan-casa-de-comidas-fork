@@ -11,11 +11,15 @@ import { CatalogSkeleton } from "../components/ui/Skeleton";
 import { useProducts } from "../services/products";
 import { usePublicCategories } from "../services/categories";
 import type { CategoryRef } from "../types/product";
+import type { PublicPromotion } from "../types/promotion";
+import { ChevronLeft } from "lucide-react";
 
 function CatalogoPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const promoId = searchParams.get("promo") || undefined;
+
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedCategory, setSelectedCategory] = useState<
     string | undefined
   >(() => searchParams.get("categoria") ?? undefined);
@@ -49,7 +53,7 @@ function CatalogoPage() {
     categoryId: selectedCategory,
   });
 
-  const products = useMemo(
+  const allProducts = useMemo(
     () => data?.pages.flatMap((page) => page.data) ?? [],
     [data],
   );
@@ -71,6 +75,27 @@ function CatalogoPage() {
     [categoriesData],
   );
 
+  const products = useMemo(() => {
+    if (!promoId) return allProducts;
+    return allProducts.filter((product) =>
+      product.promotions?.some((promo: PublicPromotion) => promo.id === promoId)
+    );
+  }, [allProducts, promoId]);
+
+  const promoFilter = useMemo(() => {
+    if (!promoId) return null;
+    const promo = allProducts
+      .flatMap((pageProduct) => pageProduct.promotions ?? [])
+      .find((pagePromo: PublicPromotion) => pagePromo.id === promoId);
+    return promo || null;
+  }, [allProducts, promoId]);
+
+  const clearPromoFilter = () => {
+    const params = new URLSearchParams(searchParams);
+    params.delete("promo");
+    setSearchParams(params);
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
       <SectionHeader
@@ -79,8 +104,27 @@ function CatalogoPage() {
         subtitle="Explorá el menú y encontrá tu antojo."
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="w-full sm:flex-1 sm:max-w-sm">
+      {promoFilter && (
+        <div className="mb-6 flex items-center gap-3 px-4 py-3 rounded-xl bg-brand/15 border border-brand/40 text-brand animate-slide-in">
+          <span className="font-bold text-sm">Filtrando por promoción:</span>
+          <span className="px-3 py-1 bg-brand/30 rounded-full text-xs font-bold uppercase">
+            {promoFilter.name}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={clearPromoFilter}
+            className="ml-auto text-brand hover:bg-brand/20"
+            aria-label="Quitar filtro de promoción"
+          >
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            Ver todo el menú
+          </Button>
+        </div>
+      )}
+
+      <div className="flex flex-col md:flex-row md:items-center gap-3 mb-6">
+        <div className="flex-1 max-w-sm">
           <InputSearch
             value={search}
             onChange={(event) => setSearch(event.target.value)}

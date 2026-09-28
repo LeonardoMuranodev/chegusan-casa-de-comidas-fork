@@ -12,6 +12,7 @@ import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import { useBranches, useDeleteBranch } from "../../services/branches";
+import { formatBranchAddress } from "../../utils/format";
 
 const ACTIVE_FILTERS = [
   { value: "", label: "Todos los estados", dot: "bg-cream/25" },
@@ -193,9 +194,9 @@ export default function AdminSucursalesPage() {
                   <div
                     role="cell"
                     className="text-sm text-white font-semibold truncate md:col-auto"
-                    title={branch.addressText}
+                    title={formatBranchAddress(branch)}
                   >
-                    {branch.addressText}
+                    {formatBranchAddress(branch)}
                   </div>
                   <div role="cell" className="col-span-2 md:col-span-1 text-sm text-white font-semibold">
                     <span className="md:hidden text-cream/40 text-xs font-bold tracking-widest uppercase mr-2">

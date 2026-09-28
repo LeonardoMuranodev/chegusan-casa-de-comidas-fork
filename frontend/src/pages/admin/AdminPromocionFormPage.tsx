@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -24,6 +24,8 @@ import {
   useUpdatePromotion,
 } from "../../services/promotions";
 import { PROMOTION_TYPES, PromotionType } from "../../types/promotion";
+import type { Product } from "../../types/product";
+import { DRINK_CATEGORY_NAME } from "../../utils/promotion";
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -47,13 +49,16 @@ const promotionFormSchema = z
       .min(1, { message: "Seleccioná al menos un día" }),
     startTime: z.string().regex(TIME_REGEX, { message: "Formato HH:mm" }),
     endTime: z.string().regex(TIME_REGEX, { message: "Formato HH:mm" }),
-    imageUrl: z
-      .string()
-      .trim()
-      .url("URL inválida")
-      .max(500, "Máximo 500 caracteres")
-      .optional()
-      .transform((v) => (v?.trim() ? v : null)),
+    imageUrl: z.preprocess(
+      (v) => (typeof v === "string" && !v.trim() ? null : v),
+      z
+        .string()
+        .trim()
+        .url("URL inválida")
+        .max(500, "Máximo 500 caracteres")
+        .nullable()
+        .optional(),
+    ),
     isActive: z.boolean(),
     productIds: z
       .array(z.string().uuid())
@@ -67,9 +72,7 @@ const promotionFormSchema = z
 type PromotionFormData = z.infer<typeof promotionFormSchema>;
 
 const scrollToErrors = () => {
-  const firstError = document.querySelector(
-    ".ring-2,.outline-2,[class*=border-brand]",
-  );
+  const firstError = document.querySelector("[data-field-error]");
   firstError?.scrollIntoView({ behavior: "smooth", block: "center" });
 };
 
@@ -112,10 +115,27 @@ export default function AdminPromocionFormPage() {
     },
   });
 
-  const watched = watch();
+  const watched = {
+    name: watch("name"),
+    type: watch("type"),
+    description: watch("description"),
+    validDays: watch("validDays"),
+    startTime: watch("startTime"),
+    endTime: watch("endTime"),
+    imageUrl: watch("imageUrl"),
+    isActive: watch("isActive"),
+    productIds: watch("productIds"),
+  };
+  const initializingPromoId = useRef<string | null>(null);
+
+  const isHappyHour = watched.type === "happy_hour";
+  const drinkFilter = (product: Product) =>
+    product.category?.name === DRINK_CATEGORY_NAME;
 
   useEffect(() => {
     if (isEditing && existingPromo) {
+      if (initializingPromoId.current === existingPromo.id) return;
+      initializingPromoId.current = existingPromo.id;
       reset({
         name: existingPromo.name,
         type: existingPromo.type,
@@ -157,7 +177,7 @@ export default function AdminPromocionFormPage() {
       } else {
         setServerError(getErrorMessage(err));
       }
-      scrollToErrors();
+      setTimeout(scrollToErrors, 0);
     }
   };
 
@@ -288,8 +308,14 @@ export default function AdminPromocionFormPage() {
               <ProductMultiSelect
                 value={watched.productIds}
                 onChange={(ids) =>
-                  setValue("productIds", ids, { shouldValidate: true })
+                  setValue("productIds", ids, { shouldValidate: errors.productIds ? true : false })
                 }
+                label={
+                  isHappyHour
+                    ? "Solo bebidas (Happy Hour)"
+                    : "Productos incluidos"
+                }
+                filter={isHappyHour ? drinkFilter : undefined}
               />
               <FieldError
                 message={errors.productIds?.message}

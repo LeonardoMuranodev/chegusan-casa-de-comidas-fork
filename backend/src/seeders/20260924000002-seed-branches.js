@@ -5,7 +5,9 @@ const BRANCHES = [
   {
     id: 'a0000000-0000-4000-8000-000000000101',
     name: 'Casa Central',
-    address_text: 'Av. Corrientes 1234, CABA',
+    street: 'Av. Corrientes',
+    number: '1234',
+    city: 'CABA',
     phone: '1140000001',
     image_url: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=700&q=80',
     latitude: -34.6037,
@@ -15,7 +17,9 @@ const BRANCHES = [
   {
     id: 'a0000000-0000-4000-8000-000000000102',
     name: 'Palermo',
-    address_text: 'Av. Santa Fe 3253, Palermo, CABA',
+    street: 'Av. Santa Fe',
+    number: '3253',
+    city: 'Palermo, CABA',
     phone: '1140000002',
     image_url: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=700&q=80',
     latitude: -34.5888,
@@ -25,7 +29,9 @@ const BRANCHES = [
   {
     id: 'a0000000-0000-4000-8000-000000000103',
     name: 'Caballito',
-    address_text: 'Av. Rivadavia 5100, Caballito, CABA',
+    street: 'Av. Rivadavia',
+    number: '5100',
+    city: 'Caballito, CABA',
     phone: '1140000003',
     image_url: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=700&q=80',
     latitude: -34.6171,
@@ -63,11 +69,13 @@ module.exports = {
         branchId = existing[0].id;
         // Backfill si existía Casa Central creada por migración con gen_random_uuid
         await queryInterface.sequelize.query(
-          `UPDATE branches SET address_text = :address_text, phone = :phone, image_url = :image_url, latitude = :latitude, longitude = :longitude, is_active = :is_active, updated_at = NOW() WHERE id = :id`,
+          `UPDATE branches SET street = :street, number = :number, city = :city, phone = :phone, image_url = :image_url, latitude = :latitude, longitude = :longitude, is_active = :is_active, updated_at = NOW() WHERE id = :id`,
           {
             replacements: {
               id: branchId,
-              address_text: branch.address_text,
+              street: branch.street,
+            number: branch.number,
+            city: branch.city,
               phone: branch.phone,
               image_url: branch.image_url,
               latitude: branch.latitude,

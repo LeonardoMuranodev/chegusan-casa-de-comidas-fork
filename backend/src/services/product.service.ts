@@ -8,6 +8,7 @@ import {
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
+import { buildProductPromotionsMap, PublicPromotion } from './promotion.service';
 
 const PRODUCT_ATTRIBUTES = [
   'id',
@@ -58,12 +59,25 @@ export const listProducts = async (query: ListProductsQuery) => {
     offset: (page - 1) * limit,
   });
 
-  return buildPaginatedResponse(rows, page, limit, count);
+  const promotionsMap = await buildProductPromotionsMap();
+  const data = rows.map((product) => {
+    const plain = product.get({ plain: true }) as Record<string, unknown>;
+    plain.promotions = promotionsMap.get(plain.id as string) ?? [];
+    return plain;
+  });
+
+  return buildPaginatedResponse(data, page, limit, count);
 };
 
 export const getProductById = async (id: string) => {
   const product = await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
-  return product.reload({ attributes: PRODUCT_ATTRIBUTES, include: [CATEGORY_INCLUDE] });
+  await product.reload({ attributes: PRODUCT_ATTRIBUTES, include: [CATEGORY_INCLUDE] });
+
+  const promotionsMap = await buildProductPromotionsMap();
+  const plain = product.get({ plain: true }) as Record<string, unknown>;
+  plain.promotions = promotionsMap.get(id) ?? [];
+
+  return plain;
 };
 
 export const createProduct = async (input: CreateProductInput) => {

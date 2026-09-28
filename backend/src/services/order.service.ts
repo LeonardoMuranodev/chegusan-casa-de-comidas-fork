@@ -4,7 +4,8 @@ import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch } from '../utils/haversine';
-import { Op } from 'sequelize';
+import { buildProductPromotionsMap, computeBestLineDiscount, getDrinkProductIds } from './promotion.service';
+import { Op, QueryTypes } from 'sequelize';
 
 const resolveOrderBranchId = async (
   branchId?: string | null,
@@ -38,11 +39,15 @@ const resolveOrderBranchId = async (
     const nearestId = await tryGeocodeNearest(deliveryAddress);
     if (nearestId) return nearestId;
   }
-  // 2b. Intentar con User.address si no se envió deliveryAddress
+  // 2b. Intentar con Address principal si no se envió deliveryAddress
   if (!deliveryAddress && authUserId) {
-    const addrUser = (await sequelize.models.User.findByPk(authUserId, { attributes: ['address'] })) as unknown as { address: string | null } | null;
-    const userAddress = addrUser?.address?.trim();
-    if (userAddress) {
+    const addresses = await sequelize.query(
+      'SELECT street, number, city FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
+      { replacements: { userId: authUserId }, type: QueryTypes.SELECT }
+    ) as { street: string; number: string; city: string }[];
+    if (addresses.length > 0) {
+      const a = addresses[0];
+      const userAddress = `${a.street} ${a.number}, ${a.city}`;
       const nearestId = await tryGeocodeNearest(userAddress);
       if (nearestId) return nearestId;
     }
@@ -61,7 +66,7 @@ const resolveOrderBranchId = async (
   return fallback.id;
 };
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
@@ -79,13 +84,13 @@ const STATUS_INCLUDE = {
 const USER_INCLUDE = {
   model: User,
   as: 'user',
-  attributes: ['id', 'first_name', 'last_name', 'email', 'address'],
+  attributes: ['id', 'first_name', 'last_name', 'email'],
 };
 
 const BRANCH_INCLUDE = {
   model: Branch,
   as: 'branch',
-  attributes: ['id', 'name', 'addressText'],
+  attributes: ['id', 'name', 'street', 'number', 'city'],
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
@@ -114,14 +119,36 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       return sum + Number(product.price) * item.quantity;
     }, 0);
 
+    const [drinkIds, promotionsMap] = await Promise.all([
+      getDrinkProductIds(),
+      buildProductPromotionsMap(new Date()),
+    ]);
+    const discount = input.items.reduce((sum, item) => {
+      const product = productMap.get(item.productId)!;
+      return (
+        sum +
+        computeBestLineDiscount(
+          Number(product.price),
+          item.quantity,
+          promotionsMap.get(item.productId) ?? [],
+          drinkIds.has(item.productId),
+        )
+      );
+    }, 0);
+
     const resolvedBranchId = await resolveOrderBranchId(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
 
     const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
     let snapshotAddress: string | null = rawDelivery && rawDelivery.length >= 5 ? rawDelivery : null;
     if (!snapshotAddress && authUserId) {
-      const addrUser = (await User.findByPk(authUserId, { attributes: ['address'], transaction: t })) as unknown as { address: string | null } | null;
-      const ua = addrUser?.address?.trim() ?? null;
-      if (ua && ua.length >= 5) snapshotAddress = ua;
+      const addresses = await sequelize.query(
+        'SELECT street, number, city, postal_code FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
+        { replacements: { userId: authUserId }, type: QueryTypes.SELECT, transaction: t }
+      ) as { street: string; number: string; city: string; postal_code: string }[];
+      if (addresses.length > 0) {
+        const a = addresses[0];
+        snapshotAddress = `${a.street} ${a.number}, ${a.city} ${a.postal_code}`;
+      }
     }
 
     const order = await Order.create(
@@ -131,7 +158,8 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         addressId: input.addressId ?? null,
         deliveryAddress: snapshotAddress,
         currentStatus: 'Pendiente',
-        total: Number(total.toFixed(2)),
+        total: Number((total - discount).toFixed(2)),
+        discount: Number(discount.toFixed(2)),
         paymentMethod: input.paymentMethod ?? null,
         creationDate: new Date(),
       },
@@ -247,7 +275,7 @@ export const listOrders = async (query: ListOrdersQuery, authUserId?: string, is
     ? {
         model: User,
         as: 'user',
-        attributes: ['id', 'first_name', 'last_name', 'email', 'address'],
+        attributes: ['id', 'first_name', 'last_name', 'email'],
         where: {
           [Op.or]: [
             { first_name: { [Op.iLike]: `%${search}%` } },

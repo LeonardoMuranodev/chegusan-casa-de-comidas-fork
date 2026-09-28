@@ -47,6 +47,19 @@ export interface PromotionProductRef {
   isAvailable: boolean;
 }
 
+export interface PublicPromotion {
+  id: string;
+  name: string;
+  type: PromotionType;
+  description: string | null;
+  discountPercent: number | null;
+  validDays: number[];
+  startTime: string;
+  endTime: string;
+  imageUrl: string | null;
+  isLive: boolean;
+}
+
 export interface Promotion {
   id: string;
   name: string;

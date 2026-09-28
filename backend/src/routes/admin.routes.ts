@@ -210,6 +210,40 @@ router.delete(
   asyncHandler(userController.deleteUser),
 );
 
+// --- Admin Address Routes ---
+router.get(
+  '/users/:userId/addresses',
+  asyncHandler(async (req, res) => {
+    const addresses = await import('../services/address.service').then(m => m.listUserAddresses(req.params.userId));
+    res.json(addresses);
+  })
+);
+
+router.post(
+  '/users/:userId/addresses',
+  asyncHandler(async (req, res) => {
+    const address = await import('../services/address.service').then(m => m.createAddress(req.params.userId, req.body));
+    res.status(201).json(address);
+  })
+);
+
+router.delete(
+  '/users/:userId/addresses/:id',
+  asyncHandler(async (req, res) => {
+    await import('../services/address.service').then(m => m.removeAddress(req.params.userId, req.params.id));
+    res.json({ message: 'Dirección eliminada' });
+  })
+);
+
+router.patch(
+  '/users/:userId/addresses/:id/main',
+  asyncHandler(async (req, res) => {
+    const address = await import('../services/address.service').then(m => m.setMainAddress(req.params.userId, req.params.id));
+    res.json(address);
+  })
+);
+
+
 /**
  * @swagger
  * /admin/roles:
@@ -563,10 +597,12 @@ router.get('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name, addressText]
+ *             required: [name, street, number, city]
  *             properties:
  *               name: { type: string, minLength: 2, maxLength: 120 }
- *               addressText: { type: string, minLength: 5, maxLength: 255 }
+ *               street: { type: string, minLength: 3, maxLength: 150 }
+ *               number: { type: string, minLength: 1, maxLength: 20 }
+ *               city: { type: string, minLength: 2, maxLength: 100 }
  *               phone: { type: string, nullable: true }
  *               latitude: { type: number, nullable: true }
  *               longitude: { type: number, nullable: true }

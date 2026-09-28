@@ -13,6 +13,7 @@ import { Input } from "../../components/ui/Input";
 import { InputTime } from "../../components/ui/InputTime";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
+import AddressFields from "../../components/AddressFields";
 import { ApiError, getErrorMessage } from "../../services/api";
 import {
   useBranch,
@@ -28,11 +29,26 @@ const branchFormSchema = z.object({
     .trim()
     .min(2, "Mínimo 2 caracteres")
     .max(120, "Máximo 120 caracteres"),
-  addressText: z
+  street: z
     .string()
     .trim()
-    .min(5, "Mínimo 5 caracteres")
-    .max(255, "Máximo 255 caracteres"),
+    .min(3, "Mínimo 3 caracteres")
+    .max(150, "Máximo 150 caracteres"),
+  number: z
+    .string()
+    .trim()
+    .min(1, "Requerido")
+    .max(20, "Máximo 20 caracteres"),
+  city: z
+    .string()
+    .trim()
+    .min(2, "Mínimo 2 caracteres")
+    .max(100, "Máximo 100 caracteres"),
+  postalCode: z
+    .string()
+    .trim()
+    .min(3, "Requerido")
+    .max(20, "Máximo 20 caracteres"),
   phone: z
     .string()
     .trim()
@@ -84,7 +100,10 @@ export default function AdminSucursalFormPage() {
     mode: "onSubmit",
     defaultValues: {
       name: "",
-      addressText: "",
+      street: "",
+      number: "",
+      city: "",
+      postalCode: "",
       phone: "",
       imageUrl: "",
       isActive: true,
@@ -104,7 +123,10 @@ export default function AdminSucursalFormPage() {
     if (isEditing && existing) {
       reset({
         name: existing.name,
-        addressText: existing.addressText,
+        street: existing.street || "",
+        number: existing.number || "",
+        city: existing.city || "",
+        postalCode: existing.postalCode || "",
         phone: existing.phone ?? "",
         imageUrl: existing.imageUrl ?? "",
         isActive: existing.isActive,
@@ -135,7 +157,10 @@ export default function AdminSucursalFormPage() {
     try {
       const payload = {
         name: data.name,
-        addressText: data.addressText,
+        street: data.street,
+        number: data.number,
+        city: data.city,
+        postalCode: data.postalCode,
         phone: data.phone,
         imageUrl: data.imageUrl,
         isActive: data.isActive,
@@ -231,13 +256,7 @@ export default function AdminSucursalFormPage() {
             />
           </div>
 
-          <Input
-            label="Dirección"
-            required
-            placeholder="Av. Corrientes 1234, CABA"
-            {...register("addressText")}
-            error={errors.addressText?.message as string}
-          />
+          <AddressFields register={register} errors={errors} showApartmentAndInstructions={false} />
 
           <div className="grid gap-3">
             <label

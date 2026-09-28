@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Carousel from "../ui/Carousel";
+import { formatBranchAddress } from "../../utils/format";
 import { usePublicBranches } from "../../services/branches";
 import type { Branch } from "../../types/branch";
 
@@ -98,7 +99,7 @@ export default function BranchesSection() {
           <article
             key={branch.id}
             tabIndex={0}
-            aria-label={`Sucursal ${branch.name}: ${branch.addressText}, ${formatSchedule(branch)}`}
+            aria-label={`Sucursal ${branch.name}: ${formatBranchAddress(branch)}, ${formatSchedule(branch)}`}
             onMouseEnter={() => setHoveredIndex(index)}
             onMouseLeave={() => setHoveredIndex(null)}
             onFocus={() => setHoveredIndex(index)}
@@ -117,7 +118,7 @@ export default function BranchesSection() {
                   {branch.name}
                 </div>
                 <p className="font-body text-base text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] mt-1">
-                  {branch.addressText}
+                  {formatBranchAddress(branch)}
                 </p>
                 <p className="font-body text-sm text-white/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] mt-0.5">
                   {formatSchedule(branch)}
@@ -151,8 +152,8 @@ export default function BranchesSection() {
                     {branch.name}
                   </span>
                   <span className="hidden sm:inline w-1 h-1 rounded-full bg-white/60"></span>
-                  <span className="font-body text-sm text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] min-w-0 truncate" title={branch.addressText}>
-                    {branch.addressText}
+                  <span className="font-body text-sm text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] min-w-0 truncate" title={formatBranchAddress(branch)}>
+                    {formatBranchAddress(branch)}
                   </span>
                   <span className="hidden sm:inline w-1 h-1 rounded-full bg-white/60"></span>
                   <span className="font-body text-sm text-white/90">

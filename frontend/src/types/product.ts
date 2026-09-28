@@ -1,3 +1,5 @@
+import type { PublicPromotion } from "./promotion";
+
 export interface CategoryRef {
   id: string;
   name: string;
@@ -16,6 +18,7 @@ export interface Product {
   createdAt: string;
   updatedAt: string;
   category?: CategoryRef;
+  promotions?: PublicPromotion[];
 }
 
 export interface Pagination {

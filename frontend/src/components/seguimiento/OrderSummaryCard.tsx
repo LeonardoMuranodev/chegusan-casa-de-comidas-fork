@@ -37,6 +37,14 @@ export default function OrderSummaryCard({ order }: Props) {
             </span>
           </div>
         ))}
+        {Number(order.discount) > 0 && (
+          <div className="flex justify-between">
+            <span className="text-white/90">Descuentos</span>
+            <span className="font-bold text-emerald-400">
+              − AR$ {formatPrice(Number(order.discount))}
+            </span>
+          </div>
+        )}
         <div className="border-t border-white/10 pt-3 flex justify-between items-center">
           <span className="font-display font-bold">Total</span>
           <span className="font-extrabold text-xl">

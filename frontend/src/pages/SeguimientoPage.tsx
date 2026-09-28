@@ -11,6 +11,7 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, getErrorMessage } from "../services/api";
 import { useOrder } from "../services/orders";
+import { formatBranchAddress } from "../utils/format";
 import NotFoundPage from "./NotFoundPage";
 
 const UUID_RE =
@@ -77,6 +78,9 @@ export default function SeguimientoPage() {
     );
   }
 
+  const branchAddress = order?.branch
+    ? formatBranchAddress(order.branch)
+    : "—";
   if (isError) {
     const isNotFound =
       error instanceof ApiError &&
@@ -110,8 +114,7 @@ export default function SeguimientoPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
       <h1 className="font-display font-extrabold text-32 tracking-tight text-balance">
         Seguimiento de pedido
-      </h1>
-      <p className="text-sm text-white/60 mt-1">
+      </h1>      <p className="text-sm text-white/60 mt-1">
         Pedido{" "}
         <span className="font-bold text-cream">
           #{order?.id.slice(0, 8).toUpperCase() ?? pedidoId}
@@ -134,7 +137,7 @@ export default function SeguimientoPage() {
           <OrderStatusTimeline
             statusHistories={order?.statusHistories}
             currentStatus={order?.currentStatus}
-            branchAddress={order?.branch?.addressText}
+            branchAddress={branchAddress !== "—" ? branchAddress : undefined}
           />
           <div className="mt-6 flex">
             <Button to="/pedidos" variant="secondary">
