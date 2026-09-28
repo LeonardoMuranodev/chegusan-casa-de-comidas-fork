@@ -9,17 +9,16 @@ import {
   MessageCircle,
   PackageX,
   Send,
-  UserCheck,
   UtensilsCrossed,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import Badge from "../components/ui/Badge";
 import Breadcrumb from "../components/ui/Breadcrumb";
 import Button from "../components/ui/Button";
 import FieldError from "../components/ui/FieldError";
 import { Input } from "../components/ui/Input";
 import { InputTextarea } from "../components/ui/InputTextarea";
+import SectionHeader from "../components/ui/SectionHeader";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, getErrorMessage } from "../services/api";
 import * as claimsService from "../services/claims";
@@ -199,34 +198,23 @@ export default function ReclamoFormPage() {
   }
 
   return (
-    <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 mt-4">
-      {/* Volver */}
+    <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 space-y-6">
       <Breadcrumb
-        className="mb-6"
-        items={[{ label: "Inicio", to: "/" }, { label: "Reclamos" }]}
+        items={[
+          isAuthenticated
+            ? { label: "Perfil", to: "/perfil" }
+            : { label: "Inicio", to: "/" },
+          { label: "Reclamos" },
+        ]}
       />
 
       <div className="bg-cream/5 backdrop-blur-xl text-cream rounded-3xl border border-cream/10 overflow-hidden shadow-2xl">
-        {/* Header de la tarjeta */}
-        <div className="bg-ink px-6 py-5 border-b border-cream/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <span className="font-display font-bold text-xl uppercase tracking-wider">
-              Libro de Quejas y Sugerencias
-            </span>
-            <p className="text-xs text-cream/50 mt-0.5">
-              Tu opinión nos ayuda a brindarte la mejor experiencia
-              gastronómica.
-            </p>
-          </div>
-          {isAuthenticated && (
-            <Badge
-              variant="secondary"
-              className="inline-flex items-center gap-1.5 w-fit"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
-              <span>{user?.first_name}</span>
-            </Badge>
-          )}
+        <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
+          <SectionHeader
+            level="h1"
+            title="Libro de Quejas y Sugerencias"
+            subtitle="Tu opinión nos ayuda a brindarte la mejor experiencia gastronómica."
+          />
         </div>
 
         <form
@@ -242,7 +230,7 @@ export default function ReclamoFormPage() {
 
           {/* 1. Selección de motivo */}
           <fieldset className="grid gap-2.5">
-            <legend className="text-xs font-bold tracking-widest uppercase text-cream/70">
+            <legend className="text-xs font-bold tracking-widest text-white/70 mb-2">
               1. Seleccioná el motivo de tu contacto *
             </legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -290,12 +278,12 @@ export default function ReclamoFormPage() {
           {/* 2. Datos del reclamante (si no está autenticado) */}
           {!isAuthenticated && (
             <div className="grid gap-3 p-4 rounded-2xl bg-white/5 border border-cream/10">
-              <h2 className="text-xs font-bold tracking-widest uppercase text-cream/70">
+              <h2 className="text-xs font-bold tracking-widest text-white/70">
                 2. Tus datos de contacto
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="grid gap-1">
-                  <span className="text-[11px] font-bold tracking-wider uppercase text-cream/60">
+                  <span className="text-xs font-bold tracking-widest text-white/70">
                     Nombre completo *
                   </span>
                   <Input
@@ -309,7 +297,7 @@ export default function ReclamoFormPage() {
                 </label>
 
                 <label className="grid gap-1">
-                  <span className="text-[11px] font-bold tracking-wider uppercase text-cream/60">
+                  <span className="text-xs font-bold tracking-widest text-white/70">
                     Email de contacto *
                   </span>
                   <Input
@@ -325,7 +313,7 @@ export default function ReclamoFormPage() {
               </div>
 
               <label className="grid gap-1">
-                <span className="text-[11px] font-bold tracking-wider uppercase text-cream/60">
+                <span className="text-xs font-bold tracking-widest text-white/70">
                   Teléfono (opcional)
                 </span>
                 <Input
@@ -342,7 +330,7 @@ export default function ReclamoFormPage() {
 
           {/* 3. Detalle del reclamo */}
           <div className="grid gap-4">
-            <h2 className="text-xs font-bold tracking-widest uppercase text-cream/70">
+            <h2 className="text-xs font-bold tracking-widest text-white/70">
               {isAuthenticated
                 ? "2. Detalle del reclamo"
                 : "3. Detalle del reclamo"}
@@ -350,7 +338,7 @@ export default function ReclamoFormPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="sm:col-span-2 grid gap-1">
-                <span className="text-[11px] font-bold tracking-wider uppercase text-cream/60">
+                <span className="text-xs font-bold tracking-widest text-white/70">
                   Asunto / Título breve *
                 </span>
                 <Input
@@ -363,7 +351,7 @@ export default function ReclamoFormPage() {
               </label>
 
               <label className="grid gap-1">
-                <span className="text-[11px] font-bold tracking-wider uppercase text-cream/60">
+                <span className="text-xs font-bold tracking-widest text-white/70">
                   Nº Pedido (si aplica)
                 </span>
                 <Input

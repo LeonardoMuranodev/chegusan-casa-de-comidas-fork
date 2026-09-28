@@ -11,13 +11,13 @@ import {
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
 import FieldError from "../components/ui/FieldError";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
 import { InputTextarea } from "../components/ui/InputTextarea";
+import SectionHeader from "../components/ui/SectionHeader";
 import { useAuth } from "../context/AuthContext";
 import { useModal } from "../context/ModalContext";
 import { getErrorMessage } from "../services/api";
@@ -240,16 +240,11 @@ export default function PerfilPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
       <section className="flex flex-col gap-6">
-        <div className="flex items-center gap-3">
-          <div>
-            <h1 className="text-[26px] sm:text-[32px] font-extrabold tracking-tighter text-white leading-tight font-display text-balance">
-              Mi perfil
-            </h1>
-            <p className="text-[14px] sm:text-[15px] text-cream/60">
-              Gestiona tu información personal y seguridad.
-            </p>
-          </div>
-        </div>
+        <SectionHeader
+          level="h1"
+          title="Mi perfil"
+          subtitle="Gestiona tu información personal y seguridad."
+        />
 
         {serverError && (
           <div
@@ -261,8 +256,8 @@ export default function PerfilPage() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="bg-[#111111] border border-white/15 rounded-3xl p-6 flex flex-col gap-6">
-            <h2 className="text-[18px] font-bold text-white font-display">
+          <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-6 flex flex-col gap-6">
+            <h2 className="text-xl font-bold text-white font-display">
               Avatar
             </h2>
             <div className="flex flex-col items-center gap-4">
@@ -290,32 +285,20 @@ export default function PerfilPage() {
                   {currentFirstName} {currentLastName}
                 </p>
                 <p className="text-[13px] text-cream/60">{user.email}</p>
-                <div className="mt-2 flex items-center justify-center gap-2">
-                  <Badge variant="primary" className="uppercase">
-                    {user.rol}
-                  </Badge>
-                  <Badge variant="emerald" className="uppercase">
-                    <span
-                      aria-hidden="true"
-                      className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse motion-reduce:animate-none"
-                    ></span>{" "}
-                    Activo
-                  </Badge>
-                </div>
               </div>
             </div>
 
             <div className="flex items-center gap-3 mt-2">
               <div className="h-px flex-1 bg-white/15"></div>
-              <span className="text-[11px] tracking-widest font-extrabold text-cream/60">
-                IMAGEN
+              <span className="text-xs font-bold tracking-widest text-white/70">
+                Imagen
               </span>
               <div className="h-px flex-1 bg-white/15"></div>
             </div>
             <div className="space-y-2">
               <label
                 htmlFor="avatar_url"
-                className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
+                className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
               >
                 URL de la Imagen
               </label>
@@ -342,11 +325,11 @@ export default function PerfilPage() {
               </div>
               <FieldError message={profileErrors.avatar_url?.message} />
             </div>
-          </div>
+          </section>
 
           <div className="lg:col-span-2 flex flex-col gap-6">
-            <div className="bg-[#111111] border border-white/15 rounded-3xl p-6">
-              <h2 className="text-[22px] font-bold text-white font-display mb-6">
+            <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-6">
+              <h2 className="text-xl font-bold text-white font-display mb-6">
                 Información personal
               </h2>
               <form
@@ -358,7 +341,7 @@ export default function PerfilPage() {
                   <div className="space-y-2">
                     <label
                       htmlFor="first_name"
-                      className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
+                      className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
                     >
                       Nombre *
                     </label>
@@ -384,7 +367,7 @@ export default function PerfilPage() {
                   <div className="space-y-2">
                     <label
                       htmlFor="last_name"
-                      className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
+                      className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
                     >
                       Apellido *
                     </label>
@@ -413,7 +396,7 @@ export default function PerfilPage() {
                   <div className="space-y-2">
                     <label
                       htmlFor="phone"
-                      className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
+                      className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
                     >
                       Teléfono *
                     </label>
@@ -438,7 +421,7 @@ export default function PerfilPage() {
                   <div className="space-y-2">
                     <label
                       htmlFor="birth_date"
-                      className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
+                      className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
                     >
                       Fecha de Nacimiento *
                     </label>
@@ -473,12 +456,12 @@ export default function PerfilPage() {
                   {profileSuccess ? "Guardado" : "Guardar cambios"}
                 </Button>
               </form>
-            </div>
+            </section>
 
             <AddressManager />
 
-            <div className="bg-[#111111] border border-white/15 rounded-3xl p-6">
-              <h2 className="text-[18px] font-bold text-white mb-4 font-display">
+            <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-6">
+              <h2 className="text-xl font-bold text-white mb-4 font-display">
                 Cambiar contraseña
               </h2>
               <form
@@ -523,11 +506,11 @@ export default function PerfilPage() {
                   {passwordSuccess ? "Actualizada" : "Actualizar contraseña"}
                 </Button>
               </form>
-            </div>
+            </section>
 
-            <div className="bg-[#111111] border border-white/10 rounded-3xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-[15px] font-bold text-white">
+                <h3 className="text-xl font-bold text-white">
                   Reclamos y Sugerencias
                 </h3>
                 <p className="text-[13px] text-cream/60">
@@ -537,11 +520,11 @@ export default function PerfilPage() {
               <Button to="/reclamos" variant="secondary">
                 <MessageSquareWarning className="w-4 h-4" aria-hidden="true" /> Hacer un reclamo
               </Button>
-            </div>
+            </section>
 
-            <div className="bg-[#111111] border border-brand/30 rounded-3xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-brand/30 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-[15px] font-bold text-white">
+                <h3 className="text-xl font-bold text-white">
                   Zona de peligro
                 </h3>
                 <p className="text-[13px] text-cream/60">
@@ -561,7 +544,7 @@ export default function PerfilPage() {
                   <AlertTriangle className="w-4 h-4" aria-hidden="true" /> Eliminar cuenta
                 </Button>
               </div>
-            </div>
+            </section>
           </div>
         </div>
       </section>

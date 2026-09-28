@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
@@ -7,6 +8,148 @@ import Badge from "./ui/Badge";
 import Brand from "./Brand";
 import { LogOut, User, ShoppingCart, X, Menu } from "lucide-react";
 import { useModal } from "../context/ModalContext";
+
+const USER_MENU_GAP = 4;
+
+/**
+ * Avatar del usuario con menú (Ver perfil / Cerrar sesión).
+ * Lógica propia con la estética del menú de acciones (portal, teclado, cierre robusto).
+ */
+function UserMenu({
+  firstName,
+  avatarUrl,
+  onLogout,
+}: {
+  firstName: string;
+  avatarUrl?: string | null;
+  onLogout: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(
+    null,
+  );
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const label = `Menú de ${firstName}`;
+
+  const closeMenu = (focusButton = false) => {
+    setOpen(false);
+    if (focusButton) buttonRef.current?.focus();
+  };
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const el = buttonRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const width = Math.max(rect.width, 190);
+    setCoords({
+      top: rect.bottom + USER_MENU_GAP,
+      left: rect.right - width,
+    });
+  }, [open ]);
+
+  useEffect(() => {
+    if (!open) return;
+    menuRef.current
+      ?.querySelector<HTMLElement>("a[href], button:not([disabled])")
+      ?.focus();
+    const close = () => closeMenu();
+    const onScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) return;
+      close();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        closeMenu(true);
+      }
+    };
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open ]);
+
+  const menu =
+    open && coords
+      ? createPortal(
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => closeMenu()} />
+            <div
+              ref={menuRef}
+              role="menu"
+              aria-label={label}
+              className="fixed z-50 bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl min-w-[190px] overflow-y-auto scroll-area overscroll-contain"
+              style={{ top: coords.top, left: coords.left }}
+            >
+              <Link
+                to="/perfil"
+                role="menuitem"
+                onClick={() => closeMenu()}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition-colors motion-reduce:transition-none text-cream/70 hover:bg-cream/5 hover:text-cream"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <User className="w-4 h-4" aria-hidden="true" />
+                  Ver perfil
+                </span>
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onLogout();
+                  closeMenu();
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition-colors motion-reduce:transition-none text-cream/70 hover:bg-cream/5 hover:text-cream"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <LogOut className="w-4 h-4" aria-hidden="true" />
+                  Cerrar sesión
+                </span>
+              </button>
+            </div>
+          </>,
+          document.body,
+        )
+      : null;
+
+  return (
+    <div className="relative inline-flex">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => (open ? closeMenu() : setOpen(true))}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+        className="h-[42px] w-[42px] rounded-full overflow-hidden border-1.5 border-cream/15 bg-cream/10 text-cream grid place-items-center cursor-pointer transition-colors hover:border-cream/30"
+      >
+        {avatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt=""
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="font-display font-extrabold text-lg leading-none uppercase"
+          >
+            {firstName.charAt(0) || "•"}
+          </span>
+        )}
+      </button>
+      {menu}
+    </div>
+  );
+}
 
 /**
  * Header exclusivo de la tienda (usuarios e invitados).
@@ -114,7 +257,7 @@ function Header() {
           <Brand />
 
           <nav
-            className="hidden lg:flex gap-1 items-center"
+            className="hidden md:flex gap-1 items-center"
             aria-label="Principal"
           >
             <Link
@@ -129,6 +272,12 @@ function Header() {
             >
               Menú
             </Link>
+            <Link
+              to="/nosotros"
+              className={`nav-link ${isActive("/nosotros") ? "active" : ""}`}
+            >
+              Nosotros
+            </Link>
             {isAuthenticated && (
               <>
                 <Link
@@ -137,38 +286,18 @@ function Header() {
                 >
                   Pedidos
                 </Link>
-                <Link
-                  to="/perfil"
-                  className={`nav-link ${isActive("/perfil") ? "active" : ""}`}
-                >
-                  Mi perfil
-                </Link>
               </>
             )}
-            <Link
-              to="/nosotros"
-              className={`nav-link ${isActive("/nosotros") ? "active" : ""}`}
-            >
-              Nosotros
-            </Link>
           </nav>
 
           <div className="flex items-center gap-2">
             {user ? (
-              <div className="hidden lg:flex items-center gap-2 border-1.5 border-ink-light rounded-full pl-4 pr-1.5 py-1.5 bg-white text-ink transition">
-                <span
-                  className="text-xs font-bold leading-none truncate max-w-20"
-                  title={user.first_name}
-                >
-                  {user.first_name}
-                </span>
-                <button
-                  onClick={() => openLogout()}
-                  className="w-11 h-11 rounded-full bg-brand text-white flex items-center justify-center hover:opacity-80 transition cursor-pointer"
-                  aria-label="Cerrar sesión"
-                >
-                  <LogOut className="w-5 h-5" aria-hidden="true" />
-                </button>
+              <div className="hidden md:flex items-center">
+                <UserMenu
+                  firstName={user.first_name}
+                  avatarUrl={user.avatar_url}
+                  onLogout={() => openLogout()}
+                />
               </div>
             ) : (
               <Button
@@ -186,7 +315,7 @@ function Header() {
                 to="/carrito"
                 variant="primary"
                 size="md"
-                className="relative h-10"
+                className="relative"
               >
                 <ShoppingCart className="w-4 h-4" aria-hidden="true" />
                 Carrito
@@ -201,7 +330,7 @@ function Header() {
               </Button>
             )}
             <button
-              className="lg:hidden w-11 h-11 rounded-full border-1.5 border-cream/13 bg-cream/6 text-cream flex items-center justify-center cursor-pointer"
+              className="md:hidden w-11 h-11 rounded-full border-1.5 border-cream/13 bg-cream/6 text-cream flex items-center justify-center cursor-pointer"
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label={mobileOpen ? "Cerrar menú" : "Abrir menú"}
               aria-expanded={mobileOpen}
@@ -220,7 +349,7 @@ function Header() {
             role="dialog"
             aria-modal="true"
             aria-label="Menú"
-            className={`lg:hidden fixed inset-0 bg-surface text-cream z-100 flex flex-col transition-opacity duration-200 ${closing ? "opacity-0" : "opacity-100"}`}>
+            className={`md:hidden fixed inset-0 bg-surface text-cream z-100 flex flex-col transition-opacity duration-200 ${closing ? "opacity-0" : "opacity-100"}`}>
           <div className="max-w-7xl mx-auto px-4 sm:px-8 h-18 w-full flex items-center justify-between gap-4 shrink-0">
             <Brand onClick={closeMenu} />
             <button
@@ -246,21 +375,28 @@ function Header() {
           >
             Menú
           </Link>
+          <Link
+            to="/nosotros"
+            className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
+            onClick={closeMenu}
+          >
+            Nosotros
+          </Link>
           {isAuthenticated && (
             <>
-              <Link
-                to="/carrito"
-                className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
-                onClick={closeMenu}
-              >
-                Carrito
-              </Link>
               <Link
                 to="/pedidos"
                 className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
                 onClick={closeMenu}
               >
                 Pedidos
+              </Link>
+              <Link
+                to="/carrito"
+                className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
+                onClick={closeMenu}
+              >
+                Carrito
               </Link>
               <Link
                 to="/perfil"
@@ -280,13 +416,6 @@ function Header() {
               Reclamos
             </Link>
           )}
-          <Link
-            to="/nosotros"
-            className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
-            onClick={closeMenu}
-          >
-            Nosotros
-          </Link>
 
           {user ? (
             <button

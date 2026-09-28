@@ -111,7 +111,7 @@ export default function OrderStatusTimeline({
               {entry.variant === "active" && (
                 <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
                   <Badge variant="secondary">
-                    <span aria-hidden="true">â±</span> 18â€“25 min
+                    <span aria-hidden="true">⏱</span> 18–25 min
                   </Badge>
                   {branchAddress && (
                     <Badge variant="secondary">{branchAddress}</Badge>

@@ -1,5 +1,3 @@
-import OrderBadge from "../pedidos/OrderBadge";
-import type { PedidoEstado } from "../../types/pedido";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import type { OrderDto } from "../../services/orders";
@@ -22,9 +20,8 @@ export default function OrderSummaryCard({ order }: Props) {
     <Card>
       <div className="flex justify-between items-center">
         <span className="font-display font-bold">
-          Pedido #{order.id.slice(0, 8).toUpperCase()}
+          Pedido <span className="font-body tabular-nums">#{order.id.slice(0, 8).toUpperCase()}</span>
         </span>
-        <OrderBadge estado={order.currentStatus as PedidoEstado} />
       </div>
       <div className="mt-3 grid gap-2 text-sm">
         {order.orderDetails?.map((detail) => (

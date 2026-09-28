@@ -1,39 +1,53 @@
-import { ArrowRight } from "lucide-react";
+import { Eye, Repeat } from "lucide-react";
 import type { Pedido } from "../../types/pedido";
+import type { OrderDto } from "../../services/orders";
 import OrderBadge from "./OrderBadge";
-import Button from "../ui/Button";
+import RowActions from "../ui/RowActions";
 import { formatPrice } from "../../utils/format";
 
-export default function OrderRow({ pedido }: { pedido: Pedido }) {
+export default function OrderRow({
+  pedido,
+  order,
+  onRepeat,
+}: {
+  pedido: Pedido;
+  order: OrderDto;
+  onRepeat: (order: OrderDto) => void;
+}) {
   return (
     <div
       role="row"
-      className="grid md:grid-cols-[1.2fr_1fr_1fr_0.9fr_0.9fr] gap-2 px-5 py-4 items-center hover:bg-white/5 text-white"
+      className="grid md:grid-cols-[1.2fr_1fr_1fr_0.9fr_0.9fr_auto] gap-2 px-5 py-4 items-center hover:bg-white/5 text-white"
     >
-      <div role="cell">
+      <div role="cell" className="min-w-0">
         <div className="font-body font-bold">
           #{String(pedido.id).slice(0, 8).toUpperCase()}
         </div>
-        <Button
-          to={`/seguimiento/${pedido.id}`}
-          variant="primary"
-          size="sm"
-          className="mt-1 px-3 py-1.5 min-h-[44px] text-xs gap-1"
-        >
-          Ver seguimiento
-          <ArrowRight className="w-3 h-3" aria-hidden="true" />
-        </Button>
       </div>
-      <div role="cell" className="text-sm">
+      <div role="cell" className="text-sm min-w-0">
         <time dateTime={pedido.dateTime} className="font-bold">{pedido.fecha}</time>
-        <div className="text-xs text-white/60">
-          {pedido.tipoEntrega ?? "Delivery"}
-        </div>
       </div>
       <div role="cell" className="text-sm opacity-80 min-w-0 line-clamp-2" title={pedido.items}>{pedido.items}</div>
-      <div role="cell" className="font-body font-bold tabular-nums">AR$ {formatPrice(pedido.total)}</div>
-      <div role="cell">
+      <div role="cell" className="font-body font-bold tabular-nums min-w-0">AR$ {formatPrice(pedido.total)}</div>
+      <div role="cell" className="min-w-0">
         <OrderBadge estado={pedido.estado} />
+      </div>
+      <div role="cell" className="flex items-center justify-end gap-1 min-w-0">
+        <RowActions
+          label={`Acciones del pedido #${String(pedido.id).slice(0, 8).toUpperCase()}`}
+          items={[
+            {
+              label: "Ver seguimiento",
+              icon: <Eye className="w-4 h-4" aria-hidden="true" />,
+              to: `/seguimiento/${pedido.id}`,
+            },
+            {
+              label: "Repetir pedido",
+              icon: <Repeat className="w-4 h-4" aria-hidden="true" />,
+              onClick: () => onRepeat(order),
+            },
+          ]}
+        />
       </div>
     </div>
   );

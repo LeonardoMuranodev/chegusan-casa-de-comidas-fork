@@ -6,7 +6,9 @@ import DeliveryInfo from "../components/seguimiento/DeliveryInfo";
 import OrderBadge from "../components/pedidos/OrderBadge";
 import type { PedidoEstado } from "../types/pedido";
 import Button from "../components/ui/Button";
+import Breadcrumb from "../components/ui/Breadcrumb";
 import Card from "../components/ui/Card";
+import SectionHeader from "../components/ui/SectionHeader";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, getErrorMessage } from "../services/api";
@@ -109,21 +111,15 @@ export default function SeguimientoPage() {
       </div>
     );
   }
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
-      <h1 className="font-display font-extrabold text-32 tracking-tight text-balance">
-        Seguimiento de pedido
-      </h1>      <p className="text-sm text-white/60 mt-1">
-        Pedido{" "}
-        <span className="font-bold text-cream">
-          #{order?.id.slice(0, 8).toUpperCase() ?? pedidoId}
-        </span>{" "}
-        —{" "}
-        {order?.currentStatus && (
-          <OrderBadge estado={order.currentStatus as PedidoEstado} />
-        )}
-      </p>
+      <Breadcrumb items={[{ label: "Pedidos", to: "/pedidos" }, { label: "Seguimiento" }]} />
+
+      <SectionHeader
+        level="h1"
+        title="Seguimiento de pedido"
+        subtitle={`Pedido #${order?.id.slice(0, 8).toUpperCase() ?? pedidoId}`}
+      />
 
       <div className="grid lg:grid-cols-[1.5fr_360px] gap-6">
         <Card className="rounded-28 p-6" padding="p-6">

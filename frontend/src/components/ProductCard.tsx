@@ -90,7 +90,7 @@ function ProductCard({ product }: { product: Product }) {
               className="flex-1 bg-[hsl(0_85%_55%/0.18)] border-[hsl(0_85%_55%/0.28)] backdrop-blur-md hover:bg-[hsl(0_85%_55%/0.32)] text-white justify-between"
             >
               <span className="text-sm font-bold">
-                {added ? "Agregado âœ“" : "Agregar"}
+                {added ? "Agregado ✓" : "Agregar"}
               </span>
               {!added && <Plus className="h-4 w-4" aria-hidden="true" />}
             </Button>
