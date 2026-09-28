@@ -25,7 +25,7 @@ export default function FeaturedSection() {
           <h2 className="font-display font-extrabold text-26">
             Los más destacados
           </h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
             {Array.from({ length: 3 }).map((_, index) => (
               <Skeleton key={index} variant="card" />
             ))}
@@ -90,4 +90,3 @@ export default function FeaturedSection() {
     </section>
   );
 }
-

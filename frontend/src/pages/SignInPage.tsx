@@ -3,31 +3,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { LogIn } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
-import { z } from "zod";
 import Button from "../components/ui/Button";
-import FieldError from "../components/ui/FieldError";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
 import SectionHeader from "../components/ui/SectionHeader";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, getErrorMessage } from "../services/api";
 import * as authService from "../services/auth";
-
-const passwordSchema = z
-  .string()
-  .min(5, { message: "Mínimo 5 caracteres" })
-  .regex(/[a-z]/, { message: "Debe contener al menos una minúscula" })
-  .regex(/[A-Z]/, { message: "Debe contener al menos una mayúscula" })
-  .regex(/[0-9]/, { message: "Debe contener un número" });
-
-const loginSchema = z.object({
-  email: z
-    .string()
-    .email({ message: "Email inválido, utiliza el formato correcto." }),
-  password: passwordSchema,
-});
-
-type LoginFormData = z.infer<typeof loginSchema>;
+import { loginSchema, type LoginFormData } from "../schemas/signIn.schemas";
 
 export default function SignInPage() {
   const [serverError, setServerError] = useState<string | null>(null);
@@ -76,25 +59,23 @@ export default function SignInPage() {
           noValidate
         >
           {serverError && (
-            <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+            <div
+              role="alert"
+              className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full"
+            >
               {serverError}
             </div>
           )}
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">
-              Email *
-            </span>
-            <Input
-              type="email"
-              autoComplete="email"
-              spellCheck={false}
-              placeholder="juan@ejemplo.com"
-              {...register("email")}
-              error={!!errors.email}
-            />
-            <FieldError message={errors.email?.message} />
-          </label>
+          <Input
+            label="Email *"
+            type="email"
+            autoComplete="email"
+            spellCheck={false}
+            placeholder="juan@ejemplo.com"
+            {...register("email")}
+            error={errors.email?.message}
+          />
 
           <InputPassword
             label="Contraseña *"
@@ -107,7 +88,7 @@ export default function SignInPage() {
             <Button
               to="/recuperar-contrasenia"
               variant="link"
-              className="min-h-[44px] px-2"
+              className="min-h-11 px-2"
             >
               ¿Olvidaste tu contraseña?
             </Button>
@@ -119,7 +100,7 @@ export default function SignInPage() {
 
           <div className="text-center text-xs font-bold mt-2">
             ¿No tenés cuenta?{" "}
-            <Button to="/signup" variant="link" className="min-h-[44px] px-2">
+            <Button to="/signup" variant="link" className="min-h-11 px-2">
               Creá una acá
             </Button>
           </div>
@@ -128,7 +109,3 @@ export default function SignInPage() {
     </div>
   );
 }
-
-
-
-

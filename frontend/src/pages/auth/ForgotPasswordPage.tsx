@@ -3,23 +3,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Send } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
-import { z } from "zod";
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
-import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useAuth } from "../../context/AuthContext";
 import { ApiError, getErrorMessage } from "../../services/api";
 import * as authService from "../../services/auth";
-
-const forgotSchema = z.object({
-  email: z
-    .string()
-    .email({ message: "Email inválido, utiliza el formato correcto." }),
-});
-
-type ForgotFormData = z.infer<typeof forgotSchema>;
+import {
+  forgotSchema,
+  type ForgotFormData,
+} from "../../schemas/forgotPassword.schemas";
 
 export default function ForgotPasswordPage() {
   const [serverError, setServerError] = useState<string | null>(null);
@@ -89,7 +83,10 @@ export default function ForgotPasswordPage() {
           </p>
 
           {serverError && (
-            <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+            <div
+              role="alert"
+              className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full"
+            >
               {serverError}
             </div>
           )}
@@ -100,19 +97,14 @@ export default function ForgotPasswordPage() {
             </div>
           )}
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">
-              Email *
-            </span>
-            <Input
-              type="email"
-              placeholder="juan@ejemplo.com"
-              {...register("email")}
-              error={!!errors.email}
-              disabled={isLoading}
-            />
-            <FieldError message={errors.email?.message} />
-          </label>
+          <Input
+            label="Email *"
+            type="email"
+            placeholder="juan@ejemplo.com"
+            {...register("email")}
+            error={errors.email?.message}
+            disabled={isLoading}
+          />
 
           <Button
             type="submit"
@@ -128,6 +120,3 @@ export default function ForgotPasswordPage() {
     </div>
   );
 }
-
-
-

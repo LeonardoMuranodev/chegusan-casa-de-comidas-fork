@@ -49,7 +49,9 @@ export default function ProductMultiSelect({
 
   const toggle = (id: string) => {
     onChange(
-      value.includes(id) ? value.filter((selectedId) => selectedId !== id) : [...value, id],
+      value.includes(id)
+        ? value.filter((selectedId) => selectedId !== id)
+        : [...value, id],
     );
   };
 
@@ -96,7 +98,10 @@ export default function ProductMultiSelect({
           </div>
         ) : !filtered.length ? (
           <div className="p-6 text-center">
-            <PackageSearch className="w-8 h-8 mx-auto mb-2 text-cream/30" aria-hidden="true" />
+            <PackageSearch
+              className="w-8 h-8 mx-auto mb-2 text-cream/30"
+              aria-hidden="true"
+            />
             <p className="text-sm text-cream/40 font-bold">
               No hay productos que coincidan.
             </p>
@@ -132,7 +137,9 @@ export default function ProductMultiSelect({
                         : "border-cream/30"
                     }`}
                   >
-                    {selected && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
+                    {selected && (
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span
@@ -156,7 +163,7 @@ export default function ProductMultiSelect({
                 type="button"
                 onClick={() => fetchNextPage()}
                 disabled={isFetchingNextPage}
-                className="w-full py-3 min-h-[44px] text-center text-xs font-bold text-cream/50 hover:text-cream hover:bg-cream/5 transition cursor-pointer disabled:opacity-50"
+                className="w-full py-3 min-h-11 text-center text-xs font-bold text-cream/50 hover:text-cream hover:bg-cream/5 transition cursor-pointer disabled:opacity-50"
               >
                 {isFetchingNextPage ? "Cargando..." : "Cargar más"}
               </button>

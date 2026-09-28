@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { useNavigate, useParams } from "react-router-dom";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import ErrorState from "../../components/ui/ErrorState";
@@ -19,33 +18,10 @@ import {
   useUpdateProduct,
 } from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
-
-const productFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Mínimo 1 carácter")
-    .max(200, "Máximo 200 caracteres"),
-  description: z
-    .string()
-    .trim()
-    .max(5000, "Máximo 5000")
-    .optional()
-    .transform((v) => (v?.trim() ? v : null)),
-  price: z.coerce.number().positive("Precio debe ser positivo"),
-  categoryId: z.string().uuid("Categoría inválida"),
-  imageUrl: z
-    .string()
-    .trim()
-    .url("URL inválida")
-    .max(500, "Máximo 500")
-    .optional()
-    .transform((v) => (v?.trim() ? v : null)),
-  isAvailable: z.boolean(),
-  isFeatured: z.boolean(),
-});
-
-type ProductFormData = z.infer<typeof productFormSchema>;
+import {
+  productFormSchema,
+  type ProductFormData,
+} from "../../schemas/adminProducto.schemas";
 
 export default function AdminProductoFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -66,7 +42,8 @@ export default function AdminProductoFormPage() {
     isActive: true,
   });
 
-  const activeCategories = categoriesData?.data.filter((category) => category.isActive) ?? [];
+  const activeCategories =
+    categoriesData?.data.filter((category) => category.isActive) ?? [];
 
   const {
     register,
@@ -84,7 +61,7 @@ export default function AdminProductoFormPage() {
       description: null as unknown as string | null,
       price: 0 as unknown as number,
       categoryId: "",
-      imageUrl: null as unknown as string | null,
+      imageUrl: "",
       isAvailable: true,
       isFeatured: false,
     },
@@ -99,7 +76,7 @@ export default function AdminProductoFormPage() {
         description: existing.description ?? (null as unknown as string | null),
         price: existing.price,
         categoryId: existing.categoryId,
-        imageUrl: existing.imageUrl ?? (null as unknown as string | null),
+        imageUrl: existing.imageUrl,
         isAvailable: existing.isAvailable,
         isFeatured: existing.isFeatured ?? false,
       });
@@ -114,7 +91,7 @@ export default function AdminProductoFormPage() {
         description: data.description || null,
         price: Number(data.price),
         categoryId: data.categoryId,
-        imageUrl: data.imageUrl || null,
+        imageUrl: data.imageUrl,
         isAvailable: data.isAvailable,
         isFeatured: data.isFeatured,
       };
@@ -178,7 +155,10 @@ export default function AdminProductoFormPage() {
           noValidate
         >
           {serverError && (
-            <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+            <div
+              role="alert"
+              className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full"
+            >
               {serverError}
             </div>
           )}
@@ -233,7 +213,7 @@ export default function AdminProductoFormPage() {
               htmlFor="imageUrl"
               className="text-xs font-bold tracking-widest text-white/70"
             >
-              Imagen URL
+              Imagen URL *
             </label>
             {watched.imageUrl && (
               <img
@@ -248,25 +228,14 @@ export default function AdminProductoFormPage() {
               autoComplete="url"
               inputMode="url"
               placeholder="https://images.unsplash.com/..."
-              value={watched.imageUrl ?? ""}
+              value={watched.imageUrl}
               onChange={(event) =>
-                setValue("imageUrl", event.target.value, { shouldValidate: true })
+                setValue("imageUrl", event.target.value, {
+                  shouldValidate: true,
+                })
               }
               error={errors.imageUrl?.message as string}
             />
-            {watched.imageUrl && (
-              <Button
-                type="button"
-                onClick={() =>
-                  setValue("imageUrl", null as unknown as string | null, {
-                    shouldValidate: true,
-                  })
-                }
-                variant="link"
-              >
-                <X className="w-3 h-3" aria-hidden="true" /> Quitar imagen
-              </Button>
-            )}
           </div>
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
@@ -330,5 +299,3 @@ export default function AdminProductoFormPage() {
     </div>
   );
 }
-
-

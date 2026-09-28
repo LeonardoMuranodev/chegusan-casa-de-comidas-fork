@@ -23,7 +23,7 @@ export default function DayPicker({ value, onChange }: DayPickerProps) {
             type="button"
             aria-pressed={selected}
             onClick={() => toggle(day)}
-            className={`px-3 py-1.5 min-h-[44px] min-w-[44px] rounded-full text-xs font-bold border transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-cyan focus-visible:outline-none ${
+            className={`px-3 py-1.5 min-h-11 min-w-11 rounded-full text-xs font-bold border transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-cyan focus-visible:outline-none ${
               selected
                 ? "bg-brand/15 text-brand border-brand/30"
                 : "bg-black text-cream/50 border-white/20 hover:border-cream/30"

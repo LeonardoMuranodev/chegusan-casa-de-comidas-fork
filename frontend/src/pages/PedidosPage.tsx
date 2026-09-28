@@ -5,7 +5,7 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Pagination from "../components/ui/Pagination";
 import SectionHeader from "../components/ui/SectionHeader";
-import { Skeleton } from "../components/ui/Skeleton";
+import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { getErrorMessage } from "../services/api";
 import { useOrders } from "../services/orders";
@@ -18,11 +18,7 @@ export default function PedidosPage() {
   const { data, isLoading, isError, error, refetch } = useOrders(page, limit);
 
   if (loading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
-        <Skeleton variant="page" className="rounded-28" />
-      </div>
-    );
+    return <PageLoaderSkeleton className="rounded-28" />;
   }
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
@@ -54,16 +50,15 @@ export default function PedidosPage() {
       </div>
 
       {isLoading && (
-        <Card
-          className="bg-cream/8 rounded-28 p-10 text-center"
-          padding="p-10"
-        >
+        <Card className="bg-cream/8 rounded-28 p-10 text-center" padding="p-10">
           <span role="status">Cargando pedidos...</span>
         </Card>
       )}
       {isError && (
         <Card className="bg-cream/8 p-6 text-center" padding="p-6">
-          <p role="alert" className="text-sm text-white/60">{getErrorMessage(error)}</p>
+          <p role="alert" className="text-sm text-white/60">
+            {getErrorMessage(error)}
+          </p>
           <Button
             onClick={() => refetch()}
             variant="primary"
@@ -95,4 +90,3 @@ export default function PedidosPage() {
     </div>
   );
 }
-

@@ -21,7 +21,11 @@ const STATUS_OPTIONS = [
   { value: "Entregado", label: "Entregado", dot: "bg-emerald-400" },
 ];
 
-const ALL_BRANCHES = { value: "", label: "Todas las sucursales", dot: "bg-cream/25" };
+const ALL_BRANCHES = {
+  value: "",
+  label: "Todas las sucursales",
+  dot: "bg-cream/25",
+};
 
 export default function AdminOrderFilters({
   status,
@@ -44,27 +48,29 @@ export default function AdminOrderFilters({
         />
       </form>
 
-      <div className="w-full sm:w-auto sm:min-w-[215px]">
-        <InputSelect
-          value={status}
-          onChange={onStatusChange}
-          aria-label="Filtrar por estado"
-          options={STATUS_OPTIONS.map((filter) => ({
-            value: filter.value,
-            label: filter.label,
-            dotClass: filter.dot,
-          }))}
-          size="sm"
-        />
-      </div>
+      <InputSelect
+        value={status}
+        onChange={onStatusChange}
+        aria-label="Filtrar por estado"
+        options={STATUS_OPTIONS.map((filter) => ({
+          value: filter.value,
+          label: filter.label,
+          dotClass: filter.dot,
+        }))}
+        size="sm"
+        containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+      />
 
-      <div className="w-full sm:w-auto sm:min-w-[215px]">
-        <InputSelect
-          value={branchId}
-          onChange={onBranchChange}
-          aria-label="Filtrar por sucursal"
+      <InputSelect
+        value={branchId}
+        onChange={onBranchChange}
+        aria-label="Filtrar por sucursal"
           options={[
-            { value: "", label: ALL_BRANCHES.label, dotClass: ALL_BRANCHES.dot },
+            {
+              value: "",
+              label: ALL_BRANCHES.label,
+              dotClass: ALL_BRANCHES.dot,
+            },
             ...branches.map((branch) => ({
               value: branch.id,
               label: branch.name,
@@ -73,10 +79,8 @@ export default function AdminOrderFilters({
           ]}
           placeholder={ALL_BRANCHES.label}
           size="sm"
+          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
         />
-      </div>
     </div>
   );
 }
-
-

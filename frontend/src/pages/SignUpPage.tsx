@@ -3,96 +3,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { UserPlus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
-import { z } from "zod";
 import Button from "../components/ui/Button";
-import FieldError from "../components/ui/FieldError";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
 import SectionHeader from "../components/ui/SectionHeader";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, getErrorMessage } from "../services/api";
 import * as authService from "../services/auth";
-
-const passwordSchema = z
-  .string()
-  .min(5, { message: "Mínimo 5 caracteres" })
-  .regex(/[a-z]/, { message: "Debe contener al menos una minúscula" })
-  .regex(/[A-Z]/, { message: "Debe contener al menos una mayúscula" })
-  .regex(/[0-9]/, { message: "Debe contener un número" });
-
-const registerSchema = z
-  .object({
-    name: z
-      .string()
-      .min(3, { message: "Mínimo 3 letras" })
-      .regex(/^[a-zA-Z\s]*$/, { message: "Solo letras permitidas" }),
-    lastName: z
-      .string()
-      .min(3, { message: "Mínimo 3 letras" })
-      .regex(/^[a-zA-Z\s]*$/, { message: "Solo letras permitidas" }),
-    phone: z
-      .string()
-      .min(6, { message: "Teléfono no válido" })
-      .regex(/^[0-9]+$/, { message: "Solo números" }),
-    email: z
-      .string()
-      .email({ message: "Email inválido, utiliza el formato correcto." }),
-    password: passwordSchema,
-    confirmPassword: z.string().min(1, "Requerido"),
-    street: z
-      .string({ required_error: "La calle es obligatoria" })
-      .trim()
-      .min(3, { message: "Mínimo 3 caracteres" })
-      .max(150, { message: "Máximo 150 caracteres" }),
-    number: z
-      .string({ required_error: "El número es obligatorio" })
-      .trim()
-      .min(1, { message: "Requerido" })
-      .max(20, { message: "Máximo 20 caracteres" }),
-    city: z
-      .string({ required_error: "La ciudad/localidad es obligatoria" })
-      .trim()
-      .min(2, { message: "Mínimo 2 caracteres" })
-      .max(100, { message: "Máximo 100 caracteres" }),
-    postalCode: z
-      .string({ required_error: "El código postal es obligatorio" })
-      .trim()
-      .min(3, { message: "Requerido" })
-      .max(20, { message: "Máximo 20 caracteres" }),
-    apartment: z.string().trim().max(50, "Máximo 50 caracteres").optional(),
-    instructions: z.string().trim().max(255, "Máximo 255 caracteres").optional(),
-    birth_date: z
-      .string({ required_error: "La fecha de nacimiento es obligatoria" })
-      .min(1, { message: "La fecha de nacimiento es obligatoria" })
-      .refine(
-        (val) => {
-          if (!val) return false;
-          const date = new Date(val);
-          return !isNaN(date.getTime()) && date < new Date();
-        },
-        { message: "Ingresa una fecha de nacimiento válida" },
-      )
-      .refine(
-        (val) => {
-          if (!val) return false;
-          const d = new Date(val);
-          const today = new Date();
-          let age = today.getFullYear() - d.getFullYear();
-          const m = today.getMonth() - d.getMonth();
-          if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
-            age--;
-          }
-          return age >= 18;
-        },
-        { message: "Debes ser mayor de 18 años" },
-      ),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "Las contraseñas no coinciden",
-    path: ["confirmPassword"],
-  });
-
-type RegisterFormData = z.infer<typeof registerSchema>;
+import {
+  registerSchema,
+  type RegisterFormData,
+} from "../schemas/signUp.schemas";
 
 export default function SignUpPage() {
   const [serverError, setServerError] = useState<string | null>(null);
@@ -174,181 +95,129 @@ export default function SignUpPage() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
-                Nombre *
-              </span>
-              <Input
-                type="text"
-                autoComplete="given-name"
-                placeholder="Juan"
-                {...register("name")}
-                onChange={handleNameInput}
-                error={!!errors.name}
-              />
-              <FieldError message={errors.name?.message} />
-            </label>
+            <Input
+              label="Nombre *"
+              type="text"
+              autoComplete="given-name"
+              placeholder="Juan"
+              {...register("name")}
+              onChange={handleNameInput}
+              error={errors.name?.message}
+            />
 
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
-                Apellido *
-              </span>
-              <Input
-                type="text"
-                autoComplete="family-name"
-                placeholder="Pérez"
-                {...register("lastName")}
-                onChange={handleLastNameInput}
-                error={!!errors.lastName}
-              />
-              <FieldError message={errors.lastName?.message} />
-            </label>
+            <Input
+              label="Apellido *"
+              type="text"
+              autoComplete="family-name"
+              placeholder="Pérez"
+              {...register("lastName")}
+              onChange={handleLastNameInput}
+              error={errors.lastName?.message}
+            />
           </div>
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">
-              Nro de teléfono *
-            </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
             <Input
+              label="Nro de teléfono *"
               type="tel"
               autoComplete="tel"
               inputMode="tel"
               placeholder="1145678900"
               {...register("phone")}
               onChange={handlePhoneInput}
-              error={!!errors.phone}
+              error={errors.phone?.message}
             />
-            <FieldError message={errors.phone?.message} />
-          </label>
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">
-              Email *
-            </span>
             <Input
+              label="Email *"
               type="email"
               autoComplete="email"
               spellCheck={false}
               placeholder="juan@ejemplo.com"
               {...register("email")}
-              error={!!errors.email}
+              error={errors.email?.message}
             />
-            <FieldError message={errors.email?.message} />
-          </label>
-
-          <InputPassword
-            label="Contraseña *"
-            placeholder="••••••••"
-            autoComplete="new-password"
-            {...register("password")}
-            error={errors.password?.message as string}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-            <label className="grid gap-1.5 lg:col-span-2">
-              <span className="text-xs font-bold tracking-widest opacity-60">
-                Calle *
-              </span>
-              <Input
-                type="text"
-                placeholder="Av. Corrientes"
-                {...register("street")}
-                error={!!errors.street}
-              />
-              <FieldError message={errors.street?.message} />
-            </label>
-
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
-                Número *
-              </span>
-              <Input
-                type="text"
-                placeholder="1234"
-                {...register("number")}
-                error={!!errors.number}
-              />
-              <FieldError message={errors.number?.message} />
-            </label>
-
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
-                Depto/Piso
-              </span>
-              <Input
-                type="text"
-                placeholder="4 B"
-                {...register("apartment")}
-                error={!!errors.apartment}
-              />
-              <FieldError message={errors.apartment?.message} />
-            </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
-                Localidad/Ciudad *
-              </span>
-              <Input
-                type="text"
-                placeholder="CABA"
-                {...register("city")}
-                error={!!errors.city}
-              />
-              <FieldError message={errors.city?.message} />
-            </label>
+            <InputPassword
+              label="Contraseña *"
+              placeholder="••••••••"
+              autoComplete="new-password"
+              {...register("password")}
+              error={errors.password?.message as string}
+            />
 
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
-                Código Postal *
-              </span>
-              <Input
-                type="text"
-                placeholder="C1043AAZ"
-                {...register("postalCode")}
-                error={!!errors.postalCode}
-              />
-              <FieldError message={errors.postalCode?.message} />
-            </label>
+            <InputPassword
+              label="Confirmar contraseña *"
+              placeholder="••••••••"
+              autoComplete="new-password"
+              {...register("confirmPassword")}
+              error={errors.confirmPassword?.message as string}
+            />
           </div>
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">
-              Aclaraciones de entrega (opcional)
-            </span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
             <Input
+              label="Calle *"
               type="text"
-              placeholder="Dejar en recepción..."
-              {...register("instructions")}
-              error={!!errors.instructions}
+              placeholder="Av. Corrientes"
+              {...register("street")}
+              error={errors.street?.message}
             />
-            <FieldError message={errors.instructions?.message} />
-          </label>
+
+            <Input
+              label="Número *"
+              type="text"
+              placeholder="1234"
+              {...register("number")}
+              error={errors.number?.message}
+            />
+
+            <Input
+              label="Depto/Piso"
+              type="text"
+              placeholder="4 B"
+              {...register("apartment")}
+              error={errors.apartment?.message}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <Input
+              label="Localidad/Ciudad *"
+              type="text"
+              placeholder="CABA"
+              {...register("city")}
+              error={errors.city?.message}
+            />
+
+            <Input
+              label="Código Postal *"
+              type="text"
+              placeholder="C1043AAZ"
+              {...register("postalCode")}
+              error={errors.postalCode?.message}
+            />
+          </div>
+
+          <Input
+            label="Aclaraciones de entrega (opcional)"
+            type="text"
+            placeholder="Dejar en recepción..."
+            {...register("instructions")}
+            error={errors.instructions?.message}
+          />
 
           <div className="grid grid-cols-1 gap-4 items-start">
-
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
-                Fecha de nacimiento *
-              </span>
-              <Input
-                type="date"
-                autoComplete="bday"
-                {...register("birth_date")}
-                error={!!errors.birth_date}
-              />
-              <FieldError message={errors.birth_date?.message} />
-            </label>
+            <Input
+              label="Fecha de nacimiento *"
+              type="date"
+              autoComplete="bday"
+              {...register("birth_date")}
+              error={errors.birth_date?.message}
+            />
           </div>
-
-          <InputPassword
-            label="Confirmar contraseña *"
-            placeholder="••••••••"
-            autoComplete="new-password"
-            {...register("confirmPassword")}
-            error={errors.confirmPassword?.message as string}
-          />
 
           <Button type="submit" variant="primary">
             Crear cuenta <UserPlus className="w-4 h-4" aria-hidden="true" />
@@ -365,6 +234,3 @@ export default function SignUpPage() {
     </div>
   );
 }
-
-
-

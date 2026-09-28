@@ -58,9 +58,12 @@ export default function CategoryGrid() {
                     loading="lazy"
                   />
                 </div>
-                <div className="font-display font-bold mt-3">{category.name}</div>
+                <div className="font-display font-bold mt-3">
+                  {category.name}
+                </div>
                 <div className="text-xs text-white/60 font-semibold">
-                  {category.count} {category.count === 1 ? "producto" : "productos"}
+                  {category.count}{" "}
+                  {category.count === 1 ? "producto" : "productos"}
                 </div>
               </Link>
             ))}
@@ -73,7 +76,10 @@ export default function CategoryGrid() {
             <br />
             el menú
           </div>
-          <Badge variant="secondary" className="mt-4 inline-flex items-center gap-2 w-fit">
+          <Badge
+            variant="secondary"
+            className="mt-4 inline-flex items-center gap-2 w-fit"
+          >
             Explorar
             <ArrowRight className="w-3 h-3" aria-hidden="true" />
           </Badge>
@@ -82,4 +88,3 @@ export default function CategoryGrid() {
     </section>
   );
 }
-

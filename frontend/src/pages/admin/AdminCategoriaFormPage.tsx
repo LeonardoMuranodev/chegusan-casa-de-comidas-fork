@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { useNavigate, useParams } from "react-router-dom";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import ErrorState from "../../components/ui/ErrorState";
@@ -17,23 +16,10 @@ import {
   useUpdateCategory,
 } from "../../services/categories";
 
-const categoryFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Mínimo 2 caracteres")
-    .max(120, "Máximo 120 caracteres"),
-  imageUrl: z
-    .string()
-    .trim()
-    .url("URL inválida")
-    .max(500, "Máximo 500")
-    .optional()
-    .transform((v) => (v?.trim() ? v : null)),
-  isActive: z.boolean(),
-});
-
-type CategoryFormData = z.infer<typeof categoryFormSchema>;
+import {
+  categoryFormSchema,
+  type CategoryFormData,
+} from "../../schemas/adminCategoria.schemas";
 
 export default function AdminCategoriaFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -63,7 +49,7 @@ export default function AdminCategoriaFormPage() {
     mode: "onSubmit",
     defaultValues: {
       name: "",
-      imageUrl: null as unknown as string | null,
+      imageUrl: "",
       isActive: true,
     },
   });
@@ -74,7 +60,7 @@ export default function AdminCategoriaFormPage() {
     if (isEditing && existing) {
       reset({
         name: existing.name,
-        imageUrl: existing.imageUrl ?? (null as unknown as string | null),
+        imageUrl: existing.imageUrl,
         isActive: existing.isActive,
       });
     }
@@ -85,7 +71,7 @@ export default function AdminCategoriaFormPage() {
     try {
       const payload = {
         name: data.name,
-        imageUrl: data.imageUrl || null,
+        imageUrl: data.imageUrl,
         isActive: data.isActive,
       };
       if (isEditing && id) await updateCategory.mutateAsync({ id, ...payload });
@@ -148,7 +134,10 @@ export default function AdminCategoriaFormPage() {
           noValidate
         >
           {serverError && (
-            <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+            <div
+              role="alert"
+              className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full"
+            >
               {serverError}
             </div>
           )}
@@ -166,7 +155,7 @@ export default function AdminCategoriaFormPage() {
               htmlFor="imageUrl"
               className="text-xs font-bold tracking-widest text-white/70"
             >
-              Imagen URL (opcional)
+              Imagen URL *
             </label>
             {watched.imageUrl && (
               <img
@@ -181,25 +170,14 @@ export default function AdminCategoriaFormPage() {
               autoComplete="url"
               inputMode="url"
               placeholder="https://images.unsplash.com/..."
-              value={watched.imageUrl ?? ""}
+              value={watched.imageUrl}
               onChange={(event) =>
-                setValue("imageUrl", event.target.value, { shouldValidate: true })
+                setValue("imageUrl", event.target.value, {
+                  shouldValidate: true,
+                })
               }
               error={errors.imageUrl?.message as string}
             />
-            {watched.imageUrl && (
-              <Button
-                type="button"
-                onClick={() =>
-                  setValue("imageUrl", null as unknown as string | null, {
-                    shouldValidate: true,
-                  })
-                }
-                variant="link"
-              >
-                <X className="w-3 h-3" aria-hidden="true" /> Quitar imagen
-              </Button>
-            )}
           </div>
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
@@ -248,5 +226,3 @@ export default function AdminCategoriaFormPage() {
     </div>
   );
 }
-
-

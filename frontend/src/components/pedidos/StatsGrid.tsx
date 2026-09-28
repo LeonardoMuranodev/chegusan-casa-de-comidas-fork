@@ -41,7 +41,7 @@ export default function StatsGrid() {
           MÁS PEDIDO
         </div>
         <div
-          className="font-body font-bold mt-1 text-white text-sm leading-snug break-words"
+          className="font-body font-bold mt-1 text-white text-sm leading-snug wrap-break-word"
           title={stats?.favoriteProduct ?? undefined}
         >
           {stats?.favoriteProduct ?? "—"}
@@ -50,4 +50,3 @@ export default function StatsGrid() {
     </div>
   );
 }
-

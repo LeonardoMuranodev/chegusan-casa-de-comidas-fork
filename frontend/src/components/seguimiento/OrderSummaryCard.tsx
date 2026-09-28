@@ -11,7 +11,9 @@ export default function OrderSummaryCard({ order }: Props) {
   if (!order) {
     return (
       <Card>
-        <p role="status" className="text-sm text-white/60">Cargando resumen...</p>
+        <p role="status" className="text-sm text-white/60">
+          Cargando resumen...
+        </p>
       </Card>
     );
   }
@@ -20,7 +22,10 @@ export default function OrderSummaryCard({ order }: Props) {
     <Card>
       <div className="flex justify-between items-center">
         <span className="font-display font-bold">
-          Pedido <span className="font-body tabular-nums">#{order.id.slice(0, 8).toUpperCase()}</span>
+          Pedido{" "}
+          <span className="font-body tabular-nums">
+            #{order.id.slice(0, 8).toUpperCase()}
+          </span>
         </span>
       </div>
       <div className="mt-3 grid gap-2 text-sm">

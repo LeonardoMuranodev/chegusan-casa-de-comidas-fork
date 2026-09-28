@@ -82,19 +82,18 @@ export default function AdminPromocionesPage() {
       />
 
       <div className="flex items-center gap-3">
-        <div className="w-full sm:w-auto sm:min-w-[215px]">
-          <InputSelect
-            value={isActive || ""}
-              onChange={(value) => updateParam("isActive", value)}
-            aria-label="Filtrar por estado"
-            options={ACTIVE_FILTERS.map((filter) => ({
-              value: filter.value,
-              label: filter.label,
-              dotClass: filter.dot,
-            }))}
-            size="sm"
-          />
-        </div>
+        <InputSelect
+          value={isActive || ""}
+            onChange={(value) => updateParam("isActive", value)}
+          aria-label="Filtrar por estado"
+          options={ACTIVE_FILTERS.map((filter) => ({
+            value: filter.value,
+            label: filter.label,
+            dotClass: filter.dot,
+          }))}
+          size="sm"
+          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+        />
       </div>
 
       {isLoading ? (

@@ -18,10 +18,7 @@ export default function AdminLayout() {
       >
         Saltar al contenido
       </a>
-      <AdminSidebar
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-      />
+      <AdminSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="lg:pl-60 flex flex-col min-h-screen">
         <AdminHeader onMenu={() => setSidebarOpen(true)} />
         <main id="admin-main" tabIndex={-1} className="flex-1 outline-none">

@@ -1,7 +1,7 @@
 import type { OrderDto } from "../../services/orders";
 import Card from "../ui/Card";
 import OrderRow from "./OrderRow";
-import { useRepeatOrder } from "./useRepeatOrder";
+import { useRepeatOrder } from "../../hooks/useRepeatOrder";
 
 function toPedido(order: OrderDto) {
   const fecha = new Date(order.creationDate).toLocaleString("es-AR", {
@@ -13,7 +13,9 @@ function toPedido(order: OrderDto) {
   });
   const items =
     order.orderDetails
-      ?.map((detail) => `${detail.product?.name ?? "Producto"} x${detail.quantity}`)
+      ?.map(
+        (detail) => `${detail.product?.name ?? "Producto"} x${detail.quantity}`,
+      )
       .join(", ") ?? `Pedido #${String(order.id).slice(0, 8).toUpperCase()}`;
   return {
     id: order.id as unknown as number,
@@ -35,7 +37,10 @@ export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
 
   if (orders.length === 0) {
     return (
-      <div role="status" className="mt-6 bg-cream/8 rounded-28 p-10 text-center">
+      <div
+        role="status"
+        className="mt-6 bg-cream/8 rounded-28 p-10 text-center"
+      >
         <p className="text-sm text-white/60">No hay pedidos aún.</p>
       </div>
     );
@@ -63,7 +68,9 @@ export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
             return (
               <OrderRow
                 key={order.id}
-                pedido={{ ...pedido, id: pedido._rawId as unknown as number } as never}
+                pedido={
+                  { ...pedido, id: pedido._rawId as unknown as number } as never
+                }
                 order={order}
                 onRepeat={repeatOrder}
               />

@@ -25,10 +25,20 @@ export default function OrderRow({
         </div>
       </div>
       <div role="cell" className="text-sm min-w-0">
-        <time dateTime={pedido.dateTime} className="font-bold">{pedido.fecha}</time>
+        <time dateTime={pedido.dateTime} className="font-bold">
+          {pedido.fecha}
+        </time>
       </div>
-      <div role="cell" className="text-sm opacity-80 min-w-0 line-clamp-2" title={pedido.items}>{pedido.items}</div>
-      <div role="cell" className="font-body font-bold tabular-nums min-w-0">AR$ {formatPrice(pedido.total)}</div>
+      <div
+        role="cell"
+        className="text-sm opacity-80 min-w-0 line-clamp-2"
+        title={pedido.items}
+      >
+        {pedido.items}
+      </div>
+      <div role="cell" className="font-body font-bold tabular-nums min-w-0">
+        AR$ {formatPrice(pedido.total)}
+      </div>
       <div role="cell" className="min-w-0">
         <OrderBadge estado={pedido.estado} />
       </div>

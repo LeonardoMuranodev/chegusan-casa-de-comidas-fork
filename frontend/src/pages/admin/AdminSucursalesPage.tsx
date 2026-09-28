@@ -111,19 +111,18 @@ export default function AdminSucursalesPage() {
           aria-label="Buscar por nombre o dirección"
         />
 
-        <div className="w-full sm:w-auto sm:min-w-[215px]">
-          <InputSelect
-            value={isActive || ""}
-            onChange={(value) => updateParam("isActive", value)}
-            aria-label="Filtrar por estado"
+        <InputSelect
+          value={isActive || ""}
+          onChange={(value) => updateParam("isActive", value)}
+          aria-label="Filtrar por estado"
           options={ACTIVE_FILTERS.map((filter) => ({
             value: filter.value,
             label: filter.label,
             dotClass: filter.dot,
           }))}
           size="sm"
-          />
-        </div>
+          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+        />
       </div>
 
       <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">

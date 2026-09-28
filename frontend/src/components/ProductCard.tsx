@@ -36,8 +36,8 @@ function ProductCard({ product }: { product: Product }) {
       <div className="relative block w-full h-85 rounded-3xl overflow-hidden border-1.5 border-ink transition-colors duration-500 ease-in-out motion-reduce:transition-none">
         {product.imageUrl ? (
           <>
-              <div
-                className="absolute inset-0 bg-cover bg-center transition-transform duration-500 ease-in-out motion-reduce:transition-none group-hover:scale-110 motion-reduce:transform-none"
+            <div
+              className="absolute inset-0 bg-cover bg-center transition-transform duration-500 ease-in-out motion-reduce:transition-none group-hover:scale-110 motion-reduce:transform-none"
               style={{ backgroundImage: `url('${product.imageUrl}')` }}
             />
             <div className="absolute inset-0 bg-black/15" />

@@ -12,7 +12,7 @@ export interface Product {
   name: string;
   description: string | null;
   price: number;
-  imageUrl: string | null;
+  imageUrl: string;
   isAvailable: boolean;
   isFeatured: boolean;
   createdAt: string;

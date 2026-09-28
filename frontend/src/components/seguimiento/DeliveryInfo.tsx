@@ -64,7 +64,9 @@ export default function DeliveryInfo({
               <p className="text-sm font-bold text-white mt-1">
                 {branch!.name}
               </p>
-              <p className="text-sm text-white/85">{formatBranchAddress(branch!)}</p>
+              <p className="text-sm text-white/85">
+                {formatBranchAddress(branch!)}
+              </p>
             </address>
           ) : (
             <p className="text-sm text-white/70 mt-1">No asignada aún.</p>

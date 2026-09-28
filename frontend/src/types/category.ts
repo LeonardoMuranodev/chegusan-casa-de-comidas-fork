@@ -1,7 +1,7 @@
 export interface Category {
   id: string;
   name: string;
-  imageUrl: string | null;
+  imageUrl: string;
   isActive: boolean;
   productCount?: number;
   createdAt: string;
@@ -17,6 +17,6 @@ export interface CategoriesQuery {
 
 export interface CategoryPayload {
   name: string;
-  imageUrl?: string | null;
+  imageUrl: string;
   isActive?: boolean;
 }

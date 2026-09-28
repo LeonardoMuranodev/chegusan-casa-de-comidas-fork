@@ -233,7 +233,7 @@ export default function AdminReclamoDetailPage() {
                 disabled={isSaving}
                 variant="primary"
                 size="sm"
-                className="min-h-[44px]"
+                className="min-h-11"
               >
                 {isSaving ? "Guardando..." : "Guardar cambios"}
               </Button>
