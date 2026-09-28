@@ -54,7 +54,7 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-4 py-2 rounded-xl text-[13px] tracking-[0.02em] font-bold transition-all duration-200 ${
+                `flex items-center gap-3 px-4 py-2 rounded-xl text-[13px] tracking-[0.02em] font-bold transition-colors motion-reduce:transition-none duration-200 ${
                   isActive
                     ? "bg-brand text-white shadow-[2px_2px_0px_rgba(0,0,0,0.5)]"
                     : "text-cream/60 hover:text-cream hover:bg-cream/6"
@@ -72,17 +72,18 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
             onClick={() => openLogout()}
             className="w-full flex items-center gap-3 px-4 py-2 rounded-xl text-[13px] tracking-[0.02em] font-bold text-brand hover:bg-cream/6 transition-all duration-200 cursor-pointer"
           >
-            <LogOut className="w-5 h-5 shrink-0" />
+            <LogOut className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>Cerrar sesión</span>
           </button>
         </div>
       </aside>
 
       {open && (
-        <div
-          className="fixed inset-0 bg-black/60 z-40 lg:hidden"
+        <button
+          type="button"
+          aria-label="Cerrar menú"
+          className="fixed inset-0 bg-black/60 z-40 lg:hidden cursor-default"
           onClick={onClose}
-          aria-hidden="true"
         />
       )}
     </>
@@ -90,3 +91,4 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
 }
 
 export default AdminSidebar;
+

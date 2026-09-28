@@ -14,6 +14,7 @@ export interface ProductPayload {
   categoryId: string;
   imageUrl?: string | null;
   isAvailable?: boolean;
+  isFeatured?: boolean;
 }
 
 // Admin usa las mismas rutas /products (GET público, POST/PATCH/DELETE protegidos con requireRole administrador)
@@ -25,7 +26,7 @@ export function useAdminProducts(query: AdminProductsQuery = {}) {
     queryFn: () =>
       api
         .get<Paginated<Product>>("/products", { params: { page, limit, categoryId, isAvailable, search } })
-        .then((r) => r.data),
+        .then((response) => response.data),
     staleTime: 0,
   });
 }
@@ -33,7 +34,7 @@ export function useAdminProducts(query: AdminProductsQuery = {}) {
 export function useAdminProduct(id: string) {
   return useQuery({
     queryKey: ["admin-product", id],
-    queryFn: () => api.get<{ data: Product }>(`/products/${id}`).then((r) => r.data.data),
+    queryFn: () => api.get<{ data: Product }>(`/products/${id}`).then((response) => response.data.data),
     enabled: Boolean(id),
   });
 }
@@ -42,7 +43,7 @@ export function useCreateProduct() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: ProductPayload) =>
-      api.post<{ data: Product }>("/products", payload).then((r) => r.data.data),
+      api.post<{ data: Product }>("/products", payload).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["products"] });
@@ -54,7 +55,7 @@ export function useUpdateProduct() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...payload }: { id: string } & Partial<ProductPayload>) =>
-      api.patch<{ data: Product }>(`/products/${id}`, payload).then((r) => r.data.data),
+      api.patch<{ data: Product }>(`/products/${id}`, payload).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["admin-product"] });

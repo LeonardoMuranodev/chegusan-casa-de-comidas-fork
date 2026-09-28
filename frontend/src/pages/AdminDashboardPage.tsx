@@ -1,6 +1,5 @@
 import {
   ClipboardList,
-  KeyRound,
   LayoutGrid,
   MessageSquareWarning,
   Store,
@@ -10,7 +9,6 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import StatsGrid from "../components/pedidos/StatsGrid";
-import Card from "../components/ui/Card";
 import SectionHeader from "../components/ui/SectionHeader";
 import { useAuth } from "../context/AuthContext";
 
@@ -52,12 +50,6 @@ const MODULES = [
     to: "/admin/usuarios",
   },
   {
-    icon: KeyRound,
-    label: "Roles",
-    description: "Roles y accesos",
-    to: "/admin/roles",
-  },
-  {
     icon: MessageSquareWarning,
     label: "Reclamos",
     description: "Quejas y sugerencias",
@@ -76,14 +68,14 @@ function AdminDashboardPage() {
         subtitle="Bienvenido al panel de administración central."
       />
 
-      <div className="mt-8">
+      <div>
         <h2 className="font-display font-bold text-xl text-cream tracking-tight mb-2">
           Estadísticas
         </h2>
         <StatsGrid />
       </div>
 
-      <div className="mt-8">
+      <div>
         <h2 className="font-display font-bold text-xl text-cream tracking-tight mb-2">
           Módulos del panel
         </h2>
@@ -103,31 +95,19 @@ function AdminDashboardPage() {
                   </div>
                 </div>
                 <div className="mt-3 text-[11px] font-bold tracking-widest uppercase text-sun/80">
-                  {to ? "Ir →" : "Próximamente"}
+                  Ir →
                 </div>
               </>
             );
 
-            if (to) {
-              return (
-                <Link
-                  key={label}
-                  to={to}
-                  className="block rounded-20 p-5 hover:border-brand/40 transition-colors bg-cream/10 backdrop-blur-xl border-1.5 border-cream/15"
-                >
-                  {cardContent}
-                </Link>
-              );
-            }
-
             return (
-              <Card
+              <Link
                 key={label}
-                className="rounded-20 p-5 hover:border-brand/40 transition-colors"
-                padding="p-5"
+                to={to}
+                className="block rounded-20 p-5 hover:border-brand/40 transition-colors bg-cream/10 backdrop-blur-xl border-1.5 border-cream/15"
               >
                 {cardContent}
-              </Card>
+              </Link>
             );
           })}
         </div>
@@ -137,3 +117,4 @@ function AdminDashboardPage() {
 }
 
 export default AdminDashboardPage;
+

@@ -136,7 +136,7 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex-1 max-w-4xl mx-auto w-full px-4 py-8 mt-12">
+    <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 space-y-6">
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
           <SectionHeader title="Registrarse" subtitle="Creá tu cuenta." />
@@ -148,7 +148,10 @@ export default function SignUpPage() {
           noValidate
         >
           {serverError && (
-            <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+            <div
+              role="alert"
+              className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full"
+            >
               {serverError}
             </div>
           )}
@@ -160,6 +163,7 @@ export default function SignUpPage() {
               </span>
               <Input
                 type="text"
+                autoComplete="given-name"
                 placeholder="Juan"
                 {...register("name")}
                 onChange={handleNameInput}
@@ -174,6 +178,7 @@ export default function SignUpPage() {
               </span>
               <Input
                 type="text"
+                autoComplete="family-name"
                 placeholder="Pérez"
                 {...register("lastName")}
                 onChange={handleLastNameInput}
@@ -188,7 +193,9 @@ export default function SignUpPage() {
               Nro de teléfono *
             </span>
             <Input
-              type="text"
+              type="tel"
+              autoComplete="tel"
+              inputMode="tel"
               placeholder="1145678900"
               {...register("phone")}
               onChange={handlePhoneInput}
@@ -203,6 +210,8 @@ export default function SignUpPage() {
             </span>
             <Input
               type="email"
+              autoComplete="email"
+              spellCheck={false}
               placeholder="juan@ejemplo.com"
               {...register("email")}
               error={!!errors.email}
@@ -213,6 +222,7 @@ export default function SignUpPage() {
           <InputPassword
             label="Contraseña *"
             placeholder="••••••••"
+            autoComplete="new-password"
             {...register("password")}
             error={errors.password?.message as string}
           />
@@ -224,6 +234,7 @@ export default function SignUpPage() {
               </span>
               <Input
                 type="text"
+                autoComplete="street-address"
                 placeholder="Av. Corrientes 1234, CABA"
                 {...register("address")}
                 error={!!errors.address}
@@ -237,6 +248,7 @@ export default function SignUpPage() {
               </span>
               <Input
                 type="date"
+                autoComplete="bday"
                 {...register("birth_date")}
                 error={!!errors.birth_date}
               />
@@ -247,12 +259,13 @@ export default function SignUpPage() {
           <InputPassword
             label="Confirmar contraseña *"
             placeholder="••••••••"
+            autoComplete="new-password"
             {...register("confirmPassword")}
             error={errors.confirmPassword?.message as string}
           />
 
           <Button type="submit" variant="primary">
-            Crear cuenta <UserPlus className="w-4 h-4" />
+            Crear cuenta <UserPlus className="w-4 h-4" aria-hidden="true" />
           </Button>
 
           <div className="text-center text-xs font-bold mt-2">
@@ -266,3 +279,6 @@ export default function SignUpPage() {
     </div>
   );
 }
+
+
+

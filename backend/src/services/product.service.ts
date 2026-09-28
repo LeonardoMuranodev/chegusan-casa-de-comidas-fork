@@ -17,6 +17,7 @@ const PRODUCT_ATTRIBUTES = [
   'price',
   'imageUrl',
   'isAvailable',
+  'isFeatured',
   'createdAt',
   'updatedAt',
 ];
@@ -40,11 +41,12 @@ const assertCategoryActive = async (categoryId: string): Promise<void> => {
 };
 
 export const listProducts = async (query: ListProductsQuery) => {
-  const { page = 1, limit = 20, categoryId, isAvailable, search } = query;
+  const { page = 1, limit = 20, categoryId, isAvailable, isFeatured, search } = query;
 
   const where: Record<string, unknown> = {};
   if (categoryId) where.categoryId = categoryId;
   if (isAvailable !== undefined) where.isAvailable = isAvailable === 'true';
+  if (isFeatured !== undefined) where.isFeatured = isFeatured === 'true';
   if (search) where.name = { [Op.iLike]: `%${search}%` };
 
   const { rows, count } = await Product.findAndCountAll({

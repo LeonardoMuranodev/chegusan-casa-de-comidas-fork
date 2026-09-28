@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AdminOrderFilters from "../../components/admin/AdminOrderFilters";
 import AdminOrdersTable from "../../components/admin/AdminOrdersTable";
@@ -12,12 +12,26 @@ export default function AdminPedidosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const page = Number(searchParams.get("page")) || 1;
-  const limit = Number(searchParams.get("limit")) || 20;
+  const limit = 20;
   const status = searchParams.get("status") || "";
   const branchId = searchParams.get("branchId") || "";
   const search = searchParams.get("search") || "";
 
   const [searchInput, setSearchInput] = useState(search);
+
+  // Debounce 300ms: filtra mientras se escribe (el Enter aplica al instante).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const cur = searchParams.get("search") || "";
+      if (searchInput.trim() !== cur) {
+        updateParam("search", searchInput.trim());
+      }
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
+
+  useEffect(() => setSearchInput(search), [search]);
 
   const { data, isLoading, error, refetch } = useAdminOrders({
     page,
@@ -54,24 +68,25 @@ export default function AdminPedidosPage() {
         subtitle="Supervisá todos los pedidos."
       />
 
-      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
-        <AdminOrderFilters
-          status={status}
-          branchId={branchId}
-          search={search}
-          searchInput={searchInput}
-          onStatusChange={(v) => updateParam("status", v)}
-          onBranchChange={(v) => updateParam("branchId", v)}
-          onSearchInputChange={setSearchInput}
-          onSearchSubmit={handleSearch}
-          branches={branches}
-        />
+      <AdminOrderFilters
+        status={status}
+        branchId={branchId}
+        search={search}
+        searchInput={searchInput}
+        onStatusChange={(value) => updateParam("status", value)}
+        onBranchChange={(value) => updateParam("branchId", value)}
+        onSearchInputChange={setSearchInput}
+        onSearchSubmit={handleSearch}
+        branches={branches}
+      />
+
+      <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">
 
         {isLoading ? (
           <div className="p-8 text-center text-cream/40">
-            <div className="animate-pulse space-y-3">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-12 bg-cream/5 rounded-xl" />
+            <div role="status" aria-label="Cargando…" className="animate-pulse motion-reduce:animate-none space-y-3">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <div key={index} className="h-12 bg-cream/5 rounded-xl" />
               ))}
             </div>
           </div>
@@ -95,10 +110,18 @@ export default function AdminPedidosPage() {
           total={data.pagination.total}
           shown={data.data.length}
           entityLabel="pedidos"
-          onPrev={() => updateParam("page", String(page - 1))}
-          onNext={() => updateParam("page", String(page + 1))}
+          hrefForPage={(page) => {
+            const next = new URLSearchParams(searchParams);
+            if (page <= 1) next.delete("page");
+            else next.set("page", String(page));
+            const qs = next.toString();
+            return qs ? `?${qs}` : "?";
+          }}
         />
       )}
     </>
   );
 }
+
+
+

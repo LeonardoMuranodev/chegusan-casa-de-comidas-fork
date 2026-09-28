@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
@@ -92,6 +93,18 @@ export function ModalProvider({ children }: { children: ReactNode }) {
     setDeleteState({ busy: false, onError });
   }, []);
 
+  const anyOpen = !!dialog || logoutOpen || !!deleteState;
+
+  // Bloquea el scroll del fondo mientras haya un diálogo abierto.
+  useEffect(() => {
+    if (!anyOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [anyOpen]);
+
   const handleLogout = useCallback(async () => {
     try {
       await api.post("/auth/logout");
@@ -128,6 +141,12 @@ export function ModalProvider({ children }: { children: ReactNode }) {
         <Modal
           title={dialog.title}
           message={dialog.message}
+          onClose={() => {
+            const resolve = dialog.resolve;
+            const wasConfirm = dialog.cancelLabel !== null;
+            setDialog(null);
+            resolve(!wasConfirm);
+          }}
           actions={
             dialog.cancelLabel
               ? [
@@ -166,6 +185,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
         <Modal
           title="¿Cerrar sesión?"
           message="Se detendrá tu sesión actual de pedidos."
+          onClose={() => setLogoutOpen(false)}
           actions={[
             {
               label: "Cancelar",
@@ -181,6 +201,9 @@ export function ModalProvider({ children }: { children: ReactNode }) {
           danger
           title="¿Eliminar cuenta?"
           message="Esta acción es permanente y no se puede deshacer. Se borrarán todos tus datos personales."
+          onClose={() => {
+            if (!deleteState.busy) setDeleteState(null);
+          }}
           actions={[
             {
               label: "Cancelar",

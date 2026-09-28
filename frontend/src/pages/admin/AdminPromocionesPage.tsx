@@ -11,7 +11,7 @@ import { getErrorMessage } from "../../services/api";
 import { useDeletePromotion, usePromotions } from "../../services/promotions";
 
 const ACTIVE_FILTERS = [
-  { value: "", label: "Todas", dot: "bg-cream/25" },
+  { value: "", label: "Todos los estados", dot: "bg-cream/25" },
   { value: "true", label: "Activas", dot: "bg-emerald-400" },
   {
     value: "false",
@@ -75,69 +75,74 @@ export default function AdminPromocionesPage() {
             size="md"
             className="self-start"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             Nueva promoción
           </Button>
         }
       />
 
-      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden p-4">
-        <div className="flex items-center justify-end gap-3 mb-4">
+      <div className="flex items-center gap-3">
+        <div className="w-full sm:w-auto sm:min-w-[215px]">
           <InputSelect
             value={isActive || ""}
-            onChange={(v) => updateParam("isActive", v)}
-            options={ACTIVE_FILTERS.map((f) => ({
-              value: f.value,
-              label: f.label,
-              dotClass: f.dot,
+              onChange={(value) => updateParam("isActive", value)}
+            aria-label="Filtrar por estado"
+            options={ACTIVE_FILTERS.map((filter) => ({
+              value: filter.value,
+              label: filter.label,
+              dotClass: filter.dot,
             }))}
             size="sm"
           />
         </div>
-
-        {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-56 bg-cream/5 rounded-2xl animate-pulse"
-              />
-            ))}
-          </div>
-        ) : error ? (
-          <div className="p-8">
-            <ErrorState
-              title="Error al cargar promociones"
-              error={error}
-              onRetry={() => refetch()}
-            />
-          </div>
-        ) : !data?.data.length ? (
-          <div className="p-8 text-center text-cream/40 text-sm font-bold">
-            No hay promociones para mostrar.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {data.data.map((promo) => (
-              <PromotionCard
-                key={promo.id}
-                name={promo.name}
-                type={promo.type}
-                description={promo.description}
-                validDays={promo.validDays}
-                startTime={promo.startTime}
-                endTime={promo.endTime}
-                imageUrl={promo.imageUrl}
-                isActive={promo.isActive}
-                onEdit={() => navigate(`/admin/promociones/${promo.id}/editar`)}
-                onDelete={() =>
-                  handleDelete({ id: promo.id, name: promo.name })
-                }
-              />
-            ))}
-          </div>
-        )}
       </div>
+
+      {isLoading ? (
+        <div
+          role="status"
+          aria-label="Cargando…"
+          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6"
+        >
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div
+                key={index}
+              className="h-56 bg-cream/5 rounded-2xl animate-pulse motion-reduce:animate-none"
+            />
+          ))}
+        </div>
+      ) : error ? (
+        <div className="p-8">
+          <ErrorState
+            title="Error al cargar promociones"
+            error={error}
+            onRetry={() => refetch()}
+          />
+        </div>
+      ) : !data?.data.length ? (
+        <div className="p-8 text-center text-cream/40 text-sm font-bold">
+          No hay promociones para mostrar.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {data.data.map((promo) => (
+            <PromotionCard
+              key={promo.id}
+              name={promo.name}
+              type={promo.type}
+              description={promo.description}
+              validDays={promo.validDays}
+              startTime={promo.startTime}
+              endTime={promo.endTime}
+              imageUrl={promo.imageUrl}
+              isActive={promo.isActive}
+              onEdit={() => navigate(`/admin/promociones/${promo.id}/editar`)}
+              onDelete={() =>
+                handleDelete({ id: promo.id, name: promo.name })
+              }
+            />
+          ))}
+        </div>
+      )}
 
       {data && data.pagination.total > 0 && (
         <Pagination
@@ -146,10 +151,18 @@ export default function AdminPromocionesPage() {
           total={data.pagination.total}
           shown={data.data.length}
           entityLabel="promociones"
-          onPrev={() => updateParam("page", String(page - 1))}
-          onNext={() => updateParam("page", String(page + 1))}
+          hrefForPage={(page) => {
+            const next = new URLSearchParams(searchParams);
+            if (page <= 1) next.delete("page");
+            else next.set("page", String(page));
+            const qs = next.toString();
+            return qs ? `?${qs}` : "?";
+          }}
         />
       )}
     </>
   );
 }
+
+
+

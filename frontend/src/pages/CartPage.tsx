@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   MapPin,
   Minus,
@@ -39,7 +40,7 @@ function CartPage() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-8 w-full">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
         <Skeleton variant="page" />
       </div>
     );
@@ -74,9 +75,9 @@ function CartPage() {
 
   if (items.length === 0) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-        <div className="mb-6">
-          <h1 className="font-display font-extrabold text-32 tracking-tight">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
+        <div>
+          <h1 className="font-display font-extrabold text-32 tracking-tight text-balance">
             Tu carrito
           </h1>
           <p className="text-sm text-white/60 mt-1">
@@ -84,7 +85,7 @@ function CartPage() {
           </p>
         </div>
         <Card className="border-dashed p-10 text-center">
-          <ShoppingCart className="w-12 h-12 mx-auto opacity-20" />
+          <ShoppingCart className="w-12 h-12 mx-auto opacity-20" aria-hidden="true" />
           <div className="font-display font-bold text-xl mt-2">
             Tu carrito está vacío
           </div>
@@ -102,9 +103,9 @@ function CartPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-      <div className="mb-6">
-        <h1 className="font-display font-extrabold text-32 tracking-tight">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
+      <div>
+        <h1 className="font-display font-extrabold text-32 tracking-tight text-balance">
           Tu carrito
         </h1>
         <p className="text-sm text-white/60 mt-1">
@@ -120,6 +121,8 @@ function CartPage() {
                   <img
                     src={product.imageUrl}
                     alt={product.name}
+                    width={96}
+                    height={96}
                     className="w-full h-full object-cover"
                     loading="lazy"
                   />
@@ -129,14 +132,14 @@ function CartPage() {
                   </div>
                 )}
               </div>
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <div className="flex justify-between">
-                  <div>
-                    <div className="font-display font-bold">{product.name}</div>
+                  <div className="min-w-0">
+                    <div className="font-display font-bold truncate" title={product.name}>{product.name}</div>
                     <div className="text-xs text-white/80">
                       {product.description}
                     </div>
-                    <div className="text-xs font-bold mt-1 text-white">
+                    <div className="text-xs font-bold mt-1 text-white tabular-nums">
                       AR$ {formatPrice(product.price)}
                     </div>
                   </div>
@@ -144,10 +147,10 @@ function CartPage() {
                     onClick={() => removeItem(product.id)}
                     variant="secondary"
                     size="iconSm"
-                    className="bg-zinc-100 border-0 hover:bg-red-50 w-8 h-8"
+                    className="bg-zinc-100 border-0 hover:bg-red-50"
                     aria-label={`Eliminar ${product.name}`}
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-5 h-5" />
                   </Button>
                 </div>
                 <div className="mt-3 flex items-center justify-between">
@@ -159,9 +162,9 @@ function CartPage() {
                       className="bg-white shadow-sm"
                       aria-label="Reducir cantidad"
                     >
-                      <Minus className="w-3.5 h-3.5" />
+                      <Minus className="w-5 h-5" aria-hidden="true" />
                     </Button>
-                    <span className="w-10 text-center font-body font-bold">
+                    <span className="w-10 text-center font-body font-bold tabular-nums">
                       {quantity}
                     </span>
                     <Button
@@ -171,10 +174,10 @@ function CartPage() {
                       className="bg-white shadow-sm"
                       aria-label="Aumentar cantidad"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-5 h-5" aria-hidden="true" />
                     </Button>
                   </div>
-                  <div className="font-body font-bold text-lg">
+                  <div className="font-body font-bold text-lg tabular-nums">
                     AR$ <span>{formatPrice(product.price * quantity)}</span>
                   </div>
                 </div>
@@ -184,7 +187,8 @@ function CartPage() {
 
           <div className="flex gap-2">
             <Button to="/catalogo" variant="secondary" size="sm">
-              ← Seguir comprando
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              Seguir comprando
             </Button>
             <Button onClick={clearCart} variant="secondary" size="sm">
               <Trash2 className="w-4 h-4" />
@@ -202,7 +206,7 @@ function CartPage() {
             <div className="p-5 grid gap-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-white/60">Subtotal</span>
-                <span className="font-bold">AR$ {formatPrice(getTotal())}</span>
+                <span className="font-bold tabular-nums">AR$ {formatPrice(getTotal())}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-white/60">Envío</span>
@@ -213,13 +217,13 @@ function CartPage() {
                   htmlFor="deliveryAddress"
                   className="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-zinc-600"
                 >
-                  <MapPin className="w-3.5 h-3.5" />
+                  <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
                   Dirección de entrega
                 </label>
                 <Input
                   id="deliveryAddress"
                   value={deliveryAddress}
-                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  onChange={(event) => setDeliveryAddress(event.target.value)}
                   placeholder="Av. Corrientes 1234, CABA"
                   maxLength={255}
                 />
@@ -244,7 +248,7 @@ function CartPage() {
               </div>
               <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">
                 <span className="font-display font-bold text-lg">Total</span>
-                <span className="font-body font-extrabold text-2xl">
+                <span className="font-body font-extrabold text-2xl tabular-nums">
                   AR$ {formatPrice(getTotal())}
                 </span>
               </div>
@@ -256,10 +260,10 @@ function CartPage() {
                 className="w-full py-3"
               >
                 {isPending ? "Confirmando..." : "Confirmar pedido"}
-                {!isPending && <ArrowRight className="w-4 h-4" />}
+                {!isPending && <ArrowRight className="w-4 h-4" aria-hidden="true" />}
               </Button>
               {error && (
-                <p className="text-xs text-red-400 text-center">
+                <p role="alert" className="text-xs text-red-400 text-center">
                   {getErrorMessage(error)}
                 </p>
               )}
@@ -272,3 +276,5 @@ function CartPage() {
 }
 
 export default CartPage;
+
+

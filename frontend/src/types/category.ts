@@ -3,6 +3,7 @@ export interface Category {
   name: string;
   imageUrl: string | null;
   isActive: boolean;
+  productCount?: number;
   createdAt: string;
   updatedAt: string;
 }

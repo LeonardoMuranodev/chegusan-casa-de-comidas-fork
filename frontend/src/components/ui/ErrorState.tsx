@@ -25,9 +25,9 @@ export default function ErrorState({
   return (
     <Card className="p-10 text-center">
       {title ? (
-        <div className="font-display font-bold text-xl mb-2">{title}</div>
+        <h2 className="font-display font-bold text-xl text-balance mb-2">{title}</h2>
       ) : null}
-      {text && <p className="text-sm text-white/60 mb-4">{text}</p>}
+      {text && <p className="text-sm text-white/75 mb-4">{text}</p>}
       {onRetry && (
         <Button onClick={onRetry} variant="primary" size="sm" className="px-6">
           {retryLabel}

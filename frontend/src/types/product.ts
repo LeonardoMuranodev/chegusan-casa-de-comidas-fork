@@ -12,6 +12,7 @@ export interface Product {
   price: number;
   imageUrl: string | null;
   isAvailable: boolean;
+  isFeatured: boolean;
   createdAt: string;
   updatedAt: string;
   category?: CategoryRef;
@@ -34,6 +35,7 @@ export interface ProductsQuery {
   limit?: number;
   categoryId?: string;
   isAvailable?: boolean;
+  isFeatured?: boolean;
   search?: string;
 }
 

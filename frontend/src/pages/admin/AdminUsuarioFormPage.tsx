@@ -3,8 +3,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+
 import Button from "../../components/ui/Button";
+import Breadcrumb from "../../components/ui/Breadcrumb";
 import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
 import { InputPassword } from "../../components/ui/InputPassword";
@@ -231,7 +232,7 @@ export default function AdminUsuarioFormPage() {
   if (isEditing && loadingUser) {
     return (
       <div className="max-w-4xl mx-auto">
-        <div className="animate-pulse space-y-4">
+        <div className="animate-pulse motion-reduce:animate-none space-y-4">
           <div className="h-8 bg-cream/10 rounded-xl w-48" />
           <div className="h-64 bg-cream/5 rounded-20" />
         </div>
@@ -240,11 +241,13 @@ export default function AdminUsuarioFormPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <Button to="/admin/usuarios" variant="link" className="mb-6 uppercase">
-        <ArrowLeft className="w-4 h-4" />
-        Volver a usuarios
-      </Button>
+    <div className="max-w-4xl mx-auto space-y-6">
+      <Breadcrumb
+        items={[
+          { label: "Usuarios", to: "/admin/usuarios" },
+          { label: isEditing ? "Editar usuario" : "Nuevo usuario" },
+        ]}
+      />
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
@@ -260,18 +263,19 @@ export default function AdminUsuarioFormPage() {
           noValidate
         >
           {serverError && (
-            <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+            <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
               {serverError}
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
+              <span className="text-xs font-bold tracking-widest text-white/70">
                 Nombre *
               </span>
               <Input
                 type="text"
+                autoComplete="given-name"
                 placeholder="Juan"
                 {...register("first_name")}
                 onChange={handleNameInput("first_name")}
@@ -281,11 +285,12 @@ export default function AdminUsuarioFormPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
+              <span className="text-xs font-bold tracking-widest text-white/70">
                 Apellido *
               </span>
               <Input
                 type="text"
+                autoComplete="family-name"
                 placeholder="Pérez"
                 {...register("last_name")}
                 onChange={handleNameInput("last_name")}
@@ -297,11 +302,13 @@ export default function AdminUsuarioFormPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
+              <span className="text-xs font-bold tracking-widest text-white/70">
                 Teléfono *
               </span>
               <Input
-                type="text"
+                type="tel"
+                autoComplete="tel"
+                inputMode="tel"
                 placeholder="1145678900"
                 {...register("phone")}
                 onChange={handlePhoneInput}
@@ -311,11 +318,13 @@ export default function AdminUsuarioFormPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
+              <span className="text-xs font-bold tracking-widest text-white/70">
                 Email *
               </span>
               <Input
                 type="email"
+                autoComplete="email"
+                spellCheck={false}
                 placeholder="juan@ejemplo.com"
                 {...register("email")}
                 error={!!errors.email}
@@ -326,6 +335,7 @@ export default function AdminUsuarioFormPage() {
             <InputPassword
               label={`Contraseña ${isEditing ? "(dejar vacío para no cambiar)" : "*"}`}
               placeholder="••••••••"
+              autoComplete="new-password"
               {...register("password")}
               error={errors.password?.message as string}
             />
@@ -336,20 +346,21 @@ export default function AdminUsuarioFormPage() {
               label="Rol"
               required
               value={watch("roleId") ?? ""}
-              onChange={(v) => setValue("roleId", v, { shouldValidate: true })}
+              onChange={(value) => setValue("roleId", value, { shouldValidate: true })}
               options={
-                roles?.map((r) => ({ value: r.id, label: r.name })) || []
+                roles?.map((role) => ({ value: role.id, label: role.name })) || []
               }
               placeholder="Seleccionar rol"
               size="md"
               error={errors.roleId?.message as string}
             />
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
+              <span className="text-xs font-bold tracking-widest text-white/70">
                 Dirección *
               </span>
               <Input
                 type="text"
+                autoComplete="street-address"
                 placeholder="Av. Corrientes 1234"
                 {...register("address")}
                 error={!!errors.address}
@@ -358,11 +369,13 @@ export default function AdminUsuarioFormPage() {
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
+              <span className="text-xs font-bold tracking-widest text-white/70">
                 Fecha de nacimiento *
               </span>
               <Input
                 type="date"
+                autoComplete="bday"
+                max={new Date().toISOString().split("T")[0]}
                 {...register("birth_date")}
                 error={!!errors.birth_date}
               />
@@ -378,11 +391,13 @@ export default function AdminUsuarioFormPage() {
           />
 
           <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">
+            <span className="text-xs font-bold tracking-widest text-white/70">
               URL del avatar
             </span>
             <Input
               type="url"
+              autoComplete="url"
+              inputMode="url"
               placeholder="https://ejemplo.com/avatar.jpg"
               {...register("avatar_url")}
               error={!!errors.avatar_url}
@@ -391,8 +406,14 @@ export default function AdminUsuarioFormPage() {
           </label>
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
-            <span className="text-sm font-bold text-white">Activo</span>
+            <label
+              htmlFor="toggle-activo"
+              className="text-sm font-bold text-white cursor-pointer"
+            >
+              Activo
+            </label>
             <InputToggle
+              id="toggle-activo"
               checked={Boolean(watch("isActive" as any))}
               onChange={() =>
                 setValue("isActive" as any, !watch("isActive" as any), {
@@ -421,3 +442,5 @@ export default function AdminUsuarioFormPage() {
     </div>
   );
 }
+
+

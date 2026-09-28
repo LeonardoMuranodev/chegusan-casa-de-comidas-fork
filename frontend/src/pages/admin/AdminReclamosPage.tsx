@@ -1,30 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   CheckCircle2,
   Clock,
   Eye,
-  Mail,
   MessageSquareWarning,
-  Phone,
-  Receipt,
   RefreshCw,
-  User,
-  X,
   XCircle,
 } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
-import { InputTextarea } from "../../components/ui/InputTextarea";
+import Pagination from "../../components/ui/Pagination";
 import SectionHeader from "../../components/ui/SectionHeader";
+import RowActions from "../../components/ui/RowActions";
 import { ClaimItem } from "../../services/claims";
 import * as claimsService from "../../services/claims";
 import { getErrorMessage } from "../../services/api";
-import { useModal } from "../../context/ModalContext";
 
-const STATUS_CONFIG: Record<
+export const STATUS_CONFIG: Record<
   string,
   { label: string; variant: "sun" | "blue" | "emerald" | "gray"; icon: any }
 > = {
@@ -50,7 +46,7 @@ const STATUS_CONFIG: Record<
   },
 };
 
-const TYPE_LABELS: Record<string, string> = {
+export const TYPE_LABELS: Record<string, string> = {
   PEDIDO_DEMORADO: "Demora en la entrega",
   PRODUCTO_ERRONEO: "Pedido incorrecto / incompleto",
   CALIDAD_ALIMENTOS: "Calidad de comida",
@@ -87,7 +83,7 @@ const TYPE_OPTIONS = [
   { value: "OTRO", label: "Otro motivo", dot: "bg-brand" },
 ];
 
-const EDIT_STATUS_OPTIONS = [
+export const EDIT_STATUS_OPTIONS = [
   { value: "PENDIENTE", label: "PENDIENTE", dot: "bg-amber-400" },
   { value: "EN_REVISION", label: "EN REVISIÓN", dot: "bg-sky-400" },
   { value: "RESUELTO", label: "RESUELTO", dot: "bg-emerald-400" },
@@ -100,19 +96,39 @@ export default function AdminReclamosPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filtros
-  const [statusFilter, setStatusFilter] = useState("TODOS");
-  const [typeFilter, setTypeFilter] = useState("TODOS");
-  const [searchInput, setSearchInput] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // Modal de Detalle y Gestión
-  const { alert } = useModal();
-  const [selectedClaim, setSelectedClaim] = useState<ClaimItem | null>(null);
-  const [editStatus, setEditStatus] = useState<string>("PENDIENTE");
-  const [editNotes, setEditNotes] = useState<string>("");
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
+  // Filtros sincronizados con la URL (compartibles y con back/forward)
+  const statusFilter = searchParams.get("status") || "TODOS";
+  const typeFilter = searchParams.get("type") || "TODOS";
+  const appliedSearch = searchParams.get("search") || "";
+  const [searchInput, setSearchInput] = useState(appliedSearch);
+  const page = Number(searchParams.get("page")) || 1;
+  const limit = 20;
+
+  useEffect(() => {
+    setSearchInput(appliedSearch);
+  }, [appliedSearch]);
+
+  // Debounce 300ms: filtra mientras se escribe (el Enter aplica al instante).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const cur = searchParams.get("search") || "";
+      if (searchInput.trim() !== cur) {
+        updateParam("search", searchInput.trim());
+      }
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
+
+  const updateParam = (key: string, value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key !== "page") next.set("page", "1");
+    setSearchParams(next);
+  };
 
   const fetchClaims = useCallback(async () => {
     setLoading(true);
@@ -122,6 +138,8 @@ export default function AdminReclamosPage() {
         status: statusFilter,
         type: typeFilter,
         search: appliedSearch,
+        limit,
+        offset: (page - 1) * limit,
       });
       setClaims(data.claims);
       setTotal(data.total);
@@ -130,41 +148,11 @@ export default function AdminReclamosPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, typeFilter, appliedSearch]);
+  }, [statusFilter, typeFilter, appliedSearch, page, limit]);
 
   useEffect(() => {
     fetchClaims();
   }, [fetchClaims]);
-
-  const handleOpenModal = (claim: ClaimItem) => {
-    setSelectedClaim(claim);
-    setEditStatus(claim.status);
-    setEditNotes(claim.adminNotes || "");
-    setSaveSuccess(false);
-  };
-
-  const handleSaveResolution = async () => {
-    if (!selectedClaim) return;
-    setIsSaving(true);
-    try {
-      const res = await claimsService.updateAdminClaimStatus(selectedClaim.id, {
-        status: editStatus,
-        adminNotes: editNotes,
-      });
-      setSelectedClaim(res.claim);
-      setClaims((prev) =>
-        prev.map((c) =>
-          c.id === selectedClaim.id ? { ...c, ...res.claim } : c,
-        ),
-      );
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 2500);
-    } catch (err) {
-      void alert({ title: "Atención", message: getErrorMessage(err) });
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -183,327 +171,199 @@ export default function AdminReclamosPage() {
       />
 
       {/* Barra de Filtros y Búsqueda */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 rounded-2xl bg-surface/50 border border-cream/10">
+      <div className="flex flex-col lg:flex-row gap-3">
         {/* Buscador */}
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setAppliedSearch(searchInput);
+          onSubmit={(event) => {
+            event.preventDefault();
+            updateParam("search", searchInput.trim());
           }}
-          className="relative"
+          className="flex-1 flex gap-2"
         >
           <InputSearch
             placeholder="Buscar por cliente, pedido, asunto..."
             value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
+            onChange={(event) => setSearchInput(event.target.value)}
             containerClassName="w-full"
+            aria-label="Buscar por cliente, pedido, asunto"
           />
         </form>
 
-        <InputSelect
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={STATUS_OPTIONS.map((f) => ({
-            value: f.value,
-            label: f.label,
-            dotClass: f.dot,
-          }))}
-          size="sm"
-        />
+        <div className="w-full lg:w-auto lg:min-w-[215px]">
+          <InputSelect
+            value={statusFilter}
+            onChange={(value) => updateParam("status", value)}
+            aria-label="Filtrar por estado"
+            options={STATUS_OPTIONS.map((filter) => ({
+              value: filter.value,
+              label: filter.label,
+              dotClass: filter.dot,
+            }))}
+            size="sm"
+          />
+        </div>
 
-        <InputSelect
-          value={typeFilter}
-          onChange={setTypeFilter}
-          options={TYPE_OPTIONS.map((f) => ({
-            value: f.value,
-            label: f.label,
-            dotClass: f.dot,
-          }))}
-          size="sm"
-        />
+        <div className="w-full lg:w-auto lg:min-w-[215px]">
+          <InputSelect
+            value={typeFilter}
+            onChange={(value) => updateParam("type", value)}
+            aria-label="Filtrar por tipo"
+            options={TYPE_OPTIONS.map((filter) => ({
+              value: filter.value,
+              label: filter.label,
+              dotClass: filter.dot,
+            }))}
+            size="sm"
+          />
+        </div>
       </div>
 
       {/* Tabla de Reclamos */}
-      <div className="bg-surface/30 border border-cream/10 rounded-2xl overflow-hidden">
+      <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">
         {loading ? (
-          <div className="p-12 text-center text-xs font-bold uppercase tracking-wider text-cream/50 flex flex-col items-center gap-2">
-            <RefreshCw className="w-5 h-5 animate-spin text-brand" />
+          <div
+            role="status"
+            className="p-12 text-center text-xs font-bold uppercase tracking-wider text-cream/50 flex flex-col items-center gap-2"
+          >
+            <RefreshCw className="w-5 h-5 animate-spin motion-reduce:animate-none text-brand" aria-hidden="true" />
             Cargando reclamos...
           </div>
         ) : error ? (
-          <div className="p-8 text-center text-xs text-red-400 font-bold">
+          <div role="alert" className="p-8 text-center text-xs text-red-400 font-bold">
             {error}
           </div>
         ) : claims.length === 0 ? (
           <div className="p-12 text-center">
-            <MessageSquareWarning className="w-8 h-8 text-cream/20 mx-auto mb-2" />
+            <MessageSquareWarning className="w-8 h-8 text-cream/20 mx-auto mb-2" aria-hidden="true" />
             <p className="text-xs font-bold uppercase tracking-wider text-cream/50">
               No se encontraron reclamos con los filtros seleccionados
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-cream/80">
-              <thead className="bg-white/5 border-b border-cream/10 text-[11px] font-bold tracking-wider uppercase text-cream/50">
-                <tr>
-                  <th className="p-3.5">Fecha</th>
-                  <th className="p-3.5">Tipo</th>
-                  <th className="p-3.5">Asunto / Pedido</th>
-                  <th className="p-3.5">Cliente</th>
-                  <th className="p-3.5">Estado</th>
-                  <th className="p-3.5 text-right">Acción</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-cream/5">
-                {claims.map((claim) => {
-                  const statusInfo =
-                    STATUS_CONFIG[claim.status] || STATUS_CONFIG.PENDIENTE;
-                  const clientName = claim.user
-                    ? `${claim.user.first_name} ${claim.user.last_name || ""}`.trim()
-                    : claim.guestName || "Anónimo";
-                  const clientEmail = claim.user
-                    ? claim.user.email
-                    : claim.guestEmail;
+          <div role="table" aria-label="Reclamos">
+            <div
+              role="row"
+              className="hidden md:grid grid-cols-[0.9fr_1fr_1.4fr_1.1fr_0.8fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+            >
+              <span role="columnheader">Fecha</span>
+              <span role="columnheader">Tipo</span>
+              <span role="columnheader">Asunto</span>
+              <span role="columnheader">Cliente</span>
+              <span role="columnheader">Estado</span>
+              <span role="columnheader" className="text-right">
+                Acción
+              </span>
+            </div>
+            <div className="divide-y divide-white/10">
+              {claims.map((claim) => {
+                const statusInfo =
+                  STATUS_CONFIG[claim.status] || STATUS_CONFIG.PENDIENTE;
+                const clientName = claim.user
+                  ? `${claim.user.first_name} ${claim.user.last_name || ""}`.trim()
+                  : claim.guestName || "Anónimo";
+                const clientEmail = claim.user
+                  ? claim.user.email
+                  : claim.guestEmail;
 
-                  return (
-                    <tr
-                      key={claim.id}
-                      className="hover:bg-white/5 transition-colors"
-                    >
-                      <td className="p-3.5 whitespace-nowrap text-cream/60">
-                        {new Date(claim.createdAt).toLocaleDateString("es-AR", {
-                          day: "2-digit",
-                          month: "2-digit",
-                          year: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </td>
-
-                      <td className="p-3.5">
-                        <Badge
-                          variant="secondary"
-                          className="whitespace-nowrap"
-                        >
-                          {TYPE_LABELS[claim.type] || claim.type}
-                        </Badge>
-                      </td>
-
-                      <td className="p-3.5 max-w-xs">
-                        <div className="font-bold text-cream truncate">
-                          {claim.subject}
-                        </div>
-                        {claim.orderNumber && (
-                          <div className="text-[11px] text-brand flex items-center gap-1 mt-0.5">
-                            <Receipt className="w-3 h-3" />
-                            Pedido #{claim.orderNumber}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="p-3.5 whitespace-nowrap">
-                        <div className="font-bold text-cream flex items-center gap-1.5">
-                          {clientName}
-                          {claim.user ? (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-brand/20 text-brand font-bold">
-                              Reg
-                            </span>
-                          ) : (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-white/10 text-cream/60">
-                              Inv
-                            </span>
-                          )}
-                        </div>
-                        {clientEmail && (
-                          <div className="text-[11px] text-cream/50 mt-0.5">
-                            {clientEmail}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="p-3.5 whitespace-nowrap">
+                return (
+                  <div
+                    key={claim.id}
+                    role="row"
+                    className="grid grid-cols-[auto_1fr] md:grid-cols-[0.9fr_1fr_1.4fr_1.1fr_0.8fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                  >
+                    <div role="cell" className="flex items-center justify-between gap-2 min-w-0 col-span-2 md:col-span-1">
+                      <span className="text-sm text-white font-semibold whitespace-nowrap">
+                        <time dateTime={claim.createdAt}>
+                          {new Date(claim.createdAt).toLocaleDateString("es-AR", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </time>
+                      </span>
+                      <span className="md:hidden shrink-0">
                         <Badge
                           variant={statusInfo.variant}
                           className="inline-flex items-center gap-1.5"
                         >
                           {statusInfo.label}
                         </Badge>
-                      </td>
+                      </span>
+                    </div>
 
-                      <td className="p-3.5 text-right whitespace-nowrap">
-                        <Button
-                          onClick={() => handleOpenModal(claim)}
-                          variant="secondary"
-                          size="sm"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          Gestionar
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                    <div role="cell" className="md:col-auto">
+                      <Badge
+                        variant="secondary"
+                        className="whitespace-nowrap"
+                      >
+                        {TYPE_LABELS[claim.type] || claim.type}
+                      </Badge>
+                    </div>
+
+                    <div role="cell" className="min-w-0 col-span-2 md:col-span-1">
+                      <div className="text-sm text-white font-semibold truncate" title={claim.subject}>
+                        {claim.subject}
+                      </div>
+                    </div>
+
+                    <div role="cell" className="min-w-0">
+                      <div className="text-sm text-white font-semibold truncate" title={clientName}>
+                        {clientName}
+                      </div>
+                      {clientEmail && (
+                        <div className="text-sm text-white font-semibold mt-0.5 truncate" title={clientEmail}>
+                          {clientEmail}
+                        </div>
+                      )}
+                    </div>
+
+                    <div role="cell" className="hidden md:block">
+                      <Badge
+                        variant={statusInfo.variant}
+                        className="inline-flex items-center gap-1.5"
+                      >
+                        {statusInfo.label}
+                      </Badge>
+                    </div>
+
+                    <div role="cell" className="col-span-2 md:col-span-1 flex items-center justify-end gap-1">
+                      <RowActions
+                        label="Acciones del reclamo"
+                        items={[
+                          {
+                            label: "Gestionar",
+                            icon: <Eye className="w-4 h-4" aria-hidden="true" />,
+                            to: `/admin/reclamos/${claim.id}`,
+                          },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Modal de Detalle y Gestión */}
-      {selectedClaim && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-cream/20 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-            {/* Header Modal */}
-            <div className="p-6 border-b border-cream/10 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-brand">
-                  Detalle del Reclamo
-                </span>
-                <h3 className="text-lg font-bold font-display uppercase tracking-wider text-cream mt-0.5">
-                  {selectedClaim.subject}
-                </h3>
-              </div>
-              <Button onClick={() => setSelectedClaim(null)} size="iconSm">
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-
-            {/* Contenido del Modal */}
-            <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
-              {/* Metadatos del Reclamo */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-white/5 border border-cream/10">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-cream/50 block">
-                    Tipo
-                  </span>
-                  <span className="font-bold text-cream mt-0.5 block">
-                    {TYPE_LABELS[selectedClaim.type] || selectedClaim.type}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-cream/50 block">
-                    Pedido
-                  </span>
-                  <span className="font-bold text-cream mt-0.5 block">
-                    {selectedClaim.orderNumber
-                      ? `#${selectedClaim.orderNumber}`
-                      : "No especificado"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-cream/50 block">
-                    Fecha de Envío
-                  </span>
-                  <span className="font-bold text-cream mt-0.5 block">
-                    {new Date(selectedClaim.createdAt).toLocaleString("es-AR")}
-                  </span>
-                </div>
-              </div>
-
-              {/* Datos del Cliente */}
-              <div className="p-4 rounded-2xl bg-white/5 border border-cream/10 space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-cream/50 block">
-                  Información del Solicitante
-                </span>
-                <div className="flex flex-wrap gap-4 pt-1">
-                  <div className="flex items-center gap-1.5 text-cream">
-                    <User className="w-3.5 h-3.5 text-brand" />
-                    <span className="font-bold">
-                      {selectedClaim.user
-                        ? `${selectedClaim.user.first_name} ${selectedClaim.user.last_name || ""}`.trim()
-                        : selectedClaim.guestName || "Anónimo"}
-                    </span>
-                    {selectedClaim.user && (
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-brand/20 text-brand font-bold">
-                        Usuario registrado
-                      </span>
-                    )}
-                  </div>
-                  {(selectedClaim.user?.email || selectedClaim.guestEmail) && (
-                    <div className="flex items-center gap-1.5 text-cream/80">
-                      <Mail className="w-3.5 h-3.5 text-cream/50" />
-                      <span>
-                        {selectedClaim.user?.email || selectedClaim.guestEmail}
-                      </span>
-                    </div>
-                  )}
-                  {(selectedClaim.user?.phone || selectedClaim.guestPhone) && (
-                    <div className="flex items-center gap-1.5 text-cream/80">
-                      <Phone className="w-3.5 h-3.5 text-cream/50" />
-                      <span>
-                        {selectedClaim.user?.phone || selectedClaim.guestPhone}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Descripción completa */}
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-cream/60">
-                  Descripción enviada por el cliente:
-                </span>
-                <div className="p-4 rounded-2xl bg-white/5 border border-cream/10 text-cream/90 leading-relaxed whitespace-pre-wrap">
-                  {selectedClaim.description}
-                </div>
-              </div>
-
-              {/* Formulario de Gestión del Admin */}
-              <div className="p-5 rounded-2xl bg-brand/5 border border-brand/20 space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-brand">
-                    Resolución y Estado
-                  </span>
-                  {saveSuccess && (
-                    <span className="text-xs text-emerald-400 font-bold flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Cambios guardados
-                    </span>
-                  )}
-                </div>
-
-                <InputSelect
-                  label="Cambiar estado"
-                  value={editStatus}
-                  onChange={setEditStatus}
-                  options={EDIT_STATUS_OPTIONS.map((f) => ({
-                    value: f.value,
-                    label: f.label,
-                    dotClass: f.dot,
-                  }))}
-                  size="sm"
-                />
-
-                <InputTextarea
-                  label="Notas internas / resolución"
-                  placeholder="Escribí notas internas sobre cómo se gestionó o resolvió el reclamo..."
-                  value={editNotes}
-                  onChange={(e) => setEditNotes(e.target.value)}
-                  rows={3}
-                />
-              </div>
-            </div>
-
-            {/* Footer Modal */}
-            <div className="p-4 border-t border-cream/10 flex justify-end gap-2 bg-surface/50">
-              <Button
-                onClick={() => setSelectedClaim(null)}
-                variant="secondary"
-                size="sm"
-              >
-                Cerrar
-              </Button>
-              <Button
-                onClick={handleSaveResolution}
-                disabled={isSaving}
-                variant="primary"
-                size="sm"
-              >
-                {isSaving ? "Guardando..." : "Guardar Cambios"}
-              </Button>
-            </div>
-          </div>
-        </div>
+      {total > 0 && (
+        <Pagination
+          page={page}
+          totalPages={Math.max(1, Math.ceil(total / limit))}
+          total={total}
+          shown={claims.length}
+          entityLabel="reclamos"
+          hrefForPage={(page) => {
+            const next = new URLSearchParams(searchParams);
+            if (page <= 1) next.delete("page");
+            else next.set("page", String(page));
+            const qs = next.toString();
+            return qs ? `?${qs}` : "?";
+          }}
+        />
       )}
     </div>
   );
 }
+
+

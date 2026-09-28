@@ -14,7 +14,7 @@ export default function AboutHero() {
         aria-hidden="true"
         className="absolute -right-10 top-16 w-64 h-64 sm:w-96 sm:h-96 object-contain opacity-10 rotate-12 pointer-events-none select-none"
       />
-      <div className="relative max-w-7xl mx-auto px-4 w-full">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-8 w-full">
         <div className="max-w-2xl">
           <Badge variant="sun">Casa de comidas — desde 2019</Badge>
           <h1 className="mt-4 font-display font-extrabold text-36 md:text-56 lg:text-64 leading-90 tracking-minus03 text-cream">
@@ -34,7 +34,7 @@ export default function AboutHero() {
           <div className="mt-6 flex flex-wrap gap-3">
             <Button to="/catalogo" variant="primary" size="lg">
               Pedir ahora
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRight className="w-5 h-5" aria-hidden="true" />
             </Button>
           </div>
         </div>

@@ -99,10 +99,6 @@ body::after {
   outline-offset: 2px;
 }
 
-.time-field input:focus-visible {
-  outline: none;
-}
-
 button,
 a,
 [role="button"] {
@@ -124,7 +120,10 @@ a,
   border: 1.5px solid transparent;
   color: #fffbea;
   background: transparent;
-  transition: all 0.15s;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .nav-link:hover {
@@ -161,6 +160,12 @@ a,
 
 .animate-menu-icon-in {
   animation: menu-icon-in 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-menu-icon-in {
+    animation: none;
+  }
 }
 
 /* Scrollbar fina y oscura para listas con scroll (ej. dropdowns). */

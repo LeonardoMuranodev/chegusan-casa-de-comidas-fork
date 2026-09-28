@@ -3,12 +3,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import DayPicker from "../../components/admin/DayPicker";
 import ProductMultiSelect from "../../components/admin/ProductMultiSelect";
 import PromotionBadge from "../../components/admin/PromotionBadge";
-import PromotionCard from "../../components/admin/PromotionCard";
 import Button from "../../components/ui/Button";
+import Breadcrumb from "../../components/ui/Breadcrumb";
 import ErrorState from "../../components/ui/ErrorState";
 import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
@@ -125,7 +125,7 @@ export default function AdminPromocionFormPage() {
         endTime: existingPromo.endTime.slice(0, 5),
         imageUrl: existingPromo.imageUrl ?? "",
         isActive: existingPromo.isActive,
-        productIds: existingPromo.products?.map((p) => p.id) ?? [],
+              productIds: existingPromo.products?.map((promo) => promo.id) ?? [],
       });
     }
   }, [isEditing, existingPromo, reset]);
@@ -164,7 +164,7 @@ export default function AdminPromocionFormPage() {
   if (isEditing && loadingPromo) {
     return (
       <div className="max-w-4xl mx-auto">
-        <div className="animate-pulse space-y-4">
+        <div className="animate-pulse motion-reduce:animate-none space-y-4">
           <div className="h-8 bg-cream/10 rounded-xl w-56" />
           <div className="h-105 bg-cream/5 rounded-20" />
         </div>
@@ -187,79 +187,14 @@ export default function AdminPromocionFormPage() {
     );
   }
 
-  const previewName = watched.name.trim() || "Nombre de tu promoción";
-
   return (
-    <div className="max-w-4xl mx-auto">
-      <Button to="/admin/promociones" variant="link" className="mb-6 uppercase">
-        <ArrowLeft className="w-4 h-4" />
-        Volver a promociones
-      </Button>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
-        <div className="lg:sticky lg:top-6 space-y-4">
-          <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 p-5">
-            <div className="text-xs font-bold text-cream/50 uppercase tracking-wider mb-4">
-              Vista previa
-            </div>
-            <PromotionCard
-              name={previewName}
-              type={watched.type}
-              description={watched.description}
-              validDays={watched.validDays}
-              startTime={watched.startTime}
-              endTime={watched.endTime}
-              imageUrl={watched.imageUrl}
-              isActive={watched.isActive}
-            />
-
-            <div className="mt-4 flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
-              <span className="text-sm font-bold text-white">
-                Promoción activa
-              </span>
-              <InputToggle
-                checked={watched.isActive}
-                onChange={() =>
-                  setValue("isActive", !watched.isActive, {
-                    shouldValidate: true,
-                  })
-                }
-                label="Promoción activa"
-              />
-            </div>
-
-            <div className="mt-4">
-              <span className="block text-xs font-bold text-cream/60 uppercase tracking-wider mb-2">
-                Imagen URL
-              </span>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="https://images.unsplash.com/..."
-                  value={watched.imageUrl ?? ""}
-                  onChange={(e) =>
-                    setValue("imageUrl", e.target.value, {
-                      shouldValidate: true,
-                    })
-                  }
-                  error={errors.imageUrl?.message as string}
-                />
-                {watched.imageUrl && (
-                  <Button
-                    type="button"
-                    onClick={() =>
-                      setValue("imageUrl", "", { shouldValidate: true })
-                    }
-                    variant="link"
-                    title="Quitar imagen"
-                  >
-                    <X className="w-4 h-4" /> Quitar imagen
-                  </Button>
-                )}
-              </div>
-              <FieldError message={errors.imageUrl?.message} className="mt-1" />
-            </div>
-          </div>
-        </div>
+    <div className="max-w-4xl mx-auto space-y-6">
+      <Breadcrumb
+        items={[
+          { label: "Promociones", to: "/admin/promociones" },
+          { label: isEditing ? "Editar promoción" : "Nueva promoción" },
+        ]}
+      />
 
         <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
           <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
@@ -275,37 +210,39 @@ export default function AdminPromocionFormPage() {
             noValidate
           >
             {serverError && (
-              <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+              <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
                 {serverError}
               </div>
             )}
 
-            <Input
-              label="Nombre de la promoción"
-              required
-              placeholder="Ej: 2x1 en Doble Chegusan"
-              {...register("name")}
-              error={errors.name?.message as string}
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+              <Input
+                label="Nombre de la promoción"
+                required
+                placeholder="Ej: 2x1 en Doble Chegusan"
+                {...register("name")}
+                error={errors.name?.message as string}
+              />
 
-            <InputSelect
-              label="Tipo"
-              required
-              value={watched.type}
-              onChange={(v) =>
-                setValue("type", v as PromotionType, { shouldValidate: true })
-              }
-              options={PROMOTION_TYPES.map((t) => ({
-                value: t,
-                label: t,
-                node: <PromotionBadge type={t as PromotionType} />,
-              }))}
-              size="md"
-              error={errors.type?.message as string}
-            />
+              <InputSelect
+                label="Tipo"
+                required
+                value={watched.type}
+                onChange={(value) =>
+                  setValue("type", value as PromotionType, { shouldValidate: true })
+                }
+                options={PROMOTION_TYPES.map((promoType) => ({
+                  value: promoType,
+                  label: promoType,
+                  node: <PromotionBadge type={promoType as PromotionType} />,
+                }))}
+                size="md"
+                error={errors.type?.message as string}
+              />
+            </div>
 
             <div className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest opacity-60">
+              <span className="text-xs font-bold tracking-widest text-white/70">
                 Validez (días) *
               </span>
               <DayPicker
@@ -322,9 +259,9 @@ export default function AdminPromocionFormPage() {
                 label="Desde"
                 required
                 value={watched.startTime}
-                onChange={(v) => setValue("startTime", v)}
-                onBlurValue={(v) =>
-                  setValue("startTime", v, { shouldValidate: true })
+                onChange={(value) => setValue("startTime", value)}
+                onBlurValue={(value) =>
+                  setValue("startTime", value, { shouldValidate: true })
                 }
                 error={errors.startTime?.message as string}
               />
@@ -332,9 +269,9 @@ export default function AdminPromocionFormPage() {
                 label="Hasta"
                 required
                 value={watched.endTime}
-                onChange={(v) => setValue("endTime", v)}
-                onBlurValue={(v) =>
-                  setValue("endTime", v, { shouldValidate: true })
+                onChange={(value) => setValue("endTime", value)}
+                onBlurValue={(value) =>
+                  setValue("endTime", value, { shouldValidate: true })
                 }
                 error={errors.endTime?.message as string}
               />
@@ -357,6 +294,70 @@ export default function AdminPromocionFormPage() {
               <FieldError
                 message={errors.productIds?.message}
                 className="mt-1"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="imageUrl"
+                className="block text-xs font-bold tracking-widest text-white/70 mb-2"
+              >
+                Imagen URL
+              </label>
+              {watched.imageUrl && (
+                <img
+                  src={watched.imageUrl}
+                  alt="Vista previa de la imagen de la promoción"
+                  className="w-full h-48 object-cover rounded-2xl border border-white/15 mb-2"
+                />
+              )}
+              <div className="flex gap-2">
+                <Input
+                  id="imageUrl"
+                  type="url"
+                  autoComplete="url"
+                  inputMode="url"
+                  placeholder="https://images.unsplash.com/..."
+                  value={watched.imageUrl ?? ""}
+                  onChange={(event) =>
+                    setValue("imageUrl", event.target.value, {
+                      shouldValidate: true,
+                    })
+                  }
+                  error={errors.imageUrl?.message as string}
+                />
+                {watched.imageUrl && (
+                  <Button
+                    type="button"
+                    onClick={() =>
+                      setValue("imageUrl", "", { shouldValidate: true })
+                    }
+                    variant="link"
+                    title="Quitar imagen"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" /> Quitar imagen
+                  </Button>
+                )}
+              </div>
+              <FieldError message={errors.imageUrl?.message} className="mt-1" />
+            </div>
+
+            <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
+              <label
+                htmlFor="toggle-promocion"
+                className="text-sm font-bold text-white cursor-pointer"
+              >
+                Promoción activa
+              </label>
+              <InputToggle
+                id="toggle-promocion"
+                checked={watched.isActive}
+                onChange={() =>
+                  setValue("isActive", !watched.isActive, {
+                    shouldValidate: true,
+                  })
+                }
+                label="Promoción activa"
               />
             </div>
 
@@ -394,7 +395,8 @@ export default function AdminPromocionFormPage() {
             </div>
           </form>
         </div>
-      </div>
     </div>
   );
 }
+
+

@@ -3,6 +3,8 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import OrderStatusTimeline from "../components/seguimiento/OrderStatusTimeline";
 import OrderSummaryCard from "../components/seguimiento/OrderSummaryCard";
 import DeliveryInfo from "../components/seguimiento/DeliveryInfo";
+import OrderBadge from "../components/pedidos/OrderBadge";
+import type { PedidoEstado } from "../types/pedido";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -22,7 +24,7 @@ function isValidationIdError(err: unknown): boolean {
 
 export default function SeguimientoPage() {
   const { id } = useParams();
-  const pedidoId = id ?? "4821";
+  const pedidoId = id ?? "";
   const isInvalidId = Boolean(id && !UUID_RE.test(id));
   const { isAuthenticated, loading: authLoading } = useAuth();
   const {
@@ -34,7 +36,7 @@ export default function SeguimientoPage() {
 
   if (authLoading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
         <Skeleton variant="page" className="rounded-28 h-100" />
       </div>
     );
@@ -46,8 +48,8 @@ export default function SeguimientoPage() {
 
   if (!id) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <h1 className="font-display font-extrabold text-32 tracking-tight">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
+        <h1 className="font-display font-extrabold text-32 tracking-tight text-balance">
           Seguimiento de pedido
         </h1>
         <p className="text-sm text-white/60 mt-1">
@@ -55,7 +57,7 @@ export default function SeguimientoPage() {
         </p>
         <Link
           to="/pedidos"
-          className="mt-4 inline-flex bg-brand text-white rounded-full px-6 py-2 text-xs font-bold"
+          className="mt-4 inline-flex bg-brand text-white rounded-full px-6 py-2 min-h-[44px] items-center text-xs font-bold"
         >
           Ir a Pedidos
         </Link>
@@ -69,7 +71,7 @@ export default function SeguimientoPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
         <Skeleton variant="page" className="rounded-28 h-100" />
       </div>
     );
@@ -87,15 +89,15 @@ export default function SeguimientoPage() {
       return <NotFoundPage />;
     }
     return (
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <h1 className="font-display font-extrabold text-32 tracking-tight">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
+        <h1 className="font-display font-extrabold text-32 tracking-tight text-balance">
           Pedido #{pedidoId}
         </h1>
         <Card className="bg-cream/8 p-6 text-center mt-6" padding="p-6">
           <p className="text-sm text-white/60">{getErrorMessage(error)}</p>
           <Link
             to="/pedidos"
-            className="mt-3 inline-flex bg-brand text-white rounded-full px-6 py-2 text-xs font-bold"
+            className="mt-3 inline-flex bg-brand text-white rounded-full px-6 py-2 min-h-[44px] items-center text-xs font-bold"
           >
             Ver historial
           </Link>
@@ -105,8 +107,8 @@ export default function SeguimientoPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-      <h1 className="font-display font-extrabold text-32 tracking-tight">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
+      <h1 className="font-display font-extrabold text-32 tracking-tight text-balance">
         Seguimiento de pedido
       </h1>
       <p className="text-sm text-white/60 mt-1">
@@ -114,14 +116,20 @@ export default function SeguimientoPage() {
         <span className="font-bold text-cream">
           #{order?.id.slice(0, 8).toUpperCase() ?? pedidoId}
         </span>{" "}
-        — {order?.currentStatus}
+        —{" "}
+        {order?.currentStatus && (
+          <OrderBadge estado={order.currentStatus as PedidoEstado} />
+        )}
       </p>
 
-      <div className="mt-6 grid lg:grid-cols-[1.5fr_360px] gap-6">
+      <div className="grid lg:grid-cols-[1.5fr_360px] gap-6">
         <Card className="rounded-28 p-6" padding="p-6">
           <div className="font-display font-bold flex items-center gap-2">
-            <CheckCircle className="w-5 h-5" />
-            Estado actual — {order?.currentStatus}
+            <CheckCircle className="w-5 h-5" aria-hidden="true" />
+            Estado actual —{" "}
+            {order?.currentStatus && (
+              <OrderBadge estado={order.currentStatus as PedidoEstado} />
+            )}
           </div>
           <OrderStatusTimeline
             statusHistories={order?.statusHistories}
@@ -151,3 +159,5 @@ export default function SeguimientoPage() {
     </div>
   );
 }
+
+

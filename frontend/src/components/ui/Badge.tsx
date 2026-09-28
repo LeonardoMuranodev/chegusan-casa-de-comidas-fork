@@ -23,7 +23,7 @@ const variantStyles: Record<NonNullable<BadgeProps["variant"]>, string> = {
   sun: "bg-sun text-ink border border-black/10",
   violet: "bg-violet-500 text-white border border-violet-500",
   indigo: "bg-indigo-500 text-white border border-indigo-500",
-  emerald: "bg-emerald-500 text-white border border-emerald-500",
+  emerald: "bg-emerald-500 text-ink border border-emerald-500",
   rose: "bg-rose-500 text-ink border border-rose-500",
 };
 
@@ -33,13 +33,13 @@ export default function Badge({
   className = "",
 }: BadgeProps) {
   return (
-    <span
-      className={twMerge(
-        "font-bold rounded-full px-3 py-1 text-xs",
-        variantStyles[variant],
-        className,
-      )}
-    >
+      <span
+        className={twMerge(
+          "font-bold rounded-full px-3 py-1 text-xs tabular-nums w-fit shrink-0",
+          variantStyles[variant],
+          className,
+        )}
+      >
       {children}
     </span>
   );

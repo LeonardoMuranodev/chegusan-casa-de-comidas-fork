@@ -17,6 +17,7 @@ function Header() {
   const [closing, setClosing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const { getTotalItems } = useCart();
   const { user, isAuthenticated } = useAuth();
@@ -60,6 +61,45 @@ function Header() {
     setClosing(false);
   }, [location.pathname]);
 
+  // Diálogo mobile: foco inicial, trap de Tab, Escape y scroll-lock.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    overlayRef.current
+      ?.querySelector<HTMLElement>("button")
+      ?.focus();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        closeMenu();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const root = overlayRef.current;
+      if (!root) return;
+      const items = [...root.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].filter(
+        (el) => el.tabIndex !== -1,
+      );
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.body.style.overflow = prevOverflow;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mobileOpen]);
+
   return (
     <>
       <header
@@ -70,7 +110,7 @@ function Header() {
             : "bg-transparent"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 h-18 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-18 flex items-center justify-between gap-4">
           <Brand />
 
           <nav
@@ -115,16 +155,19 @@ function Header() {
 
           <div className="flex items-center gap-2">
             {user ? (
-              <div className="hidden lg:flex items-center gap-2 border-1.5 border-ink-light rounded-full px-3 py-1 bg-white text-ink transition">
-                <span className="text-xs font-bold leading-none truncate max-w-20">
+              <div className="hidden lg:flex items-center gap-2 border-1.5 border-ink-light rounded-full pl-4 pr-1.5 py-1.5 bg-white text-ink transition">
+                <span
+                  className="text-xs font-bold leading-none truncate max-w-20"
+                  title={user.first_name}
+                >
                   {user.first_name}
                 </span>
                 <button
                   onClick={() => openLogout()}
-                  className="w-7 h-7 rounded-full bg-brand text-white flex items-center justify-center hover:opacity-80 transition cursor-pointer"
+                  className="w-11 h-11 rounded-full bg-brand text-white flex items-center justify-center hover:opacity-80 transition cursor-pointer"
                   aria-label="Cerrar sesión"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogOut className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
             ) : (
@@ -132,10 +175,10 @@ function Header() {
                 to="/login"
                 variant="secondary"
                 size="sm"
-                className="hidden lg:inline-flex text-[13px] tracking-[0.02em]"
+                className="inline-flex text-[13px] tracking-[0.02em]"
               >
-                <User className="w-4 h-4" />
-                Ingresar
+                <User className="w-4 h-4 hidden sm:inline" aria-hidden="true" />
+                <span>Ingresar</span>
               </Button>
             )}
             {isAuthenticated && (
@@ -145,7 +188,7 @@ function Header() {
                 size="md"
                 className="relative h-10"
               >
-                <ShoppingCart className="w-4 h-4" />
+                <ShoppingCart className="w-4 h-4" aria-hidden="true" />
                 Carrito
                 {totalItems > 0 && (
                   <Badge
@@ -158,39 +201,47 @@ function Header() {
               </Button>
             )}
             <button
-              className="lg:hidden w-10 h-10 rounded-full border-1.5 border-cream/13 bg-cream/6 text-cream flex items-center justify-center cursor-pointer"
+              className="lg:hidden w-11 h-11 rounded-full border-1.5 border-cream/13 bg-cream/6 text-cream flex items-center justify-center cursor-pointer"
               onClick={() => setMobileOpen(!mobileOpen)}
-              aria-label="Menú"
+              aria-label={mobileOpen ? "Cerrar menú" : "Abrir menú"}
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-menu"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>
       </header>
 
       {mobileOpen && (
-          <div className={`lg:hidden fixed inset-0 bg-surface text-cream z-100 flex flex-col transition-opacity duration-200 ${closing ? "opacity-0" : "opacity-100"}`}>
-          <div className="max-w-7xl mx-auto px-4 h-18 w-full flex items-center justify-between gap-4 shrink-0">
+          <div
+            id="mobile-menu"
+            ref={overlayRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menú"
+            className={`lg:hidden fixed inset-0 bg-surface text-cream z-100 flex flex-col transition-opacity duration-200 ${closing ? "opacity-0" : "opacity-100"}`}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 h-18 w-full flex items-center justify-between gap-4 shrink-0">
             <Brand onClick={closeMenu} />
             <button
-              className="w-10 h-10 rounded-full border-1.5 border-cream/13 bg-cream/6 text-cream flex items-center justify-center cursor-pointer"
+              className="w-11 h-11 rounded-full border-1.5 border-cream/13 bg-cream/6 text-cream flex items-center justify-center cursor-pointer"
               onClick={closeMenu}
               aria-label="Cerrar"
             >
-              <X className={`w-5 h-5 ${closing ? "rotate-90 opacity-0 transition-all duration-200" : "animate-menu-icon-in"}`} />
+              <X className={`w-5 h-5 ${closing ? "rotate-90 opacity-0 transition-[transform,opacity] motion-reduce:transition-none duration-200" : "animate-menu-icon-in"}`} />
             </button>
           </div>
-          <div className="flex flex-col gap-5 px-5 pb-5 overflow-y-auto">
+          <div className="flex flex-col gap-4 px-5 pb-5 pt-6 overflow-y-auto">
           <Link
             to="/"
-            className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
+            className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
             onClick={closeMenu}
           >
             Inicio
           </Link>
           <Link
             to="/catalogo"
-            className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
+            className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
             onClick={closeMenu}
           >
             Menú
@@ -199,30 +250,39 @@ function Header() {
             <>
               <Link
                 to="/carrito"
-                className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
+                className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
                 onClick={closeMenu}
               >
                 Carrito
               </Link>
               <Link
                 to="/pedidos"
-                className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
+                className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
                 onClick={closeMenu}
               >
                 Pedidos
               </Link>
               <Link
                 to="/perfil"
-                className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
+                className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
                 onClick={closeMenu}
               >
                 Mi perfil
               </Link>
             </>
           )}
+          {isAuthenticated && (
+            <Link
+              to="/reclamos"
+              className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
+              onClick={closeMenu}
+            >
+              Reclamos
+            </Link>
+          )}
           <Link
             to="/nosotros"
-            className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
+            className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
             onClick={closeMenu}
           >
             Nosotros
@@ -230,7 +290,7 @@ function Header() {
 
           {user ? (
             <button
-              className="font-display font-extrabold text-34 uppercase tracking-tight text-left text-brand cursor-pointer"
+              className="font-display font-extrabold text-26 uppercase tracking-tight text-left text-brand cursor-pointer"
               onClick={() => {
                 closeMenu();
                 openLogout();
@@ -241,7 +301,7 @@ function Header() {
           ) : (
             <Link
               to="/login"
-              className="font-display font-extrabold text-34 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
+              className="font-display font-extrabold text-26 uppercase tracking-tight cursor-pointer hover:text-brand transition-colors"
               onClick={closeMenu}
             >
               Ingresar
@@ -256,3 +316,4 @@ function Header() {
 }
 
 export default Header;
+

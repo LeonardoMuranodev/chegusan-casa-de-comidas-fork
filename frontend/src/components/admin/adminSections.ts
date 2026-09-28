@@ -1,7 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
   ClipboardList,
-  KeyRound,
   LayoutDashboard,
   LayoutGrid,
   MessageSquareWarning,
@@ -36,7 +35,6 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     icon: Tag,
   },
   { to: "/admin/usuarios", label: "Usuarios", end: false, icon: Users },
-  { to: "/admin/roles", label: "Roles", end: false, icon: KeyRound },
   {
     to: "/admin/reclamos",
     label: "Reclamos",

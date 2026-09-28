@@ -4,8 +4,8 @@ import Logo from "../../assets/logo-solid-small.svg?react";
 export default function AboutTeam() {
   return (
     <section id="equipo" className="border-t-1.5 border-cream/13 scroll-mt-20">
-      <div className="max-w-7xl mx-auto px-4 py-8 text-center">
-        <Logo className="w-16 h-16 object-contain mx-auto" />
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 text-center">
+        <Logo className="w-16 h-16 object-contain mx-auto" aria-hidden="true" />
         <h2 className="mt-4 font-display font-extrabold text-28 sm:text-36 tracking-tight">
           Hecho por gente de barrio.
         </h2>

@@ -53,7 +53,7 @@ export function useCreateOrder() {
       deliveryAddress?: string | null;
       userId?: string | null;
     }) =>
-      api.post<{ data: OrderDto }>("/orders", payload).then((r) => r.data.data),
+      api.post<{ data: OrderDto }>("/orders", payload).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["orderStats"] });
@@ -70,7 +70,7 @@ export function useOrders(page = 1, limit = 20, status?: string) {
           data: OrderDto[];
           pagination: unknown;
         }>("/orders", { params: { page, limit, status } })
-        .then((r) => r.data),
+        .then((response) => response.data),
     staleTime: 0,
   });
 }
@@ -88,7 +88,7 @@ export function useOrderStats() {
             favoriteProduct: string;
           };
         }>("/orders/stats")
-        .then((r) => r.data.data),
+        .then((response) => response.data.data),
   });
 }
 
@@ -96,7 +96,7 @@ export function useOrder(id: string) {
   return useQuery({
     queryKey: ["order", id],
     queryFn: () =>
-      api.get<{ data: OrderDto }>(`/orders/${id}`).then((r) => r.data.data),
+      api.get<{ data: OrderDto }>(`/orders/${id}`).then((response) => response.data.data),
     enabled: Boolean(id),
     retry: (count, err) => {
       if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return false;
@@ -114,7 +114,7 @@ export function useAdminOrders(query: AdminOrdersQuery = {}) {
         .get<Paginated<AdminOrderDto>>("/orders", {
           params: { page, limit, status, branchId, search },
         })
-        .then((r) => r.data),
+        .then((response) => response.data),
     staleTime: 0,
   });
 }

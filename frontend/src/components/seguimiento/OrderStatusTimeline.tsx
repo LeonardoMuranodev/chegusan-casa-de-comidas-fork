@@ -4,18 +4,19 @@ import Badge from "../ui/Badge";
 type EstadoItem = {
   label: string;
   time: string;
+  dateTime: string;
   desc: string;
   variant: "done" | "active" | "muted";
 };
 
 function IconDone() {
-  return <Check className="w-5 h-5" />;
+  return <Check className="w-5 h-5" aria-hidden="true" />;
 }
 function IconFlame() {
-  return <Flame className="w-5 h-5" />;
+  return <Flame className="w-5 h-5" aria-hidden="true" />;
 }
 function IconPackage() {
-  return <Package className="w-5 h-5" />;
+  return <Package className="w-5 h-5" aria-hidden="true" />;
 }
 
 type Props = {
@@ -31,7 +32,10 @@ export default function OrderStatusTimeline({
 }: Props) {
   if (!statusHistories || statusHistories.length === 0) {
     return (
-      <div className="mt-6 rounded-20 bg-cream/10 border-1.5 border-cream/15 p-5 text-center">
+      <div
+        role="status"
+        className="mt-6 rounded-20 bg-cream/10 border-1.5 border-cream/15 p-5 text-center"
+      >
         <p className="text-sm text-white/60">Cargando estados...</p>
       </div>
     );
@@ -42,14 +46,15 @@ export default function OrderStatusTimeline({
     .sort(
       (a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime(),
     )
-    .map((h) => {
-      const isActive = h.status === currentStatus;
+    .map((history) => {
+      const isActive = history.status === currentStatus;
       return {
-        label: h.status,
-        time: new Date(h.dateTime).toLocaleTimeString("es-AR", {
+        label: history.status,
+        time: new Date(history.dateTime).toLocaleTimeString("es-AR", {
           hour: "2-digit",
           minute: "2-digit",
         }),
+        dateTime: history.dateTime,
         desc: isActive ? "Estado actual" : "Completado",
         variant: isActive ? ("active" as const) : ("done" as const),
       };
@@ -57,25 +62,29 @@ export default function OrderStatusTimeline({
 
   return (
     <div className="mt-6 relative isolate">
-      <div className="absolute left-4.5 top-3 bottom-8 w-0.5 bg-zinc-200 -z-10"></div>
-      <div className="grid gap-5 relative z-10">
-        {timeline.map((e) => (
-          <div
-            key={e.label}
-            className={`flex gap-4 ${e.variant === "muted" ? "opacity-40" : ""}`}
+      <div
+        aria-hidden="true"
+        className="absolute left-4.5 top-3 bottom-8 w-0.5 bg-zinc-200 -z-10"
+      ></div>
+      <ol className="grid gap-5 relative z-10">
+        {timeline.map((entry) => (
+          <li
+            key={entry.label}
+            aria-current={entry.variant === "active" ? "step" : undefined}
+            className={`flex gap-4 ${entry.variant === "muted" ? "opacity-40" : ""}`}
           >
             <div
               className={`w-9 h-9 rounded-full grid place-items-center shrink-0 ${
-                e.variant === "done"
+                entry.variant === "done"
                   ? "bg-emerald-500 text-white"
-                  : e.variant === "active"
+                  : entry.variant === "active"
                     ? "bg-brand text-white"
                     : "bg-zinc-100 text-ink border"
               }`}
             >
-              {e.variant === "done" ? (
+              {entry.variant === "done" ? (
                 <IconDone />
-              ) : e.variant === "active" ? (
+              ) : entry.variant === "active" ? (
                 <IconFlame />
               ) : (
                 <IconPackage />
@@ -83,37 +92,41 @@ export default function OrderStatusTimeline({
             </div>
             <div
               className={`flex-1 rounded-2xl p-4 border-1.5 backdrop-blur-xl ${
-                e.variant === "muted"
+                entry.variant === "muted"
                   ? "bg-white/5 text-white/60 border-dashed border-white/10"
                   : "bg-cream/10 text-cream border-cream/15"
               }`}
             >
               <div className="flex justify-between items-center">
-                <span className="font-display font-bold">{e.label}</span>
-                <Badge>{e.time}</Badge>
+                <span className="font-display font-bold">{entry.label}</span>
+                <Badge>
+                  <time dateTime={entry.dateTime}>{entry.time}</time>
+                </Badge>
               </div>
               <p
-                className={`text-sm ${e.variant === "done" ? "text-white/80" : e.variant === "muted" ? "text-white/70" : "text-white"}`}
+                className={`text-sm ${entry.variant === "done" ? "text-white/80" : entry.variant === "muted" ? "text-white/70" : "text-white"}`}
               >
-                {e.desc}
+                {entry.desc}
               </p>
-              {e.variant === "active" && (
+              {entry.variant === "active" && (
                 <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-                  <Badge variant="secondary">⏱ 18–25 min</Badge>
+                  <Badge variant="secondary">
+                    <span aria-hidden="true">â±</span> 18â€“25 min
+                  </Badge>
                   {branchAddress && (
                     <Badge variant="secondary">{branchAddress}</Badge>
                   )}
                 </div>
               )}
-              {e.variant === "muted" && (
+              {entry.variant === "muted" && (
                 <p className="text-sm text-white/60">
                   El repartidor te avisa al salir.
                 </p>
               )}
             </div>
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
     </div>
   );
 }

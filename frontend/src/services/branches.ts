@@ -11,7 +11,7 @@ export function useBranches(query: BranchesQuery = {}) {
     queryFn: () =>
       api
         .get<Paginated<Branch>>("/admin/branches", { params: { page, limit, isActive, search } })
-        .then((r) => r.data),
+        .then((response) => response.data),
     staleTime: 0,
   });
 }
@@ -24,7 +24,7 @@ export function usePublicBranches(query: BranchesQuery = {}) {
     queryFn: () =>
       api
         .get<Paginated<Branch>>("/branches", { params: { page, limit, isActive, search } })
-        .then((r) => r.data),
+        .then((response) => response.data),
     staleTime: 60_000,
   });
 }
@@ -32,7 +32,7 @@ export function usePublicBranches(query: BranchesQuery = {}) {
 export function useBranch(id: string) {
   return useQuery({
     queryKey: ["branch", id],
-    queryFn: () => api.get<{ data: Branch }>(`/admin/branches/${id}`).then((r) => r.data.data),
+    queryFn: () => api.get<{ data: Branch }>(`/admin/branches/${id}`).then((response) => response.data.data),
     enabled: Boolean(id),
   });
 }
@@ -41,7 +41,7 @@ export function useCreateBranch() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: BranchPayload) =>
-      api.post<{ data: Branch }>("/admin/branches", payload).then((r) => r.data.data),
+      api.post<{ data: Branch }>("/admin/branches", payload).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["branches"] });
       qc.invalidateQueries({ queryKey: ["public-branches"] });
@@ -53,7 +53,7 @@ export function useUpdateBranch() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...payload }: { id: string } & Partial<BranchPayload>) =>
-      api.patch<{ data: Branch }>(`/admin/branches/${id}`, payload).then((r) => r.data.data),
+      api.patch<{ data: Branch }>(`/admin/branches/${id}`, payload).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["branches"] });
       qc.invalidateQueries({ queryKey: ["branch"] });

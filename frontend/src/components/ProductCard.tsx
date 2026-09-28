@@ -24,20 +24,15 @@ function ProductCard({ product }: { product: Product }) {
     window.setTimeout(() => setAdded(false), 1200);
   };
 
-  const theme =
-    product.category?.name === "Combos" ? "45 100% 50%" : "0 85% 55%";
   const badge = product.category?.name ?? "Disponible";
 
   return (
-    <article
-      className="group w-full h-full"
-      style={{ ["--theme-color" as string]: theme }}
-    >
-      <div className="relative block w-full h-85 rounded-3xl overflow-hidden border-1.5 border-ink transition-all duration-500 ease-in-out">
+    <article className="group w-full h-full">
+      <div className="relative block w-full h-85 rounded-3xl overflow-hidden border-1.5 border-ink transition-colors duration-500 ease-in-out motion-reduce:transition-none">
         {product.imageUrl ? (
           <>
-            <div
-              className="absolute inset-0 bg-cover bg-center transition-transform duration-500 ease-in-out group-hover:scale-110"
+              <div
+                className="absolute inset-0 bg-cover bg-center transition-transform duration-500 ease-in-out motion-reduce:transition-none group-hover:scale-110 motion-reduce:transform-none"
               style={{ backgroundImage: `url('${product.imageUrl}')` }}
             />
             <div className="absolute inset-0 bg-black/15" />
@@ -48,7 +43,7 @@ function ProductCard({ product }: { product: Product }) {
         <div
           className="absolute inset-0"
           style={{
-            background: `linear-gradient(to top, hsl(var(--theme-color) / 0.95), hsl(var(--theme-color) / 0.70) 22%, transparent 40%)`,
+            background: `linear-gradient(to top, hsl(0 85% 55% / 0.95), hsl(0 85% 55% / 0.70) 22%, transparent 40%)`,
           }}
         />
         <div className="absolute inset-x-0 bottom-0 h-[52%] bg-linear-to-t from-black/55 via-black/25 to-transparent pointer-events-none" />
@@ -63,9 +58,7 @@ function ProductCard({ product }: { product: Product }) {
             {product.name}
           </h3>
           {product.description && (
-            <p className="text-sm text-white font-medium drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)] wrap-break-word line-clamp-2 mt-1">
-              {product.description}
-            </p>
+            <span className="sr-only">{product.description}</span>
           )}
           <Badge variant="primary" className="mt-2 w-fit">
             ${formatPrice(product.price)}
@@ -76,16 +69,16 @@ function ProductCard({ product }: { product: Product }) {
               disabled={added}
               variant="primary"
               size="md"
-              className="flex-1 bg-[hsl(var(--theme-color)/0.18)] border-[hsl(var(--theme-color)/0.28)] backdrop-blur-md hover:bg-[hsl(var(--theme-color)/0.32)] text-white justify-between"
+              className="flex-1 bg-[hsl(0_85%_55%/0.18)] border-[hsl(0_85%_55%/0.28)] backdrop-blur-md hover:bg-[hsl(0_85%_55%/0.32)] text-white justify-between"
             >
               <span className="text-sm font-bold">
-                {added ? "Agregado ✓" : "Agregar"}
+                {added ? "Agregado âœ“" : "Agregar"}
               </span>
-              {!added && <Plus className="h-4 w-4" />}
+              {!added && <Plus className="h-4 w-4" aria-hidden="true" />}
             </Button>
             <Button to={`/producto/${product.id}`} variant="secondary">
               Ver
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
         </div>
