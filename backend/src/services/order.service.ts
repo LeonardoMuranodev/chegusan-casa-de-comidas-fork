@@ -1,5 +1,5 @@
 import { Branch, Order, OrderDetail, StatusHistory, Product, User, sequelize } from '../models';
-import { CreateOrderInput, ListOrdersQuery } from '../schemas/order.schema';
+import { CreateOrderInput, ListOrdersQuery, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
@@ -79,6 +79,7 @@ const STATUS_INCLUDE = {
   model: StatusHistory,
   as: 'statusHistories',
   attributes: ['id', 'status', 'dateTime'],
+  order: [['dateTime', 'ASC']] as [string, string][],
 };
 
 const USER_INCLUDE = {
@@ -184,7 +185,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     await StatusHistory.bulkCreate(
       [
         { orderId: order.id, status: 'Pendiente', dateTime: now },
-        { orderId: order.id, status: 'Confirmado', dateTime: new Date(now.getTime() + 1000) },
+        { orderId: order.id, status: 'Confirmado', dateTime: now },
       ],
       { transaction: t },
     );
@@ -217,6 +218,42 @@ export const getOrderById = async (id: string, authUserId?: string, isAdmin?: bo
     }
   }
   return order;
+};
+
+export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => {
+  return sequelize.transaction(async (t) => {
+    const order = await Order.findByPk(id, { transaction: t });
+    if (!order) {
+      throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
+    }
+
+    const currentStatus = order.currentStatus as OrderStatus;
+    const allowed = ORDER_STATUS_TRANSITIONS[currentStatus] ?? [];
+
+    if (!allowed.includes(nextStatus)) {
+      const detail = allowed.length
+        ? `Estados válidos desde '${currentStatus}': ${allowed.join(', ')}.`
+        : `'${currentStatus}' es un estado terminal y no admite cambios.`;
+      throw new ApiError(
+        'ORDER_INVALID_TRANSITION',
+        `No se puede pasar de '${currentStatus}' a '${nextStatus}'. ${detail}`,
+        400,
+      );
+    }
+
+    await order.update({ currentStatus: nextStatus }, { transaction: t });
+
+    await StatusHistory.create(
+      { orderId: order.id, status: nextStatus, dateTime: new Date() },
+      { transaction: t },
+    );
+
+    return Order.findByPk(order.id, {
+      attributes: ORDER_ATTRIBUTES,
+      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      transaction: t,
+    });
+  });
 };
 
 export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
