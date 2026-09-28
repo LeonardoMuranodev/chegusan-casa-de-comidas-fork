@@ -1,6 +1,10 @@
 export type PedidoEstado =
   | "Pendiente"
   | "Confirmado"
+  | "En preparación"
+  | "Listo para entregar"
+  | "Despachado"
+  | "En camino"
   | "Entregado"
   | "Cancelado";
 

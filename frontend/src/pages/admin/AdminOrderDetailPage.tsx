@@ -1,14 +1,24 @@
 import { useParams } from "react-router-dom";
 import OrderBadge from "../../components/pedidos/OrderBadge";
 import Breadcrumb from "../../components/ui/Breadcrumb";
+import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import SectionHeader from "../../components/ui/SectionHeader";
-import { useOrder } from "../../services/orders";
+import { useModal } from "../../context/ModalContext";
+import { getErrorMessage } from "../../services/api";
+import {
+  ORDER_STATUS_TRANSITIONS,
+  useOrder,
+  useUpdateOrderStatus,
+} from "../../services/orders";
+import type { PedidoEstado } from "../../types/pedido";
 import { formatPrice } from "../../utils/format";
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: order, isLoading, error } = useOrder(id ?? "");
+  const { confirm, alert } = useModal();
+  const updateStatus = useUpdateOrderStatus();
 
   if (isLoading) {
     return (
@@ -48,6 +58,34 @@ export default function AdminOrderDetailPage() {
     minute: "2-digit",
   });
 
+  const nextStates: PedidoEstado[] =
+    ORDER_STATUS_TRANSITIONS[order.currentStatus] ?? [];
+
+  const handleTransition = async (next: PedidoEstado) => {
+    if (next === "Cancelado") {
+      const ok = await confirm({
+        title: "Cancelar pedido",
+        message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
+        confirmLabel: "Sí, cancelar",
+        cancelLabel: "Volver",
+      });
+      if (!ok) return;
+    }
+
+    try {
+      await updateStatus.mutateAsync({ id: order.id, status: next });
+      await alert({
+        title: "Estado actualizado",
+        message: `El pedido pasó a "${next}".`,
+      });
+    } catch (err) {
+      await alert({
+        title: "No se pudo actualizar el estado",
+        message: getErrorMessage(err),
+      });
+    }
+  };
+
   return (
     <>
       <Breadcrumb
@@ -65,18 +103,39 @@ export default function AdminOrderDetailPage() {
           </>
         }
         subtitle="Detalle completo del pedido."
-        action={
-          <OrderBadge
-            estado={
-              order.currentStatus as
-                | "Pendiente"
-                | "Confirmado"
-                | "Entregado"
-                | "Cancelado"
-            }
-          />
-        }
+        action={<OrderBadge estado={order.currentStatus} />}
       />
+
+      <Card className="rounded-20" padding="p-5">
+        <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
+          Gestión de estado
+        </h2>
+        {nextStates.length === 0 ? (
+          <p className="text-sm text-cream/60">
+            Este pedido está en estado terminal: no admite más transiciones.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-cream/60 mb-4">
+              Desde <strong className="text-cream">{order.currentStatus}</strong> podés
+              pasar a:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {nextStates.map((next) => (
+                <Button
+                  key={next}
+                  onClick={() => handleTransition(next)}
+                  disabled={updateStatus.isPending}
+                  variant={next === "Cancelado" ? "secondary" : "primary"}
+                  size="sm"
+                >
+                  {next === "Cancelado" ? "Cancelar pedido" : `Marcar ${next}`}
+                </Button>
+              ))}
+            </div>
+          </>
+        )}
+      </Card>
 
       <div className="grid md:grid-cols-2 gap-4">
         <Card className="rounded-20" padding="p-5">

@@ -15,10 +15,14 @@ interface AdminOrderFiltersProps {
 
 const STATUS_OPTIONS = [
   { value: "", label: "Todos los estados", dot: "bg-cream/25" },
-  { value: "Pendiente", label: "Pendiente", dot: "bg-sun" },
+  { value: "Pendiente", label: "Pendiente", dot: "bg-gray-400" },
   { value: "Confirmado", label: "Confirmado", dot: "bg-cyan" },
-  { value: "En camino", label: "En camino", dot: "bg-brand" },
+  { value: "En preparación", label: "En preparación", dot: "bg-sun" },
+  { value: "Listo para entregar", label: "Listo para entregar", dot: "bg-violet-400" },
+  { value: "Despachado", label: "Despachado", dot: "bg-teal-500" },
+  { value: "En camino", label: "En camino", dot: "bg-indigo-400" },
   { value: "Entregado", label: "Entregado", dot: "bg-emerald-400" },
+  { value: "Cancelado", label: "Cancelado", dot: "bg-rose-400" },
 ];
 
 const ALL_BRANCHES = {
