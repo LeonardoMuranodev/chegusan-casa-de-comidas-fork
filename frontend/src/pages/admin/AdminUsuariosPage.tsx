@@ -131,36 +131,34 @@ export default function AdminUsuariosPage() {
           </form>
 
         <div className="flex flex-col sm:flex-row gap-3">
-          <div className="w-full sm:w-auto sm:min-w-[215px]">
-            <InputSelect
-              value={roleId}
-              onChange={(value) => updateParam("roleId", value)}
-              aria-label="Filtrar por rol"
-              options={[
-                { value: "", label: "Todos los roles" },
-                ...(roles?.map((role) => ({
-                  value: role.id,
-                  label: getRoleName(role.name),
-                })) || []),
-              ]}
-              placeholder="Todos los roles"
-              size="sm"
-            />
-          </div>
+          <InputSelect
+            value={roleId}
+            onChange={(value) => updateParam("roleId", value)}
+            aria-label="Filtrar por rol"
+            options={[
+              { value: "", label: "Todos los roles" },
+              ...(roles?.map((role) => ({
+                value: role.id,
+                label: getRoleName(role.name),
+              })) || []),
+            ]}
+            placeholder="Todos los roles"
+            size="sm"
+            containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+          />
 
-          <div className="w-full sm:w-auto sm:min-w-[215px]">
-            <InputSelect
-              value={isActive || ""}
-              onChange={(value) => updateParam("isActive", value)}
-              aria-label="Filtrar por estado"
-              options={ACTIVE_FILTERS.map((filter) => ({
-                value: filter.value,
-                label: filter.label,
-                dotClass: filter.dot,
-              }))}
-              size="sm"
-            />
-          </div>
+          <InputSelect
+            value={isActive || ""}
+            onChange={(value) => updateParam("isActive", value)}
+            aria-label="Filtrar por estado"
+            options={ACTIVE_FILTERS.map((filter) => ({
+              value: filter.value,
+              label: filter.label,
+              dotClass: filter.dot,
+            }))}
+            size="sm"
+            containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+          />
         </div>
       </div>
 

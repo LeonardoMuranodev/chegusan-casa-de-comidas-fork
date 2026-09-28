@@ -4,7 +4,7 @@ const uuidMessage = 'Debe ser un identificador (UUID) válido.';
 
 export const createCategorySchema = z.object({
   name: z.string().trim().min(2, 'Mínimo 2 caracteres').max(120, 'Máximo 120 caracteres'),
-  imageUrl: z.string().trim().url('URL inválida').max(500, 'Máximo 500 caracteres').optional().nullable(),
+  imageUrl: z.string().trim().url('URL inválida').max(500, 'Máximo 500 caracteres'),
   isActive: z.boolean().optional().default(true),
 });
 

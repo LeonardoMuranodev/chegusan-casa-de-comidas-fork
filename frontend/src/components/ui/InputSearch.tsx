@@ -28,5 +28,3 @@ const InputSearch = forwardRef<HTMLInputElement, InputSearchProps>(
 InputSearch.displayName = "InputSearch";
 
 export { InputSearch };
-
-

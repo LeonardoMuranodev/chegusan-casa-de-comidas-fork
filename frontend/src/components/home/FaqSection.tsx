@@ -35,7 +35,10 @@ export default function FaqSection() {
               <summary className="flex items-center justify-between cursor-pointer font-display font-bold list-none select-none hover:text-white transition-colors">
                 {faq.q}
                 <span className="ml-3 w-8 h-8 rounded-full bg-white/10 group-hover:bg-white/20 border border-white/10 grid place-items-center shrink-0 transition">
-                  <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                  <ChevronDown
+                    className="w-4 h-4 transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                  />
                 </span>
               </summary>
               <p className="text-sm text-white/70 mt-3">{faq.a}</p>
@@ -46,4 +49,3 @@ export default function FaqSection() {
     </section>
   );
 }
-

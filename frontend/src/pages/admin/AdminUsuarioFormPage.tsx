@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { useNavigate, useParams } from "react-router-dom";
 
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
-import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
 import { InputPassword } from "../../components/ui/InputPassword";
 import { InputSelect } from "../../components/ui/InputSelect";
@@ -23,121 +21,12 @@ import {
   useUser,
 } from "../../services/admin";
 
-const passwordValidation = z
-  .string()
-  .min(5, { message: "Mínimo 5 caracteres" })
-  .regex(/[a-z]/, { message: "Debe contener al menos una minúscula" })
-  .regex(/[A-Z]/, { message: "Debe contener al menos una mayúscula" })
-  .regex(/[0-9]/, { message: "Debe contener un número" });
-
-const commonUserSchema = {
-  first_name: z
-    .string({ required_error: "El nombre es obligatorio" })
-    .trim()
-    .min(3, { message: "El nombre debe tener al menos 3 letras" })
-    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, {
-      message: "Solo letras y espacios permitidos",
-    }),
-  last_name: z
-    .string({ required_error: "El apellido es obligatorio" })
-    .trim()
-    .min(2, { message: "El apellido debe tener al menos 2 letras" })
-    .regex(/^[a-zA-ZáéíóúñÁÉÍÓÚÑ\s]+$/, {
-      message: "Solo letras y espacios permitidos",
-    }),
-  phone: z
-    .string({ required_error: "El teléfono es obligatorio" })
-    .trim()
-    .min(6, { message: "El teléfono debe tener al menos 6 números" })
-    .regex(/^[0-9]+$/, { message: "Solo números permitidos" }),
-  email: z
-    .string({ required_error: "El email es obligatorio" })
-    .trim()
-    .email({ message: "Email inválido, por ejemplo usuario@correo.com" }),
-  roleId: z
-    .string({ required_error: "Seleccioná un rol" })
-    .uuid({ message: "Seleccioná un rol válido" }),
-  isActive: z.boolean(),
-  street: z
-    .string()
-    .trim()
-    .min(3, "Mínimo 3 caracteres")
-    .max(150, "Máximo 150 caracteres"),
-  number: z
-    .string()
-    .trim()
-    .min(1, "Requerido")
-    .max(20, "Máximo 20 caracteres"),
-  city: z
-    .string()
-    .trim()
-    .min(2, "Mínimo 2 caracteres")
-    .max(100, "Máximo 100 caracteres"),
-  postalCode: z
-    .string()
-    .trim()
-    .min(3, "Requerido")
-    .max(20, "Máximo 20 caracteres"),
-  apartment: z.string().trim().optional(),
-  instructions: z.string().trim().optional(),
-  birth_date: z
-    .string({ required_error: "La fecha de nacimiento es obligatoria" })
-    .min(1, { message: "La fecha de nacimiento es obligatoria" })
-    .refine(
-      (val) => {
-        if (!val) return false;
-        const date = new Date(val);
-        return !isNaN(date.getTime()) && date < new Date();
-      },
-      { message: "Ingresa una fecha de nacimiento válida" },
-    )
-    .refine(
-      (val) => {
-        if (!val) return false;
-        const d = new Date(val);
-        const today = new Date();
-        let age = today.getFullYear() - d.getFullYear();
-        const m = today.getMonth() - d.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
-          age--;
-        }
-        return age >= 18;
-      },
-      { message: "Debes ser mayor de 18 años" },
-    ),
-  bio: z.string().trim().optional().nullable(),
-  avatar_url: z
-    .string()
-    .trim()
-    .url("Debe ser una URL válida (ej. https://ejemplo.com/foto.jpg)")
-    .optional()
-    .or(z.literal(""))
-    .nullable(),
-};
-
-const createSchema = z.object({
-  ...commonUserSchema,
-  password: passwordValidation,
-});
-
-const editSchema = z.object({
-  ...commonUserSchema,
-  password: z
-    .string()
-    .optional()
-    .refine(
-      (val) =>
-        !val ||
-        (val.length >= 5 &&
-          /[a-z]/.test(val) &&
-          /[A-Z]/.test(val) &&
-          /[0-9]/.test(val)),
-      { message: "Mínimo 5 caracteres, 1 mayúscula, 1 minúscula y 1 número" },
-    ),
-});
-
-type CreateFormData = z.infer<typeof createSchema>;
-type EditFormData = z.infer<typeof editSchema>;
+import {
+  createSchema,
+  editSchema,
+  type CreateFormData,
+  type EditFormData,
+} from "../../schemas/adminUsuario.schemas";
 
 export default function AdminUsuarioFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -316,68 +205,48 @@ export default function AdminUsuarioFormPage() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest text-white/70">
-                Nombre *
-              </span>
-              <Input
-                type="text"
-                autoComplete="given-name"
-                placeholder="Juan"
-                {...register("first_name")}
-                onChange={handleNameInput("first_name")}
-                error={!!errors.first_name}
-              />
-              <FieldError message={errors.first_name?.message} />
-            </label>
+            <Input
+              label="Nombre *"
+              type="text"
+              autoComplete="given-name"
+              placeholder="Juan"
+              {...register("first_name")}
+              onChange={handleNameInput("first_name")}
+              error={errors.first_name?.message}
+            />
 
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest text-white/70">
-                Apellido *
-              </span>
-              <Input
-                type="text"
-                autoComplete="family-name"
-                placeholder="Pérez"
-                {...register("last_name")}
-                onChange={handleNameInput("last_name")}
-                error={!!errors.last_name}
-              />
-              <FieldError message={errors.last_name?.message} />
-            </label>
+            <Input
+              label="Apellido *"
+              type="text"
+              autoComplete="family-name"
+              placeholder="Pérez"
+              {...register("last_name")}
+              onChange={handleNameInput("last_name")}
+              error={errors.last_name?.message}
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest text-white/70">
-                Teléfono *
-              </span>
-              <Input
-                type="tel"
-                autoComplete="tel"
-                inputMode="tel"
-                placeholder="1145678900"
-                {...register("phone")}
-                onChange={handlePhoneInput}
-                error={!!errors.phone}
-              />
-              <FieldError message={errors.phone?.message} />
-            </label>
+            <Input
+              label="Teléfono *"
+              type="tel"
+              autoComplete="tel"
+              inputMode="tel"
+              placeholder="1145678900"
+              {...register("phone")}
+              onChange={handlePhoneInput}
+              error={errors.phone?.message}
+            />
 
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest text-white/70">
-                Email *
-              </span>
-              <Input
-                type="email"
-                autoComplete="email"
-                spellCheck={false}
-                placeholder="juan@ejemplo.com"
-                {...register("email")}
-                error={!!errors.email}
-              />
-              <FieldError message={errors.email?.message} />
-            </label>
+            <Input
+              label="Email *"
+              type="email"
+              autoComplete="email"
+              spellCheck={false}
+              placeholder="juan@ejemplo.com"
+              {...register("email")}
+              error={errors.email?.message}
+            />
 
             <InputPassword
               label={`Contraseña ${isEditing ? "(dejar vacío para no cambiar)" : "*"}`}
@@ -401,19 +270,14 @@ export default function AdminUsuarioFormPage() {
               size="md"
               error={errors.roleId?.message as string}
             />
-            <label className="grid gap-1.5">
-              <span className="text-xs font-bold tracking-widest text-white/70">
-                Fecha de nacimiento *
-              </span>
-              <Input
-                type="date"
-                autoComplete="bday"
-                max={new Date().toISOString().split("T")[0]}
-                {...register("birth_date")}
-                error={!!errors.birth_date}
-              />
-              <FieldError message={errors.birth_date?.message} />
-            </label>
+            <Input
+              label="Fecha de nacimiento *"
+              type="date"
+              autoComplete="bday"
+              max={new Date().toISOString().split("T")[0]}
+              {...register("birth_date")}
+              error={errors.birth_date?.message}
+            />
           </div>
 
           <div className="pt-4 border-t border-white/10 mt-2">
@@ -455,20 +319,15 @@ export default function AdminUsuarioFormPage() {
             error={errors.bio?.message as string}
           />
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest text-white/70">
-              URL del avatar
-            </span>
-            <Input
-              type="url"
-              autoComplete="url"
-              inputMode="url"
-              placeholder="https://ejemplo.com/avatar.jpg"
-              {...register("avatar_url")}
-              error={!!errors.avatar_url}
-            />
-            <FieldError message={errors.avatar_url?.message} />
-          </label>
+          <Input
+            label="URL del avatar"
+            type="url"
+            autoComplete="url"
+            inputMode="url"
+            placeholder="https://ejemplo.com/avatar.jpg"
+            {...register("avatar_url")}
+            error={errors.avatar_url?.message}
+          />
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
             <label

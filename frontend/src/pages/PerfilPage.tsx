@@ -1,99 +1,27 @@
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  AlertTriangle,
-  Check,
-  KeyRound,
-  LogOut,
-  MessageSquareWarning,
-  Save,
-} from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
-import { z } from "zod";
-import Button from "../components/ui/Button";
-import FieldError from "../components/ui/FieldError";
-import { Skeleton } from "../components/ui/Skeleton";
-import { Input } from "../components/ui/Input";
-import { InputPassword } from "../components/ui/InputPassword";
-import { InputTextarea } from "../components/ui/InputTextarea";
+import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import SectionHeader from "../components/ui/SectionHeader";
 import { useAuth } from "../context/AuthContext";
 import { useModal } from "../context/ModalContext";
 import { getErrorMessage } from "../services/api";
 import * as authService from "../services/auth";
 import AddressManager from "../components/AddressManager";
-
-const updateProfileSchema = z.object({
-  first_name: z
-    .string({ required_error: "El nombre es obligatorio" })
-    .trim()
-    .min(3, "El nombre debe tener al menos 3 letras")
-    .regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "Solo letras y espacios permitidos"),
-  last_name: z
-    .string({ required_error: "El apellido es obligatorio" })
-    .trim()
-    .min(2, "El apellido debe tener al menos 2 letras")
-    .regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "Solo letras y espacios permitidos"),
-  phone: z
-    .string({ required_error: "El teléfono es obligatorio" })
-    .trim()
-    .min(6, "El teléfono debe tener al menos 6 números")
-    .regex(/^[0-9]+$/, "Solo números permitidos"),
-  birth_date: z
-    .string({ required_error: "La fecha de nacimiento es obligatoria" })
-    .min(1, "La fecha de nacimiento es obligatoria")
-    .refine(
-      (val) => {
-        if (!val) return false;
-        const date = new Date(val);
-        return !isNaN(date.getTime()) && date < new Date();
-      },
-      { message: "Ingresa una fecha de nacimiento válida" },
-    )
-    .refine(
-      (val) => {
-        if (!val) return false;
-        const d = new Date(val);
-        const today = new Date();
-        let age = today.getFullYear() - d.getFullYear();
-        const m = today.getMonth() - d.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
-          age--;
-        }
-        return age >= 18;
-      },
-      { message: "Debes ser mayor de 18 años" },
-    ),
-  bio: z.string().trim().optional().nullable(),
-  avatar_url: z
-    .string()
-    .trim()
-    .url("Debe ser una URL válida (ej. https://ejemplo.com/foto.jpg)")
-    .max(500, "Máximo 500 caracteres")
-    .optional()
-    .or(z.literal(""))
-    .nullable(),
-});
-
-const changePasswordSchema = z
-  .object({
-    currentPassword: z.string().min(1, "La contraseña actual es requerida"),
-    newPassword: z
-      .string()
-      .min(5, "Mínimo 5 caracteres")
-      .regex(/[a-z]/, "Debe contener al menos una minúscula")
-      .regex(/[A-Z]/, "Debe contener al menos una mayúscula")
-      .regex(/[0-9]/, "Debe contener un número"),
-    confirmPassword: z.string().min(1, "Confirma la nueva contraseña"),
-  })
-  .refine((data) => data.newPassword === data.confirmPassword, {
-    message: "Las contraseñas no coinciden",
-    path: ["confirmPassword"],
-  });
-
-type ProfileFormData = z.infer<typeof updateProfileSchema>;
-type PasswordFormData = z.infer<typeof changePasswordSchema>;
+import PerfilAvatarCard, {
+  DEFAULT_AVATAR_URL,
+} from "../components/perfil/PerfilAvatarCard";
+import PerfilInfoForm from "../components/perfil/PerfilInfoForm";
+import PerfilPasswordForm from "../components/perfil/PerfilPasswordForm";
+import PerfilReclamosCard from "../components/perfil/PerfilReclamosCard";
+import PerfilDangerZoneCard from "../components/perfil/PerfilDangerZoneCard";
+import {
+  changePasswordSchema,
+  updateProfileSchema,
+  type PasswordFormData,
+  type ProfileFormData,
+} from "../schemas/perfil.schemas";
 
 export default function PerfilPage() {
   const { user, loading, isAuthenticated, updateUser } = useAuth();
@@ -101,14 +29,11 @@ export default function PerfilPage() {
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-
-  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string>("");
   const { openLogout, openDeleteAccount } = useModal();
 
   const {
     register: registerProfile,
     handleSubmit: handleProfileSubmit,
-    setValue: setProfileValue,
     watch: watchProfile,
     reset: resetProfile,
     setError: setProfileError,
@@ -139,10 +64,6 @@ export default function PerfilPage() {
         bio: user.bio || "",
         avatar_url: user.avatar_url || "",
       });
-      setAvatarPreviewUrl(
-        user.avatar_url ||
-          "https://lh3.googleusercontent.com/aida-public/AB6AXuDfGTuF3bsoE0Mqbkm7Z8ZCM6QCq5dFY2sB_f-u2dqF2AeIrmK1Nenw8qflU4HA_ZA2d1CDbwvbkgdRXp1NBGGuhYmcoTUyY8QeJQMTRVpBbiIzIwMSswo0Y_flEh_XKiJCx0WEyHcJfM9mIkDCzPSt9gwDuGyZV920C6MUbPjFBIRgXQP5YLlDQMZQIaRmVy2Q7_7HgOfCoT1l_wV9P6lGqmYsv9CuKGrPnNkX-Zau-MJ_UAjbAFBGaw",
-      );
     }
   }, [user, resetProfile]);
 
@@ -193,49 +114,14 @@ export default function PerfilPage() {
     }
   };
 
-  const applyAvatarUrl = async () => {
-    const url = watchProfile("avatar_url");
-    if (url) {
-      setAvatarPreviewUrl(url);
-      setServerError(null);
-      try {
-        const currentData = {
-          first_name: watchProfile("first_name"),
-          last_name: watchProfile("last_name"),
-          phone: watchProfile("phone"),
-          birth_date: watchProfile("birth_date"),
-          bio: watchProfile("bio"),
-          avatar_url: url,
-        } as ProfileFormData;
-
-        const updatedUser = await authService.updateProfile(currentData);
-        updateUser(updatedUser);
-        setProfileSuccess(true);
-        setTimeout(() => setProfileSuccess(false), 3000);
-      } catch (err: any) {
-        if (err.issues && Array.isArray(err.issues)) {
-          err.issues.forEach((issue: any) => {
-            setProfileError(issue.field as any, { message: issue.message });
-          });
-        } else {
-          setServerError(getErrorMessage(err));
-        }
-      }
-    }
-  };
-
   if (!user) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
-        <div role="status" aria-label="Cargando perfil">
-          <Skeleton variant="page" />
-        </div>
-      </div>
-    );
+    return <PageLoaderSkeleton />;
   }
 
-  const currentFirstName = watchProfile("first_name") || user.first_name;
-  const currentLastName = watchProfile("last_name") || user.last_name || "";
+  const displayName =
+    `${watchProfile("first_name") || user.first_name} ${watchProfile("last_name") || user.last_name || ""}`.trim();
+  const avatarUrl =
+    watchProfile("avatar_url") || user.avatar_url || DEFAULT_AVATAR_URL;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
@@ -256,300 +142,44 @@ export default function PerfilPage() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-6 flex flex-col gap-6">
-            <h2 className="text-xl font-bold text-white font-display">
-              Avatar
-            </h2>
-            <div className="flex flex-col items-center gap-4">
-              <div className="relative group">
-                <div className="w-28 h-28 rounded-full bg-white/5 border-2 border-white/15 overflow-hidden">
-                  <img
-                    className="w-full h-full object-cover"
-                    src={avatarPreviewUrl}
-                    alt={`Avatar de ${currentFirstName} ${currentLastName}`.trim()}
-                    width={112}
-                    height={112}
-                    onError={(event) => {
-                      event.currentTarget.src =
-                        "https://lh3.googleusercontent.com/aida-public/AB6AXuDfGTuF3bsoE0Mqbkm7Z8ZCM6QCq5dFY2sB_f-u2dqF2AeIrmK1Nenw8qflU4HA_ZA2d1CDbwvbkgdRXp1NBGGuhYmcoTUyY8QeJQMTRVpBbiIzIwMSswo0Y_flEh_XKiJCx0WEyHcJfM9mIkDCzPSt9gwDuGyZV920C6MUbPjFBIRgXQP5YLlDQMZQIaRmVy2Q7_7HgOfCoT1l_wV9P6lGqmYsv9CuKGrPnNkX-Zau-MJ_UAjbAFBGaw";
-                    }}
-                  />
-                </div>
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-1 right-1 w-4 h-4 bg-green-500 border-2 border-black rounded-full"
-                ></span>
-              </div>
-              <div className="text-center">
-                <p className="text-[20px] font-bold text-white font-display">
-                  {currentFirstName} {currentLastName}
-                </p>
-                <p className="text-[13px] text-cream/60">{user.email}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 mt-2">
-              <div className="h-px flex-1 bg-white/15"></div>
-              <span className="text-xs font-bold tracking-widest text-white/70">
-                Imagen
-              </span>
-              <div className="h-px flex-1 bg-white/15"></div>
-            </div>
-            <div className="space-y-2">
-              <label
-                htmlFor="avatar_url"
-                className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
-              >
-                URL de la Imagen
-              </label>
-              <div className="flex gap-2 items-center">
-                <Input
-                  id="avatar_url"
-                  type="url"
-                  autoComplete="url"
-                  inputMode="url"
-                  placeholder="https://ejemplo.com/avatar.jpg"
-                  {...registerProfile("avatar_url")}
-                  error={!!profileErrors.avatar_url}
-                />
-                <Button
-                  type="button"
-                  onClick={applyAvatarUrl}
-                  variant="primary"
-                  size="icon"
-                  aria-label="Guardar avatar"
-                  className="min-h-[44px] min-w-[44px]"
-                >
-                  <Save className="w-5 h-5" aria-hidden="true" />
-                </Button>
-              </div>
-              <FieldError message={profileErrors.avatar_url?.message} />
-            </div>
-          </section>
+          <PerfilAvatarCard
+            displayName={displayName}
+            email={user.email}
+            avatarUrl={avatarUrl}
+            register={registerProfile}
+            error={profileErrors.avatar_url?.message}
+            isSaving={isProfileSubmitting}
+            onSaveAvatar={handleProfileSubmit(onProfileSubmit)}
+          />
 
           <div className="lg:col-span-2 flex flex-col gap-6">
-            <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-6">
-              <h2 className="text-xl font-bold text-white font-display mb-6">
-                Información personal
-              </h2>
-              <form
-                onSubmit={handleProfileSubmit(onProfileSubmit)}
-                noValidate
-                className="grid grid-cols-1 gap-6"
-              >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="first_name"
-                      className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
-                    >
-                      Nombre *
-                    </label>
-                    <Input
-                      id="first_name"
-                      type="text"
-                      autoComplete="given-name"
-                      {...registerProfile("first_name")}
-                      onChange={(event) =>
-                        setProfileValue(
-                          "first_name",
-                          event.target.value.replace(
-                            /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
-                            "",
-                          ),
-                          { shouldValidate: true },
-                        )
-                      }
-                      error={!!profileErrors.first_name}
-                    />
-                    <FieldError message={profileErrors.first_name?.message} />
-                  </div>
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="last_name"
-                      className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
-                    >
-                      Apellido *
-                    </label>
-                    <Input
-                      id="last_name"
-                      type="text"
-                      autoComplete="family-name"
-                      {...registerProfile("last_name")}
-                      onChange={(event) =>
-                        setProfileValue(
-                          "last_name",
-                          event.target.value.replace(
-                            /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
-                            "",
-                          ),
-                          { shouldValidate: true },
-                        )
-                      }
-                      error={!!profileErrors.last_name}
-                    />
-                    <FieldError message={profileErrors.last_name?.message} />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="phone"
-                      className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
-                    >
-                      Teléfono *
-                    </label>
-                    <Input
-                      id="phone"
-                      type="tel"
-                      autoComplete="tel"
-                      inputMode="tel"
-                      {...registerProfile("phone")}
-                      onChange={(event) =>
-                        setProfileValue(
-                          "phone",
-                          event.target.value.replace(/[^0-9]/g, ""),
-                          { shouldValidate: true },
-                        )
-                      }
-                      error={!!profileErrors.phone}
-                      placeholder="+54 9 11 1234-5678"
-                    />
-                    <FieldError message={profileErrors.phone?.message} />
-                  </div>
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="birth_date"
-                      className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
-                    >
-                      Fecha de Nacimiento *
-                    </label>
-                    <Input
-                      id="birth_date"
-                      type="date"
-                      autoComplete="bday"
-                      {...registerProfile("birth_date")}
-                      error={!!profileErrors.birth_date}
-                    />
-                    <FieldError message={profileErrors.birth_date?.message} />
-                  </div>
-                </div>
-
-                <InputTextarea
-                  label="Biografía"
-                  placeholder="Cuéntanos sobre ti"
-                  {...registerProfile("bio")}
-                  error={profileErrors.bio?.message as string}
-                />
-
-                <Button
-                  type="submit"
-                  disabled={isProfileSubmitting}
-                  variant="primary"
-                >
-                  {profileSuccess ? (
-                    <Check className="w-5 h-5" aria-hidden="true" />
-                  ) : (
-                    <Save className="w-5 h-5" aria-hidden="true" />
-                  )}
-                  {profileSuccess ? "Guardado" : "Guardar cambios"}
-                </Button>
-              </form>
-            </section>
+            <PerfilInfoForm
+              register={registerProfile}
+              errors={profileErrors}
+              isSubmitting={isProfileSubmitting}
+              saved={profileSuccess}
+              onSubmit={handleProfileSubmit(onProfileSubmit)}
+            />
 
             <AddressManager />
 
-            <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-6">
-              <h2 className="text-xl font-bold text-white mb-4 font-display">
-                Cambiar contraseña
-              </h2>
-              <form
-                onSubmit={handlePasswordSubmit(onPasswordSubmit)}
-                noValidate
-                className="grid grid-cols-1 gap-4"
-              >
-                <InputPassword
-                  label="Contraseña actual"
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  {...registerPassword("currentPassword")}
-                  error={passwordErrors.currentPassword?.message as string}
-                />
+            <PerfilPasswordForm
+              register={registerPassword}
+              errors={passwordErrors}
+              isSubmitting={isPasswordSubmitting}
+              saved={passwordSuccess}
+              onSubmit={handlePasswordSubmit(onPasswordSubmit)}
+            />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                  <InputPassword
-                    label="Nueva contraseña"
-                    placeholder="••••••••"
-                    autoComplete="new-password"
-                    {...registerPassword("newPassword")}
-                    error={passwordErrors.newPassword?.message as string}
-                  />
-                  <InputPassword
-                    label="Confirmar contraseña"
-                    placeholder="••••••••"
-                    autoComplete="new-password"
-                    {...registerPassword("confirmPassword")}
-                    error={passwordErrors.confirmPassword?.message as string}
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  disabled={isPasswordSubmitting}
-                  variant="primary"
-                >
-                  {passwordSuccess ? (
-                    <Check className="w-4 h-4" aria-hidden="true" />
-                  ) : (
-                    <KeyRound className="w-4 h-4" aria-hidden="true" />
-                  )}
-                  {passwordSuccess ? "Actualizada" : "Actualizar contraseña"}
-                </Button>
-              </form>
-            </section>
+            <PerfilReclamosCard />
 
-            <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-xl font-bold text-white">
-                  Reclamos y Sugerencias
-                </h3>
-                <p className="text-[13px] text-cream/60">
-                  Contanos si tuviste algún problema con un pedido o atención.
-                </p>
-              </div>
-              <Button to="/reclamos" variant="secondary">
-                <MessageSquareWarning className="w-4 h-4" aria-hidden="true" /> Hacer un reclamo
-              </Button>
-            </section>
-
-            <section className="bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-brand/30 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-xl font-bold text-white">
-                  Zona de peligro
-                </h3>
-                <p className="text-[13px] text-cream/60">
-                  Cerrar sesión o eliminar tu cuenta permanentemente.
-                </p>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-                <Button onClick={() => openLogout()} variant="secondary">
-                  <LogOut className="w-4 h-4" aria-hidden="true" /> Cerrar sesión
-                </Button>
-                <Button
-                  onClick={() =>
-                    openDeleteAccount((err) => setServerError(err))
-                  }
-                  variant="primary"
-                >
-                  <AlertTriangle className="w-4 h-4" aria-hidden="true" /> Eliminar cuenta
-                </Button>
-              </div>
-            </section>
+            <PerfilDangerZoneCard
+              onLogout={() => openLogout()}
+              onDelete={() => openDeleteAccount((err) => setServerError(err))}
+            />
           </div>
         </div>
       </section>
     </div>
   );
 }
-
-

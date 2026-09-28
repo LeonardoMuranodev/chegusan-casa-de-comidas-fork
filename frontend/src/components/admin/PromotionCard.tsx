@@ -53,7 +53,10 @@ export default function PromotionCard({
               className="w-full h-full object-cover"
             />
           ) : (
-            <UtensilsCrossed className="text-cream/40 w-6 h-6" aria-hidden="true" />
+            <UtensilsCrossed
+              className="text-cream/40 w-6 h-6"
+              aria-hidden="true"
+            />
           )}
         </div>
         <div className="min-w-0">
@@ -68,7 +71,10 @@ export default function PromotionCard({
             {formatTimeRange(startTime, endTime)}
           </p>
           {description && (
-            <p className="text-xs text-white/70 mt-1 line-clamp-1" title={description}>
+            <p
+              className="text-xs text-white/70 mt-1 line-clamp-1"
+              title={description}
+            >
               {description}
             </p>
           )}
@@ -114,4 +120,3 @@ export default function PromotionCard({
     </div>
   );
 }
-

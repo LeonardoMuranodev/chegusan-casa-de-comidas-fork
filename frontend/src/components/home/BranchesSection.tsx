@@ -1,19 +1,9 @@
 import { useState } from "react";
 import Carousel from "../ui/Carousel";
-import { formatBranchAddress } from "../../utils/format";
+import BranchesShell from "./BranchesShell";
+import { formatBranchAddress, formatSchedule } from "../../utils/format";
 import { usePublicBranches } from "../../services/branches";
 import type { Branch } from "../../types/branch";
-
-function formatSchedule(branch: Branch): string {
-  const schedules = branch.schedules;
-  if (!schedules || schedules.length === 0) return "Horario no disponible";
-  const today = new Date().getDay();
-  const todaySched = schedules.find((schedule) => schedule.dayOfWeek === today);
-  const fmt = (t: string) => t.slice(0, 5);
-  if (todaySched)
-    return `${fmt(todaySched.openingTime)} – ${fmt(todaySched.closingTime)}`;
-  return `${fmt(schedules[0].openingTime)} – ${fmt(schedules[0].closingTime)}`;
-}
 
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80";
@@ -28,15 +18,7 @@ export default function BranchesSection() {
 
   if (isLoading) {
     return (
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-        <div>
-          <h2 className="font-display font-extrabold text-28 tracking-tight">
-            Visitanos en nuestras sucursales
-          </h2>
-          <p className="text-sm text-white/60 mt-1">
-            Elegí la más cercana a vos
-          </p>
-        </div>
+      <BranchesShell>
         <div className="hidden md:flex gap-2 h-80 lg:h-95 w-full mt-6">
           {[0, 1, 2].map((index) => (
             <div
@@ -46,54 +28,24 @@ export default function BranchesSection() {
           ))}
         </div>
         <div className="md:hidden mt-6 h-80 rounded-20 bg-white/5 border border-white/10 animate-pulse motion-reduce:animate-none" />
-      </section>
+      </BranchesShell>
     );
   }
 
   if (isError) {
     return (
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-        <div>
-          <h2 className="font-display font-extrabold text-28 tracking-tight">
-            Visitanos en nuestras sucursales
-          </h2>
-          <p className="text-sm text-white/60 mt-1">
-            Elegí la más cercana a vos
-          </p>
-        </div>
-        <p className="text-sm text-white/60 mt-6">
-          No se pudieron cargar las sucursales. Intentá nuevamente más tarde.
-        </p>
-      </section>
+      <BranchesShell message="No se pudieron cargar las sucursales. Intentá nuevamente más tarde." />
     );
   }
 
   if (branches.length === 0) {
     return (
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-        <div>
-          <h2 className="font-display font-extrabold text-28 tracking-tight">
-            Visitanos en nuestras sucursales
-          </h2>
-          <p className="text-sm text-white/60 mt-1">
-            Elegí la más cercana a vos
-          </p>
-        </div>
-        <p className="text-sm text-white/60 mt-6">
-          No hay sucursales activas por el momento.
-        </p>
-      </section>
+      <BranchesShell message="No hay sucursales activas por el momento." />
     );
   }
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-      <div>
-        <h2 className="font-display font-extrabold text-28 tracking-tight">
-          Visitanos en nuestras sucursales
-        </h2>
-        <p className="text-sm text-white/60 mt-1">Elegí la más cercana a vos</p>
-      </div>
+    <BranchesShell>
       <div className="hidden md:flex items-stretch gap-2 h-80 lg:h-95 w-full mt-6">
         {branches.map((branch, index) => (
           <article
@@ -113,8 +65,10 @@ export default function BranchesSection() {
               loading="lazy"
             />
             <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/40 to-transparent group-hover:from-black/80 group-hover:via-black/50 group-focus-within:from-black/80 group-focus-within:via-black/50 transition-colors duration-500 motion-reduce:transition-none flex flex-col justify-end items-start p-5">
-              <div className={`bg-black/30 backdrop-blur-[2px] rounded-2xl p-4 w-fit max-w-[90%] transition-opacity duration-300 motion-reduce:transition-none ${hoveredIndex !== null && hoveredIndex !== index ? "opacity-0" : "opacity-100"}`}>
-                <div className="font-display font-extrabold text-2xl sm:text-3xl text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)] leading-tight break-words">
+              <div
+                className={`bg-black/30 backdrop-blur-[2px] rounded-2xl p-4 w-fit max-w-[90%] transition-opacity duration-300 motion-reduce:transition-none ${hoveredIndex !== null && hoveredIndex !== index ? "opacity-0" : "opacity-100"}`}
+              >
+                <div className="font-display font-extrabold text-2xl sm:text-3xl text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)] leading-tight wrap-break-word">
                   {branch.name}
                 </div>
                 <p className="font-body text-base text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] mt-1">
@@ -133,7 +87,9 @@ export default function BranchesSection() {
           label="Nuestras sucursales"
           prevLabel="Sucursal anterior"
           nextLabel="Sucursal siguiente"
-          getDotLabel={(index) => `Ir a la sucursal ${branches[index]?.name ?? index + 1}`}
+          getDotLabel={(index) =>
+            `Ir a la sucursal ${branches[index]?.name ?? index + 1}`
+          }
         >
           {branches.map((branch) => (
             <article
@@ -152,7 +108,10 @@ export default function BranchesSection() {
                     {branch.name}
                   </span>
                   <span className="hidden sm:inline w-1 h-1 rounded-full bg-white/60"></span>
-                  <span className="font-body text-sm text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] min-w-0 truncate" title={formatBranchAddress(branch)}>
+                  <span
+                    className="font-body text-sm text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] min-w-0 truncate"
+                    title={formatBranchAddress(branch)}
+                  >
                     {formatBranchAddress(branch)}
                   </span>
                   <span className="hidden sm:inline w-1 h-1 rounded-full bg-white/60"></span>
@@ -165,7 +124,6 @@ export default function BranchesSection() {
           ))}
         </Carousel>
       </div>
-    </section>
+    </BranchesShell>
   );
 }
-

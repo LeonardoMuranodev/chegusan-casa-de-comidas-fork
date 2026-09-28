@@ -1,33 +1,28 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Minus, Plus, ShoppingBag } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Minus, Plus, ShoppingBag } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
 import Breadcrumb from "../components/ui/Breadcrumb";
 import PromotionTag from "../components/PromotionTag";
+import RelatedProductCard from "../components/producto/RelatedProductCard";
+import ErrorState from "../components/ui/ErrorState";
+import { ProductDetailSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
-import { ApiError, getErrorMessage } from "../services/api";
+import { ApiError } from "../services/api";
+import { isUuid, isValidationIdError } from "../utils/uuid";
 import { useProduct, useProducts } from "../services/products";
 import { formatPrice } from "../utils/format";
 import { lineDiscount } from "../utils/promotion";
 import NotFoundPage from "./NotFoundPage";
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function isValidationIdError(err: unknown): boolean {
-  if (!(err instanceof ApiError)) return false;
-  if (err.code !== "VALIDATION_ERROR") return false;
-  return err.issues?.some((i: { field: string }) => i.field === "id") ?? false;
-}
 
 export default function ProductoPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { addItem } = useCart();
   const { isAuthenticated } = useAuth();
-  const isInvalidId = Boolean(id && !UUID_RE.test(id));
+  const isInvalidId = Boolean(id && !isUuid(id));
   const {
     data: product,
     isLoading,
@@ -45,7 +40,9 @@ export default function ProductoPage() {
   const related = useMemo(() => {
     if (!relatedData || !product) return [];
     const all = relatedData.pages.flatMap((page) => page.data);
-    return all.filter((relatedProduct) => relatedProduct.id !== product.id).slice(0, 3);
+    return all
+      .filter((relatedProduct) => relatedProduct.id !== product.id)
+      .slice(0, 3);
   }, [relatedData, product]);
 
   const unitPrice = product?.price ?? 0;
@@ -75,19 +72,7 @@ export default function ProductoPage() {
   }
 
   if (isLoading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
-        <div className="h-4 w-28 bg-cream/10 rounded-full animate-pulse motion-reduce:animate-none" />
-        <div className="grid lg:grid-cols-2 gap-8 mt-8">
-          <div className="h-85 sm:h-110 rounded-28 bg-cream/6 animate-pulse motion-reduce:animate-none" />
-          <div className="space-y-4">
-            <div className="h-6 w-32 bg-cream/10 rounded-full animate-pulse motion-reduce:animate-none" />
-            <div className="h-10 w-3/4 bg-cream/10 rounded-2xl animate-pulse motion-reduce:animate-none" />
-            <div className="h-20 bg-cream/6 rounded-2xl animate-pulse motion-reduce:animate-none" />
-          </div>
-        </div>
-      </div>
-    );
+    return <ProductDetailSkeleton />;
   }
 
   const isNotFound =
@@ -106,18 +91,14 @@ export default function ProductoPage() {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
         <Breadcrumb items={[{ label: "Menú", to: "/catalogo" }]} />
-        <div className="mt-6 bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-10 text-center">
-          <div className="font-display font-bold text-xl">
-            No pudimos cargar el producto
-          </div>
-          <p role="alert" className="text-sm text-white/60 mt-2">
-            {isError ? getErrorMessage(error) : "Producto no encontrado."}
-          </p>
-          <div className="flex justify-center gap-3 mt-4">
-            <Button to="/catalogo" variant="link" className="uppercase">
-              Volver al menú
-            </Button>
-          </div>
+        <div className="mt-6">
+          <ErrorState
+            title="No pudimos cargar el producto"
+            error={isError ? error : undefined}
+            message={isError ? undefined : "Producto no encontrado."}
+            actionTo="/catalogo"
+            actionLabel="Volver al menú"
+          />
         </div>
       </div>
     );
@@ -139,22 +120,13 @@ export default function ProductoPage() {
             style={{ ["--theme-color" as string]: theme }}
           >
             {product.imageUrl ? (
-              <>
-                <img
-                  src={product.imageUrl}
-                  alt={product.name}
-                  width={800}
-                  height={600}
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div
-                  className="absolute inset-0"
-                  aria-hidden="true"
-                  style={{
-                    background: `linear-gradient(to top, hsl(var(--theme-color) / 0.55), transparent 45%)`,
-                  }}
-                />
-              </>
+              <img
+                src={product.imageUrl}
+                alt={product.name}
+                width={800}
+                height={600}
+                className="absolute inset-0 w-full h-full object-cover"
+              />
             ) : (
               <div className="absolute inset-0 bg-linear-to-br from-brand/40 to-zinc-900" />
             )}
@@ -208,7 +180,9 @@ export default function ProductoPage() {
               <div className="flex items-center bg-brand text-white rounded-full p-1 border-1.5 border-brand shrink-0">
                 <Button
                   type="button"
-                  onClick={() => setQty((quantity) => Math.max(1, quantity - 1))}
+                  onClick={() =>
+                    setQty((quantity) => Math.max(1, quantity - 1))
+                  }
                   variant="primary"
                   size="icon"
                   aria-label="Reducir cantidad"
@@ -236,7 +210,8 @@ export default function ProductoPage() {
                 size="lg"
               >
                 <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                {added ? "Agregado ✓" : "Agregar"} · AR$ {formatPrice(discountedTotal)}
+                {added ? "Agregado ✓" : "Agregar"} · AR${" "}
+                {formatPrice(discountedTotal)}
               </Button>
             </div>
 
@@ -255,42 +230,10 @@ export default function ProductoPage() {
           <h3 className="font-display font-bold text-lg">Te puede tentar</h3>
           <div className="grid sm:grid-cols-3 gap-4 mt-3">
             {related.map((relatedProduct) => (
-              <Link
+              <RelatedProductCard
                 key={relatedProduct.id}
-                to={`/producto/${relatedProduct.id}`}
-                className="group bg-cream/8 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-ink p-3 overflow-hidden hover:border-white/15 transition-colors flex gap-3"
-              >
-                {relatedProduct.imageUrl ? (
-                  <div className="w-20 h-20 rounded-2xl overflow-hidden bg-zinc-100 shrink-0">
-                    <img
-                      src={relatedProduct.imageUrl}
-                      alt={relatedProduct.name}
-                      width={80}
-                      height={80}
-                      className="w-full h-full object-cover transition duration-500 motion-reduce:transition-none group-hover:scale-[1.04] motion-reduce:transform-none"
-                      loading="lazy"
-                    />
-                  </div>
-                ) : (
-                  <div className="w-20 h-20 rounded-2xl bg-zinc-900 grid place-items-center text-white/40 font-display font-bold shrink-0">
-                    CG
-                  </div>
-                )}
-                <div className="min-w-0 flex flex-col justify-center">
-                  <div className="font-display font-bold leading-tight line-clamp-1" title={relatedProduct.name}>
-                    {relatedProduct.name}
-                  </div>
-                  <div className="text-xs text-white/60 font-semibold">
-                    AR$ {formatPrice(relatedProduct.price)}
-                  </div>
-                  <span
-                    aria-hidden="true"
-                    className="mt-1.5 w-fit rounded-full font-bold text-center inline-flex items-center justify-center gap-2 bg-white text-ink border-1.5 border-white px-4 py-2 text-xs group-hover:bg-zinc-200 transition-colors"
-                  >
-                    Ver <ArrowRight className="w-3 h-3" aria-hidden="true" />
-                  </span>
-                </div>
-              </Link>
+                product={relatedProduct}
+              />
             ))}
           </div>
         </section>
@@ -298,7 +241,3 @@ export default function ProductoPage() {
     </div>
   );
 }
-
-
-
-

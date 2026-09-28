@@ -1,38 +1,14 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { MapPin, Plus, Trash2, Star } from "lucide-react";
 import Button from "./ui/Button";
 import * as addressService from "../services/address";
 import AddressFields from "./AddressFields";
-
-const addressSchema = z.object({
-  street: z
-    .string({ required_error: "La calle es obligatoria" })
-    .trim()
-    .min(3, "Mínimo 3 caracteres")
-    .max(150, "Máximo 150 caracteres"),
-  number: z
-    .string({ required_error: "El número es obligatorio" })
-    .trim()
-    .min(1, "Requerido")
-    .max(20, "Máximo 20 caracteres"),
-  city: z
-    .string({ required_error: "La localidad es obligatoria" })
-    .trim()
-    .min(2, "Mínimo 2 caracteres")
-    .max(100, "Máximo 100 caracteres"),
-  postalCode: z
-    .string({ required_error: "El código postal es obligatorio" })
-    .trim()
-    .min(3, "Requerido")
-    .max(20, "Máximo 20 caracteres"),
-  apartment: z.string().trim().max(50, "Máximo 50 caracteres").optional(),
-  instructions: z.string().trim().max(255, "Máximo 255 caracteres").optional(),
-});
-
-type AddressFormData = z.infer<typeof addressSchema>;
+import {
+  addressSchema,
+  type AddressFormData,
+} from "../schemas/address.schemas";
 
 interface AddressManagerProps {
   userId?: string;

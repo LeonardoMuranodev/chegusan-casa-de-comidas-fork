@@ -5,7 +5,7 @@ const productFields = {
   description: z.string().max(5000).optional().nullable(),
   price: z.number().positive().finite(),
   categoryId: z.string().uuid(),
-  imageUrl: z.string().url().max(500).optional().nullable(),
+  imageUrl: z.string().url().max(500),
   isAvailable: z.boolean(),
   isFeatured: z.boolean(),
 };

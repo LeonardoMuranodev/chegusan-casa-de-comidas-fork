@@ -3,7 +3,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Lock } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { z } from "zod";
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import { InputPassword } from "../../components/ui/InputPassword";
@@ -11,25 +10,10 @@ import SectionHeader from "../../components/ui/SectionHeader";
 import { useAuth } from "../../context/AuthContext";
 import { ApiError, getErrorMessage } from "../../services/api";
 import * as authService from "../../services/auth";
-
-const passwordSchema = z
-  .string()
-  .min(5, { message: "Mínimo 5 caracteres" })
-  .regex(/[a-z]/, { message: "Debe contener al menos una minúscula" })
-  .regex(/[A-Z]/, { message: "Debe contener al menos una mayúscula" })
-  .regex(/[0-9]/, { message: "Debe contener un número" });
-
-const resetSchema = z
-  .object({
-    password: passwordSchema,
-    confirmPassword: z.string().min(1, "Requerido"),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "Las contraseñas no coinciden",
-    path: ["confirmPassword"],
-  });
-
-type ResetFormData = z.infer<typeof resetSchema>;
+import {
+  resetSchema,
+  type ResetFormData,
+} from "../../schemas/resetPassword.schemas";
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -114,7 +98,10 @@ export default function ResetPasswordPage() {
           </p>
 
           {serverError && (
-            <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full text-center">
+            <div
+              role="alert"
+              className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full text-center"
+            >
               {serverError}
             </div>
           )}
@@ -163,6 +150,3 @@ export default function ResetPasswordPage() {
     </div>
   );
 }
-
-
-

@@ -8,7 +8,7 @@ export class Product extends Model {
   declare name: string;
   declare description: string | null;
   declare price: number;
-  declare imageUrl: string | null;
+  declare imageUrl: string;
   declare isAvailable: boolean;
   declare isFeatured: boolean;
   declare readonly createdAt: Date;
@@ -44,7 +44,7 @@ Product.init(
     },
     imageUrl: {
       type: DataTypes.STRING(500),
-      allowNull: true,
+      allowNull: false,
     },
     isAvailable: {
       type: DataTypes.BOOLEAN,

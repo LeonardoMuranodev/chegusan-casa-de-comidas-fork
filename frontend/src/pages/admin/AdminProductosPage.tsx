@@ -129,43 +129,44 @@ export default function AdminProductosPage() {
           aria-label="Buscar producto"
         />
 
-        <div className="w-full lg:w-auto lg:min-w-[215px]">
-          <InputSelect
-            value={categoryId}
-            onChange={(value) => updateParam("categoryId", value)}
-            aria-label="Filtrar por categoría"
-            options={[
-              { value: "", label: "Todas las categorías" },
-              ...(categoriesData?.data.map((category) => ({
-                value: category.id,
-                label: category.name,
-              })) || []),
-            ]}
-            placeholder="Todas las categorías"
-            size="sm"
-          />
-        </div>
+        <InputSelect
+          value={categoryId}
+          onChange={(value) => updateParam("categoryId", value)}
+          aria-label="Filtrar por categoría"
+          options={[
+            { value: "", label: "Todas las categorías" },
+            ...(categoriesData?.data.map((category) => ({
+              value: category.id,
+              label: category.name,
+            })) || []),
+          ]}
+          placeholder="Todas las categorías"
+          size="sm"
+          containerClassName="w-full lg:w-auto lg:min-w-[215px]"
+        />
 
-        <div className="w-full lg:w-auto lg:min-w-[215px]">
-          <InputSelect
-            value={isAvailable || ""}
-            onChange={(value) => updateParam("isAvailable", value)}
-            aria-label="Filtrar por disponibilidad"
-            options={ACTIVE_FILTERS.map((filter) => ({
-              value: filter.value,
-              label: filter.label,
-              dotClass: filter.dot,
-            }))}
-            size="sm"
-          />
-        </div>
+        <InputSelect
+          value={isAvailable || ""}
+          onChange={(value) => updateParam("isAvailable", value)}
+          aria-label="Filtrar por disponibilidad"
+          options={ACTIVE_FILTERS.map((filter) => ({
+            value: filter.value,
+            label: filter.label,
+            dotClass: filter.dot,
+          }))}
+          size="sm"
+          containerClassName="w-full lg:w-auto lg:min-w-[215px]"
+        />
       </div>
 
       <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">
-
         {isLoading ? (
           <div className="p-8 text-center text-cream/40">
-            <div role="status" aria-label="Cargando…" className="animate-pulse motion-reduce:animate-none space-y-3">
+            <div
+              role="status"
+              aria-label="Cargando…"
+              className="animate-pulse motion-reduce:animate-none space-y-3"
+            >
               {Array.from({ length: 5 }).map((_, index) => (
                 <div key={index} className="h-12 bg-cream/5 rounded-xl" />
               ))}
@@ -180,7 +181,10 @@ export default function AdminProductosPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div role="status" className="p-8 text-center text-cream/40 text-sm font-bold">
+          <div
+            role="status"
+            className="p-8 text-center text-cream/40 text-sm font-bold"
+          >
             No hay productos para mostrar.
           </div>
         ) : (
@@ -214,12 +218,21 @@ export default function AdminProductosPage() {
                       />
                     ) : (
                       <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
-                        <Utensils className="w-4 h-4 text-cream/30" aria-hidden="true" />
+                        <Utensils
+                          className="w-4 h-4 text-cream/30"
+                          aria-hidden="true"
+                        />
                       </div>
                     )}
                   </div>
-                  <div role="cell" className="flex items-center justify-between gap-2 min-w-0">
-                    <span className="text-sm font-semibold truncate" title={product.name}>
+                  <div
+                    role="cell"
+                    className="flex items-center justify-between gap-2 min-w-0"
+                  >
+                    <span
+                      className="text-sm font-semibold truncate"
+                      title={product.name}
+                    >
                       {product.name}
                     </span>
                     <span className="md:hidden shrink-0">
@@ -228,10 +241,17 @@ export default function AdminProductosPage() {
                       </Badge>
                     </span>
                   </div>
-                  <div role="cell" className="text-sm text-white font-semibold truncate" title={product.category?.name || undefined}>
+                  <div
+                    role="cell"
+                    className="text-sm text-white font-semibold truncate"
+                    title={product.category?.name || undefined}
+                  >
                     {product.category?.name || "—"}
                   </div>
-                  <div role="cell" className="col-span-2 md:col-span-1 text-sm font-semibold">
+                  <div
+                    role="cell"
+                    className="col-span-2 md:col-span-1 text-sm font-semibold"
+                  >
                     {formatPrice(product.price)}
                   </div>
                   <div role="cell" className="hidden md:block">
@@ -239,21 +259,31 @@ export default function AdminProductosPage() {
                       {product.isAvailable ? "Sí" : "No"}
                     </Badge>
                   </div>
-                  <div role="cell" className="col-span-2 md:col-span-1 flex items-center justify-end gap-1">
+                  <div
+                    role="cell"
+                    className="col-span-2 md:col-span-1 flex items-center justify-end gap-1"
+                  >
                     <RowActions
                       label={`Acciones de ${product.name}`}
                       items={[
                         {
                           label: "Editar",
-                          icon: <Pencil className="w-4 h-4" aria-hidden="true" />,
+                          icon: (
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          ),
                           to: `/admin/productos/${product.id}/editar`,
                         },
                         {
                           label: "Eliminar",
-                          icon: <Trash2 className="w-4 h-4" aria-hidden="true" />,
+                          icon: (
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          ),
                           danger: true,
                           onClick: () =>
-                            handleDelete({ id: product.id, name: product.name }),
+                            handleDelete({
+                              id: product.id,
+                              name: product.name,
+                            }),
                         },
                       ]}
                     />
@@ -284,9 +314,3 @@ export default function AdminProductosPage() {
     </>
   );
 }
-
-
-
-
-
-

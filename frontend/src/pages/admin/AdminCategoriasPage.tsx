@@ -108,26 +108,28 @@ export default function AdminCategoriasPage() {
           onChange={(event) => setSearchInput(event.target.value)}
           aria-label="Buscar categoría"
         />
-        <div className="w-full sm:w-auto sm:min-w-[215px]">
-          <InputSelect
-            value={isActive || ""}
-            onChange={(value) => updateParam("isActive", value)}
-            aria-label="Filtrar por estado"
+        <InputSelect
+          value={isActive || ""}
+          onChange={(value) => updateParam("isActive", value)}
+          aria-label="Filtrar por estado"
           options={ACTIVE_FILTERS.map((filter) => ({
             value: filter.value,
             label: filter.label,
             dotClass: filter.dot,
           }))}
           size="sm"
-          />
-        </div>
+          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+        />
       </div>
 
       <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">
-
         {isLoading ? (
           <div className="p-8 text-center text-cream/40">
-            <div role="status" aria-label="Cargando…" className="animate-pulse motion-reduce:animate-none space-y-3">
+            <div
+              role="status"
+              aria-label="Cargando…"
+              className="animate-pulse motion-reduce:animate-none space-y-3"
+            >
               {Array.from({ length: 5 }).map((_, index) => (
                 <div key={index} className="h-12 bg-cream/5 rounded-xl" />
               ))}
@@ -142,7 +144,10 @@ export default function AdminCategoriasPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div role="status" className="p-8 text-center text-cream/40 text-sm font-bold">
+          <div
+            role="status"
+            className="p-8 text-center text-cream/40 text-sm font-bold"
+          >
             No hay categorías para mostrar.
           </div>
         ) : (
@@ -175,12 +180,20 @@ export default function AdminCategoriasPage() {
                       />
                     ) : (
                       <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
-                        <LayoutGrid className="w-4 h-4 text-cream/30" aria-hidden="true" />
+                        <LayoutGrid
+                          className="w-4 h-4 text-cream/30"
+                          aria-hidden="true"
+                        />
                       </div>
                     )}
                   </div>
-                  <div role="cell" className="flex items-center justify-between gap-2 min-w-0">
-                    <span className="text-sm font-semibold truncate">{category.name}</span>
+                  <div
+                    role="cell"
+                    className="flex items-center justify-between gap-2 min-w-0"
+                  >
+                    <span className="text-sm font-semibold truncate">
+                      {category.name}
+                    </span>
                     <span className="md:hidden shrink-0">
                       <Badge variant={category.isActive ? "primary" : "gray"}>
                         {category.isActive ? "Activa" : "Inactiva"}
@@ -197,21 +210,31 @@ export default function AdminCategoriasPage() {
                       {category.isActive ? "Activa" : "Inactiva"}
                     </Badge>
                   </div>
-                  <div role="cell" className="col-span-2 md:col-span-1 flex items-center justify-end gap-1">
+                  <div
+                    role="cell"
+                    className="col-span-2 md:col-span-1 flex items-center justify-end gap-1"
+                  >
                     <RowActions
                       label={`Acciones de ${category.name}`}
                       items={[
                         {
                           label: "Editar",
-                          icon: <Pencil className="w-4 h-4" aria-hidden="true" />,
+                          icon: (
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          ),
                           to: `/admin/categorias/${category.id}/editar`,
                         },
                         {
                           label: "Eliminar",
-                          icon: <Trash2 className="w-4 h-4" aria-hidden="true" />,
+                          icon: (
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          ),
                           danger: true,
                           onClick: () =>
-                            handleDelete({ id: category.id, name: category.name }),
+                            handleDelete({
+                              id: category.id,
+                              name: category.name,
+                            }),
                         },
                       ]}
                     />
@@ -242,9 +265,3 @@ export default function AdminCategoriasPage() {
     </>
   );
 }
-
-
-
-
-
-

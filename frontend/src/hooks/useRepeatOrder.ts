@@ -1,10 +1,10 @@
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { api } from "../../services/api";
-import type { OrderDto } from "../../services/orders";
-import type { Product } from "../../types/product";
-import { useCart } from "../../context/CartContext";
-import { useModal } from "../../context/ModalContext";
+import { api } from "../services/api";
+import type { OrderDto } from "../services/orders";
+import type { Product } from "../types/product";
+import { useCart } from "../context/CartContext";
+import { useModal } from "../context/ModalContext";
 
 /**
  * Repite un pedido: suma sus ítems al carrito actual y navega a /carrito.

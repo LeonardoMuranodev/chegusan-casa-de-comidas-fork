@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, screen } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
-import { useRepeatOrder } from "../components/pedidos/useRepeatOrder";
+import { useRepeatOrder } from "../hooks/useRepeatOrder";
 import { api } from "../services/api";
 import { useCart } from "../context/CartContext";
 import { useModal } from "../context/ModalContext";

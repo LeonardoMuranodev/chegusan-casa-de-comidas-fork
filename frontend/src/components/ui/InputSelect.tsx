@@ -19,6 +19,8 @@ export interface InputSelectProps {
   size?: "sm" | "md";
   error?: string | boolean;
   required?: boolean;
+  className?: string;
+  containerClassName?: string;
   "aria-label"?: string;
 }
 
@@ -41,6 +43,8 @@ export function InputSelect({
   size = "md",
   error,
   required,
+  className,
+  containerClassName,
   "aria-label": ariaLabel,
 }: InputSelectProps) {
   const [open, setOpen] = useState(false);
@@ -62,8 +66,8 @@ export function InputSelect({
 
   const buttonClass =
     size === "md"
-      ? `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"}`
-      : `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"}`;
+      ? `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"} ${className || ""}`
+      : `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"} ${className || ""}`;
 
   const openList = () => {
     const selectedIndex = options.findIndex((option) => option.value === value);
@@ -90,10 +94,17 @@ export function InputSelect({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
-    const shouldOpenUp = spaceBelow < LIST_MAX_HEIGHT + LIST_GAP && rect.top > LIST_MAX_HEIGHT + LIST_GAP;
+    const shouldOpenUp =
+      spaceBelow < LIST_MAX_HEIGHT + LIST_GAP &&
+      rect.top > LIST_MAX_HEIGHT + LIST_GAP;
     setCoords({
       top: shouldOpenUp
-        ? Math.max(LIST_GAP, rect.top - Math.min(LIST_MAX_HEIGHT, options.length * 40 + 12) - LIST_GAP)
+        ? Math.max(
+            LIST_GAP,
+            rect.top -
+              Math.min(LIST_MAX_HEIGHT, options.length * 40 + 12) -
+              LIST_GAP,
+          )
         : rect.bottom + LIST_GAP,
       left: size === "sm" ? rect.right - Math.max(rect.width, 160) : rect.left,
       width: Math.max(rect.width, 160),
@@ -121,7 +132,7 @@ export function InputSelect({
       window.removeEventListener("resize", close);
       window.removeEventListener("scroll", onScroll, true);
     };
-  }, [open ]);
+  }, [open]);
 
   const onButtonKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -179,7 +190,11 @@ export function InputSelect({
               id={listboxId}
               aria-label={label ?? placeholder ?? "Opciones"}
               className="fixed z-50 bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl max-h-60 overflow-y-auto scroll-area overscroll-contain"
-              style={{ top: coords.top, left: coords.left, width: coords.width }}
+              style={{
+                top: coords.top,
+                left: coords.left,
+                width: coords.width,
+              }}
             >
               {options.map((opt, index) => {
                 const isSelected = opt.value === value;
@@ -209,7 +224,9 @@ export function InputSelect({
                     <span className="flex items-center gap-2 truncate">
                       {opt.node ? opt.node : opt.label}
                     </span>
-                    {isSelected && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                    {isSelected && (
+                      <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    )}
                   </button>
                 );
               })}
@@ -263,7 +280,7 @@ export function InputSelect({
     const showStar = required || label.trim().endsWith("*");
     const cleanLabel = label.trim().replace(/\s*\*$/, "");
     return (
-      <div className="grid gap-1.5">
+      <div className={`grid gap-1.5 ${containerClassName || ""}`}>
         <span className="text-xs font-bold tracking-widest text-white/70">
           {cleanLabel}
           {showStar ? " *" : ""}
@@ -275,13 +292,9 @@ export function InputSelect({
   }
 
   return (
-    <div className="grid gap-1.5">
+    <div className={`grid gap-1.5 ${containerClassName || ""}`}>
       {trigger}
       <FieldError message={errorMessage} id={errorId} />
     </div>
   );
 }
-
-
-
-

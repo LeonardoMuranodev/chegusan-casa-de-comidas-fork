@@ -25,12 +25,12 @@ describe('Order Controller Tests', () => {
     });
     testBranchId = branch.id;
 
-    const category = await Category.create({ name: 'Pizzas' });
+    const category = await Category.create({ name: 'Pizzas', imageUrl: 'http://test.com/cat.png' });
     const product = await Product.create({ 
       name: 'Pizza Test', 
       description: 'Test', 
       price: 1000, 
-      imageUrl: '', 
+      imageUrl: 'http://test.com/image.png', 
       isAvailable: true, 
       categoryId: category.id 
     });

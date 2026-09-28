@@ -72,9 +72,29 @@ export function StatsSkeleton() {
   );
 }
 
-export function PageLoaderSkeleton() {
+export function PageLoaderSkeleton({ className = "" }: { className?: string }) {
   return (
-    <div role="status" aria-label="Cargando…" className="max-w-7xl mx-auto px-4 sm:px-8 sm:px-8 py-8"><Skeleton variant="page" />
+    <div role="status" aria-label="Cargando…" className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full"><Skeleton variant="page" className={className} />
+    </div>
+  );
+}
+
+export function ProductDetailSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Cargando…"
+      className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full"
+    >
+      <div className="h-4 w-28 bg-cream/10 rounded-full animate-pulse motion-reduce:animate-none" />
+      <div className="grid lg:grid-cols-2 gap-8 mt-8">
+        <div className="h-85 sm:h-110 rounded-28 bg-cream/6 animate-pulse motion-reduce:animate-none" />
+        <div className="space-y-4">
+          <div className="h-6 w-32 bg-cream/10 rounded-full animate-pulse motion-reduce:animate-none" />
+          <div className="h-10 w-3/4 bg-cream/10 rounded-2xl animate-pulse motion-reduce:animate-none" />
+          <div className="h-20 bg-cream/6 rounded-2xl animate-pulse motion-reduce:animate-none" />
+        </div>
+      </div>
     </div>
   );
 }

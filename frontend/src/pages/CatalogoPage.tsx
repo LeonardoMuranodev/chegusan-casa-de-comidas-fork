@@ -20,9 +20,9 @@ function CatalogoPage() {
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<
-    string | undefined
-  >(() => searchParams.get("categoria") ?? undefined);
+  const [selectedCategory, setSelectedCategory] = useState<string | undefined>(
+    () => searchParams.get("categoria") ?? undefined,
+  );
 
   // Mantiene la URL sincronizada al cambiar el filtro por botones.
   const selectCategory = (id: string | undefined) => {
@@ -78,7 +78,9 @@ function CatalogoPage() {
   const products = useMemo(() => {
     if (!promoId) return allProducts;
     return allProducts.filter((product) =>
-      product.promotions?.some((promo: PublicPromotion) => promo.id === promoId)
+      product.promotions?.some(
+        (promo: PublicPromotion) => promo.id === promoId,
+      ),
     );
   }, [allProducts, promoId]);
 
@@ -123,29 +125,30 @@ function CatalogoPage() {
         </div>
       )}
 
-      <div className="flex flex-col md:flex-row md:items-center gap-3 mb-6">
-        <div className="flex-1 max-w-sm">
-          <InputSearch
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar producto…"
-            aria-label="Buscar producto"
-          />
-        </div>
+      <div className="flex flex-col md:flex-row md:items-start gap-3 mb-6">
+        <InputSearch
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Buscar producto…"
+          aria-label="Buscar producto"
+          containerClassName="flex-none"
+        />
 
-        <div className="grid gap-2 w-full sm:w-auto sm:min-w-[215px]">
-          <InputSelect
-            value={selectedCategory ?? ""}
-            onChange={(value) => selectCategory(value || undefined)}
-            aria-label="Filtrar por categoría"
-            options={[
-              { value: "", label: "Todas las categorías" },
-              ...categories.map((category) => ({ value: category.id, label: category.name })),
-            ]}
-            placeholder="Todas las categorías"
-            size="sm"
-          />
-        </div>
+        <InputSelect
+          value={selectedCategory ?? ""}
+          onChange={(value) => selectCategory(value || undefined)}
+          aria-label="Filtrar por categoría"
+          options={[
+            { value: "", label: "Todas las categorías" },
+            ...categories.map((category) => ({
+              value: category.id,
+              label: category.name,
+            })),
+          ]}
+          placeholder="Todas las categorías"
+          size="sm"
+          className="md:min-w-64"
+        />
       </div>
 
       {isLoading && <CatalogSkeleton />}

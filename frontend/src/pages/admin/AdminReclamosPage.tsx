@@ -189,33 +189,31 @@ export default function AdminReclamosPage() {
           />
         </form>
 
-        <div className="w-full lg:w-auto lg:min-w-[215px]">
-          <InputSelect
-            value={statusFilter}
-            onChange={(value) => updateParam("status", value)}
-            aria-label="Filtrar por estado"
-            options={STATUS_OPTIONS.map((filter) => ({
-              value: filter.value,
-              label: filter.label,
-              dotClass: filter.dot,
-            }))}
-            size="sm"
-          />
-        </div>
+        <InputSelect
+          value={statusFilter}
+          onChange={(value) => updateParam("status", value)}
+          aria-label="Filtrar por estado"
+          options={STATUS_OPTIONS.map((filter) => ({
+            value: filter.value,
+            label: filter.label,
+            dotClass: filter.dot,
+          }))}
+          size="sm"
+          containerClassName="w-full lg:w-auto lg:min-w-[215px]"
+        />
 
-        <div className="w-full lg:w-auto lg:min-w-[215px]">
-          <InputSelect
-            value={typeFilter}
-            onChange={(value) => updateParam("type", value)}
-            aria-label="Filtrar por tipo"
-            options={TYPE_OPTIONS.map((filter) => ({
-              value: filter.value,
-              label: filter.label,
-              dotClass: filter.dot,
-            }))}
-            size="sm"
-          />
-        </div>
+        <InputSelect
+          value={typeFilter}
+          onChange={(value) => updateParam("type", value)}
+          aria-label="Filtrar por tipo"
+          options={TYPE_OPTIONS.map((filter) => ({
+            value: filter.value,
+            label: filter.label,
+            dotClass: filter.dot,
+          }))}
+          size="sm"
+          containerClassName="w-full lg:w-auto lg:min-w-[215px]"
+        />
       </div>
 
       {/* Tabla de Reclamos */}

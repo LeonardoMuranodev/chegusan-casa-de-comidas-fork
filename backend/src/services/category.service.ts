@@ -51,7 +51,7 @@ export const createCategory = async (input: CreateCategoryInput) => {
 
   const category = await Category.create({
     name: input.name,
-    imageUrl: input.imageUrl ?? null,
+    imageUrl: input.imageUrl,
     isActive: input.isActive ?? true,
   });
 

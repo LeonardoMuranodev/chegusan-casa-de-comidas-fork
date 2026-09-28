@@ -1,6 +1,5 @@
 import { UseFormRegister, FieldErrors } from "react-hook-form";
 import { Input } from "./ui/Input";
-import FieldError from "./ui/FieldError";
 
 interface AddressFieldsProps {
   register: UseFormRegister<any>;
@@ -16,89 +15,61 @@ export default function AddressFields({
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-        <label className="grid gap-1.5 lg:col-span-2">
-          <span className="text-xs font-bold tracking-widest opacity-60">
-            Calle *
-          </span>
+        <div className="lg:col-span-2">
           <Input
+            label="Calle *"
             type="text"
             placeholder="Ej. Av. Corrientes"
             {...register("street")}
-            error={!!errors.street}
+            error={errors.street?.message as string}
           />
-          <FieldError message={errors.street?.message as string} />
-        </label>
+        </div>
 
-        <label className="grid gap-1.5">
-          <span className="text-xs font-bold tracking-widest opacity-60">
-            Número *
-          </span>
-          <Input
-            type="text"
-            placeholder="Ej. 1234"
-            {...register("number")}
-            error={!!errors.number}
-          />
-          <FieldError message={errors.number?.message as string} />
-        </label>
+        <Input
+          label="Número *"
+          type="text"
+          placeholder="Ej. 1234"
+          {...register("number")}
+          error={errors.number?.message as string}
+        />
 
         {showApartmentAndInstructions && (
-          <label className="grid gap-1.5">
-            <span className="text-xs font-bold tracking-widest opacity-60">
-              Depto/Piso
-            </span>
-            <Input
-              type="text"
-              placeholder="Ej. 4 B"
-              {...register("apartment")}
-              error={!!errors.apartment}
-            />
-            <FieldError message={errors.apartment?.message as string} />
-          </label>
+          <Input
+            label="Depto/Piso"
+            type="text"
+            placeholder="Ej. 4 B"
+            {...register("apartment")}
+            error={errors.apartment?.message as string}
+          />
         )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-        <label className="grid gap-1.5">
-          <span className="text-xs font-bold tracking-widest opacity-60">
-            Localidad/Ciudad *
-          </span>
-          <Input
-            type="text"
-            placeholder="Ej. CABA"
-            {...register("city")}
-            error={!!errors.city}
-          />
-          <FieldError message={errors.city?.message as string} />
-        </label>
+        <Input
+          label="Localidad/Ciudad *"
+          type="text"
+          placeholder="Ej. CABA"
+          {...register("city")}
+          error={errors.city?.message as string}
+        />
 
-        <label className="grid gap-1.5">
-          <span className="text-xs font-bold tracking-widest opacity-60">
-            Código Postal *
-          </span>
-          <Input
-            type="text"
-            placeholder="Ej. C1043AAZ"
-            {...register("postalCode")}
-            error={!!errors.postalCode}
-          />
-          <FieldError message={errors.postalCode?.message as string} />
-        </label>
+        <Input
+          label="Código Postal *"
+          type="text"
+          placeholder="Ej. C1043AAZ"
+          {...register("postalCode")}
+          error={errors.postalCode?.message as string}
+        />
       </div>
 
       {showApartmentAndInstructions && (
-        <label className="grid gap-1.5">
-          <span className="text-xs font-bold tracking-widest opacity-60">
-            Aclaraciones (opcional)
-          </span>
-          <Input
-            type="text"
-            placeholder="Dejar en recepción..."
-            {...register("instructions")}
-            error={!!errors.instructions}
-          />
-          <FieldError message={errors.instructions?.message as string} />
-        </label>
+        <Input
+          label="Aclaraciones (opcional)"
+          type="text"
+          placeholder="Dejar en recepción..."
+          {...register("instructions")}
+          error={errors.instructions?.message as string}
+        />
       )}
     </div>
   );

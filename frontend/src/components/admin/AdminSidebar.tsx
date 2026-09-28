@@ -47,7 +47,10 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
           </p>
         </div>
 
-        <nav className="flex-1 flex flex-col gap-2 overflow-y-auto" aria-label="Secciones">
+        <nav
+          className="flex-1 flex flex-col gap-2 overflow-y-auto"
+          aria-label="Secciones"
+        >
           {ADMIN_SECTIONS.map(({ to, label, end, icon: Icon }) => (
             <NavLink
               key={to}
@@ -91,4 +94,3 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
 }
 
 export default AdminSidebar;
-

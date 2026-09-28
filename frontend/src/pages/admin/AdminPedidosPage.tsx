@@ -81,10 +81,13 @@ export default function AdminPedidosPage() {
       />
 
       <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">
-
         {isLoading ? (
           <div className="p-8 text-center text-cream/40">
-            <div role="status" aria-label="Cargando…" className="animate-pulse motion-reduce:animate-none space-y-3">
+            <div
+              role="status"
+              aria-label="Cargando…"
+              className="animate-pulse motion-reduce:animate-none space-y-3"
+            >
               {Array.from({ length: 5 }).map((_, index) => (
                 <div key={index} className="h-12 bg-cream/5 rounded-xl" />
               ))}
@@ -122,6 +125,3 @@ export default function AdminPedidosPage() {
     </>
   );
 }
-
-
-
