@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
+import FieldError from "./FieldError";
 
 export interface InputSelectOption {
   value: string;
@@ -18,6 +19,7 @@ export interface InputSelectProps {
   size?: "sm" | "md";
   error?: string | boolean;
   required?: boolean;
+  "aria-label"?: string;
 }
 
 interface DropdownCoords {
@@ -28,7 +30,7 @@ interface DropdownCoords {
 
 // Altura máxima de la lista (equivale a max-h-60) + margen al borde.
 const LIST_MAX_HEIGHT = 240;
-const LIST_GAP = 8;
+const LIST_GAP = 4;
 
 export function InputSelect({
   label,
@@ -39,20 +41,48 @@ export function InputSelect({
   size = "md",
   error,
   required,
+  "aria-label": ariaLabel,
 }: InputSelectProps) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<DropdownCoords | null>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const hasError = !!error;
-  const selected = options.find((o) => o.value === value) || null;
+  const errorMessage = typeof error === "string" ? error : undefined;
+  const errorId = useId();
+  const listboxId = useId();
+  // El label visible es un span sin asociar: se usa como nombre accesible.
+  // Si hay label visible, no se fuerza aria-label para que el nombre
+  // accesible del botón incluya el valor seleccionado (contenido).
+  const accessibleName =
+    ariaLabel ?? (label ? undefined : (placeholder ?? "Seleccionar…"));
+  const selected = options.find((option) => option.value === value) || null;
 
   const buttonClass =
     size === "md"
-      ? `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white outline-none focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"}`
-      : `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white outline-none focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"}`;
+      ? `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"}`
+      : `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"}`;
 
-  // Calcula la posición fija de la lista a partir del botón.
+  const openList = () => {
+    const selectedIndex = options.findIndex((option) => option.value === value);
+    setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    setOpen(true);
+  };
+
+  const closeList = (focusButton = false) => {
+    setOpen(false);
+    setActiveIndex(-1);
+    if (focusButton) buttonRef.current?.focus();
+  };
+
+  const confirmOption = (index: number) => {
+    const opt = options[index];
+    if (!opt) return;
+    onChange(opt.value);
+    closeList();
+  };
   // Se renderiza por portal para que ningún ancestro con
   // overflow-hidden la recorte.
   const updateCoords = () => {
@@ -77,59 +107,109 @@ export function InputSelect({
 
   useEffect(() => {
     if (!open) return;
-    const close = () => setOpen(false);
-    const onScroll = (e: Event) => {
+    const close = () => closeList();
+    const onScroll = (event: Event) => {
       // El scroll dentro de la propia lista no debe cerrarla.
-      if (listRef.current?.contains(e.target as Node)) return;
+      if (listRef.current?.contains(event.target as Node)) return;
       close();
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
     };
     window.addEventListener("resize", close);
     // La lista es fixed: ante scroll de la página se cierra.
+    // El teclado (incluido Escape) se maneja en el botón.
     window.addEventListener("scroll", onScroll, true);
-    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("resize", close);
       window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("keydown", onKeyDown);
     };
   }, [open ]);
+
+  const onButtonKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) {
+        openList();
+        return;
+      }
+      setActiveIndex((prevIndex) => {
+        const next =
+          event.key === "ArrowDown"
+            ? Math.min(prevIndex + 1, options.length - 1)
+            : Math.max(prevIndex - 1, 0);
+        optionRefs.current[next]?.scrollIntoView({ block: "nearest" });
+        return next;
+      });
+      return;
+    }
+    if (!open) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openList();
+      }
+      return;
+    }
+    if (event.key === "Home") {
+      event.preventDefault();
+      setActiveIndex(0);
+      optionRefs.current[0]?.scrollIntoView({ block: "nearest" });
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setActiveIndex(options.length - 1);
+      optionRefs.current[options.length - 1]?.scrollIntoView({
+        block: "nearest",
+      });
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      confirmOption(activeIndex >= 0 ? activeIndex : 0);
+    } else if (event.key === "Escape" || event.key === "Tab") {
+      closeList(event.key === "Escape");
+    }
+  };
+
+  const activeOptionId =
+    open && activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined;
 
   const dropdown =
     open && coords
       ? createPortal(
           <>
-            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+            <div className="fixed inset-0 z-40" onClick={() => closeList()} />
             <div
               ref={listRef}
               role="listbox"
-              className="fixed z-50 bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl max-h-60 overflow-y-auto scroll-area"
+              id={listboxId}
+              aria-label={label ?? placeholder ?? "Opciones"}
+              className="fixed z-50 bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl max-h-60 overflow-y-auto scroll-area overscroll-contain"
               style={{ top: coords.top, left: coords.left, width: coords.width }}
             >
-              {options.map((opt) => {
+              {options.map((opt, index) => {
                 const isSelected = opt.value === value;
+                const isActive = index === activeIndex;
                 return (
                   <button
                     key={opt.value || "__all"}
+                    ref={(el) => {
+                      optionRefs.current[index] = el;
+                    }}
                     type="button"
                     role="option"
+                    id={`${listboxId}-opt-${index}`}
                     aria-selected={isSelected}
-                    onClick={() => {
-                      onChange(opt.value);
-                      setOpen(false);
+                    onClick={() => confirmOption(index)}
+                    onMouseMove={() => {
+                      if (activeIndex !== index) setActiveIndex(index);
                     }}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
                       isSelected
                         ? "bg-brand/15 text-brand"
-                        : "text-cream/70 hover:bg-cream/5 hover:text-cream"
+                        : isActive
+                          ? "bg-cream/10 text-cream"
+                          : "text-cream/70 hover:bg-cream/5 hover:text-cream"
                     }`}
                   >
                     <span className="flex items-center gap-2 truncate">
                       {opt.node ? opt.node : opt.label}
                     </span>
-                    {isSelected && <Check className="w-4 h-4 shrink-0" />}
+                    {isSelected && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
                   </button>
                 );
               })}
@@ -144,9 +224,15 @@ export function InputSelect({
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? closeList() : openList())}
+        onKeyDown={onButtonKeyDown}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={listboxId}
+        aria-activedescendant={activeOptionId}
+        aria-label={accessibleName}
+        aria-invalid={hasError || undefined}
+        aria-describedby={errorMessage ? errorId : undefined}
         className={buttonClass}
       >
         <span className="flex items-center gap-2 font-bold whitespace-nowrap truncate min-w-0 flex-1">
@@ -160,7 +246,7 @@ export function InputSelect({
             </>
           ) : (
             <span className="text-white/40 truncate">
-              {placeholder || "Seleccionar"}
+              {placeholder || "Seleccionar…"}
             </span>
           )}
         </span>
@@ -178,14 +264,12 @@ export function InputSelect({
     const cleanLabel = label.trim().replace(/\s*\*$/, "");
     return (
       <div className="grid gap-1.5">
-        <span className="text-xs font-bold tracking-widest opacity-60">
+        <span className="text-xs font-bold tracking-widest text-white/70">
           {cleanLabel}
           {showStar ? " *" : ""}
         </span>
         {trigger}
-        {typeof error === "string" && error && (
-          <span className="text-xs text-brand font-bold">{error}</span>
-        )}
+        <FieldError message={errorMessage} id={errorId} />
       </div>
     );
   }
@@ -193,9 +277,11 @@ export function InputSelect({
   return (
     <div className="grid gap-1.5">
       {trigger}
-      {typeof error === "string" && error && (
-        <span className="text-xs text-brand font-bold">{error}</span>
-      )}
+      <FieldError message={errorMessage} id={errorId} />
     </div>
   );
 }
+
+
+
+

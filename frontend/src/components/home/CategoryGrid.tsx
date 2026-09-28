@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { useProducts } from "../../services/products";
+import { usePublicCategories } from "../../services/categories";
 import Badge from "../ui/Badge";
 import SectionHeader from "../ui/SectionHeader";
 import { Skeleton } from "../ui/Skeleton";
@@ -10,65 +10,57 @@ const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=500&q=80";
 
 export default function CategoryGrid() {
-  const { data, isLoading } = useProducts({});
-  const products = useMemo(
-    () => data?.pages.flatMap((p) => p.data) ?? [],
-    [data],
-  );
+  const { data, isLoading } = usePublicCategories({
+    isActive: true,
+    limit: 100,
+  });
+  const categories = useMemo(() => data?.data ?? [], [data]);
 
-  const topCategories = useMemo(() => {
-    const map = new Map<
-      string,
-      { id: string; name: string; imageUrl: string | null; count: number }
-    >();
-    products.forEach((p) => {
-      if (!p.category) return;
-      const key = p.category.id;
-      const entry = map.get(key);
-      if (entry) entry.count += 1;
-      else
-        map.set(key, {
-          id: p.category.id,
-          name: p.category.name,
-          imageUrl: p.category.imageUrl ?? null,
-          count: 1,
-        });
-    });
-    return Array.from(map.values())
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
-  }, [products]);
+  const topCategories = useMemo(
+    () =>
+      categories
+        .map((category) => ({
+          id: category.id,
+          name: category.name,
+          imageUrl: category.imageUrl,
+          count: category.productCount ?? 0,
+        }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 5),
+    [categories],
+  );
 
   const showSkeleton = isLoading && topCategories.length === 0;
 
   return (
-    <section className="max-w-7xl mx-auto px-4 py-12">
+    <section className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
       <SectionHeader
         title="Elegí tu antojo"
         subtitle="Explorá el menú por categoría."
+        level="h2"
       />
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mt-6">
         {showSkeleton
-          ? Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} variant="categoryGrid" />
+          ? Array.from({ length: 5 }).map((_, index) => (
+              <Skeleton key={index} variant="categoryGrid" />
             ))
-          : topCategories.map((c) => (
+          : topCategories.map((category) => (
               <Link
-                key={c.id}
-                to="/catalogo"
+                key={category.id}
+                to={`/catalogo?categoria=${category.id}`}
                 className="group bg-cream/8 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-ink p-3 overflow-hidden hover:border-white/15 transition-colors"
               >
                 <div className="aspect-square rounded-2xl overflow-hidden bg-zinc-100">
                   <img
-                    src={c.imageUrl ?? FALLBACK_IMAGE}
-                    alt={c.name}
-                    className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.04]"
+                    src={category.imageUrl ?? FALLBACK_IMAGE}
+                    alt={category.name}
+                    className="w-full h-full object-cover transition duration-500 motion-reduce:transition-none group-hover:scale-[1.04] motion-reduce:transform-none"
                     loading="lazy"
                   />
                 </div>
-                <div className="font-display font-bold mt-3">{c.name}</div>
+                <div className="font-display font-bold mt-3">{category.name}</div>
                 <div className="text-xs text-white/60 font-semibold">
-                  {c.count} {c.count === 1 ? "producto" : "productos"}
+                  {category.count} {category.count === 1 ? "producto" : "productos"}
                 </div>
               </Link>
             ))}
@@ -83,10 +75,11 @@ export default function CategoryGrid() {
           </div>
           <Badge variant="secondary" className="mt-4 inline-flex items-center gap-2 w-fit">
             Explorar
-            <ArrowRight className="w-3 h-3" />
+            <ArrowRight className="w-3 h-3" aria-hidden="true" />
           </Badge>
         </Link>
       </div>
     </section>
   );
 }
+

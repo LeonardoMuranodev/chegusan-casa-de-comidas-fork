@@ -49,41 +49,39 @@ export default function ProductMultiSelect({
 
   const toggle = (id: string) => {
     onChange(
-      value.includes(id) ? value.filter((x) => x !== id) : [...value, id],
+      value.includes(id) ? value.filter((selectedId) => selectedId !== id) : [...value, id],
     );
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-bold text-cream/60 uppercase tracking-wider">
-          {label}
-        </span>
-        {value.length > 0 && (
-          <span className="text-xs font-bold text-brand">
+    <fieldset>
+      <legend className="text-xs font-bold tracking-widest text-white/70 mb-2">
+        {label}
+      </legend>
+      {value.length > 0 && (
+        <div className="flex items-center justify-end mb-2 mt-1">
+          <span className="text-xs font-bold text-white" role="status">
             {value.length} seleccionado{value.length === 1 ? "" : "s"}
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="mb-3">
         <InputSearch
           placeholder="Buscar producto..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(event) => setSearch(event.target.value)}
+          aria-label="Buscar producto"
         />
       </div>
 
-      <div
-        className="bg-cream/5 border border-cream/13 rounded-2xl overflow-hidden max-h-64 overflow-y-auto"
-        style={{ overflowAnchor: "none" }}
-      >
+      <div className="bg-black border-1.5 border-white/20 rounded-2xl overflow-hidden max-h-64 overflow-y-auto scroll-area">
         {isLoading ? (
-          <div className="p-4 space-y-2">
-            {Array.from({ length: 5 }).map((_, i) => (
+          <div role="status" aria-label="Cargando…" className="p-4 space-y-2">
+            {Array.from({ length: 5 }).map((_, index) => (
               <div
-                key={i}
-                className="h-10 bg-cream/5 rounded-lg animate-pulse"
+                key={index}
+                className="h-10 bg-cream/5 rounded-lg animate-pulse motion-reduce:animate-none"
               />
             ))}
           </div>
@@ -98,7 +96,7 @@ export default function ProductMultiSelect({
           </div>
         ) : !filtered.length ? (
           <div className="p-6 text-center">
-            <PackageSearch className="w-8 h-8 mx-auto mb-2 text-cream/30" />
+            <PackageSearch className="w-8 h-8 mx-auto mb-2 text-cream/30" aria-hidden="true" />
             <p className="text-sm text-cream/40 font-bold">
               No hay productos que coincidan.
             </p>
@@ -128,23 +126,26 @@ export default function ProductMultiSelect({
                   }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-md border grid place-items-center shrink-0 transition-colors ${
+                    className={`w-5 h-5 rounded-md border grid place-items-center shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-cyan peer-focus-visible:outline-none ${
                       selected
                         ? "bg-brand border-brand text-white"
                         : "border-cream/30"
                     }`}
                   >
-                    {selected && <Check className="w-3.5 h-3.5" />}
+                    {selected && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-cream truncate">
+                    <span
+                      className="block text-sm font-bold text-cream truncate"
+                      title={product.name}
+                    >
                       {product.name}
                     </span>
-                    <span className="block text-xs text-cream/40">
+                    <span className="block text-xs text-white font-semibold">
                       {product.category?.name ?? "Producto"}
                     </span>
                   </span>
-                  <span className="text-sm font-bold text-cream/70">
+                  <span className="text-sm font-bold text-white tabular-nums">
                     ${formatPrice(product.price)}
                   </span>
                 </div>
@@ -155,7 +156,7 @@ export default function ProductMultiSelect({
                 type="button"
                 onClick={() => fetchNextPage()}
                 disabled={isFetchingNextPage}
-                className="w-full py-3 text-center text-xs font-bold text-cream/50 hover:text-cream hover:bg-cream/5 transition cursor-pointer disabled:opacity-50"
+                className="w-full py-3 min-h-[44px] text-center text-xs font-bold text-cream/50 hover:text-cream hover:bg-cream/5 transition cursor-pointer disabled:opacity-50"
               >
                 {isFetchingNextPage ? "Cargando..." : "Cargar más"}
               </button>
@@ -163,6 +164,6 @@ export default function ProductMultiSelect({
           </>
         )}
       </div>
-    </div>
+    </fieldset>
   );
 }

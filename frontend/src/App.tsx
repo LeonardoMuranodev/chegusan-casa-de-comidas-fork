@@ -30,7 +30,9 @@ const AdminUsuarioFormPage = lazy(
   () => import("./pages/admin/AdminUsuarioFormPage"),
 );
 const AdminReclamosPage = lazy(() => import("./pages/admin/AdminReclamosPage"));
-const AdminRolesPage = lazy(() => import("./pages/admin/AdminRolesPage"));
+const AdminReclamoDetailPage = lazy(
+  () => import("./pages/admin/AdminReclamoDetailPage"),
+);
 const AdminPedidosPage = lazy(() => import("./pages/admin/AdminPedidosPage"));
 const AdminOrderDetailPage = lazy(
   () => import("./pages/admin/AdminOrderDetailPage"),
@@ -63,8 +65,8 @@ const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function PageLoader() {
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="animate-pulse bg-cream/6 rounded-3xl h-64" />
+    <div role="status" aria-label="Cargando…" className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
+      <div className="animate-pulse motion-reduce:animate-none bg-cream/6 rounded-3xl h-64" />
     </div>
   );
 }
@@ -91,7 +93,7 @@ function AdminNotFound() {
       <span className="font-display font-extrabold text-120 sm:text-160 leading-none text-brand select-none">
         404
       </span>
-      <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-cream mt-4">
+      <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-cream mt-4 text-balance">
         Página no encontrada
       </h1>
       <p className="text-white/60 mt-2 max-w-md">
@@ -276,10 +278,10 @@ function App() {
             }
           />
           <Route
-            path="roles"
+            path="reclamos/:id"
             element={
               <Suspense fallback={<PageLoader />}>
-                <AdminRolesPage />
+                <AdminReclamoDetailPage />
               </Suspense>
             }
           />
@@ -404,3 +406,4 @@ function App() {
 }
 
 export default App;
+

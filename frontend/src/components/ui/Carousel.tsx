@@ -34,7 +34,7 @@ export default function Carousel({
   slideClassName = "",
   prevLabel = "Anterior",
   nextLabel = "Siguiente",
-  getDotLabel = (i) => `Ir a la diapositiva ${i + 1}`,
+  getDotLabel = (index) => `Ir a la diapositiva ${index + 1}`,
   autoplayMs,
   onIndexChange,
 }: CarouselProps) {
@@ -276,19 +276,19 @@ export default function Carousel({
               role="tablist"
               aria-label={label}
             >
-              {originalSlides.map((_, i) => (
+              {originalSlides.map((_, index) => (
                 <button
-                  key={i}
+                  key={index}
                   type="button"
-                  onClick={() => goTo(i)}
-                  aria-label={getDotLabel(i)}
-                  aria-current={i === logicalIndex}
+                  onClick={() => goTo(index)}
+                  aria-label={getDotLabel(index)}
+                  aria-current={index === logicalIndex}
                   className="flex h-5 w-5 touch-manipulation items-center justify-center cursor-pointer"
                 >
                   <span
                     aria-hidden="true"
                     className={`h-1.5 rounded-full transition-all duration-300 ${
-                      i === logicalIndex
+                      index === logicalIndex
                         ? "w-6 bg-cream shadow"
                         : "w-1.5 bg-white/50 hover:bg-white/80"
                     }`}

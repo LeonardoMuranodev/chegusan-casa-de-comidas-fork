@@ -15,6 +15,12 @@ export interface AdminUser {
   branchId: string | null;
   isActive: boolean;
   address: string | null;
+  street?: string | null;
+  number?: string | null;
+  city?: string | null;
+  postalCode?: string | null;
+  apartment?: string | null;
+  instructions?: string | null;
   birth_date: string | null;
   bio: string | null;
   avatar_url: string | null;

@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import OrdersTable from "../components/pedidos/OrdersTable";
 import StatsGrid from "../components/pedidos/StatsGrid";
 import Button from "../components/ui/Button";
@@ -13,13 +12,14 @@ import { useOrders } from "../services/orders";
 
 export default function PedidosPage() {
   const { isAuthenticated, loading } = useAuth();
-  const [page, setPage] = useState(1);
+  const [searchParams] = useSearchParams();
+  const page = Number(searchParams.get("page")) || 1;
   const limit = 20;
   const { data, isLoading, isError, error, refetch } = useOrders(page, limit);
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-8 w-full">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
         <Skeleton variant="page" className="rounded-28" />
       </div>
     );
@@ -32,7 +32,7 @@ export default function PedidosPage() {
     | undefined;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
       <SectionHeader
         level="h1"
         title="Pedidos"
@@ -42,28 +42,28 @@ export default function PedidosPage() {
             to="/catalogo"
             variant="primary"
             size="md"
-            className="hidden md:inline-flex"
+            className="w-full sm:w-auto"
           >
             Pedir de nuevo
           </Button>
         }
       />
 
-      <div className="mt-6">
+      <div>
         <StatsGrid />
       </div>
 
       {isLoading && (
         <Card
-          className="mt-6 bg-cream/8 rounded-28 p-10 text-center"
+          className="bg-cream/8 rounded-28 p-10 text-center"
           padding="p-10"
         >
-          Cargando pedidos...
+          <span role="status">Cargando pedidos...</span>
         </Card>
       )}
       {isError && (
-        <Card className="mt-6 bg-cream/8 p-6 text-center" padding="p-6">
-          <p className="text-sm text-white/60">{getErrorMessage(error)}</p>
+        <Card className="bg-cream/8 p-6 text-center" padding="p-6">
+          <p role="alert" className="text-sm text-white/60">{getErrorMessage(error)}</p>
           <Button
             onClick={() => refetch()}
             variant="primary"
@@ -83,10 +83,16 @@ export default function PedidosPage() {
           total={pagination.total}
           shown={orders.length}
           entityLabel="pedidos"
-          onPrev={() => setPage((p) => Math.max(1, p - 1))}
-          onNext={() => setPage((p) => p + 1)}
+          hrefForPage={(page) => {
+            const next = new URLSearchParams(searchParams);
+            if (page <= 1) next.delete("page");
+            else next.set("page", String(page));
+            const qs = next.toString();
+            return qs ? `?${qs}` : "?";
+          }}
         />
       )}
     </div>
   );
 }
+

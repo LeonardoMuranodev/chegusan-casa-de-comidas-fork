@@ -1,5 +1,5 @@
 interface SectionHeaderProps {
-  title: string;
+  title: React.ReactNode;
   subtitle?: string;
   action?: React.ReactNode;
   level?: "h1" | "h2";
@@ -9,20 +9,20 @@ export default function SectionHeader({
   title,
   subtitle,
   action,
-  level = "h2",
+  level = "h1",
 }: SectionHeaderProps) {
   const Tag = level;
   return (
     <div
-      className={`flex items-end justify-between gap-4 w-full${level === "h1" ? " mb-6" : ""}`}
+      className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 w-full"
     >
       <div>
         <Tag
-          className={`font-display font-extrabold text-32 tracking-tight${level === "h1" ? " text-cream" : ""}`}
+          className={`font-display font-extrabold text-32 tracking-tight text-balance${level === "h1" ? " text-cream" : ""}`}
         >
           {title}
         </Tag>
-        {subtitle && <p className="text-sm text-white/60 mt-1">{subtitle}</p>}
+        {subtitle && <p className="text-sm text-white/75 mt-1">{subtitle}</p>}
       </div>
       {action}
     </div>

@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Op, col, fn } from 'sequelize';
 import { Category, Product } from '../models';
 import { CreateCategoryInput, ListCategoriesQuery, UpdateCategoryInput } from '../schemas/category.schema';
 import { ApiError } from '../utils/ApiError';
@@ -22,7 +22,23 @@ export const listCategories = async (query: ListCategoriesQuery) => {
     offset: (page - 1) * limit,
   });
 
-  return buildPaginatedResponse(rows, page, limit, count);
+  // Cantidad de productos disponibles por categoría (para catálogo/home).
+  const counts = (await Product.findAll({
+    attributes: ['categoryId', [fn('COUNT', col('id')), 'count']],
+    where: { isAvailable: true },
+    group: ['categoryId'],
+    raw: true,
+  })) as unknown as { categoryId: string; count: string }[];
+  const countByCategory = new Map(
+    counts.map((c) => [c.categoryId, Number(c.count)]),
+  );
+
+  const data = rows.map((row) => ({
+    ...row.toJSON(),
+    productCount: countByCategory.get(row.id) ?? 0,
+  }));
+
+  return buildPaginatedResponse(data, page, limit, count);
 };
 
 export const getCategoryById = async (id: string) => {

@@ -18,8 +18,8 @@ const sizeStyles: Record<Size, string> = {
   sm: "px-4 py-2 text-xs",
   md: "px-5 py-2.5 text-sm",
   lg: "px-7 h-[52px] text-sm",
-  icon: "w-[42px] h-[42px] p-0 shrink-0 aspect-square",
-  iconSm: "w-8 h-8 p-0 shrink-0 aspect-square",
+  icon: "w-11 h-11 p-0 shrink-0 aspect-square",
+  iconSm: "w-11 h-11 p-0 shrink-0 aspect-square",
 };
 
 type BaseProps = {
@@ -29,7 +29,10 @@ type BaseProps = {
   children: React.ReactNode;
 };
 
-type LinkProps = BaseProps & { to: string; onClick?: never } & Omit<
+type LinkProps = BaseProps & {
+  to: string;
+  onClick?: ButtonHTMLAttributes<HTMLButtonElement>["onClick"];
+} & Omit<
     React.AnchorHTMLAttributes<HTMLAnchorElement>,
     "children"
   >;
@@ -51,7 +54,7 @@ export default function Button(props: LinkProps | ButtonProps) {
     disabled?: boolean;
   };
   const base =
-    "rounded-full font-bold text-center transition inline-flex items-center justify-center gap-2 cursor-pointer";
+    "rounded-full font-bold text-center transition-colors inline-flex items-center justify-center gap-2 cursor-pointer";
   // compat alias
 
   const styles = twMerge(

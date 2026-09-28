@@ -5,9 +5,11 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import ErrorState from "../components/ui/ErrorState";
 import { InputSearch } from "../components/ui/InputSearch";
+import { InputSelect } from "../components/ui/InputSelect";
 import SectionHeader from "../components/ui/SectionHeader";
 import { CatalogSkeleton } from "../components/ui/Skeleton";
 import { useProducts } from "../services/products";
+import { usePublicCategories } from "../services/categories";
 import type { CategoryRef } from "../types/product";
 import type { PublicPromotion } from "../types/promotion";
 import { ChevronLeft } from "lucide-react";
@@ -20,7 +22,16 @@ function CatalogoPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<
     string | undefined
-  >();
+  >(() => searchParams.get("categoria") ?? undefined);
+
+  // Mantiene la URL sincronizada al cambiar el filtro por botones.
+  const selectCategory = (id: string | undefined) => {
+    setSelectedCategory(id);
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set("categoria", id);
+    else next.delete("categoria");
+    setSearchParams(next, { replace: true });
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
@@ -47,28 +58,35 @@ function CatalogoPage() {
     [data],
   );
 
+  // Categorías desde el endpoint (activas, orden alfabético del backend).
+  // Incluye las que aún no tienen productos.
+  const { data: categoriesData } = usePublicCategories({
+    isActive: true,
+    limit: 100,
+  });
+
+  const categories: CategoryRef[] = useMemo(
+    () =>
+      (categoriesData?.data ?? []).map((category) => ({
+        id: category.id,
+        name: category.name,
+        imageUrl: category.imageUrl,
+      })),
+    [categoriesData],
+  );
+
   const products = useMemo(() => {
     if (!promoId) return allProducts;
-    return allProducts.filter((p) =>
-      p.promotions?.some((promo: PublicPromotion) => promo.id === promoId)
+    return allProducts.filter((product) =>
+      product.promotions?.some((promo: PublicPromotion) => promo.id === promoId)
     );
   }, [allProducts, promoId]);
-
-  const categories = useMemo(() => {
-    const map = new Map<string, CategoryRef>();
-    allProducts.forEach((product) => {
-      if (product.category) map.set(product.category.id, product.category);
-    });
-    return Array.from(map.values()).sort((a, b) =>
-      a.name.localeCompare(b.name),
-    );
-  }, [allProducts]);
 
   const promoFilter = useMemo(() => {
     if (!promoId) return null;
     const promo = allProducts
-      .flatMap((p) => p.promotions ?? [])
-      .find((p: PublicPromotion) => p.id === promoId);
+      .flatMap((pageProduct) => pageProduct.promotions ?? [])
+      .find((pagePromo: PublicPromotion) => pagePromo.id === promoId);
     return promo || null;
   }, [allProducts, promoId]);
 
@@ -79,7 +97,7 @@ function CatalogoPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
       <SectionHeader
         level="h1"
         title="Menú"
@@ -109,38 +127,24 @@ function CatalogoPage() {
         <div className="flex-1 max-w-sm">
           <InputSearch
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(event) => setSearch(event.target.value)}
             placeholder="Buscar producto…"
-            containerClassName="max-w-sm"
+            aria-label="Buscar producto"
           />
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            onClick={() => setSelectedCategory(undefined)}
-            variant={selectedCategory === undefined ? "primary" : "secondary"}
+        <div className="grid gap-2 w-full sm:w-auto sm:min-w-[215px]">
+          <InputSelect
+            value={selectedCategory ?? ""}
+            onChange={(value) => selectCategory(value || undefined)}
+            aria-label="Filtrar por categoría"
+            options={[
+              { value: "", label: "Todas las categorías" },
+              ...categories.map((category) => ({ value: category.id, label: category.name })),
+            ]}
+            placeholder="Todas las categorías"
             size="sm"
-            aria-pressed={selectedCategory === undefined}
-          >
-            Todas
-          </Button>
-          {categories.map((category) => (
-            <Button
-              key={category.id}
-              onClick={() =>
-                setSelectedCategory((prev) =>
-                  prev === category.id ? undefined : category.id,
-                )
-              }
-              variant={
-                selectedCategory === category.id ? "primary" : "secondary"
-              }
-              size="sm"
-              aria-pressed={selectedCategory === category.id}
-            >
-              {category.name}
-            </Button>
-          ))}
+          />
         </div>
       </div>
 
@@ -156,7 +160,7 @@ function CatalogoPage() {
 
       {!isLoading && !isError && products.length === 0 && (
         <Card className="border-dashed p-10 text-center">
-          <div className="font-display font-bold text-xl">
+          <div role="status" className="font-display font-bold text-xl">
             No hay productos que mostrar
           </div>
           <p className="text-sm text-white/60 mt-1">

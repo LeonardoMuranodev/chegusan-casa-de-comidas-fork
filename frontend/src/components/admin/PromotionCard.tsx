@@ -40,8 +40,6 @@ export default function PromotionCard({
         isActive ? "hover:border-brand/40" : "opacity-75 grayscale-[0.4]"
       }`}
     >
-      <div className="absolute top-0 right-0 w-32 h-32 bg-brand/10 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
-
       <div className="flex justify-between items-start mb-4">
         <PromotionBadge type={type} />
       </div>
@@ -55,19 +53,22 @@ export default function PromotionCard({
               className="w-full h-full object-cover"
             />
           ) : (
-            <UtensilsCrossed className="text-cream/40 w-6 h-6" />
+            <UtensilsCrossed className="text-cream/40 w-6 h-6" aria-hidden="true" />
           )}
         </div>
         <div className="min-w-0">
-          <h4 className="font-display font-bold text-xl text-cream leading-tight mb-1 truncate">
+          <h3
+            className="font-display font-bold text-xl text-white leading-tight mb-1 truncate"
+            title={name}
+          >
             {name}
-          </h4>
-          <p className="text-sm text-cream/50 font-bold">
+          </h3>
+          <p className="text-sm text-white/80 font-bold">
             Válido {formatValidDays(validDays)} •{" "}
             {formatTimeRange(startTime, endTime)}
           </p>
           {description && (
-            <p className="text-xs text-cream/30 mt-1 line-clamp-1">
+            <p className="text-xs text-white/70 mt-1 line-clamp-1" title={description}>
               {description}
             </p>
           )}
@@ -102,14 +103,8 @@ export default function PromotionCard({
                 </Button>
               )}
               {onDelete && (
-                <Button
-                  onClick={onDelete}
-                  variant="primary"
-                  size="icon"
-                  aria-label="Eliminar"
-                  title="Eliminar"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
+                <Button onClick={onDelete} variant="primary">
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Eliminar
                 </Button>
               )}
             </div>
@@ -119,3 +114,4 @@ export default function PromotionCard({
     </div>
   );
 }
+

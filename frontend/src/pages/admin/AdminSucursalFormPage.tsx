@@ -3,9 +3,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import DayPicker from "../../components/admin/DayPicker";
 import Button from "../../components/ui/Button";
+import Breadcrumb from "../../components/ui/Breadcrumb";
 import ErrorState from "../../components/ui/ErrorState";
 import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
@@ -132,7 +133,7 @@ export default function AdminSucursalFormPage() {
         schedules: existing.schedules ?? [],
       });
       if (existing.schedules?.length) {
-        setSelectedDays(existing.schedules.map((s) => s.dayOfWeek));
+        setSelectedDays(existing.schedules.map((schedule) => schedule.dayOfWeek));
         setOpeningTime(existing.schedules[0].openingTime.slice(0, 5));
         setClosingTime(existing.schedules[0].closingTime.slice(0, 5));
       }
@@ -141,8 +142,8 @@ export default function AdminSucursalFormPage() {
 
   // Sincroniza schedules con DayPicker + horarios
   useEffect(() => {
-    const schedules = selectedDays.map((d) => ({
-      dayOfWeek: d,
+    const schedules = selectedDays.map((day) => ({
+      dayOfWeek: day,
       openingTime,
       closingTime,
     }));
@@ -190,7 +191,7 @@ export default function AdminSucursalFormPage() {
 
   if (isEditing && loading)
     return (
-      <div className="max-w-4xl mx-auto animate-pulse space-y-4">
+      <div className="max-w-4xl mx-auto animate-pulse motion-reduce:animate-none space-y-4">
         <div className="h-8 bg-cream/10 rounded-xl w-56" />
         <div className="h-130 bg-cream/5 rounded-20" />
       </div>
@@ -207,11 +208,13 @@ export default function AdminSucursalFormPage() {
     );
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <Button to="/admin/sucursales" variant="link" className="mb-6 uppercase">
-        <ArrowLeft className="w-4 h-4" />
-        Volver a sucursales
-      </Button>
+    <div className="max-w-4xl mx-auto space-y-6">
+      <Breadcrumb
+        items={[
+          { label: "Sucursales", to: "/admin/sucursales" },
+          { label: isEditing ? "Editar sucursal" : "Nueva sucursal" },
+        ]}
+      />
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
@@ -227,66 +230,64 @@ export default function AdminSucursalFormPage() {
           noValidate
         >
           {serverError && (
-            <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+            <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
               {serverError}
             </div>
           )}
 
-          <Input
-            label="Nombre"
-            required
-            placeholder="Casa Central"
-            {...register("name")}
-            error={errors.name?.message as string}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <Input
+              label="Nombre"
+              required
+              placeholder="Casa Central"
+              {...register("name")}
+              error={errors.name?.message as string}
+            />
+
+            <Input
+              label="Teléfono"
+              required
+              type="tel"
+              autoComplete="tel"
+              inputMode="tel"
+              placeholder="1140000000"
+              {...register("phone")}
+              error={errors.phone?.message as string}
+            />
+          </div>
 
           <AddressFields register={register} errors={errors} showApartmentAndInstructions={false} />
 
-          <Input
-            label="Teléfono"
-            required
-            placeholder="1140000000"
-            {...register("phone")}
-            error={errors.phone?.message as string}
-          />
-
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest opacity-60">
+            <label
+              htmlFor="imageUrl"
+              className="text-xs font-bold tracking-widest text-white/70"
+            >
               Imagen URL *
-            </span>
+            </label>
             {watched.imageUrl && (
               <img
                 src={watched.imageUrl}
-                alt="Preview"
+                alt="Vista previa de la imagen de la sucursal"
                 className="w-full h-40 object-cover rounded-2xl border border-white/15"
               />
             )}
             <Input
+              id="imageUrl"
+              type="url"
+              autoComplete="url"
+              inputMode="url"
               placeholder="https://images.unsplash.com/..."
               value={watched.imageUrl ?? ""}
-              onChange={(e) =>
-                setValue("imageUrl", e.target.value, { shouldValidate: true })
+              onChange={(event) =>
+                setValue("imageUrl", event.target.value, { shouldValidate: true })
               }
               error={errors.imageUrl?.message as string}
-            />
-            <p className="text-11 text-cream/40">
-              Solo URL, no se permite subir archivo por ahora.
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
-            <span className="text-sm font-bold text-white">
-              Sucursal activa
-            </span>
-            <InputToggle
-              checked={watched.isActive}
-              onChange={() => setValue("isActive", !watched.isActive)}
-              label="Activa"
             />
           </div>
 
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest opacity-60">
+            <span className="text-xs font-bold tracking-widest text-white/70">
               Horarios *
             </span>
             <DayPicker value={selectedDays} onChange={setSelectedDays} />
@@ -305,6 +306,21 @@ export default function AdminSucursalFormPage() {
                 onChange={setClosingTime}
               />
             </div>
+          </div>
+
+          <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
+            <label
+              htmlFor="toggle-sucursal"
+              className="text-sm font-bold text-white cursor-pointer"
+            >
+              Sucursal activa
+            </label>
+            <InputToggle
+              id="toggle-sucursal"
+              checked={watched.isActive}
+              onChange={() => setValue("isActive", !watched.isActive)}
+              label="Sucursal activa"
+            />
           </div>
 
           <div className="flex gap-3 pt-2">
@@ -336,3 +352,5 @@ export default function AdminSucursalFormPage() {
     </div>
   );
 }
+
+

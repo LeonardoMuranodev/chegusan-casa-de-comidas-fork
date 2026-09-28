@@ -7,6 +7,7 @@ export type PedidoEstado =
 export interface Pedido {
   id: number;
   fecha: string;
+  dateTime?: string;
   items: string;
   total: number;
   estado: PedidoEstado;

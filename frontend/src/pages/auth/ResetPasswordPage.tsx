@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, CheckCircle2, Lock } from "lucide-react";
+import { CheckCircle2, Lock } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import Button from "../../components/ui/Button";
+import Breadcrumb from "../../components/ui/Breadcrumb";
 import { InputPassword } from "../../components/ui/InputPassword";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useAuth } from "../../context/AuthContext";
@@ -87,17 +88,19 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="flex-1 max-w-4xl mx-auto w-full px-4 py-8 mt-12">
+    <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 space-y-6">
+      <Breadcrumb
+        className="mb-6"
+        items={[
+          { label: "Ingresar", to: "/login" },
+          { label: "Nueva contraseña" },
+        ]}
+      />
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
           <SectionHeader
             title="Nueva contraseña"
             subtitle="Elegí una contraseña segura."
-            action={
-              <Button to="/login" variant="link" className="uppercase">
-                <ArrowLeft className="w-4 h-4" /> Volver al Login
-              </Button>
-            }
           />
         </div>
 
@@ -111,7 +114,7 @@ export default function ResetPasswordPage() {
           </p>
 
           {serverError && (
-            <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full text-center">
+            <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full text-center">
               {serverError}
             </div>
           )}
@@ -160,3 +163,6 @@ export default function ResetPasswordPage() {
     </div>
   );
 }
+
+
+

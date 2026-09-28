@@ -14,6 +14,7 @@ import { z } from "zod";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
 import FieldError from "../components/ui/FieldError";
+import { Skeleton } from "../components/ui/Skeleton";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
 import { InputTextarea } from "../components/ui/InputTextarea";
@@ -134,7 +135,6 @@ export default function PerfilPage() {
         first_name: user.first_name,
         last_name: user.last_name || "",
         phone: user.phone || "",
-        address: user.address || "",
         birth_date: user.birth_date || "",
         bio: user.bio || "",
         avatar_url: user.avatar_url || "",
@@ -224,19 +224,27 @@ export default function PerfilPage() {
     }
   };
 
-  if (!user) return null;
+  if (!user) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
+        <div role="status" aria-label="Cargando perfil">
+          <Skeleton variant="page" />
+        </div>
+      </div>
+    );
+  }
 
   const currentFirstName = watchProfile("first_name") || user.first_name;
   const currentLastName = watchProfile("last_name") || user.last_name || "";
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
       <section className="flex flex-col gap-6">
         <div className="flex items-center gap-3">
           <div>
-            <h2 className="text-[26px] sm:text-[32px] font-extrabold tracking-tighter text-white leading-tight font-display">
+            <h1 className="text-[26px] sm:text-[32px] font-extrabold tracking-tighter text-white leading-tight font-display text-balance">
               Mi perfil
-            </h2>
+            </h1>
             <p className="text-[14px] sm:text-[15px] text-cream/60">
               Gestiona tu información personal y seguridad.
             </p>
@@ -244,30 +252,38 @@ export default function PerfilPage() {
         </div>
 
         {serverError && (
-          <div className="bg-brand/10 border border-brand/30 text-brand p-4 rounded-xl text-sm font-bold">
+          <div
+            role="alert"
+            className="bg-brand/10 border border-brand/30 text-brand p-4 rounded-xl text-sm font-bold"
+          >
             {serverError}
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="bg-[#111111] border border-white/15 rounded-3xl p-6 flex flex-col gap-6">
-            <h3 className="text-[18px] font-bold text-white font-display">
+            <h2 className="text-[18px] font-bold text-white font-display">
               Avatar
-            </h3>
+            </h2>
             <div className="flex flex-col items-center gap-4">
               <div className="relative group">
                 <div className="w-28 h-28 rounded-full bg-white/5 border-2 border-white/15 overflow-hidden">
                   <img
                     className="w-full h-full object-cover"
                     src={avatarPreviewUrl}
-                    alt="Avatar"
-                    onError={(e) => {
-                      e.currentTarget.src =
+                    alt={`Avatar de ${currentFirstName} ${currentLastName}`.trim()}
+                    width={112}
+                    height={112}
+                    onError={(event) => {
+                      event.currentTarget.src =
                         "https://lh3.googleusercontent.com/aida-public/AB6AXuDfGTuF3bsoE0Mqbkm7Z8ZCM6QCq5dFY2sB_f-u2dqF2AeIrmK1Nenw8qflU4HA_ZA2d1CDbwvbkgdRXp1NBGGuhYmcoTUyY8QeJQMTRVpBbiIzIwMSswo0Y_flEh_XKiJCx0WEyHcJfM9mIkDCzPSt9gwDuGyZV920C6MUbPjFBIRgXQP5YLlDQMZQIaRmVy2Q7_7HgOfCoT1l_wV9P6lGqmYsv9CuKGrPnNkX-Zau-MJ_UAjbAFBGaw";
                     }}
                   />
                 </div>
-                <span className="absolute bottom-1 right-1 w-4 h-4 bg-green-500 border-2 border-black rounded-full"></span>
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-1 right-1 w-4 h-4 bg-green-500 border-2 border-black rounded-full"
+                ></span>
               </div>
               <div className="text-center">
                 <p className="text-[20px] font-bold text-white font-display">
@@ -279,7 +295,10 @@ export default function PerfilPage() {
                     {user.rol}
                   </Badge>
                   <Badge variant="emerald" className="uppercase">
-                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>{" "}
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse motion-reduce:animate-none"
+                    ></span>{" "}
                     Activo
                   </Badge>
                 </div>
@@ -294,12 +313,18 @@ export default function PerfilPage() {
               <div className="h-px flex-1 bg-white/15"></div>
             </div>
             <div className="space-y-2">
-              <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">
+              <label
+                htmlFor="avatar_url"
+                className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
+              >
                 URL de la Imagen
               </label>
               <div className="flex gap-2 items-center">
                 <Input
+                  id="avatar_url"
                   type="url"
+                  autoComplete="url"
+                  inputMode="url"
                   placeholder="https://ejemplo.com/avatar.jpg"
                   {...registerProfile("avatar_url")}
                   error={!!profileErrors.avatar_url}
@@ -309,8 +334,10 @@ export default function PerfilPage() {
                   onClick={applyAvatarUrl}
                   variant="primary"
                   size="icon"
+                  aria-label="Guardar avatar"
+                  className="min-h-[44px] min-w-[44px]"
                 >
-                  <Save className="w-5 h-5" />
+                  <Save className="w-5 h-5" aria-hidden="true" />
                 </Button>
               </div>
               <FieldError message={profileErrors.avatar_url?.message} />
@@ -319,9 +346,9 @@ export default function PerfilPage() {
 
           <div className="lg:col-span-2 flex flex-col gap-6">
             <div className="bg-[#111111] border border-white/15 rounded-3xl p-6">
-              <h3 className="text-[22px] font-bold text-white font-display mb-6">
+              <h2 className="text-[22px] font-bold text-white font-display mb-6">
                 Información personal
-              </h3>
+              </h2>
               <form
                 onSubmit={handleProfileSubmit(onProfileSubmit)}
                 noValidate
@@ -329,16 +356,21 @@ export default function PerfilPage() {
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">
+                    <label
+                      htmlFor="first_name"
+                      className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
+                    >
                       Nombre *
                     </label>
                     <Input
+                      id="first_name"
                       type="text"
+                      autoComplete="given-name"
                       {...registerProfile("first_name")}
-                      onChange={(e) =>
+                      onChange={(event) =>
                         setProfileValue(
                           "first_name",
-                          e.target.value.replace(
+                          event.target.value.replace(
                             /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
                             "",
                           ),
@@ -350,16 +382,21 @@ export default function PerfilPage() {
                     <FieldError message={profileErrors.first_name?.message} />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">
+                    <label
+                      htmlFor="last_name"
+                      className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
+                    >
                       Apellido *
                     </label>
                     <Input
+                      id="last_name"
                       type="text"
+                      autoComplete="family-name"
                       {...registerProfile("last_name")}
-                      onChange={(e) =>
+                      onChange={(event) =>
                         setProfileValue(
                           "last_name",
-                          e.target.value.replace(
+                          event.target.value.replace(
                             /[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g,
                             "",
                           ),
@@ -374,16 +411,22 @@ export default function PerfilPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">
+                    <label
+                      htmlFor="phone"
+                      className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
+                    >
                       Teléfono *
                     </label>
                     <Input
+                      id="phone"
                       type="tel"
+                      autoComplete="tel"
+                      inputMode="tel"
                       {...registerProfile("phone")}
-                      onChange={(e) =>
+                      onChange={(event) =>
                         setProfileValue(
                           "phone",
-                          e.target.value.replace(/[^0-9]/g, ""),
+                          event.target.value.replace(/[^0-9]/g, ""),
                           { shouldValidate: true },
                         )
                       }
@@ -393,18 +436,22 @@ export default function PerfilPage() {
                     <FieldError message={profileErrors.phone?.message} />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase">
+                    <label
+                      htmlFor="birth_date"
+                      className="text-[11px] tracking-widest font-extrabold text-cream/60 ml-1 uppercase"
+                    >
                       Fecha de Nacimiento *
                     </label>
                     <Input
+                      id="birth_date"
                       type="date"
+                      autoComplete="bday"
                       {...registerProfile("birth_date")}
                       error={!!profileErrors.birth_date}
                     />
                     <FieldError message={profileErrors.birth_date?.message} />
                   </div>
                 </div>
-
 
                 <InputTextarea
                   label="Biografía"
@@ -419,9 +466,9 @@ export default function PerfilPage() {
                   variant="primary"
                 >
                   {profileSuccess ? (
-                    <Check className="w-5 h-5" />
+                    <Check className="w-5 h-5" aria-hidden="true" />
                   ) : (
-                    <Save className="w-5 h-5" />
+                    <Save className="w-5 h-5" aria-hidden="true" />
                   )}
                   {profileSuccess ? "Guardado" : "Guardar cambios"}
                 </Button>
@@ -431,9 +478,9 @@ export default function PerfilPage() {
             <AddressManager />
 
             <div className="bg-[#111111] border border-white/15 rounded-3xl p-6">
-              <h3 className="text-[18px] font-bold text-white mb-4 font-display">
+              <h2 className="text-[18px] font-bold text-white mb-4 font-display">
                 Cambiar contraseña
-              </h3>
+              </h2>
               <form
                 onSubmit={handlePasswordSubmit(onPasswordSubmit)}
                 noValidate
@@ -442,6 +489,7 @@ export default function PerfilPage() {
                 <InputPassword
                   label="Contraseña actual"
                   placeholder="••••••••"
+                  autoComplete="current-password"
                   {...registerPassword("currentPassword")}
                   error={passwordErrors.currentPassword?.message as string}
                 />
@@ -450,12 +498,14 @@ export default function PerfilPage() {
                   <InputPassword
                     label="Nueva contraseña"
                     placeholder="••••••••"
+                    autoComplete="new-password"
                     {...registerPassword("newPassword")}
                     error={passwordErrors.newPassword?.message as string}
                   />
                   <InputPassword
                     label="Confirmar contraseña"
                     placeholder="••••••••"
+                    autoComplete="new-password"
                     {...registerPassword("confirmPassword")}
                     error={passwordErrors.confirmPassword?.message as string}
                   />
@@ -466,9 +516,9 @@ export default function PerfilPage() {
                   variant="primary"
                 >
                   {passwordSuccess ? (
-                    <Check className="w-4 h-4" />
+                    <Check className="w-4 h-4" aria-hidden="true" />
                   ) : (
-                    <KeyRound className="w-4 h-4" />
+                    <KeyRound className="w-4 h-4" aria-hidden="true" />
                   )}
                   {passwordSuccess ? "Actualizada" : "Actualizar contraseña"}
                 </Button>
@@ -477,30 +527,30 @@ export default function PerfilPage() {
 
             <div className="bg-[#111111] border border-white/10 rounded-3xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h4 className="text-[15px] font-bold text-white">
+                <h3 className="text-[15px] font-bold text-white">
                   Reclamos y Sugerencias
-                </h4>
+                </h3>
                 <p className="text-[13px] text-cream/60">
                   Contanos si tuviste algún problema con un pedido o atención.
                 </p>
               </div>
               <Button to="/reclamos" variant="secondary">
-                <MessageSquareWarning className="w-4 h-4" /> Hacer un reclamo
+                <MessageSquareWarning className="w-4 h-4" aria-hidden="true" /> Hacer un reclamo
               </Button>
             </div>
 
             <div className="bg-[#111111] border border-brand/30 rounded-3xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h4 className="text-[15px] font-bold text-white">
+                <h3 className="text-[15px] font-bold text-white">
                   Zona de peligro
-                </h4>
+                </h3>
                 <p className="text-[13px] text-cream/60">
                   Cerrar sesión o eliminar tu cuenta permanentemente.
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                 <Button onClick={() => openLogout()} variant="secondary">
-                  <LogOut className="w-4 h-4" /> Cerrar sesión
+                  <LogOut className="w-4 h-4" aria-hidden="true" /> Cerrar sesión
                 </Button>
                 <Button
                   onClick={() =>
@@ -508,7 +558,7 @@ export default function PerfilPage() {
                   }
                   variant="primary"
                 >
-                  <AlertTriangle className="w-4 h-4" /> Eliminar cuenta
+                  <AlertTriangle className="w-4 h-4" aria-hidden="true" /> Eliminar cuenta
                 </Button>
               </div>
             </div>
@@ -518,3 +568,5 @@ export default function PerfilPage() {
     </div>
   );
 }
+
+

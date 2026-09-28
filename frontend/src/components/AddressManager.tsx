@@ -2,10 +2,8 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { MapPin, Plus, Trash2, Star, Check } from "lucide-react";
+import { MapPin, Plus, Trash2, Star } from "lucide-react";
 import Button from "./ui/Button";
-import { Input } from "./ui/Input";
-import FieldError from "./ui/FieldError";
 import * as addressService from "../services/address";
 import AddressFields from "./AddressFields";
 
@@ -210,7 +208,7 @@ export default function AddressManager({ userId }: AddressManagerProps) {
             <AddressFields register={register} errors={errors} showApartmentAndInstructions={true} />
             <div className="flex items-center justify-end gap-3 mt-2">
               <Button
-                variant="outline"
+                variant="secondary"
                 type="button"
                 onClick={() => {
                   setShowAddForm(false);

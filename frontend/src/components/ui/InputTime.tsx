@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import FieldError from "./FieldError";
 
 export interface InputTimeProps {
@@ -23,6 +23,8 @@ export function InputTime({
   valueRef.current = value;
   const [hh, mm] = value.split(":");
   const hasError = !!error;
+  const errorMessage = typeof error === "string" ? error : undefined;
+  const errorId = useId();
 
   const emitPart = (part: "hh" | "mm", digits: string) => {
     const [peerH, peerM] = valueRef.current.split(":");
@@ -32,7 +34,7 @@ export function InputTime({
   };
 
   const segmentClass =
-    "w-10 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/40 outline-none";
+    "w-10 bg-transparent text-center text-sm font-bold text-white placeholder:text-white/60 focus-visible:bg-white/10 rounded";
 
   const handlers = (part: "hh" | "mm", max: number) => ({
     onFocus: (e: React.FocusEvent<HTMLInputElement>) =>
@@ -54,15 +56,21 @@ export function InputTime({
 
   const container = (
     <div
-      className={`inline-flex items-center gap-0 border-1.5 rounded-full px-3 py-2.5 focus-within:border-brand transition time-field ${
+      role="group"
+      aria-label={label?.replace(/\s*\*$/, "") || "Hora"}
+      className={`inline-flex items-center gap-0 border-1.5 rounded-full px-3 py-2.5 focus-within:border-brand transition ${
         hasError ? "border-brand bg-black" : "border-white/20 bg-black"
       }`}
     >
       <input
         inputMode="numeric"
         maxLength={2}
+        pattern="[0-9]*"
+        autoComplete="off"
         placeholder="00"
         aria-label="Hora en formato 24hs"
+        aria-invalid={hasError || undefined}
+        aria-describedby={errorMessage ? errorId : undefined}
         className={segmentClass}
         value={hh}
         {...handlers("hh", 23)}
@@ -72,8 +80,12 @@ export function InputTime({
         ref={mmRef}
         inputMode="numeric"
         maxLength={2}
+        pattern="[0-9]*"
+        autoComplete="off"
         placeholder="00"
         aria-label="Minutos"
+        aria-invalid={hasError || undefined}
+        aria-describedby={errorMessage ? errorId : undefined}
         className={segmentClass}
         value={mm}
         {...handlers("mm", 59)}
@@ -91,7 +103,7 @@ export function InputTime({
           {showStar ? " *" : ""}
         </span>
         {container}
-        <FieldError message={typeof error === "string" ? error : undefined} />
+        <FieldError message={typeof error === "string" ? error : undefined} id={errorId} />
       </label>
     );
   }
@@ -99,9 +111,8 @@ export function InputTime({
   return (
     <div className="grid gap-1.5">
       {container}
-      {typeof error === "string" && error && (
-        <span className="text-xs text-brand font-bold ml-2">{error}</span>
-      )}
+      <FieldError message={errorMessage} id={errorId} />
     </div>
   );
 }
+

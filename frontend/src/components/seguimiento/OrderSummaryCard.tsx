@@ -13,7 +13,7 @@ export default function OrderSummaryCard({ order }: Props) {
   if (!order) {
     return (
       <Card>
-        <p className="text-sm text-white/60">Cargando resumen...</p>
+        <p role="status" className="text-sm text-white/60">Cargando resumen...</p>
       </Card>
     );
   }
@@ -27,13 +27,13 @@ export default function OrderSummaryCard({ order }: Props) {
         <OrderBadge estado={order.currentStatus as PedidoEstado} />
       </div>
       <div className="mt-3 grid gap-2 text-sm">
-        {order.orderDetails?.map((d) => (
-          <div key={d.id} className="flex justify-between">
+        {order.orderDetails?.map((detail) => (
+          <div key={detail.id} className="flex justify-between">
             <span className="text-white/90">
-              {d.product?.name ?? "Producto"} x{d.quantity}
+              {detail.product?.name ?? "Producto"} x{detail.quantity}
             </span>
             <span className="font-bold text-white">
-              AR$ {formatPrice(Number(d.unitPrice) * d.quantity)}
+              AR$ {formatPrice(Number(detail.unitPrice) * detail.quantity)}
             </span>
           </div>
         ))}

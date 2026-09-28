@@ -3,8 +3,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import Button from "../../components/ui/Button";
+import Breadcrumb from "../../components/ui/Breadcrumb";
 import ErrorState from "../../components/ui/ErrorState";
 import { Input } from "../../components/ui/Input";
 import InputToggle from "../../components/ui/InputToggle";
@@ -108,7 +109,7 @@ export default function AdminCategoriaFormPage() {
 
   if (isEditing && loading)
     return (
-      <div className="max-w-4xl mx-auto animate-pulse space-y-4">
+      <div className="max-w-4xl mx-auto animate-pulse motion-reduce:animate-none space-y-4">
         <div className="h-8 bg-cream/10 rounded-xl w-56" />
         <div className="h-130 bg-cream/5 rounded-20" />
       </div>
@@ -125,10 +126,13 @@ export default function AdminCategoriaFormPage() {
     );
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <Button to="/admin/categorias" variant="link" className="mb-6 uppercase">
-        <ArrowLeft className="w-4 h-4" /> Volver a categorías
-      </Button>
+    <div className="max-w-4xl mx-auto space-y-6">
+      <Breadcrumb
+        items={[
+          { label: "Categorías", to: "/admin/categorias" },
+          { label: isEditing ? "Editar categoría" : "Nueva categoría" },
+        ]}
+      />
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
@@ -144,7 +148,7 @@ export default function AdminCategoriaFormPage() {
           noValidate
         >
           {serverError && (
-            <div className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
+            <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
               {serverError}
             </div>
           )}
@@ -158,21 +162,28 @@ export default function AdminCategoriaFormPage() {
           />
 
           <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest opacity-60">
+            <label
+              htmlFor="imageUrl"
+              className="text-xs font-bold tracking-widest text-white/70"
+            >
               Imagen URL (opcional)
-            </span>
+            </label>
             {watched.imageUrl && (
               <img
                 src={watched.imageUrl}
-                alt="Preview"
+                alt="Vista previa de la imagen de la categoría"
                 className="w-full h-48 object-cover rounded-2xl border border-white/15"
               />
             )}
             <Input
+              id="imageUrl"
+              type="url"
+              autoComplete="url"
+              inputMode="url"
               placeholder="https://images.unsplash.com/..."
               value={watched.imageUrl ?? ""}
-              onChange={(e) =>
-                setValue("imageUrl", e.target.value, { shouldValidate: true })
+              onChange={(event) =>
+                setValue("imageUrl", event.target.value, { shouldValidate: true })
               }
               error={errors.imageUrl?.message as string}
             />
@@ -186,19 +197,23 @@ export default function AdminCategoriaFormPage() {
                 }
                 variant="link"
               >
-                <X className="w-3 h-3" /> Quitar imagen
+                <X className="w-3 h-3" aria-hidden="true" /> Quitar imagen
               </Button>
             )}
           </div>
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
-            <span className="text-sm font-bold text-white">
+            <label
+              htmlFor="toggle-categoria"
+              className="text-sm font-bold text-white cursor-pointer"
+            >
               Categoría activa
-            </span>
+            </label>
             <InputToggle
+              id="toggle-categoria"
               checked={watched.isActive}
               onChange={() => setValue("isActive", !watched.isActive)}
-              label="Activa"
+              label="Categoría activa"
             />
           </div>
 
@@ -233,3 +248,5 @@ export default function AdminCategoriaFormPage() {
     </div>
   );
 }
+
+

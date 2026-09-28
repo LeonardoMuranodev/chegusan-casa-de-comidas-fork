@@ -1,7 +1,7 @@
 import { Eye } from "lucide-react";
 import type { AdminOrderDto } from "../../services/orders";
 import OrderBadge from "../pedidos/OrderBadge";
-import Button from "../ui/Button";
+import RowActions from "../ui/RowActions";
 import { formatPrice } from "../../utils/format";
 
 export default function AdminOrdersTable({
@@ -11,105 +11,95 @@ export default function AdminOrdersTable({
 }) {
   if (orders.length === 0) {
     return (
-      <div className="p-8 text-center text-cream/40 text-sm font-bold">
+      <div role="status" className="p-8 text-center text-cream/40 text-sm font-bold">
         No hay pedidos para mostrar.
       </div>
     );
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-cream/10 text-cream/50 text-xs tracking-wider uppercase">
-            <th className="text-left px-4 py-3 font-bold">Pedido</th>
-            <th className="text-left px-4 py-3 font-bold">Cliente</th>
-            <th className="text-left px-4 py-3 font-bold hidden sm:table-cell">
-              Sucursal
-            </th>
-            <th className="text-left px-4 py-3 font-bold hidden md:table-cell">
-              Fecha
-            </th>
-            <th className="text-left px-4 py-3 font-bold hidden lg:table-cell">
-              Ítems
-            </th>
-            <th className="text-left px-4 py-3 font-bold">Total</th>
-            <th className="text-left px-4 py-3 font-bold">Estado</th>
-            <th className="text-right px-4 py-3 font-bold">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {orders.map((o) => {
-            const shortId = String(o.id).slice(0, 8).toUpperCase();
-            const fecha = new Date(o.creationDate).toLocaleDateString("es-AR", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            });
-            const items =
-              o.orderDetails
-                ?.map((d) => `${d.product?.name ?? "Prod"} x${d.quantity}`)
-                .join(", ") ?? "—";
-            const cliente = o.user
-              ? `${o.user.first_name} ${o.user.last_name}`
-              : "—";
-            const sucursal = o.branch?.name ?? "—";
+    <div role="table" aria-label="Pedidos">
+            <div
+              role="row"
+              className="hidden md:grid grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_0.8fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+            >
+              <span role="columnheader">Pedido</span>
+              <span role="columnheader">Cliente</span>
+              <span role="columnheader">Sucursal</span>
+              <span role="columnheader">Fecha</span>
+              <span role="columnheader">Total</span>
+              <span role="columnheader">Estado</span>
+              <span role="columnheader" className="text-right">
+                Acciones
+              </span>
+            </div>
+      <div className="divide-y divide-white/10">
+        {orders.map((order) => {
+          const shortId = String(order.id).slice(0, 8).toUpperCase();
+          const fecha = new Date(order.creationDate).toLocaleDateString("es-AR", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          });
+          const cliente = order.user
+            ? `${order.user.first_name} ${order.user.last_name}`
+            : "—";
+          const sucursal = order.branch?.name ?? "—";
 
-            return (
-              <tr
-                key={o.id}
-                className="border-b border-cream/5 hover:bg-cream/5 transition-colors"
-              >
-                <td className="px-4 py-3">
-                  <span className="font-body font-bold text-cream">
-                    #{shortId}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-cream/70">
-                  <div className="font-bold">{cliente}</div>
-                  <div className="text-xs text-cream/40 hidden sm:block">
-                    {o.user?.email ?? ""}
-                  </div>
-                </td>
-                <td className="px-4 py-3 text-cream/70 hidden sm:table-cell">
-                  {sucursal}
-                </td>
-                <td className="px-4 py-3 text-cream/50 text-xs hidden md:table-cell whitespace-nowrap">
-                  {fecha}
-                </td>
-                <td className="px-4 py-3 text-cream/50 text-xs hidden lg:table-cell max-w-50 truncate">
-                  {items}
-                </td>
-                <td className="px-4 py-3 font-body font-bold text-cream">
-                  AR$ {formatPrice(Number(o.total))}
-                </td>
-                <td className="px-4 py-3">
-                  <OrderBadge
-                    estado={
-                      o.currentStatus as
-                        | "Pendiente"
-                        | "Confirmado"
-                        | "Entregado"
-                        | "Cancelado"
-                    }
-                  />
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <Button
-                    to={`/admin/pedidos/${o.id}`}
-                    variant="primary"
-                    size="iconSm"
-                    aria-label="Ver detalle"
-                    title="Ver detalle"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                  </Button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+          return (
+            <div
+              key={order.id}
+              role="row"
+              className="grid grid-cols-[auto_1fr] md:grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_0.8fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+            >
+              <div role="cell" className="flex items-center justify-between gap-2 min-w-0 col-span-2 md:col-span-1 max-md:order-1 max-md:col-span-1">
+                <span className="font-body font-semibold tabular-nums text-sm">
+                  #{shortId}
+                </span>
+              </div>
+              <div role="cell" className="min-w-0 max-md:order-2 max-md:col-start-1">
+                <div className="text-sm font-semibold truncate" title={cliente}>{cliente}</div>
+                <div className="text-sm text-white font-semibold truncate" title={order.user?.email ?? undefined}>
+                  {order.user?.email ?? ""}
+                </div>
+              </div>
+              <div role="cell" className="text-sm text-white font-semibold truncate min-w-0 max-md:order-3 max-md:col-start-1" title={sucursal}>
+                {sucursal}
+              </div>
+              <div role="cell" className="text-sm text-white font-semibold whitespace-nowrap truncate min-w-0 max-md:order-4 max-md:col-start-1">
+                <time dateTime={order.creationDate}>{fecha}</time>
+              </div>
+              <div role="cell" className="font-body font-semibold tabular-nums text-sm min-w-0 max-md:order-5 max-md:col-start-1">
+                AR$ {formatPrice(Number(order.total))}
+              </div>
+              <div role="cell" className="min-w-0 max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end">
+                <OrderBadge
+                  estado={
+                    order.currentStatus as
+                      | "Pendiente"
+                      | "Confirmado"
+                      | "Entregado"
+                      | "Cancelado"
+                  }
+                />
+              </div>
+              <div role="cell" className="col-span-2 md:col-span-1 flex items-center justify-end gap-1 min-w-0 max-md:order-6">
+                <RowActions
+                  label={`Acciones del pedido #${shortId}`}
+                  items={[
+                    {
+                      label: "Ver detalle",
+                      icon: <Eye className="w-4 h-4" aria-hidden="true" />,
+                      to: `/admin/pedidos/${order.id}`,
+                    },
+                  ]}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
+

@@ -13,7 +13,7 @@ export default function Brand({
   to = "/",
 }: Props) {
   return (
-    <Link to={to} className={className} onClick={onClick}>
+    <Link to={to} className={className} onClick={onClick} translate="no">
       <Logo className="w-10 h-10 object-contain" />
       <p className="font-display font-extrabold text-xl tracking-tight flex flex-col">
         Che, <span className="-mt-2">Gusán!</span>

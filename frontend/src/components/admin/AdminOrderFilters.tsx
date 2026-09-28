@@ -1,6 +1,5 @@
 import { InputSelect } from "../ui/InputSelect";
 import { InputSearch } from "../ui/InputSearch";
-import Button from "../ui/Button";
 
 interface AdminOrderFiltersProps {
   status: string;
@@ -15,14 +14,14 @@ interface AdminOrderFiltersProps {
 }
 
 const STATUS_OPTIONS = [
-  { value: "", label: "Todos", dot: "bg-cream/25" },
+  { value: "", label: "Todos los estados", dot: "bg-cream/25" },
   { value: "Pendiente", label: "Pendiente", dot: "bg-sun" },
   { value: "Confirmado", label: "Confirmado", dot: "bg-cyan" },
   { value: "En camino", label: "En camino", dot: "bg-brand" },
   { value: "Entregado", label: "Entregado", dot: "bg-emerald-400" },
 ];
 
-const ALL_BRANCHES = { value: "", label: "Todas", dot: "bg-cream/25" };
+const ALL_BRANCHES = { value: "", label: "Todas las sucursales", dot: "bg-cream/25" };
 
 export default function AdminOrderFilters({
   status,
@@ -35,43 +34,49 @@ export default function AdminOrderFilters({
   branches,
 }: AdminOrderFiltersProps) {
   return (
-    <div className="p-4 border-b border-cream/10 flex flex-col sm:flex-row gap-3">
+    <div className="flex flex-col sm:flex-row gap-3">
       <form onSubmit={onSearchSubmit} className="flex-1 flex gap-2">
         <InputSearch
           placeholder="Buscar por nombre o email del cliente..."
           value={searchInput}
-          onChange={(e) => onSearchInputChange(e.target.value)}
+          onChange={(event) => onSearchInputChange(event.target.value)}
+          aria-label="Buscar por nombre o email del cliente"
         />
-        <Button type="submit" variant="primary" size="md">
-          Buscar
-        </Button>
       </form>
 
-      <InputSelect
-        value={status}
-        onChange={onStatusChange}
-        options={STATUS_OPTIONS.map((f) => ({
-          value: f.value,
-          label: f.label,
-          dotClass: f.dot,
-        }))}
-        size="sm"
-      />
+      <div className="w-full sm:w-auto sm:min-w-[215px]">
+        <InputSelect
+          value={status}
+          onChange={onStatusChange}
+          aria-label="Filtrar por estado"
+          options={STATUS_OPTIONS.map((filter) => ({
+            value: filter.value,
+            label: filter.label,
+            dotClass: filter.dot,
+          }))}
+          size="sm"
+        />
+      </div>
 
-      <InputSelect
-        value={branchId}
-        onChange={onBranchChange}
-        options={[
-          { value: "", label: ALL_BRANCHES.label, dotClass: ALL_BRANCHES.dot },
-          ...branches.map((b) => ({
-            value: b.id,
-            label: b.name,
-            dotClass: ALL_BRANCHES.dot,
-          })),
-        ]}
-        placeholder={ALL_BRANCHES.label}
-        size="sm"
-      />
+      <div className="w-full sm:w-auto sm:min-w-[215px]">
+        <InputSelect
+          value={branchId}
+          onChange={onBranchChange}
+          aria-label="Filtrar por sucursal"
+          options={[
+            { value: "", label: ALL_BRANCHES.label, dotClass: ALL_BRANCHES.dot },
+            ...branches.map((branch) => ({
+              value: branch.id,
+              label: branch.name,
+              dotClass: ALL_BRANCHES.dot,
+            })),
+          ]}
+          placeholder={ALL_BRANCHES.label}
+          size="sm"
+        />
+      </div>
     </div>
   );
 }
+
+
