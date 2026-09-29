@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useParams } from "react-router-dom";
 import OrderBadge from "../../components/pedidos/OrderBadge";
 import Breadcrumb from "../../components/ui/Breadcrumb";
@@ -19,6 +20,7 @@ export default function AdminOrderDetailPage() {
   const { data: order, isLoading, error } = useOrder(id ?? "");
   const { confirm, alert } = useModal();
   const updateStatus = useUpdateOrderStatus();
+  const inFlight = useRef(false);
 
   if (isLoading) {
     return (
@@ -62,6 +64,11 @@ export default function AdminOrderDetailPage() {
     ORDER_STATUS_TRANSITIONS[order.currentStatus] ?? [];
 
   const handleTransition = async (next: PedidoEstado) => {
+    // Guardia sincrona: `isPending` de react-query recien refleja el click en el
+    // siguiente render, asi que entre ambos hay una ventana para un segundo envio. Un
+    // ref se escribe en el acto y cierra el hueco.
+    if (inFlight.current) return;
+
     if (next === "Cancelado") {
       const ok = await confirm({
         title: "Cancelar pedido",
@@ -72,6 +79,7 @@ export default function AdminOrderDetailPage() {
       if (!ok) return;
     }
 
+    inFlight.current = true;
     try {
       await updateStatus.mutateAsync({ id: order.id, status: next });
       await alert({
@@ -83,6 +91,8 @@ export default function AdminOrderDetailPage() {
         title: "No se pudo actualizar el estado",
         message: getErrorMessage(err),
       });
+    } finally {
+      inFlight.current = false;
     }
   };
 

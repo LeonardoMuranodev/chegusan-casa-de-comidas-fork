@@ -4,7 +4,6 @@ import OrderStatusTimeline from "../components/seguimiento/OrderStatusTimeline";
 import OrderSummaryCard from "../components/seguimiento/OrderSummaryCard";
 import DeliveryInfo from "../components/seguimiento/DeliveryInfo";
 import OrderBadge from "../components/pedidos/OrderBadge";
-import type { PedidoEstado } from "../types/pedido";
 import Button from "../components/ui/Button";
 import Breadcrumb from "../components/ui/Breadcrumb";
 import Card from "../components/ui/Card";
@@ -108,7 +107,7 @@ export default function SeguimientoPage() {
             <CheckCircle className="w-5 h-5" aria-hidden="true" />
             Estado actual —{" "}
             {order?.currentStatus && (
-              <OrderBadge estado={order.currentStatus as PedidoEstado} />
+              <OrderBadge estado={order.currentStatus} />
             )}
           </div>
           <OrderStatusTimeline

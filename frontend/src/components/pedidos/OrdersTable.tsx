@@ -23,11 +23,7 @@ function toPedido(order: OrderDto) {
     dateTime: order.creationDate,
     items,
     total: Number(order.total),
-    estado: order.currentStatus as
-      | "Pendiente"
-      | "Confirmado"
-      | "Entregado"
-      | "Cancelado",
+    estado: order.currentStatus,
     _rawId: order.id,
   };
 }
