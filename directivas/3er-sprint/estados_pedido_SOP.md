@@ -29,8 +29,8 @@ Hoy `orders.current_status` es un `STRING(50)` libre: el servicio de creación e
 
 | Estado | Significado | Visible para el cliente | Naturaleza |
 |---|---|---|---|
-| `Pendiente` | Registrado, espera aceptación de la sucursal | Sí | Transitorio |
-| `Confirmado` | Aceptado, entra a la cola de cocina | Sí | Activo |
+| `Pendiente` | Instante de creación; el sistema lo confirma en la misma transacción | No, sólo historial | Transitorio automático |
+| `Confirmado` | Aceptado automáticamente al crearse, entra a la cola de cocina | Sí | Activo |
 | `En preparación` | En cocina | Sí | Activo |
 | `Listo para entregar` | Empacado, esperando que salga el reparto | Sí | Activo, frontera |
 | `Despachado` | Salió con el repartidor | Sí | Activo, frontera |
@@ -176,7 +176,9 @@ Cookie: <sesión admin>
 - Cliente autenticado → `403`. Sin sesión → `401`.
 - UUID inexistente → `404 NOT_FOUND`. `id` no-UUID → `400 VALIDATION_ERROR`.
 - `GET /api/orders?status=Cancelado` y `?status=Despachado` devuelven los pedidos correspondientes.
-- La fila `Confirmado` del historial de un pedido nuevo tiene `dateTime` a menos de 1 s del `creationDate`, lo que demuestra que se eliminó el offset sintético.
+- La fila `Confirmado` del historial de un pedido nuevo tiene `dateTime` a menos de 1 s del `creationDate`, lo que demuestra que se eliminó el offset sintético de 1 s.
+- El historial de un pedido nuevo devuelve `Pendiente` antes que `Confirmado`. Ambas filas conservan el mismo instante real salvo un desempate de 1 ms: es lo que hace determinista el `ORDER BY dateTime`, no un instante inventado. `status_histories.id` es UUIDv4, así que no sirve como desempate cronológico.
+- Dos transiciones concurrentes al mismo destino sobre el mismo pedido: exactamente una responde `200`, la otra `400 ORDER_INVALID_TRANSITION`, y el historial queda con una sola fila nueva.
 - No regresión: `POST /api/orders` sigue devolviendo `currentStatus: "Confirmado"`, y los pedidos existentes no cambian de valor.
 
 ## 11. Diagrama
