@@ -15,13 +15,19 @@ import promotionRoutes from './routes/promotion.routes';
 import claimRoutes from './routes/claim.routes';
 import addressRoutes from './routes/address.routes';
 import cookieParser from 'cookie-parser';
+import { loggerMiddleware, attachReqId } from './middlewares/logger.middleware';
+import { logger } from './utils/logger';
 
 import path from 'path';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const app: Express = express();
+app.disable('x-powered-by');
 const port = process.env.PORT || 3000;
+
+app.use(loggerMiddleware);
+app.use(attachReqId);
 
 app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
 app.use(express.json({ limit: '5mb' }));
@@ -51,12 +57,12 @@ app.use(errorHandler);
 const start = async (): Promise<void> => {
   try {
     await sequelize.authenticate();
-    console.log('[server]: Conexion a la base de datos establecida.');
+    logger.info('[server]: Conexion a la base de datos establecida.');
   } catch (err) {
-    console.error('[server]: No se pudo conectar a la base de datos.', err);
+    logger.error({ err }, '[server]: No se pudo conectar a la base de datos.');
   }
   app.listen(port, () => {
-    console.log(`[server]: Servidor inicializado y corriendo en http://localhost:${port}`);
+    logger.info(`[server]: Servidor inicializado y corriendo en http://localhost:${port}`);
   });
 };
 

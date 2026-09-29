@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import * as addressService from '../services/address.service';
+import { logger } from '../utils/logger';
 
 export const listMyAddresses = async (req: AuthRequest, res: Response) => {
   const userId = res.locals.user.id;
@@ -10,7 +11,9 @@ export const listMyAddresses = async (req: AuthRequest, res: Response) => {
 
 export const createMyAddress = async (req: AuthRequest, res: Response) => {
   const userId = res.locals.user.id;
+  logger.info({ reqId: req.reqId, userId, body: req.body }, 'Usuario solicitando crear una nueva dirección');
   const address = await addressService.createAddress(userId, req.body);
+  logger.info({ reqId: req.reqId, addressId: address.id }, 'Dirección creada exitosamente');
   return res.status(201).json(address);
 };
 
