@@ -284,8 +284,16 @@ describe('Order Controller Tests', () => {
         .set('Cookie', adminCookie);
 
       expect(response.status).toBe(200);
-      expect(response.body.data).toHaveLength(1);
-      expect(response.body.data[0].id).toBe(despachado.id);
+      // El suite no limpia los pedidos que crea, asi que no se puede afirmar el largo
+      // exacto: se verifica que el filtro no deja pasar otros estados y que el pedido
+      // propio este entre los resultados.
+      expect(response.body.data.length).toBeGreaterThan(0);
+      expect(
+        response.body.data.every(
+          (o: { currentStatus: string }) => o.currentStatus === 'Despachado',
+        ),
+      ).toBe(true);
+      expect(response.body.data.map((o: { id: string }) => o.id)).toContain(despachado.id);
     });
 
     it('debe filtrar pedidos cancelados', async () => {
@@ -298,8 +306,13 @@ describe('Order Controller Tests', () => {
         .set('Cookie', adminCookie);
 
       expect(response.status).toBe(200);
-      expect(response.body.data).toHaveLength(1);
-      expect(response.body.data[0].id).toBe(cancelado.id);
+      expect(response.body.data.length).toBeGreaterThan(0);
+      expect(
+        response.body.data.every(
+          (o: { currentStatus: string }) => o.currentStatus === 'Cancelado',
+        ),
+      ).toBe(true);
+      expect(response.body.data.map((o: { id: string }) => o.id)).toContain(cancelado.id);
     });
 
     it('debe devolver el historial ordenado cronológicamente', async () => {
@@ -337,6 +350,55 @@ describe('Order Controller Tests', () => {
 
       expect(confirmado).toBeDefined();
       expect(Math.abs(new Date(confirmado.dateTime).getTime() - creation)).toBeLessThan(1000);
+    });
+
+    it('debe ordenar Pendiente antes que Confirmado en un pedido nuevo', async () => {
+      const response = await request(app)
+        .post('/api/orders')
+        .set('Cookie', userCookie)
+        .send({
+          branchId: testBranchId,
+          paymentMethod: 'Efectivo',
+          items: [{ productId: testProductId, quantity: 1 }],
+        });
+
+      expect(response.status).toBe(201);
+
+      // Regresion: ambas filas comparten el mismo instante, asi que el orden relativo
+      // queda indefinido en Postgres y la duracion entre ellas sale 0 o negativa.
+      const statuses: string[] = response.body.data.statusHistories.map(
+        (h: { status: string }) => h.status,
+      );
+      expect(statuses).toEqual(['Pendiente', 'Confirmado']);
+
+      const times: number[] = response.body.data.statusHistories.map(
+        (h: { dateTime: string }) => new Date(h.dateTime).getTime(),
+      );
+      expect(times[1]).toBeGreaterThan(times[0]);
+    });
+
+    it('debe rechazar la segunda transicion concurrente al mismo destino', async () => {
+      const order = await makeOrder('Confirmado');
+
+      // Mismo destino a proposito: con destinos distintos ambos tendrian exito, porque
+      // 'En preparacion' y 'Cancelado' son validos tanto desde 'Confirmado' como desde
+      // 'En preparacion', y el test no probaria nada. Con el mismo destino, el
+      // perdedor relee el estado ya actualizado y debe recibir 400.
+      const [first, second] = await Promise.all([
+        setStatus(order.id, 'En preparación'),
+        setStatus(order.id, 'En preparación'),
+      ]);
+
+      const statuses = [first.status, second.status].sort();
+      expect(statuses).toEqual([200, 400]);
+
+      const rejected = first.status === 400 ? first : second;
+      expect(rejected.body.error.code).toBe('ORDER_INVALID_TRANSITION');
+
+      const detail = await request(app)
+        .get(`/api/orders/${order.id}`)
+        .set('Cookie', adminCookie);
+      expect(detail.body.data.statusHistories).toHaveLength(1);
     });
   });
 });

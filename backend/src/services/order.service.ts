@@ -182,10 +182,14 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     );
 
     const now = new Date();
+    // El offset de 1 ms no es un instante inventado: rompe el empate entre las dos
+    // filas para que ORDER BY dateTime sea determinista. Sin el, Postgres no garantiza
+    // el orden relativo entre Pendiente y Confirmado y la duracion entre ambos sale 0
+    // o negativa. No usar el mismo `now` en las dos filas.
     await StatusHistory.bulkCreate(
       [
         { orderId: order.id, status: 'Pendiente', dateTime: now },
-        { orderId: order.id, status: 'Confirmado', dateTime: now },
+        { orderId: order.id, status: 'Confirmado', dateTime: new Date(now.getTime() + 1) },
       ],
       { transaction: t },
     );
@@ -222,7 +226,11 @@ export const getOrderById = async (id: string, authUserId?: string, isAdmin?: bo
 
 export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => {
   return sequelize.transaction(async (t) => {
-    const order = await Order.findByPk(id, { transaction: t });
+    // lock UPDATE (SELECT ... FOR UPDATE) serializa transiciones concurrentes sobre el
+    // mismo pedido. Sin el, dos admins que transicionan a la vez leen el mismo
+    // current_status, ambos validan y ambos escriben: se pierde una transicion y queda
+    // una fila de historial duplicada.
+    const order = await Order.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
     if (!order) {
       throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
     }
