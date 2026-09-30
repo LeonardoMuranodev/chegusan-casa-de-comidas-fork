@@ -47,6 +47,7 @@ export default function ProductoPage() {
 
   const unitPrice = product?.price ?? 0;
   const total = unitPrice * qty;
+  const isOutOfStock = product?.stock === 0;
   const isDrink = product?.category?.name === "Bebidas";
   const promo = lineDiscount(unitPrice, qty, product?.promotions, isDrink);
   const discountedTotal = Math.max(0, total - promo.amount);
@@ -132,9 +133,12 @@ export default function ProductoPage() {
             )}
             <PromotionTag promotions={product.promotions} />
             {/* badge categoría / disponibilidad */}
-            {!product.isAvailable && (
-              <Badge variant="gray" className="absolute top-4 right-4">
-                No disponible
+            {(!product.isAvailable || isOutOfStock) && (
+              <Badge
+                variant={isOutOfStock ? "primary" : "gray"}
+                className="absolute top-4 right-4"
+              >
+                {isOutOfStock ? "Sin stock" : "No disponible"}
               </Badge>
             )}
           </div>
@@ -205,7 +209,7 @@ export default function ProductoPage() {
 
               <Button
                 onClick={handleAdd}
-                disabled={!product.isAvailable}
+                disabled={!product.isAvailable || isOutOfStock}
                 variant="primary"
                 size="lg"
               >
@@ -215,7 +219,12 @@ export default function ProductoPage() {
               </Button>
             </div>
 
-            {!product.isAvailable && (
+            {isOutOfStock && (
+              <p className="text-xs text-white/50 text-center">
+                Este producto se agotó por ahora. Volvé pronto.
+              </p>
+            )}
+            {!product.isAvailable && !isOutOfStock && (
               <p className="text-xs text-white/50 text-center">
                 Este producto no está disponible por el momento.
               </p>
