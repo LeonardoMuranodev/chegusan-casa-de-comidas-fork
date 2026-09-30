@@ -52,7 +52,7 @@ function AdminDashboardPage() {
 
       <div>
         <h2 className="font-display font-bold text-xl text-cream tracking-tight mb-2">
-          Control de stock
+          Reportes
         </h2>
         <Card className="rounded-20" padding="p-5">
           <Tabs
@@ -60,7 +60,7 @@ function AdminDashboardPage() {
             value={activeTab}
             onChange={handleTabChange}
             options={DASHBOARD_TABS}
-            label="Secciones de control de stock"
+            label="Secciones de reportes"
           />
           <div
             id={`${tabsId}-panel-${activeTab}`}
