@@ -13,6 +13,7 @@ export interface Product {
   description: string | null;
   price: number;
   imageUrl: string;
+  stock: number;
   isAvailable: boolean;
   isFeatured: boolean;
   createdAt: string;
@@ -40,6 +41,10 @@ export interface ProductsQuery {
   isAvailable?: boolean;
   isFeatured?: boolean;
   search?: string;
+  stockMax?: number;
+  outOfStock?: boolean;
+  sort?: "name" | "stock";
+  order?: "asc" | "desc";
 }
 
 export interface ApiErrorPayload {

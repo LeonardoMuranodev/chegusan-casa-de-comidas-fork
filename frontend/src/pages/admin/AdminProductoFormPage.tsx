@@ -60,6 +60,7 @@ export default function AdminProductoFormPage() {
       name: "",
       description: null as unknown as string | null,
       price: 0 as unknown as number,
+      stock: 0,
       categoryId: "",
       imageUrl: "",
       isAvailable: true,
@@ -75,6 +76,7 @@ export default function AdminProductoFormPage() {
         name: existing.name,
         description: existing.description ?? (null as unknown as string | null),
         price: existing.price,
+        stock: existing.stock,
         categoryId: existing.categoryId,
         imageUrl: existing.imageUrl,
         isAvailable: existing.isAvailable,
@@ -90,6 +92,7 @@ export default function AdminProductoFormPage() {
         name: data.name,
         description: data.description || null,
         price: Number(data.price),
+        stock: Number(data.stock),
         categoryId: data.categoryId,
         imageUrl: data.imageUrl,
         isAvailable: data.isAvailable,
@@ -178,7 +181,7 @@ export default function AdminProductoFormPage() {
             error={errors.description?.message as string}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
             <Input
               label="Precio"
               required
@@ -189,6 +192,18 @@ export default function AdminProductoFormPage() {
               placeholder="9900"
               {...register("price")}
               error={errors.price?.message as string}
+            />
+
+            <Input
+              label="Stock"
+              required
+              type="number"
+              step="1"
+              min="0"
+              inputMode="numeric"
+              placeholder="10"
+              {...register("stock")}
+              error={errors.stock?.message as string}
             />
 
             <InputSelect

@@ -13,6 +13,10 @@ export const productFormSchema = z.object({
     .optional()
     .transform((v) => (v?.trim() ? v : null)),
   price: z.coerce.number().positive("Precio debe ser positivo"),
+  stock: z.coerce
+    .number()
+    .int("Stock debe ser un número entero")
+    .min(0, "Stock no puede ser negativo"),
   categoryId: z.string().uuid("Categoría inválida"),
   imageUrl: z.string().trim().url("URL inválida").max(500, "Máximo 500"),
   isAvailable: z.boolean(),

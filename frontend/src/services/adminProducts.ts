@@ -13,6 +13,7 @@ export interface ProductPayload {
   price: number;
   categoryId: string;
   imageUrl?: string | null;
+  stock?: number;
   isAvailable?: boolean;
   isFeatured?: boolean;
 }
@@ -20,12 +21,45 @@ export interface ProductPayload {
 // Admin usa las mismas rutas /products (GET público, POST/PATCH/DELETE protegidos con requireRole administrador)
 // Reutiliza backend/src/routes/product.routes.ts
 export function useAdminProducts(query: AdminProductsQuery = {}) {
-  const { page = 1, limit = 20, categoryId, isAvailable, search } = query;
+  const {
+    page = 1,
+    limit = 20,
+    categoryId,
+    isAvailable,
+    search,
+    stockMax,
+    outOfStock,
+    sort,
+    order,
+  } = query;
   return useQuery({
-    queryKey: ["admin-products", page, limit, categoryId, isAvailable, search],
+    queryKey: [
+      "admin-products",
+      page,
+      limit,
+      categoryId,
+      isAvailable,
+      search,
+      stockMax,
+      outOfStock,
+      sort,
+      order,
+    ],
     queryFn: () =>
       api
-        .get<Paginated<Product>>("/products", { params: { page, limit, categoryId, isAvailable, search } })
+        .get<Paginated<Product>>("/products", {
+          params: {
+            page,
+            limit,
+            categoryId,
+            isAvailable,
+            search,
+            stockMax,
+            outOfStock,
+            sort,
+            order,
+          },
+        })
         .then((response) => response.data),
     staleTime: 0,
   });
