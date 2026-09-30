@@ -1,12 +1,39 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "./api";
 import type { Paginated } from "../types/user";
+import type { PedidoEstado } from "../types/pedido";
+
+export const ORDER_STATUS_TRANSITIONS: Record<PedidoEstado, PedidoEstado[]> = {
+  Pendiente: ["Confirmado", "Cancelado"],
+  Confirmado: ["En preparación", "Cancelado"],
+  "En preparación": ["Listo para entregar", "Cancelado"],
+  "Listo para entregar": ["Despachado", "Cancelado"],
+  Despachado: ["En camino", "Cancelado"],
+  "En camino": ["Entregado"],
+  Entregado: [],
+  Cancelado: [],
+};
+
+export const ORDER_STATUS_FLOW: PedidoEstado[] = [
+  "Pendiente",
+  "Confirmado",
+  "En preparación",
+  "Listo para entregar",
+  "Despachado",
+  "En camino",
+  "Entregado",
+];
+
+export const ORDER_STATUSES: PedidoEstado[] = [...ORDER_STATUS_FLOW, "Cancelado"];
+
+export const isPedidoEstado = (value: string): value is PedidoEstado =>
+  (ORDER_STATUSES as string[]).includes(value);
 
 export interface OrderDto {
   id: string;
   total: number;
   discount: number;
-  currentStatus: string;
+  currentStatus: PedidoEstado;
   paymentMethod: string | null;
   creationDate: string;
   createdAt: string;
@@ -29,7 +56,7 @@ export interface OrderDto {
     observations: string | null;
     product?: { id: string; name: string; price: number };
   }[];
-  statusHistories?: { id: string; status: string; dateTime: string }[];
+  statusHistories?: { id: string; status: PedidoEstado; dateTime: string }[];
 }
 
 export interface AdminOrderDto extends OrderDto {
@@ -46,7 +73,7 @@ export interface AdminOrderDto extends OrderDto {
 export interface AdminOrdersQuery {
   page?: number;
   limit?: number;
-  status?: string;
+  status?: PedidoEstado;
   branchId?: string;
   search?: string;
 }
@@ -129,5 +156,21 @@ export function useAdminOrders(query: AdminOrdersQuery = {}) {
         })
         .then((response) => response.data),
     staleTime: 0,
+  });
+}
+
+export function useUpdateOrderStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: PedidoEstado }) =>
+      api
+        .patch<{ data: OrderDto }>(`/admin/orders/${id}/status`, { status })
+        .then((response) => response.data.data),
+    onSuccess: (order) => {
+      qc.invalidateQueries({ queryKey: ["order", order.id] });
+      qc.invalidateQueries({ queryKey: ["adminOrders"] });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: ["orderStats"] });
+    },
   });
 }

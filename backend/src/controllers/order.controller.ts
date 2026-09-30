@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { ListOrdersQuery } from '../schemas/order.schema';
+import { ListOrdersQuery, UpdateOrderStatusInput } from '../schemas/order.schema';
 import * as orderService from '../services/order.service';
 
 export const createOrder = async (req: Request, res: Response) => {
@@ -26,5 +26,11 @@ export const getOrder = async (req: Request, res: Response) => {
   const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
   const isAdmin = user?.rol === 'administrador';
   const order = await orderService.getOrderById(req.params.id, user?.id, isAdmin);
+  res.json({ data: order });
+};
+
+export const updateOrderStatus = async (req: Request, res: Response) => {
+  const { status } = req.body as UpdateOrderStatusInput;
+  const order = await orderService.updateOrderStatus(req.params.id, status);
   res.json({ data: order });
 };

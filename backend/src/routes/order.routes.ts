@@ -58,7 +58,7 @@ router.post('/', requireAuth, requireRole(['usuario', 'administrador']), validat
  *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
  *       - in: query
  *         name: status
- *         schema: { type: string, enum: [Pendiente, Confirmado] }
+ *         schema: { type: string, enum: [Pendiente, Confirmado, En preparación, Listo para entregar, Despachado, En camino, Entregado, Cancelado] }
  *     responses:
  *       200:
  *         description: Lista de pedidos

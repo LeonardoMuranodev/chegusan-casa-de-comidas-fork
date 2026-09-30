@@ -13,12 +13,18 @@ interface AdminOrderFiltersProps {
   branches: { id: string; name: string }[];
 }
 
+// Cada dot replica la variante que OrderBadge usa para ese estado, para que el
+// filtro y la fila de la tabla hablen el mismo idioma de color.
 const STATUS_OPTIONS = [
   { value: "", label: "Todos los estados", dot: "bg-cream/25" },
-  { value: "Pendiente", label: "Pendiente", dot: "bg-sun" },
-  { value: "Confirmado", label: "Confirmado", dot: "bg-cyan" },
-  { value: "En camino", label: "En camino", dot: "bg-brand" },
-  { value: "Entregado", label: "Entregado", dot: "bg-emerald-400" },
+  { value: "Pendiente", label: "Pendiente", dot: "bg-gray-500" },
+  { value: "Confirmado", label: "Confirmado", dot: "bg-blue-500" },
+  { value: "En preparación", label: "En preparación", dot: "bg-sun" },
+  { value: "Listo para entregar", label: "Listo para entregar", dot: "bg-violet-500" },
+  { value: "Despachado", label: "Despachado", dot: "bg-brand" },
+  { value: "En camino", label: "En camino", dot: "bg-indigo-500" },
+  { value: "Entregado", label: "Entregado", dot: "bg-emerald-500" },
+  { value: "Cancelado", label: "Cancelado", dot: "bg-rose-500" },
 ];
 
 const ALL_BRANCHES = {

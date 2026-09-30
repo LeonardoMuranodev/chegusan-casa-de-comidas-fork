@@ -1,14 +1,27 @@
+import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import OrderBadge from "../../components/pedidos/OrderBadge";
 import Breadcrumb from "../../components/ui/Breadcrumb";
+import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import SectionHeader from "../../components/ui/SectionHeader";
-import { useOrder } from "../../services/orders";
+import { useModal } from "../../context/ModalContext";
+import { getErrorMessage } from "../../services/api";
+import {
+  ORDER_STATUS_TRANSITIONS,
+  useOrder,
+  useUpdateOrderStatus,
+} from "../../services/orders";
+import type { PedidoEstado } from "../../types/pedido";
 import { formatPrice } from "../../utils/format";
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: order, isLoading, error } = useOrder(id ?? "");
+  const { confirm, alert } = useModal();
+  const updateStatus = useUpdateOrderStatus();
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   if (isLoading) {
     return (
@@ -48,6 +61,50 @@ export default function AdminOrderDetailPage() {
     minute: "2-digit",
   });
 
+  const nextStates: PedidoEstado[] =
+    ORDER_STATUS_TRANSITIONS[order.currentStatus] ?? [];
+
+  const handleTransition = async (next: PedidoEstado) => {
+    // Guardia sincrona: `isPending` de react-query recien refleja el click en el
+    // siguiente render, asi que entre ambos hay una ventana para un segundo envio. Un
+    // ref se escribe en el acto y cierra el hueco.
+    if (inFlight.current) return;
+
+    // El ref se levanta ANTES del confirm. Si se levantara despues, un segundo clic
+    // mientras el dialogo esta abierto pasaria la guarda, abriria un segundo dialogo
+    // encima y su `resolve` reemplazaria al del primero: el `await confirm` original
+    // nunca se resolveria y el dialogo quedaria colgado con la accion ya ejecutada.
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      if (next === "Cancelado") {
+        const ok = await confirm({
+          title: "Cancelar pedido",
+          message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
+          confirmLabel: "Sí, cancelar",
+          cancelLabel: "Volver",
+        });
+        if (!ok) return;
+      }
+
+      await updateStatus.mutateAsync({ id: order.id, status: next });
+      await alert({
+        title: "Estado actualizado",
+        message: `El pedido pasó a "${next}".`,
+      });
+    } catch (err) {
+      await alert({
+        title: "No se pudo actualizar el estado",
+        message: getErrorMessage(err),
+      });
+    } finally {
+      // En todos los caminos, incluido "el usuario cerro el dialogo": si la guarda
+      // quedara levantada, el pedido quedaria congelado sin transicion posible.
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
   return (
     <>
       <Breadcrumb
@@ -65,18 +122,39 @@ export default function AdminOrderDetailPage() {
           </>
         }
         subtitle="Detalle completo del pedido."
-        action={
-          <OrderBadge
-            estado={
-              order.currentStatus as
-                | "Pendiente"
-                | "Confirmado"
-                | "Entregado"
-                | "Cancelado"
-            }
-          />
-        }
+        action={<OrderBadge estado={order.currentStatus} />}
       />
+
+      <Card className="rounded-20" padding="p-5">
+        <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
+          Gestión de estado
+        </h2>
+        {nextStates.length === 0 ? (
+          <p className="text-sm text-cream/60">
+            Este pedido está en estado terminal: no admite más transiciones.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-cream/60 mb-4">
+              Desde <strong className="text-cream">{order.currentStatus}</strong> podés
+              pasar a:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {nextStates.map((next) => (
+                <Button
+                  key={next}
+                  onClick={() => handleTransition(next)}
+                  disabled={busy || updateStatus.isPending}
+                  variant={next === "Cancelado" ? "secondary" : "primary"}
+                  size="sm"
+                >
+                  {next === "Cancelado" ? "Cancelar pedido" : `Marcar ${next}`}
+                </Button>
+              ))}
+            </div>
+          </>
+        )}
+      </Card>
 
       <div className="grid md:grid-cols-2 gap-4">
         <Card className="rounded-20" padding="p-5">

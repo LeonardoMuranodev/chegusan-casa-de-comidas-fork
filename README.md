@@ -61,7 +61,7 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 | **Usuarios** | Registro e inicio de sesión, con sesión JWT (`httpOnly`). Recuperación de contraseña por email y gestión avanzada de perfil. |
 | **Catálogo** | Catálogo público con búsqueda, filtros por categoría, paginación, promociones (con días de validez) y vista de productos. |
 | **Carrito y pedido** | Agregar, modificar cantidades y quitar productos; cálculo del total en tiempo real; confirmación que persiste el pedido con direcciones dinámicas. |
-| **Seguimiento** | Seguimiento protegido de estados (`Pendiente → Confirmado`). Historial de pedidos realizados con paginación. |
+| **Seguimiento** | Seguimiento de los 8 estados del pedido, con historial de fecha y hora de cada cambio. Historial de pedidos realizados con paginación. |
 | **Atención** | Formulario para ingresar reclamos y quejas de forma directa. |
 
 ### Funcionalidades de Administrador
@@ -69,7 +69,7 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 |---|---|
 | **Administración General** | Panel de administración protegido, alta de admin inicial (seed), gestión de usuarios y roles. |
 | **Productos y Categorías** | CRUD completo de productos y categorías en la API y vista de gestión centralizada. |
-| **Pedidos** | Dashboard de pedidos avanzado con filtros por estado y sucursal. |
+| **Pedidos** | Dashboard de pedidos avanzado con filtros por estado y sucursal, y gestión del estado de cada pedido. |
 | **Sucursales** | CRUD de sucursales con asignación automática por cercanía a los pedidos. |
 | **Promociones** | Módulo de creación y edición de promociones, y asignación de productos promocionados. |
 | **Reclamos** | Vista especializada para revisar y gestionar los reclamos ingresados por los clientes. |
@@ -79,8 +79,8 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 - **Usuarios y Direcciones:** Administración de múltiples direcciones del cliente almacenando la ubicación geográfica (latitud y longitud). Geolocalización para determinar la sucursal de preparación y mostrar sucursales disponibles. (Optativo: mapa interactivo con cliente, sucursal y recorrido).
 - **Pedidos y Seguimiento:**
   - Permitir a los clientes repetir pedidos anteriores desde el historial.
-  - Estados avanzados del pedido: Pendiente, Confirmado, En preparación, Listo para entregar, En camino, Entregado, Cancelado.
-  - Registrar y mostrar fecha y hora de cada cambio de estado y el tiempo estimado de entrega.
+    - **Completado** — Estados avanzados del pedido (RF48/RF49): Pendiente, Confirmado, En preparación, Listo para entregar, Despachado, En camino, Entregado, Cancelado. El pedido se confirma automáticamente al crearse, así que `Pendiente` no es un estado en el que un pedido permanezca: es la primera entrada de su historial y el primer paso del timeline.
+    - **Parcial** — Registrar y mostrar fecha y hora de cada cambio de estado (completado). El tiempo estimado de entrega queda pendiente.
   - Factura virtual del pedido, descargable o enviada por email tras la compra.
 - **Administración y Reportes:**
   - Consultas y estadísticas sobre productos: más vendidos, menos vendidos, sin stock y con mayor facturación.

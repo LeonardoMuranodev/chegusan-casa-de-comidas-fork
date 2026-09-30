@@ -1,3 +1,4 @@
+import { afterAll, beforeAll } from 'vitest';
 import { sequelize } from '../models/index';
 
 beforeAll(async () => {

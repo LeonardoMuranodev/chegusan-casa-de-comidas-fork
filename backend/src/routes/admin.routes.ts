@@ -27,6 +27,7 @@ import {
   updateBranchSchema,
 } from '../schemas/branch.schema';
 import * as categoryController from '../controllers/category.controller';
+import * as orderController from '../controllers/order.controller';
 import {
   categoryParamsSchema,
   categoryQuerySchema,
@@ -34,7 +35,7 @@ import {
   updateCategorySchema,
 } from '../schemas/category.schema';
 import { claimQuerySchema, updateClaimStatusSchema } from '../schemas/claim.schema';
-import { param } from 'express-validator';
+import { orderParamsSchema, updateOrderStatusSchema } from '../schemas/order.schema';
 
 const router = Router();
 
@@ -837,6 +838,56 @@ router.patch(
   '/claims/:id',
   validate(updateClaimStatusSchema, 'body'),
   asyncHandler(claimController.updateClaimStatus)
+);
+
+// ── Orders (Pedidos) ─────────────────────────────────────────────────────
+/**
+ * @swagger
+ * /admin/orders/{id}/status:
+ *   patch:
+ *     tags: [Orders]
+ *     summary: Actualizar el estado de un pedido (avance o cancelacion)
+ *     description: >-
+ *       Aplica una transicion de la maquina de estados del pedido. Rechaza
+ *       saltos, retrocesos y cualquier salida desde un estado terminal con
+ *       ORDER_INVALID_TRANSITION. Registra una fila de historial con la fecha
+ *       y hora reales del cambio, en la misma transaccion que actualiza
+ *       current_status.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [status]
+ *             properties:
+ *               status:
+ *                 type: string
+ *                 enum: [Pendiente, Confirmado, En preparación, Listo para entregar, Despachado, En camino, Entregado, Cancelado]
+ *                 example: En preparación
+ *     responses:
+ *       200:
+ *         description: Pedido actualizado con su historial
+ *       400:
+ *         description: Transicion invalida (ORDER_INVALID_TRANSITION) o cuerpo invalido
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ *       404:
+ *         description: Pedido no encontrado
+ */
+router.patch(
+  '/orders/:id/status',
+  validate(orderParamsSchema, 'params'),
+  validate(updateOrderStatusSchema, 'body'),
+  asyncHandler(orderController.updateOrderStatus)
 );
 
 export default router;

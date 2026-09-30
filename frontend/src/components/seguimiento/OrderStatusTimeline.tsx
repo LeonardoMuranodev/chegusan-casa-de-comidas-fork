@@ -1,10 +1,12 @@
 import { Check, Flame, Package } from "lucide-react";
 import Badge from "../ui/Badge";
+import { ORDER_STATUS_FLOW } from "../../services/orders";
+import type { PedidoEstado } from "../../types/pedido";
 
 type EstadoItem = {
   label: string;
-  time: string;
-  dateTime: string;
+  time: string | null;
+  dateTime: string | null;
   desc: string;
   variant: "done" | "active" | "muted";
 };
@@ -20,8 +22,8 @@ function IconPackage() {
 }
 
 type Props = {
-  statusHistories?: { status: string; dateTime: string }[];
-  currentStatus?: string;
+  statusHistories?: { status: PedidoEstado; dateTime: string }[];
+  currentStatus?: PedidoEstado;
   branchAddress?: string | null;
 };
 
@@ -41,24 +43,43 @@ export default function OrderStatusTimeline({
     );
   }
 
-  const timeline: EstadoItem[] = statusHistories
-    .slice()
-    .sort(
-      (a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime(),
-    )
-    .map((history) => {
-      const isActive = history.status === currentStatus;
+  const reached = new Map<string, string>();
+  for (const history of [...statusHistories].sort(
+    (a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime(),
+  )) {
+    if (!reached.has(history.status)) reached.set(history.status, history.dateTime);
+  }
+
+  const isCancelled = currentStatus === "Cancelado";
+  const flow: PedidoEstado[] = isCancelled
+    ? [...ORDER_STATUS_FLOW.filter((state) => reached.has(state)), "Cancelado"]
+    : ORDER_STATUS_FLOW;
+
+  const timeline: EstadoItem[] = flow.map((state) => {
+    const dateTime = reached.get(state) ?? null;
+    const isActive = state === currentStatus;
+
+    if (!dateTime) {
       return {
-        label: history.status,
-        time: new Date(history.dateTime).toLocaleTimeString("es-AR", {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        dateTime: history.dateTime,
-        desc: isActive ? "Estado actual" : "Completado",
-        variant: isActive ? ("active" as const) : ("done" as const),
+        label: state,
+        time: null,
+        dateTime: null,
+        desc: "Pendiente",
+        variant: "muted" as const,
       };
-    });
+    }
+
+    return {
+      label: state,
+      time: new Date(dateTime).toLocaleTimeString("es-AR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      dateTime,
+      desc: isActive ? "Estado actual" : "Completado",
+      variant: isActive ? ("active" as const) : ("done" as const),
+    };
+  });
 
   return (
     <div className="mt-6 relative isolate">
@@ -99,26 +120,23 @@ export default function OrderStatusTimeline({
             >
               <div className="flex justify-between items-center">
                 <span className="font-display font-bold">{entry.label}</span>
-                <Badge>
-                  <time dateTime={entry.dateTime}>{entry.time}</time>
-                </Badge>
+                {entry.dateTime && (
+                  <Badge>
+                    <time dateTime={entry.dateTime}>{entry.time}</time>
+                  </Badge>
+                )}
               </div>
               <p
                 className={`text-sm ${entry.variant === "done" ? "text-white/80" : entry.variant === "muted" ? "text-white/70" : "text-white"}`}
               >
                 {entry.desc}
               </p>
-              {entry.variant === "active" && (
+              {entry.variant === "active" && branchAddress && (
                 <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-                  <Badge variant="secondary">
-                    <span aria-hidden="true">⏱</span> 18–25 min
-                  </Badge>
-                  {branchAddress && (
-                    <Badge variant="secondary">{branchAddress}</Badge>
-                  )}
+                  <Badge variant="secondary">{branchAddress}</Badge>
                 </div>
               )}
-              {entry.variant === "muted" && (
+              {entry.variant === "muted" && entry.label === "En camino" && (
                 <p className="text-sm text-white/60">
                   El repartidor te avisa al salir.
                 </p>

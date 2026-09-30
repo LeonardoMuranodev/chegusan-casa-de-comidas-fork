@@ -103,15 +103,7 @@ export default function AdminOrdersTable({
                 role="cell"
                 className="min-w-0 max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end"
               >
-                <OrderBadge
-                  estado={
-                    order.currentStatus as
-                      | "Pendiente"
-                      | "Confirmado"
-                      | "Entregado"
-                      | "Cancelado"
-                  }
-                />
+                <OrderBadge estado={order.currentStatus} />
               </div>
               <div
                 role="cell"

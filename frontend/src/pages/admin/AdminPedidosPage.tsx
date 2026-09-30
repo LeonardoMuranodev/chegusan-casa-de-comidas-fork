@@ -6,14 +6,15 @@ import ErrorState from "../../components/ui/ErrorState";
 import Pagination from "../../components/ui/Pagination";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useBranches } from "../../services/branches";
-import { useAdminOrders } from "../../services/orders";
+import { isPedidoEstado, useAdminOrders } from "../../services/orders";
 
 export default function AdminPedidosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = 20;
-  const status = searchParams.get("status") || "";
+  const statusParam = searchParams.get("status") || "";
+  const status = isPedidoEstado(statusParam) ? statusParam : "";
   const branchId = searchParams.get("branchId") || "";
   const search = searchParams.get("search") || "";
 

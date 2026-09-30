@@ -222,6 +222,12 @@ export function InputSelect({
                     }`}
                   >
                     <span className="flex items-center gap-2 truncate">
+                      {opt.dotClass && (
+                        <span
+                          aria-hidden="true"
+                          className={`w-2 h-2 rounded-full shrink-0 ${opt.dotClass}`}
+                        />
+                      )}
                       {opt.node ? opt.node : opt.label}
                     </span>
                     {isSelected && (
@@ -255,6 +261,12 @@ export function InputSelect({
         <span className="flex items-center gap-2 font-bold whitespace-nowrap truncate min-w-0 flex-1">
           {selected ? (
             <>
+              {selected.dotClass && (
+                <span
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-full shrink-0 ${selected.dotClass}`}
+                />
+              )}
               {selected.node ? (
                 selected.node
               ) : (

@@ -1,5 +1,5 @@
 import { Branch, Order, OrderDetail, StatusHistory, Product, User, sequelize } from '../models';
-import { CreateOrderInput, ListOrdersQuery } from '../schemas/order.schema';
+import { CreateOrderInput, ListOrdersQuery, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
@@ -79,6 +79,7 @@ const STATUS_INCLUDE = {
   model: StatusHistory,
   as: 'statusHistories',
   attributes: ['id', 'status', 'dateTime'],
+  order: [['dateTime', 'ASC']] as [string, string][],
 };
 
 const USER_INCLUDE = {
@@ -181,10 +182,14 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     );
 
     const now = new Date();
+    // El offset de 1 ms no es un instante inventado: rompe el empate entre las dos
+    // filas para que ORDER BY dateTime sea determinista. Sin el, Postgres no garantiza
+    // el orden relativo entre Pendiente y Confirmado y la duracion entre ambos sale 0
+    // o negativa. No usar el mismo `now` en las dos filas.
     await StatusHistory.bulkCreate(
       [
         { orderId: order.id, status: 'Pendiente', dateTime: now },
-        { orderId: order.id, status: 'Confirmado', dateTime: new Date(now.getTime() + 1000) },
+        { orderId: order.id, status: 'Confirmado', dateTime: new Date(now.getTime() + 1) },
       ],
       { transaction: t },
     );
@@ -217,6 +222,46 @@ export const getOrderById = async (id: string, authUserId?: string, isAdmin?: bo
     }
   }
   return order;
+};
+
+export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => {
+  return sequelize.transaction(async (t) => {
+    // lock UPDATE (SELECT ... FOR UPDATE) serializa transiciones concurrentes sobre el
+    // mismo pedido. Sin el, dos admins que transicionan a la vez leen el mismo
+    // current_status, ambos validan y ambos escriben: se pierde una transicion y queda
+    // una fila de historial duplicada.
+    const order = await Order.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!order) {
+      throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
+    }
+
+    const currentStatus = order.currentStatus as OrderStatus;
+    const allowed = ORDER_STATUS_TRANSITIONS[currentStatus] ?? [];
+
+    if (!allowed.includes(nextStatus)) {
+      const detail = allowed.length
+        ? `Estados válidos desde '${currentStatus}': ${allowed.join(', ')}.`
+        : `'${currentStatus}' es un estado terminal y no admite cambios.`;
+      throw new ApiError(
+        'ORDER_INVALID_TRANSITION',
+        `No se puede pasar de '${currentStatus}' a '${nextStatus}'. ${detail}`,
+        400,
+      );
+    }
+
+    await order.update({ currentStatus: nextStatus }, { transaction: t });
+
+    await StatusHistory.create(
+      { orderId: order.id, status: nextStatus, dateTime: new Date() },
+      { transaction: t },
+    );
+
+    return Order.findByPk(order.id, {
+      attributes: ORDER_ATTRIBUTES,
+      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      transaction: t,
+    });
+  });
 };
 
 export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
