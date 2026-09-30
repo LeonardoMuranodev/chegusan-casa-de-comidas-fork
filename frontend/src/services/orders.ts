@@ -47,6 +47,8 @@ export interface OrderDto {
     street?: string | null;
     number?: string | null;
     city?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
   } | null;
   user?: { id: string; first_name: string; last_name: string; email: string; address?: string | null } | null;
   orderDetails?: {
@@ -67,6 +69,8 @@ export interface AdminOrderDto extends OrderDto {
     street?: string | null;
     number?: string | null;
     city?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
   } | null;
 }
 

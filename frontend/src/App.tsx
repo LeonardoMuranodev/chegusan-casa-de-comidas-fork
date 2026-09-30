@@ -14,6 +14,7 @@ const CatalogoPage = lazy(() => import("./pages/CatalogoPage"));
 const ProductoPage = lazy(() => import("./pages/ProductoPage"));
 const CartPage = lazy(() => import("./pages/CartPage"));
 const SeguimientoPage = lazy(() => import("./pages/SeguimientoPage"));
+const TicketPage = lazy(() => import("./pages/TicketPage"));
 const PedidosPage = lazy(() => import("./pages/PedidosPage"));
 const SignInPage = lazy(() => import("./pages/SignInPage"));
 const SignUpPage = lazy(() => import("./pages/SignUpPage"));
@@ -152,6 +153,14 @@ function App() {
             element={
               <CustomerOnly>
                 <SeguimientoPage />
+              </CustomerOnly>
+            }
+          />
+          <Route
+            path="/ticket/:id"
+            element={
+              <CustomerOnly>
+                <TicketPage />
               </CustomerOnly>
             }
           />
