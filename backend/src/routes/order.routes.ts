@@ -69,6 +69,37 @@ router.get('/stats', requireAuth, asyncHandler(orderController.getOrderStats));
 
 /**
  * @swagger
+ * /orders/stats/top-products:
+ *   get:
+ *     tags: [Orders]
+ *     summary: Productos con mayor facturación (excluye pedidos cancelados)
+ *     parameters:
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         schema: { type: integer, minimum: 1, maximum: 20, default: 8 }
+ *     responses:
+ *       200:
+ *         description: Lista de productos ordenados por facturación descendente
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       productId: { type: string, format: uuid }
+ *                       name: { type: string }
+ *                       revenue: { type: number }
+ *                       totalQuantity: { type: integer }
+ */
+router.get('/stats/top-products', requireAuth, asyncHandler(orderController.getTopProducts));
+
+/**
+ * @swagger
  * /orders/{id}:
  *   get:
  *     tags: [Orders]

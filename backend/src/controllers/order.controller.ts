@@ -15,6 +15,14 @@ export const getOrderStats = async (req: Request, res: Response) => {
   res.json({ data: stats });
 };
 
+export const getTopProducts = async (req: Request, res: Response) => {
+  const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
+  const isAdmin = user?.rol === 'administrador';
+  const limit = Math.min(Number(req.query.limit) || 8, 20);
+  const products = await orderService.getTopProducts(limit, user?.id, isAdmin);
+  res.json({ data: products });
+};
+
 export const listOrders = async (req: Request, res: Response) => {
   const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
   const isAdmin = user?.rol === 'administrador';

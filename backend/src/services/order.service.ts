@@ -368,6 +368,62 @@ export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
   };
 };
 
+export const getTopProducts = async (limit = 8, authUserId?: string, isAdmin?: boolean) => {
+  const orderWhere: Record<string, unknown> = {
+    currentStatus: { [Op.ne]: 'Cancelado' },
+  };
+  if (authUserId && !isAdmin) orderWhere.userId = authUserId;
+
+  const revenueExpr = sequelize.literal(
+    'quantity * unit_price',
+  );
+
+  const rows = (await OrderDetail.findAll({
+    attributes: [
+      'productId',
+      [sequelize.fn('SUM', revenueExpr), 'revenue'],
+      [sequelize.fn('SUM', sequelize.col('quantity')), 'totalQuantity'],
+    ],
+    include: [{
+      model: Order,
+      as: 'order',
+      attributes: [],
+      where: orderWhere,
+    }],
+    group: ['productId'],
+    order: [[sequelize.fn('SUM', revenueExpr), 'DESC']],
+    limit,
+    raw: true,
+  })) as unknown as {
+    productId: string;
+    revenue: string | number;
+    totalQuantity: string | number;
+  }[];
+
+  const productIds = rows
+    .map((row) => row.productId)
+    .filter((id): id is string => Boolean(id));
+
+  const products =
+    productIds.length > 0
+      ? await Product.findAll({ where: { id: productIds }, attributes: ['id', 'name'] })
+      : [];
+
+  const nameById = new Map(
+    products.map((product) => {
+      const typed = product as unknown as { id: string; name: string };
+      return [typed.id, typed.name];
+    }),
+  );
+
+  return rows.map((row) => ({
+    productId: row.productId,
+    name: nameById.get(row.productId) ?? 'Producto eliminado',
+    revenue: Math.round(Number(row.revenue ?? 0)),
+    totalQuantity: Number(row.totalQuantity ?? 0),
+  }));
+};
+
 export const listOrders = async (query: ListOrdersQuery, authUserId?: string, isAdmin?: boolean) => {
   const { page = 1, limit = 20, status, branchId, search } = query;
 
