@@ -100,9 +100,12 @@ const BRANCH_INCLUDE = {
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
   const order = await sequelize.transaction(async (t) => {
     const productIds = input.items.map((i) => i.productId);
+    // lock UPDATE (SELECT ... FOR UPDATE) sobre los productos: evita que dos pedidos
+    // concurrentes lean el mismo stock y ambos validen cantidad suficiente.
     const products = await Product.findAll({
       where: { id: productIds },
-      attributes: ['id', 'price', 'isAvailable'],
+      attributes: ['id', 'name', 'price', 'stock', 'isAvailable'],
+      lock: t.LOCK.UPDATE,
       transaction: t,
     });
 
@@ -116,6 +119,20 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       if (!product.isAvailable) {
         throw new ApiError('PRODUCT_UNAVAILABLE', `Producto ${product.id} no disponible.`, 400);
       }
+      if (product.stock < item.quantity) {
+        throw new ApiError(
+          'PRODUCT_OUT_OF_STOCK',
+          `No hay stock suficiente para "${product.name}" (disponibles: ${product.stock}).`,
+          400,
+        );
+      }
+    }
+
+    // Reserva de stock: los productos están lockeados por el findAll anterior, así
+    // que el decremento es seguro ante pedidos concurrentes.
+    for (const item of input.items) {
+      const product = productMap.get(item.productId)!;
+      await product.decrement('stock', { by: item.quantity, transaction: t });
     }
 
     const total = input.items.reduce((sum, item) => {
@@ -277,6 +294,22 @@ export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => 
     }
 
     await order.update({ currentStatus: nextStatus }, { transaction: t });
+
+    // Si el pedido se cancela se libera el stock reservado al crearlo.
+    if (nextStatus === 'Cancelado') {
+      const details = await OrderDetail.findAll({
+        where: { orderId: order.id },
+        attributes: ['productId', 'quantity'],
+        transaction: t,
+      });
+      for (const detail of details) {
+        await Product.increment('stock', {
+          by: detail.quantity,
+          where: { id: detail.productId },
+          transaction: t,
+        });
+      }
+    }
 
     await StatusHistory.create(
       { orderId: order.id, status: nextStatus, dateTime: new Date() },
