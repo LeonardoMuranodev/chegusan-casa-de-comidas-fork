@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import OrderBadge from "../../components/pedidos/OrderBadge";
 import Breadcrumb from "../../components/ui/Breadcrumb";
@@ -21,6 +21,7 @@ export default function AdminOrderDetailPage() {
   const { confirm, alert } = useModal();
   const updateStatus = useUpdateOrderStatus();
   const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   if (isLoading) {
     return (
@@ -69,18 +70,23 @@ export default function AdminOrderDetailPage() {
     // ref se escribe en el acto y cierra el hueco.
     if (inFlight.current) return;
 
-    if (next === "Cancelado") {
-      const ok = await confirm({
-        title: "Cancelar pedido",
-        message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
-        confirmLabel: "Sí, cancelar",
-        cancelLabel: "Volver",
-      });
-      if (!ok) return;
-    }
-
+    // El ref se levanta ANTES del confirm. Si se levantara despues, un segundo clic
+    // mientras el dialogo esta abierto pasaria la guarda, abriria un segundo dialogo
+    // encima y su `resolve` reemplazaria al del primero: el `await confirm` original
+    // nunca se resolveria y el dialogo quedaria colgado con la accion ya ejecutada.
     inFlight.current = true;
+    setBusy(true);
     try {
+      if (next === "Cancelado") {
+        const ok = await confirm({
+          title: "Cancelar pedido",
+          message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
+          confirmLabel: "Sí, cancelar",
+          cancelLabel: "Volver",
+        });
+        if (!ok) return;
+      }
+
       await updateStatus.mutateAsync({ id: order.id, status: next });
       await alert({
         title: "Estado actualizado",
@@ -92,7 +98,10 @@ export default function AdminOrderDetailPage() {
         message: getErrorMessage(err),
       });
     } finally {
+      // En todos los caminos, incluido "el usuario cerro el dialogo": si la guarda
+      // quedara levantada, el pedido quedaria congelado sin transicion posible.
       inFlight.current = false;
+      setBusy(false);
     }
   };
 
@@ -135,7 +144,7 @@ export default function AdminOrderDetailPage() {
                 <Button
                   key={next}
                   onClick={() => handleTransition(next)}
-                  disabled={updateStatus.isPending}
+                  disabled={busy || updateStatus.isPending}
                   variant={next === "Cancelado" ? "secondary" : "primary"}
                   size="sm"
                 >
