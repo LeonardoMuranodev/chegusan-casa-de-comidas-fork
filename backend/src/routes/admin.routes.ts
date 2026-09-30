@@ -36,7 +36,6 @@ import {
 } from '../schemas/category.schema';
 import { claimQuerySchema, updateClaimStatusSchema } from '../schemas/claim.schema';
 import { orderParamsSchema, updateOrderStatusSchema } from '../schemas/order.schema';
-import { param } from 'express-validator';
 
 const router = Router();
 
