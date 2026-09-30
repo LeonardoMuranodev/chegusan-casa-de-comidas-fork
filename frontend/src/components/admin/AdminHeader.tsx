@@ -23,7 +23,7 @@ function AdminHeader({ onMenu }: AdminHeaderProps) {
   return (
     <header
       id="adminHeader"
-      className={`sticky top-0 z-40 transition-colors duration-300 border-b border-cream/13 ${
+      className={`print:hidden sticky top-0 z-40 transition-colors duration-300 border-b border-cream/13 ${
         scrolled
           ? "bg-surface/85 backdrop-blur-xl"
           : "bg-surface/60 backdrop-blur-xl"

@@ -7,6 +7,7 @@ import Card from "../../components/ui/Card";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
+import { Printer } from "lucide-react";
 import {
   ORDER_STATUS_TRANSITIONS,
   useOrder,
@@ -122,7 +123,19 @@ export default function AdminOrderDetailPage() {
           </>
         }
         subtitle="Detalle completo del pedido."
-        action={<OrderBadge estado={order.currentStatus} />}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <OrderBadge estado={order.currentStatus} />
+            <Button
+              to={`/admin/pedidos/${order.id}/ticket`}
+              variant="secondary"
+              size="sm"
+            >
+              <Printer className="w-4 h-4" aria-hidden="true" />
+              Imprimir ticket
+            </Button>
+          </div>
+        }
       />
 
       <Card className="rounded-20" padding="p-5">

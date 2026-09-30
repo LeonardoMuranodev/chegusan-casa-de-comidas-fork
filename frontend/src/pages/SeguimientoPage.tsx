@@ -1,4 +1,4 @@
-import { CheckCircle, Receipt } from "lucide-react";
+import { CheckCircle } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import OrderStatusTimeline from "../components/seguimiento/OrderStatusTimeline";
 import OrderSummaryCard from "../components/seguimiento/OrderSummaryCard";
@@ -115,16 +115,9 @@ export default function SeguimientoPage() {
             currentStatus={order?.currentStatus}
             branchAddress={branchAddress !== "—" ? branchAddress : undefined}
           />
-          <div className="mt-6 flex flex-wrap gap-2">
+          <div className="mt-6 flex">
             <Button to="/pedidos" variant="secondary">
               Ver todos los pedidos
-            </Button>
-            <Button
-              to={`/ticket/${order?.id ?? pedidoId}`}
-              variant="primary"
-            >
-              <Receipt className="w-4 h-4" aria-hidden="true" />
-              Ver ticket
             </Button>
           </div>
         </Card>

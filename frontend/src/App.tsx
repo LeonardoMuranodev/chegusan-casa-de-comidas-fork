@@ -14,7 +14,6 @@ const CatalogoPage = lazy(() => import("./pages/CatalogoPage"));
 const ProductoPage = lazy(() => import("./pages/ProductoPage"));
 const CartPage = lazy(() => import("./pages/CartPage"));
 const SeguimientoPage = lazy(() => import("./pages/SeguimientoPage"));
-const TicketPage = lazy(() => import("./pages/TicketPage"));
 const PedidosPage = lazy(() => import("./pages/PedidosPage"));
 const SignInPage = lazy(() => import("./pages/SignInPage"));
 const SignUpPage = lazy(() => import("./pages/SignUpPage"));
@@ -38,6 +37,7 @@ const AdminPedidosPage = lazy(() => import("./pages/admin/AdminPedidosPage"));
 const AdminOrderDetailPage = lazy(
   () => import("./pages/admin/AdminOrderDetailPage"),
 );
+const AdminTicketPage = lazy(() => import("./pages/admin/AdminTicketPage"));
 const AdminPromocionesPage = lazy(
   () => import("./pages/admin/AdminPromocionesPage"),
 );
@@ -153,14 +153,6 @@ function App() {
             element={
               <CustomerOnly>
                 <SeguimientoPage />
-              </CustomerOnly>
-            }
-          />
-          <Route
-            path="/ticket/:id"
-            element={
-              <CustomerOnly>
-                <TicketPage />
               </CustomerOnly>
             }
           />
@@ -307,6 +299,14 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <AdminOrderDetailPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="pedidos/:id/ticket"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminTicketPage />
               </Suspense>
             }
           />

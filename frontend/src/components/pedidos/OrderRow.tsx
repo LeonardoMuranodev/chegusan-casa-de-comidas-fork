@@ -1,4 +1,4 @@
-import { Eye, Receipt, Repeat } from "lucide-react";
+import { Eye, Repeat } from "lucide-react";
 import type { Pedido } from "../../types/pedido";
 import type { OrderDto } from "../../services/orders";
 import OrderBadge from "./OrderBadge";
@@ -50,11 +50,6 @@ export default function OrderRow({
               label: "Ver seguimiento",
               icon: <Eye className="w-4 h-4" aria-hidden="true" />,
               to: `/seguimiento/${pedido.id}`,
-            },
-            {
-              label: "Ver ticket",
-              icon: <Receipt className="w-4 h-4" aria-hidden="true" />,
-              to: `/ticket/${pedido.id}`,
             },
             {
               label: "Repetir pedido",

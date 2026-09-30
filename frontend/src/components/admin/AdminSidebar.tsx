@@ -37,7 +37,7 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
       <aside
         id="adminSidebar"
         aria-label="Administración"
-        className={`fixed inset-y-0 left-0 w-60 bg-surface border-r border-cream/13 z-50 p-6 flex flex-col gap-10 transform transition-transform duration-300 ${
+        className={`print:hidden fixed inset-y-0 left-0 w-60 bg-surface border-r border-cream/13 z-50 p-6 flex flex-col gap-10 transform transition-transform duration-300 ${
           open ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0`}
       >
