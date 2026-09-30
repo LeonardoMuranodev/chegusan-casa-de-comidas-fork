@@ -78,6 +78,11 @@ router.get('/stats', requireAuth, asyncHandler(orderController.getOrderStats));
  *         name: limit
  *         required: false
  *         schema: { type: integer, minimum: 1, maximum: 20, default: 8 }
+ *       - in: query
+ *         name: period
+ *         required: false
+ *         description: Filtrar por período. Omítase para todo el historial.
+ *         schema: { type: string, enum: [day, week, month] }
  *     responses:
  *       200:
  *         description: Lista de productos ordenados por facturación descendente

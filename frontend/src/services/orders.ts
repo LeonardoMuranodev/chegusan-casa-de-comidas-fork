@@ -140,6 +140,28 @@ export function useOrderStats() {
   });
 }
 
+export interface TopProductDto {
+  productId: string;
+  name: string;
+  revenue: number;
+  totalQuantity: number;
+}
+
+export type TopProductsPeriod = "day" | "week" | "month";
+
+export function useTopProducts(limit = 8, period?: TopProductsPeriod) {
+  return useQuery({
+    queryKey: ["topProducts", limit, period],
+    queryFn: () =>
+      api
+        .get<{ data: TopProductDto[] }>("/orders/stats/top-products", {
+          params: { limit, period },
+        })
+        .then((response) => response.data.data),
+    refetchInterval: 2000,
+  });
+}
+
 export function useOrder(id: string) {
   return useQuery({
     queryKey: ["order", id],

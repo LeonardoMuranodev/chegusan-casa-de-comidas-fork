@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { ListOrdersQuery, UpdateOrderStatusInput } from '../schemas/order.schema';
 import * as orderService from '../services/order.service';
+import type { TopProductsPeriod } from '../services/order.service';
 
 export const createOrder = async (req: Request, res: Response) => {
   const userId = (req as unknown as { user?: { id: string } }).user?.id;
@@ -19,7 +20,13 @@ export const getTopProducts = async (req: Request, res: Response) => {
   const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
   const isAdmin = user?.rol === 'administrador';
   const limit = Math.min(Number(req.query.limit) || 8, 20);
-  const products = await orderService.getTopProducts(limit, user?.id, isAdmin);
+  const rawPeriod = req.query.period as string | undefined;
+  const period: TopProductsPeriod | undefined = ['day', 'week', 'month'].includes(
+    rawPeriod ?? '',
+  )
+    ? (rawPeriod as TopProductsPeriod)
+    : undefined;
+  const products = await orderService.getTopProducts(limit, user?.id, isAdmin, period);
   res.json({ data: products });
 };
 

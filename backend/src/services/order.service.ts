@@ -368,11 +368,30 @@ export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
   };
 };
 
-export const getTopProducts = async (limit = 8, authUserId?: string, isAdmin?: boolean) => {
+export type TopProductsPeriod = 'day' | 'week' | 'month';
+
+const TOP_PRODUCTS_PERIOD_DAYS: Record<TopProductsPeriod, number> = {
+  day: 1,
+  week: 7,
+  month: 30,
+};
+
+export const getTopProducts = async (
+  limit = 8,
+  authUserId?: string,
+  isAdmin?: boolean,
+  period?: TopProductsPeriod,
+) => {
   const orderWhere: Record<string, unknown> = {
     currentStatus: { [Op.ne]: 'Cancelado' },
   };
   if (authUserId && !isAdmin) orderWhere.userId = authUserId;
+  if (period) {
+    const days = TOP_PRODUCTS_PERIOD_DAYS[period];
+    orderWhere.creationDate = {
+      [Op.gte]: new Date(Date.now() - days * 24 * 60 * 60 * 1000),
+    };
+  }
 
   const revenueExpr = sequelize.literal(
     'quantity * unit_price',

@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import StatsGrid from "../components/pedidos/StatsGrid";
 import SectionHeader from "../components/ui/SectionHeader";
@@ -7,7 +7,14 @@ import Tabs from "../components/ui/Tabs";
 import { DASHBOARD_TABS } from "../components/admin/dashboard/dashboardTabs";
 import LowStockChart from "../components/admin/dashboard/LowStockChart";
 import OutOfStockSection from "../components/admin/dashboard/OutOfStockSection";
+import TopSellingChart from "../components/admin/dashboard/TopSellingChart";
 import { useAuth } from "../context/AuthContext";
+
+const TAB_CONTENT: Record<string, ReactNode> = {
+  "stock-bajo": <LowStockChart />,
+  "sin-stock": <OutOfStockSection />,
+  "top-facturacion": <TopSellingChart />,
+};
 
 function AdminDashboardPage() {
   const { user } = useAuth();
@@ -62,11 +69,7 @@ function AdminDashboardPage() {
             tabIndex={0}
             className="mt-5"
           >
-            {activeTab === "stock-bajo" ? (
-              <LowStockChart />
-            ) : (
-              <OutOfStockSection />
-            )}
+            {TAB_CONTENT[activeTab] ?? TAB_CONTENT[DASHBOARD_TABS[0].id]}
           </div>
         </Card>
       </div>
