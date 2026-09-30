@@ -1,64 +1,32 @@
-import {
-  ClipboardList,
-  LayoutGrid,
-  MessageSquareWarning,
-  Store,
-  Tag,
-  Users,
-  Utensils,
-} from "lucide-react";
-import { Link } from "react-router-dom";
+import { useId } from "react";
+import { useSearchParams } from "react-router-dom";
 import StatsGrid from "../components/pedidos/StatsGrid";
 import SectionHeader from "../components/ui/SectionHeader";
+import Card from "../components/ui/Card";
+import Tabs from "../components/ui/Tabs";
+import { DASHBOARD_TABS } from "../components/admin/dashboard/dashboardTabs";
+import LowStockChart from "../components/admin/dashboard/LowStockChart";
+import OutOfStockSection from "../components/admin/dashboard/OutOfStockSection";
 import { useAuth } from "../context/AuthContext";
-
-const MODULES = [
-  {
-    icon: ClipboardList,
-    label: "Pedidos",
-    description: "Gestión de pedidos",
-    to: "/admin/pedidos",
-  },
-  {
-    icon: Store,
-    label: "Sucursales",
-    description: "Puntos de venta",
-    to: "/admin/sucursales",
-  },
-  {
-    icon: LayoutGrid,
-    label: "Categorías",
-    description: "Organización del catálogo",
-    to: "/admin/categorias",
-  },
-  {
-    icon: Utensils,
-    label: "Productos",
-    description: "Platos y bebidas del local",
-    to: "/admin/productos",
-  },
-  {
-    icon: Tag,
-    label: "Promociones",
-    description: "Ofertas y descuentos",
-    to: "/admin/promociones",
-  },
-  {
-    icon: Users,
-    label: "Usuarios",
-    description: "Usuarios con acceso al panel",
-    to: "/admin/usuarios",
-  },
-  {
-    icon: MessageSquareWarning,
-    label: "Reclamos",
-    description: "Quejas y sugerencias",
-    to: "/admin/reclamos",
-  },
-];
 
 function AdminDashboardPage() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabsId = useId();
+
+  const requestedTab = searchParams.get("tab") ?? DASHBOARD_TABS[0].id;
+  const activeTab = DASHBOARD_TABS.some((option) => option.id === requestedTab)
+    ? requestedTab
+    : DASHBOARD_TABS[0].id;
+
+  const handleTabChange = (id: string) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (id === DASHBOARD_TABS[0].id) next.delete("tab");
+      else next.set("tab", id);
+      return next;
+    });
+  };
 
   return (
     <>
@@ -77,40 +45,30 @@ function AdminDashboardPage() {
 
       <div>
         <h2 className="font-display font-bold text-xl text-cream tracking-tight mb-2">
-          Módulos del panel
+          Control de stock
         </h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {MODULES.map(({ icon: Icon, label, description, to }) => {
-            const cardContent = (
-              <>
-                <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-xl bg-brand/15 border-1.5 border-brand/25 text-brand flex items-center justify-center">
-                    <Icon className="w-5 h-5" />
-                  </span>
-                  <div>
-                    <div className="font-body font-extrabold text-sm text-white">
-                      {label}
-                    </div>
-                    <div className="text-xs text-white/50">{description}</div>
-                  </div>
-                </div>
-                <div className="mt-3 text-[11px] font-bold tracking-widest uppercase text-sun/80">
-                  Ir →
-                </div>
-              </>
-            );
-
-            return (
-              <Link
-                key={label}
-                to={to}
-                className="block rounded-20 p-5 hover:border-brand/40 transition-colors bg-cream/10 backdrop-blur-xl border-1.5 border-cream/15"
-              >
-                {cardContent}
-              </Link>
-            );
-          })}
-        </div>
+        <Card className="rounded-20" padding="p-5">
+          <Tabs
+            id={tabsId}
+            value={activeTab}
+            onChange={handleTabChange}
+            options={DASHBOARD_TABS}
+            label="Secciones de control de stock"
+          />
+          <div
+            id={`${tabsId}-panel-${activeTab}`}
+            role="tabpanel"
+            aria-labelledby={`${tabsId}-tab-${activeTab}`}
+            tabIndex={0}
+            className="mt-5"
+          >
+            {activeTab === "stock-bajo" ? (
+              <LowStockChart />
+            ) : (
+              <OutOfStockSection />
+            )}
+          </div>
+        </Card>
       </div>
     </>
   );
