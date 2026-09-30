@@ -5,6 +5,9 @@ import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch } from '../utils/haversine';
 import { buildProductPromotionsMap, computeBestLineDiscount, getDrinkProductIds } from './promotion.service';
+import { generateOrderPdf, TicketOrderData } from './ticket.service';
+import { sendOrderConfirmationEmail } from './mailer.service';
+import { logger } from '../utils/logger';
 import { Op, QueryTypes } from 'sequelize';
 
 const resolveOrderBranchId = async (
@@ -91,11 +94,11 @@ const USER_INCLUDE = {
 const BRANCH_INCLUDE = {
   model: Branch,
   as: 'branch',
-  attributes: ['id', 'name', 'street', 'number', 'city'],
+  attributes: ['id', 'name', 'street', 'number', 'city', 'postalCode', 'phone'],
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
-  return sequelize.transaction(async (t) => {
+  const order = await sequelize.transaction(async (t) => {
     const productIds = input.items.map((i) => i.productId);
     const products = await Product.findAll({
       where: { id: productIds },
@@ -202,6 +205,30 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       transaction: t,
     });
   });
+
+  if (!order) {
+    throw new ApiError('INTERNAL', 'El pedido se creó pero no pudo recuperarse.', 500);
+  }
+
+  // El pedido ya quedó Confirmado. Enviamos el comprobante por mail fuera de la
+  // transacción, fire-and-forget: no bloquea la respuesta si el SMTP tarda/falla.
+  void sendOrderTicketEmail(order);
+
+  return order;
+};
+
+const sendOrderTicketEmail = async (order: Order): Promise<void> => {
+  const email = (order as unknown as { user?: { email?: string | null } | null }).user?.email;
+  if (!email) {
+    logger.warn({ orderId: order.id }, 'Pedido sin email de usuario: no se envía comprobante.');
+    return;
+  }
+  try {
+    const pdf = await generateOrderPdf(order as unknown as TicketOrderData);
+    await sendOrderConfirmationEmail(email, pdf, order.id);
+  } catch (error) {
+    logger.error({ orderId: order.id, error }, 'No se pudo enviar el comprobante de pago.');
+  }
 };
 
 export const getOrderById = async (id: string, authUserId?: string, isAdmin?: boolean) => {
