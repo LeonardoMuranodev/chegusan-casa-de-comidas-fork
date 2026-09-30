@@ -4,7 +4,7 @@
 
 Modelar el pedido como una **máquina de estados** en lugar de un atributo estático, para que el recorrido de un pedido desde que se registra hasta que se entrega sea explícito, validado y auditable.
 
-Hoy `orders.current_status` es un `STRING(50)` libre: el servicio de creación escribe `Pendiente` y enseguida `Confirmado` dentro de la misma transacción, con un `dateTime` sintético (`now + 1000ms`) para que pareciera que el cambio ocurrió después. Ese registro miente sobre su propio instante, el cliente nunca ve `Pendiente`, y no existe ninguna forma de mover un pedido más allá de `Confirmado`.
+Hoy `orders.current_status` es un `STRING(50)` libre: el servicio de creación escribe `Pendiente` y enseguida `Confirmado` dentro de la misma transacción, con un `dateTime` sintético (`now + 1000ms`) para que pareciera que el cambio ocurrió después. Ese registro miente sobre su propio instante, y no existe ninguna forma de mover un pedido más allá de `Confirmado`.
 
 ## 2. Alcance
 
@@ -29,7 +29,7 @@ Hoy `orders.current_status` es un `STRING(50)` libre: el servicio de creación e
 
 | Estado | Significado | Visible para el cliente | Naturaleza |
 |---|---|---|---|
-| `Pendiente` | Instante de creación; el sistema lo confirma en la misma transacción | No, sólo historial | Transitorio automático |
+| `Pendiente` | Instante de creación; el sistema lo confirma en la misma transacción | Sí, como primer paso del timeline | Transitorio automático |
 | `Confirmado` | Aceptado automáticamente al crearse, entra a la cola de cocina | Sí | Activo |
 | `En preparación` | En cocina | Sí | Activo |
 | `Listo para entregar` | Empacado, esperando que salga el reparto | Sí | Activo, frontera |
@@ -37,6 +37,8 @@ Hoy `orders.current_status` es un `STRING(50)` libre: el servicio de creación e
 | `En camino` | En tránsito | Sí | Activo, irreversible |
 | `Entregado` | Entregado | Sí | **Terminal** |
 | `Cancelado` | Abortado, no llegará | Sí | **Terminal** |
+
+**Por qué `Pendiente` es visible.** `OrderStatusTimeline` recorre la cadena canónica completa, así que `Pendiente` aparece como primer paso ya cumplido. Es el estado más breve del ciclo y la mayoría de los pedidos se crean con él ya superado, de modo que se ve al instante y casi nunca como paso pendiente. Ocultarlo exigiría una regla especial en el componente y dejaría al cliente sin el primer peldaño de la cadena.
 
 **Por qué existe `Despachado`.** El requerimiento de tiempo de despacho necesita un instante medible que marque el fin de la responsabilidad de la cocina. Sin un estado intermedio, el salto `Listo para entregar → En camino` deja un hueco temporal sin representar. `Despachado` es el evento que hace calculable el tiempo de envío.
 
@@ -79,14 +81,14 @@ Terminales:       Entregado, Cancelado
 - **RF49.1** El sistema permite cancelar un pedido en estado `Pendiente`, `Confirmado`, `En preparación`, `Listo para entregar` o `Despachado`.
 - **RF49.2** El sistema rechaza la cancelación de un pedido en estado `En camino`, `Entregado` o `Cancelado`.
 - **RF49.3** La cancelación de un pedido sólo puede realizarla un usuario con rol administrador.
-- **RF49.4** El sistema deja de mostrar el pedido como activo una vez cancelado.
+- **RF49.4** El sistema deja de mostrar el pedido como activo una vez cancelado. Un pedido cancelado se distingue del activo por su badge `rose`, por un timeline que se corta en los estados realmente alcanzados más `Cancelado` —sin pasos pendientes hacia adelante— y por la ausencia de botones de transición, ya que el mapa de `Cancelado` está vacío. Volver a pedir algo que se canceló es un caso legítimo, así que la acción "Repetir pedido" se mantiene disponible: no implica que el pedido siga activo.
 
 ### Defectos asociados corregidos
 
 No son requerimientos nuevos: son inconsistencias que la implementación de RF48 y RF49 expone.
 
 - El filtro de pedidos por estado debe aceptar los 8 estados del catálogo. Hoy `orderQuerySchema.status` sólo admite 4 y **excluye `Cancelado`**, por lo que un pedido cancelado es invisible para el filtro.
-- El historial de estados devuelto por la API debe venir ordenado cronológicamente. Hoy la include no declara `order`, así que el orden no está garantizado.
+- El historial de estados devuelto por la API debe venir ordenado cronológicamente. Hoy la include no declara orden, así que las filas venían en el orden arbitrario que devolviera la consulta.
 
 ## 5. Historias de usuario
 
@@ -105,7 +107,7 @@ No son requerimientos nuevos: son inconsistencias que la implementación de RF48
   - `orderQuerySchema.status`: cambiar de `z.enum([4 valores])` a `z.enum(ORDER_STATUSES)`.
 - **`services/order.service.ts`**
   - `updateOrderStatus(id, nextStatus)`: transacción con `findByPk` → validación contra el mapa → `order.update` → `StatusHistory.create` con `dateTime: new Date()`.
-  - `STATUS_INCLUDE`: agregar `order: [['dateTime', 'ASC']]`.
+  - `STATUS_INCLUDE`: agregar `order: [['dateTime', 'ASC']]` y `attributes: ['id', 'status', 'dateTime']`. Sólo el `ORDER BY` alcanza: el orden de las filas de una include se resuelve con la asociación anidada, sin declarar además la asociación `order` en la propia include.
   - `createOrder`: **eliminar el `dateTime` sintético `now + 1000`**. Cada fila del historial pasa a ser un hecho real.
 - **`controllers/order.controller.ts`**: handler `updateOrderStatus`, responde `{ data: order }`.
 - **`routes/admin.routes.ts`**: sección nueva de pedidos con `PATCH /:id/status`, automáticamente protegida por el `router.use(requireAuth, requireRole(['administrador']))` ya existente a nivel de router.
@@ -116,7 +118,7 @@ No son requerimientos nuevos: son inconsistencias que la implementación de RF48
 - **`types/pedido.ts`**: `PedidoEstado` pasa de 4 a 8 miembros.
 - **`services/orders.ts`**: `OrderDto.currentStatus` y `AdminOrdersQuery.status` dejan de ser `string` y pasan al union. Nuevo `useUpdateOrderStatus()` con invalidación de `["adminOrders"]`, `["orders"]` y `["order", id]`. Se exporta el mapa de transiciones para que la UI sepa qué destinos ofrecer.
 - **`OrderBadge.tsx`**: mapeo completo de 8 variantes. Tres ya estaban escritas y comentadas en el archivo.
-- **`AdminOrderFilters.tsx`**: `STATUS_OPTIONS` de 5 a 9 entradas.
+- **`AdminOrderFilters.tsx`**: `STATUS_OPTIONS` de 5 a 9 entradas. Cada punto de color replica la variante que `OrderBadge` aplica al mismo estado, para que el filtro y la tabla de pedidos hablen el mismo idioma de color.
 - **`OrderStatusTimeline.tsx`**: deja de ser una lista de eventos pasados y pasa a ser la lista canónica de los 8 estados con progreso (`done` / `active` / `muted`). La variante `muted` ya estaba implementada en el componente pero nunca se producía; este requerimiento la activa.
 - **`AdminOrderDetailPage.tsx`**: control de cambio de estado con confirmación para cancelar.
 

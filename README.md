@@ -79,7 +79,7 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 - **Usuarios y Direcciones:** Administración de múltiples direcciones del cliente almacenando la ubicación geográfica (latitud y longitud). Geolocalización para determinar la sucursal de preparación y mostrar sucursales disponibles. (Optativo: mapa interactivo con cliente, sucursal y recorrido).
 - **Pedidos y Seguimiento:**
   - Permitir a los clientes repetir pedidos anteriores desde el historial.
-    - **Completado** — Estados avanzados del pedido (RF48/RF49): Pendiente, Confirmado, En preparación, Listo para entregar, Despachado, En camino, Entregado, Cancelado. El pedido se confirma automáticamente al crearse, así que `Pendiente` no es un estado en el que un pedido permanezca: sólo es la primera entrada de su historial.
+    - **Completado** — Estados avanzados del pedido (RF48/RF49): Pendiente, Confirmado, En preparación, Listo para entregar, Despachado, En camino, Entregado, Cancelado. El pedido se confirma automáticamente al crearse, así que `Pendiente` no es un estado en el que un pedido permanezca: es la primera entrada de su historial y el primer paso del timeline.
     - **Parcial** — Registrar y mostrar fecha y hora de cada cambio de estado (completado). El tiempo estimado de entrega queda pendiente.
   - Factura virtual del pedido, descargable o enviada por email tras la compra.
 - **Administración y Reportes:**
