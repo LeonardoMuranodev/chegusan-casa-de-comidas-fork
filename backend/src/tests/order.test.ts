@@ -3,7 +3,11 @@ import request from 'supertest';
 import { app } from '../index';
 import { sequelize, User, Role, Branch, Category, Product, Order } from '../models/index';
 import bcrypt from 'bcryptjs';
-import type { OrderStatus } from '../schemas/order.schema';
+import {
+  ORDER_STATUSES,
+  ORDER_STATUS_TRANSITIONS,
+  type OrderStatus,
+} from '../schemas/order.schema';
 
 describe('Order Controller Tests', () => {
   let userCookie: string;
@@ -153,16 +157,63 @@ describe('Order Controller Tests', () => {
       'Despachado',
     ];
 
+    // Matriz completa de combinaciones inválidas. El servicio valida contra
+    // ORDER_STATUS_TRANSITIONS, asi que derivar esta lista de esa misma tabla
+    // daria un test tautológico que siempre pasa: se escribe a mano para que una
+    // transición agregada sin querer en el esquema la delate.
     const REJECTED: [OrderStatus, OrderStatus][] = [
-      ['Confirmado', 'Entregado'],
+      // Saltos hacia adelante.
       ['Pendiente', 'En preparación'],
+      ['Pendiente', 'Listo para entregar'],
+      ['Pendiente', 'Despachado'],
+      ['Pendiente', 'En camino'],
+      ['Pendiente', 'Entregado'],
+      ['Confirmado', 'Listo para entregar'],
+      ['Confirmado', 'Despachado'],
+      ['Confirmado', 'En camino'],
+      ['Confirmado', 'Entregado'],
+      ['En preparación', 'Despachado'],
+      ['En preparación', 'En camino'],
+      ['En preparación', 'Entregado'],
       ['Listo para entregar', 'En camino'],
-      ['En camino', 'Despachado'],
+      ['Listo para entregar', 'Entregado'],
+      ['Despachado', 'Entregado'],
+      // Retrocesos.
+      ['Confirmado', 'Pendiente'],
+      ['En preparación', 'Pendiente'],
       ['En preparación', 'Confirmado'],
+      ['Listo para entregar', 'Pendiente'],
+      ['Listo para entregar', 'Confirmado'],
+      ['Listo para entregar', 'En preparación'],
+      ['Despachado', 'Pendiente'],
+      ['Despachado', 'Confirmado'],
+      ['Despachado', 'En preparación'],
+      ['Despachado', 'Listo para entregar'],
+      ['En camino', 'Pendiente'],
+      ['En camino', 'Confirmado'],
+      ['En camino', 'En preparación'],
+      ['En camino', 'Listo para entregar'],
+      ['En camino', 'Despachado'],
+      // Estados terminales.
+      ['Entregado', 'Pendiente'],
+      ['Entregado', 'Confirmado'],
+      ['Entregado', 'En preparación'],
+      ['Entregado', 'Listo para entregar'],
+      ['Entregado', 'Despachado'],
+      ['Entregado', 'En camino'],
       ['Entregado', 'Cancelado'],
+      ['Cancelado', 'Pendiente'],
       ['Cancelado', 'Confirmado'],
-      ['En camino', 'Cancelado'],
+      ['Cancelado', 'En preparación'],
+      ['Cancelado', 'Listo para entregar'],
+      ['Cancelado', 'Despachado'],
+      ['Cancelado', 'En camino'],
+      ['Cancelado', 'Entregado'],
     ];
+
+    // Cardinalidad esperada: 6 avances en cadena + 5 cancelaciones. Si el esquema
+    // gana o pierde un borde, esta cuenta lo marca.
+    const EXPECTED_EDGES = 11;
 
     it.each(ADVANCES)('debe permitir avanzar de %s a %s', async (from, to) => {
       const order = await makeOrder(from);
@@ -192,6 +243,32 @@ describe('Order Controller Tests', () => {
       expect(response.status).toBe(400);
       expect(response.body.error.code).toBe('ORDER_INVALID_TRANSITION');
     });
+
+    it('debe exponer exactamente los bordes esperados en la máquina de estados', () => {
+      const edges = Object.values(ORDER_STATUS_TRANSITIONS).reduce(
+        (total, targets) => total + targets.length,
+        0,
+      );
+
+      expect(edges).toBe(EXPECTED_EDGES);
+      // Los 8 estados del catalogo tienen que estar mapeados: una clave faltante
+      // haria que la transicion desde ese estado fallara en runtime.
+      expect(Object.keys(ORDER_STATUS_TRANSITIONS)).toHaveLength(
+        ORDER_STATUSES.length,
+      );
+    });
+
+    it.each(ORDER_STATUSES)(
+      'debe rechazar dejar el estado en %s sin cambiarlo',
+      async (status) => {
+        const order = await makeOrder(status);
+
+        const response = await setStatus(order.id, status);
+
+        expect(response.status).toBe(400);
+        expect(response.body.error.code).toBe('ORDER_INVALID_TRANSITION');
+      },
+    );
 
     it('debe rechazar aplicar dos veces la misma transición', async () => {
       const order = await makeOrder('Confirmado');
@@ -316,18 +393,58 @@ describe('Order Controller Tests', () => {
     });
 
     it('debe devolver el historial ordenado cronológicamente', async () => {
-      const order = await makeOrder('En camino');
+      // makeOrder no escribe historial, asi que un unico setStatus dejaba el array
+      // con un solo elemento y la asercion de orden no podia fallar. Se avanza la
+      // cadena entera para que el orden sea observable.
+      const order = await makeOrder('Pendiente');
 
-      await setStatus(order.id, 'Entregado');
+      const chain: OrderStatus[] = [
+        'Confirmado',
+        'En preparación',
+        'Listo para entregar',
+        'Despachado',
+        'En camino',
+        'Entregado',
+      ];
+      for (const next of chain) {
+        const response = await setStatus(order.id, next);
+        expect(response.status).toBe(200);
+      }
 
       const response = await request(app)
         .get(`/api/orders/${order.id}`)
         .set('Cookie', adminCookie);
 
-      const times = response.body.data.statusHistories.map(
-        (h: { dateTime: string }) => new Date(h.dateTime).getTime(),
-      );
+      const histories = response.body.data.statusHistories as {
+        status: string;
+        dateTime: string;
+      }[];
+      expect(histories).toHaveLength(chain.length);
+
+      // El orden tiene que ser el de la cadena, no solo growing: un ORDER BY
+      // invertido pasaria el chequeo de tiempos.
+      expect(histories.map((h) => h.status)).toEqual(chain);
+
+      const times = histories.map((h) => new Date(h.dateTime).getTime());
       expect(times).toEqual([...times].sort((a: number, b: number) => a - b));
+    });
+
+    it('debe devolver el historial de un pedido recién creado con Pendiente primero', async () => {
+      const response = await request(app)
+        .post('/api/orders')
+        .set('Cookie', userCookie)
+        .send({
+          branchId: testBranchId,
+          paymentMethod: 'Efectivo',
+          items: [{ productId: testProductId, quantity: 1 }],
+        });
+
+      expect(response.status).toBe(201);
+
+      const statuses: string[] = response.body.data.statusHistories.map(
+        (h: { status: string }) => h.status,
+      );
+      expect(statuses).toEqual(['Pendiente', 'Confirmado']);
     });
 
     it('debe registrar el Confirmado de un pedido nuevo sin desplazamiento sintético', async () => {
