@@ -16,6 +16,7 @@ const catalogoProducts = [
     price: 9900,
     image_url: 'https://images.unsplash.com/photo-1568909344668-6f14a07b56a0?auto=format&fit=crop&w=700&q=80',
     category_id: 'a0000000-0000-4000-8000-000000000001',
+    stock: 8,
     is_available: true,
   },
   {
@@ -24,6 +25,7 @@ const catalogoProducts = [
     price: 9200,
     image_url: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=700&q=80',
     category_id: 'a0000000-0000-4000-8000-000000000001',
+    stock: 12,
     is_available: true,
   },
   {
@@ -32,6 +34,7 @@ const catalogoProducts = [
     price: 7800,
     image_url: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=700&q=80',
     category_id: 'a0000000-0000-4000-8000-000000000001',
+    stock: 20,
     is_available: true,
   },
   {
@@ -40,6 +43,7 @@ const catalogoProducts = [
     price: 8300,
     image_url: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=700&q=80',
     category_id: 'a0000000-0000-4000-8000-000000000001',
+    stock: 15,
     is_available: true,
   },
   {
@@ -48,6 +52,7 @@ const catalogoProducts = [
     price: 11500,
     image_url: 'https://images.unsplash.com/photo-1593246049226-ded77bf90326?auto=format&fit=crop&w=700&q=80',
     category_id: 'a0000000-0000-4000-8000-000000000006',
+    stock: 6,
     is_available: true,
   },
   {
@@ -56,6 +61,7 @@ const catalogoProducts = [
     price: 12900,
     image_url: 'https://images.unsplash.com/photo-1593246049226-ded77bf90326?auto=format&fit=crop&w=700&q=80',
     category_id: 'a0000000-0000-4000-8000-000000000006',
+    stock: 0,
     is_available: true,
   },
   {
@@ -64,6 +70,7 @@ const catalogoProducts = [
     price: 3200,
     image_url: 'https://images.unsplash.com/photo-1639744091981-2f826321fae6?fm=jpg&q=60&w=700&auto=format&fit=crop',
     category_id: 'a0000000-0000-4000-8000-000000000007',
+    stock: 10,
     is_available: true,
   },
   {
@@ -72,6 +79,7 @@ const catalogoProducts = [
     price: 3800,
     image_url: 'https://images.unsplash.com/photo-1771818708792-d671ae9b4b46?fm=jpg&q=60&w=700&auto=format&fit=crop',
     category_id: 'a0000000-0000-4000-8000-000000000007',
+    stock: 14,
     is_available: true,
   },
   {
@@ -80,6 +88,7 @@ const catalogoProducts = [
     price: 1800,
     image_url: 'https://images.unsplash.com/photo-1554866585-cd94860890b7?auto=format&fit=crop&w=700&q=80',
     category_id: 'a0000000-0000-4000-8000-000000000004',
+    stock: 18,
     is_available: true,
   },
   {
@@ -88,6 +97,7 @@ const catalogoProducts = [
     price: 2200,
     image_url: 'https://images.unsplash.com/photo-1554866585-cd94860890b7?auto=format&fit=crop&w=700&q=80',
     category_id: 'a0000000-0000-4000-8000-000000000004',
+    stock: 0,
     is_available: true,
   },
   {
@@ -96,6 +106,7 @@ const catalogoProducts = [
     price: 3500,
     image_url: 'https://images.unsplash.com/photo-1636405189565-4cbc66136815?fm=jpg&q=60&w=700&auto=format&fit=crop',
     category_id: 'a0000000-0000-4000-8000-000000000005',
+    stock: 16,
     is_available: true,
   },
   {
@@ -104,6 +115,7 @@ const catalogoProducts = [
     price: 2900,
     image_url: 'https://images.unsplash.com/photo-1464349095431-e9a21285b5f3?fm=jpg&q=60&w=700&auto=format&fit=crop',
     category_id: 'a0000000-0000-4000-8000-000000000005',
+    stock: 9,
     is_available: true,
   },
 ];
@@ -146,6 +158,7 @@ module.exports = {
               description: p.description,
               price: p.price,
               image_url: p.image_url,
+              stock: p.stock,
               is_available: p.is_available,
               created_at: now,
               updated_at: now,

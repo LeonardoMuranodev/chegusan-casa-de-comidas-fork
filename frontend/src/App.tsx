@@ -37,6 +37,7 @@ const AdminPedidosPage = lazy(() => import("./pages/admin/AdminPedidosPage"));
 const AdminOrderDetailPage = lazy(
   () => import("./pages/admin/AdminOrderDetailPage"),
 );
+const AdminTicketPage = lazy(() => import("./pages/admin/AdminTicketPage"));
 const AdminPromocionesPage = lazy(
   () => import("./pages/admin/AdminPromocionesPage"),
 );
@@ -298,6 +299,14 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <AdminOrderDetailPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="pedidos/:id/ticket"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminTicketPage />
               </Suspense>
             }
           />

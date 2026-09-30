@@ -44,7 +44,7 @@ function Header() {
     <>
       <header
         id="siteHeader"
-        className={`sticky top-0 z-50 transition-colors duration-300 ${
+        className={`print:hidden sticky top-0 z-50 transition-colors duration-300 ${
           scrolled
             ? "bg-surface/92 backdrop-blur-xl border-b border-cream/13"
             : "bg-transparent"

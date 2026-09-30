@@ -9,6 +9,7 @@ export class Product extends Model {
   declare description: string | null;
   declare price: number;
   declare imageUrl: string;
+  declare stock: number;
   declare isAvailable: boolean;
   declare isFeatured: boolean;
   declare readonly createdAt: Date;
@@ -45,6 +46,11 @@ Product.init(
     imageUrl: {
       type: DataTypes.STRING(500),
       allowNull: false,
+    },
+    stock: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
     },
     isAvailable: {
       type: DataTypes.BOOLEAN,

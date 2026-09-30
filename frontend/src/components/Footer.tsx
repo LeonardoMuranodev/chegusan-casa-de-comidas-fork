@@ -19,7 +19,7 @@ function Footer() {
   };
 
   return (
-    <footer className="bg-ink text-white mt-auto">
+    <footer className="print:hidden bg-ink text-white mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12 grid md:grid-cols-3 gap-8">
         <div>
           <Brand />

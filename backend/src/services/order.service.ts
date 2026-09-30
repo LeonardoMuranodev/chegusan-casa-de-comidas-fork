@@ -5,6 +5,9 @@ import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch } from '../utils/haversine';
 import { buildProductPromotionsMap, computeBestLineDiscount, getDrinkProductIds } from './promotion.service';
+import { generateOrderPdf, TicketOrderData } from './ticket.service';
+import { sendOrderConfirmationEmail } from './mailer.service';
+import { logger } from '../utils/logger';
 import { Op, QueryTypes } from 'sequelize';
 
 const resolveOrderBranchId = async (
@@ -91,15 +94,18 @@ const USER_INCLUDE = {
 const BRANCH_INCLUDE = {
   model: Branch,
   as: 'branch',
-  attributes: ['id', 'name', 'street', 'number', 'city'],
+  attributes: ['id', 'name', 'street', 'number', 'city', 'postalCode', 'phone'],
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
-  return sequelize.transaction(async (t) => {
+  const order = await sequelize.transaction(async (t) => {
     const productIds = input.items.map((i) => i.productId);
+    // lock UPDATE (SELECT ... FOR UPDATE) sobre los productos: evita que dos pedidos
+    // concurrentes lean el mismo stock y ambos validen cantidad suficiente.
     const products = await Product.findAll({
       where: { id: productIds },
-      attributes: ['id', 'price', 'isAvailable'],
+      attributes: ['id', 'name', 'price', 'stock', 'isAvailable'],
+      lock: t.LOCK.UPDATE,
       transaction: t,
     });
 
@@ -113,6 +119,20 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       if (!product.isAvailable) {
         throw new ApiError('PRODUCT_UNAVAILABLE', `Producto ${product.id} no disponible.`, 400);
       }
+      if (product.stock < item.quantity) {
+        throw new ApiError(
+          'PRODUCT_OUT_OF_STOCK',
+          `No hay stock suficiente para "${product.name}" (disponibles: ${product.stock}).`,
+          400,
+        );
+      }
+    }
+
+    // Reserva de stock: los productos están lockeados por el findAll anterior, así
+    // que el decremento es seguro ante pedidos concurrentes.
+    for (const item of input.items) {
+      const product = productMap.get(item.productId)!;
+      await product.decrement('stock', { by: item.quantity, transaction: t });
     }
 
     const total = input.items.reduce((sum, item) => {
@@ -202,6 +222,30 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       transaction: t,
     });
   });
+
+  if (!order) {
+    throw new ApiError('INTERNAL', 'El pedido se creó pero no pudo recuperarse.', 500);
+  }
+
+  // El pedido ya quedó Confirmado. Enviamos el comprobante por mail fuera de la
+  // transacción, fire-and-forget: no bloquea la respuesta si el SMTP tarda/falla.
+  void sendOrderTicketEmail(order);
+
+  return order;
+};
+
+const sendOrderTicketEmail = async (order: Order): Promise<void> => {
+  const email = (order as unknown as { user?: { email?: string | null } | null }).user?.email;
+  if (!email) {
+    logger.warn({ orderId: order.id }, 'Pedido sin email de usuario: no se envía comprobante.');
+    return;
+  }
+  try {
+    const pdf = await generateOrderPdf(order as unknown as TicketOrderData);
+    await sendOrderConfirmationEmail(email, pdf, order.id);
+  } catch (error) {
+    logger.error({ orderId: order.id, error }, 'No se pudo enviar el comprobante de pago.');
+  }
 };
 
 export const getOrderById = async (id: string, authUserId?: string, isAdmin?: boolean) => {
@@ -250,6 +294,22 @@ export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => 
     }
 
     await order.update({ currentStatus: nextStatus }, { transaction: t });
+
+    // Si el pedido se cancela se libera el stock reservado al crearlo.
+    if (nextStatus === 'Cancelado') {
+      const details = await OrderDetail.findAll({
+        where: { orderId: order.id },
+        attributes: ['productId', 'quantity'],
+        transaction: t,
+      });
+      for (const detail of details) {
+        await Product.increment('stock', {
+          by: detail.quantity,
+          where: { id: detail.productId },
+          transaction: t,
+        });
+      }
+    }
 
     await StatusHistory.create(
       { orderId: order.id, status: nextStatus, dateTime: new Date() },
@@ -306,6 +366,81 @@ export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
     averageTicket: count > 0 ? Math.round(spent / count) : 0,
     favoriteProduct: favoriteName,
   };
+};
+
+export type TopProductsPeriod = 'day' | 'week' | 'month';
+
+const TOP_PRODUCTS_PERIOD_DAYS: Record<TopProductsPeriod, number> = {
+  day: 1,
+  week: 7,
+  month: 30,
+};
+
+export const getTopProducts = async (
+  limit = 8,
+  authUserId?: string,
+  isAdmin?: boolean,
+  period?: TopProductsPeriod,
+) => {
+  const orderWhere: Record<string, unknown> = {
+    currentStatus: { [Op.ne]: 'Cancelado' },
+  };
+  if (authUserId && !isAdmin) orderWhere.userId = authUserId;
+  if (period) {
+    const days = TOP_PRODUCTS_PERIOD_DAYS[period];
+    orderWhere.creationDate = {
+      [Op.gte]: new Date(Date.now() - days * 24 * 60 * 60 * 1000),
+    };
+  }
+
+  const revenueExpr = sequelize.literal(
+    'quantity * unit_price',
+  );
+
+  const rows = (await OrderDetail.findAll({
+    attributes: [
+      'productId',
+      [sequelize.fn('SUM', revenueExpr), 'revenue'],
+      [sequelize.fn('SUM', sequelize.col('quantity')), 'totalQuantity'],
+    ],
+    include: [{
+      model: Order,
+      as: 'order',
+      attributes: [],
+      where: orderWhere,
+    }],
+    group: ['productId'],
+    order: [[sequelize.fn('SUM', revenueExpr), 'DESC']],
+    limit,
+    raw: true,
+  })) as unknown as {
+    productId: string;
+    revenue: string | number;
+    totalQuantity: string | number;
+  }[];
+
+  const productIds = rows
+    .map((row) => row.productId)
+    .filter((id): id is string => Boolean(id));
+
+  const products =
+    productIds.length > 0
+      ? await Product.findAll({ where: { id: productIds }, attributes: ['id', 'name'] })
+      : [];
+
+  const nameById = new Map(
+    products.map((product) => {
+      const typed = product as unknown as { id: string; name: string };
+      return [typed.id, typed.name];
+    }),
+  );
+
+  return rows.map((row) => ({
+    productId: row.productId,
+    name: nameById.get(row.productId) ?? 'Producto eliminado',
+    revenue: Math.round(Number(row.revenue ?? 0)),
+    totalQuantity: Number(row.totalQuantity ?? 0),
+  }));
 };
 
 export const listOrders = async (query: ListOrdersQuery, authUserId?: string, isAdmin?: boolean) => {

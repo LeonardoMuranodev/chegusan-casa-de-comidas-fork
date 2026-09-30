@@ -21,6 +21,7 @@ function ProductCard({ product }: { product: Product }) {
       navigate("/login");
       return;
     }
+    if (product.stock === 0) return;
     addItem(product);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1200);
@@ -30,6 +31,7 @@ function ProductCard({ product }: { product: Product }) {
   const isDrink = product.category?.name === "Bebidas";
   const promo = lineDiscount(product.price, 1, product.promotions, isDrink);
   const discountedPrice = Math.max(0, product.price - promo.amount);
+  const isOutOfStock = product.stock === 0;
 
   return (
     <article className="group w-full h-full">
@@ -53,6 +55,13 @@ function ProductCard({ product }: { product: Product }) {
         />
         <div className="absolute inset-x-0 bottom-0 h-[52%] bg-linear-to-t from-black/55 via-black/25 to-transparent pointer-events-none" />
         <PromotionTag promotions={product.promotions} />
+        {isOutOfStock && (
+          <div className="absolute top-4 right-4 z-10">
+            <Badge variant="primary" className="w-fit">
+              Sin stock
+            </Badge>
+          </div>
+        )}
         <div className="relative flex flex-col justify-end h-full p-5 text-white">
           <Badge variant="secondary" className="w-fit">
             {badge}
@@ -84,15 +93,17 @@ function ProductCard({ product }: { product: Product }) {
           <div className="mt-4 flex items-center gap-2">
             <Button
               onClick={handleAdd}
-              disabled={added}
+              disabled={added || isOutOfStock}
               variant="primary"
               size="md"
               className="flex-1 bg-[hsl(0_85%_55%/0.18)] border-[hsl(0_85%_55%/0.28)] backdrop-blur-md hover:bg-[hsl(0_85%_55%/0.32)] text-white justify-between"
             >
               <span className="text-sm font-bold">
-                {added ? "Agregado ✓" : "Agregar"}
+                {added ? "Agregado ✓" : isOutOfStock ? "Sin stock" : "Agregar"}
               </span>
-              {!added && <Plus className="h-4 w-4" aria-hidden="true" />}
+              {!added && !isOutOfStock && (
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              )}
             </Button>
             <Button to={`/producto/${product.id}`} variant="secondary">
               Ver

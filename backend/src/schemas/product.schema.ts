@@ -6,12 +6,14 @@ const productFields = {
   price: z.number().positive().finite(),
   categoryId: z.string().uuid(),
   imageUrl: z.string().url().max(500),
+  stock: z.number().int().min(0),
   isAvailable: z.boolean(),
   isFeatured: z.boolean(),
 };
 
 export const createProductSchema = z.object({
   ...productFields,
+  stock: z.number().int().min(0).optional().default(0),
   isAvailable: z.boolean().optional().default(true),
   isFeatured: z.boolean().optional().default(false),
 });
@@ -29,6 +31,10 @@ export const productQuerySchema = z.object({
   isAvailable: z.enum(['true', 'false']).optional(),
   isFeatured: z.enum(['true', 'false']).optional(),
   search: z.string().trim().max(200).optional(),
+  stockMax: z.coerce.number().int().min(0).optional(),
+  outOfStock: z.enum(['true', 'false']).optional(),
+  sort: z.enum(['name', 'stock']).optional(),
+  order: z.enum(['asc', 'desc']).optional(),
 });
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;

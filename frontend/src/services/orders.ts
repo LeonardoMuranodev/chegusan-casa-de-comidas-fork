@@ -47,6 +47,8 @@ export interface OrderDto {
     street?: string | null;
     number?: string | null;
     city?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
   } | null;
   user?: { id: string; first_name: string; last_name: string; email: string; address?: string | null } | null;
   orderDetails?: {
@@ -67,6 +69,8 @@ export interface AdminOrderDto extends OrderDto {
     street?: string | null;
     number?: string | null;
     city?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
   } | null;
 }
 
@@ -97,6 +101,8 @@ export function useCreateOrder() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["orderStats"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["product"] });
     },
   });
 }
@@ -112,6 +118,7 @@ export function useOrders(page = 1, limit = 20, status?: string) {
         }>("/orders", { params: { page, limit, status } })
         .then((response) => response.data),
     staleTime: 0,
+    refetchInterval: 2000,
   });
 }
 
@@ -129,6 +136,29 @@ export function useOrderStats() {
           };
         }>("/orders/stats")
         .then((response) => response.data.data),
+    refetchInterval: 2000,
+  });
+}
+
+export interface TopProductDto {
+  productId: string;
+  name: string;
+  revenue: number;
+  totalQuantity: number;
+}
+
+export type TopProductsPeriod = "day" | "week" | "month";
+
+export function useTopProducts(limit = 8, period?: TopProductsPeriod) {
+  return useQuery({
+    queryKey: ["topProducts", limit, period],
+    queryFn: () =>
+      api
+        .get<{ data: TopProductDto[] }>("/orders/stats/top-products", {
+          params: { limit, period },
+        })
+        .then((response) => response.data.data),
+    refetchInterval: 2000,
   });
 }
 
@@ -142,6 +172,7 @@ export function useOrder(id: string) {
       if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return false;
       return count < 2;
     },
+    refetchInterval: 2000,
   });
 }
 
@@ -156,6 +187,7 @@ export function useAdminOrders(query: AdminOrdersQuery = {}) {
         })
         .then((response) => response.data),
     staleTime: 0,
+    refetchInterval: 2000,
   });
 }
 
