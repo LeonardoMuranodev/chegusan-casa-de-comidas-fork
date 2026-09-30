@@ -118,6 +118,7 @@ export function useOrders(page = 1, limit = 20, status?: string) {
         }>("/orders", { params: { page, limit, status } })
         .then((response) => response.data),
     staleTime: 0,
+    refetchInterval: 2000,
   });
 }
 
@@ -135,6 +136,7 @@ export function useOrderStats() {
           };
         }>("/orders/stats")
         .then((response) => response.data.data),
+    refetchInterval: 2000,
   });
 }
 
@@ -148,6 +150,7 @@ export function useOrder(id: string) {
       if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return false;
       return count < 2;
     },
+    refetchInterval: 2000,
   });
 }
 
@@ -162,6 +165,7 @@ export function useAdminOrders(query: AdminOrdersQuery = {}) {
         })
         .then((response) => response.data),
     staleTime: 0,
+    refetchInterval: 2000,
   });
 }
 
