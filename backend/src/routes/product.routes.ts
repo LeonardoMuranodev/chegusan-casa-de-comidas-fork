@@ -34,6 +34,20 @@ const router = Router();
  *       - in: query
  *         name: search
  *         schema: { type: string }
+ *       - in: query
+ *         name: stockMax
+ *         description: Trae productos con stock menor al valor indicado
+ *         schema: { type: integer, minimum: 0 }
+ *       - in: query
+ *         name: outOfStock
+ *         description: Trae solo productos sin stock
+ *         schema: { type: boolean }
+ *       - in: query
+ *         name: sort
+ *         schema: { type: string, enum: [name, stock], default: name }
+ *       - in: query
+ *         name: order
+ *         schema: { type: string, enum: [asc, desc], default: asc }
  *     responses:
  *       200:
  *         description: Lista de productos
@@ -88,6 +102,7 @@ router.get(
  *               price: { type: number, minimum: 0.01 }
  *               categoryId: { type: string, format: uuid }
  *               imageUrl: { type: string, format: uri, nullable: true }
+ *               stock: { type: integer, minimum: 0 }
  *               isAvailable: { type: boolean, default: true }
  *     responses:
  *       201:
@@ -126,6 +141,7 @@ router.post(
  *               price: { type: number, minimum: 0.01 }
  *               categoryId: { type: string, format: uuid }
  *               imageUrl: { type: string, format: uri, nullable: true }
+ *               stock: { type: integer, minimum: 0 }
  *               isAvailable: { type: boolean }
  *     responses:
  *       200:
