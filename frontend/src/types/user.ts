@@ -48,4 +48,5 @@ export interface AdminUsersQuery {
   branchId?: string;
   isActive?: boolean;
   search?: string;
+  deleted?: boolean;
 }

@@ -43,6 +43,7 @@ export interface ProductsQuery {
   search?: string;
   stockMax?: number;
   outOfStock?: boolean;
+  deleted?: boolean;
   sort?: "name" | "stock";
   order?: "asc" | "desc";
 }

@@ -66,9 +66,18 @@ export const userQuerySchema = z.object({
         .optional()
         .transform((v) => (v === undefined ? undefined : v === 'true')),
     search: z.string().trim().max(200).optional(),
+    deleted: z
+        .enum(['true', 'false'])
+        .optional()
+        .transform((v) => (v === undefined ? undefined : v === 'true')),
+});
+
+export const setUserStatusSchema = z.object({
+    isActive: z.boolean(),
 });
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type UserParamsInput = z.infer<typeof userParamsSchema>;
 export type ListUsersQuery = z.infer<typeof userQuerySchema>;
+export type SetUserStatusInput = z.infer<typeof setUserStatusSchema>;

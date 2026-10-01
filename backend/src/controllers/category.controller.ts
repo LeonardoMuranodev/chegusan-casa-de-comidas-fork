@@ -25,3 +25,13 @@ export const deleteCategory = async (req: Request, res: Response) => {
   await categoryService.removeCategory(req.params.id);
   res.status(204).send();
 };
+
+export const setCategoryStatus = async (req: Request, res: Response) => {
+  const category = await categoryService.setCategoryActive(req.params.id, req.body.isActive);
+  res.json({ data: category });
+};
+
+export const restoreCategory = async (req: Request, res: Response) => {
+  const category = await categoryService.restoreCategory(req.params.id);
+  res.json({ data: category });
+};

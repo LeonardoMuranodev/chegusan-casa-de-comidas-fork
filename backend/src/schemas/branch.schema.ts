@@ -64,9 +64,18 @@ export const branchQuerySchema = z.object({
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
   search: z.string().trim().max(200).optional(),
+  deleted: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+});
+
+export const setBranchStatusSchema = z.object({
+  isActive: z.boolean(),
 });
 
 export type CreateBranchInput = z.infer<typeof createBranchSchema>;
 export type UpdateBranchInput = z.infer<typeof updateBranchSchema>;
 export type BranchParamsInput = z.infer<typeof branchParamsSchema>;
 export type ListBranchesQuery = z.infer<typeof branchQuerySchema>;
+export type SetBranchStatusInput = z.infer<typeof setBranchStatusSchema>;

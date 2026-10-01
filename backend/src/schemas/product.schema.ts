@@ -35,9 +35,18 @@ export const productQuerySchema = z.object({
   outOfStock: z.enum(['true', 'false']).optional(),
   sort: z.enum(['name', 'stock']).optional(),
   order: z.enum(['asc', 'desc']).optional(),
+  deleted: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+});
+
+export const setProductStatusSchema = z.object({
+  isAvailable: z.boolean(),
 });
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type ProductParamsInput = z.infer<typeof productParamsSchema>;
 export type ListProductsQuery = z.infer<typeof productQuerySchema>;
+export type SetProductStatusInput = z.infer<typeof setProductStatusSchema>;

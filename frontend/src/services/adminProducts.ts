@@ -29,6 +29,7 @@ export function useAdminProducts(query: AdminProductsQuery = {}) {
     search,
     stockMax,
     outOfStock,
+    deleted,
     sort,
     order,
   } = query;
@@ -42,6 +43,7 @@ export function useAdminProducts(query: AdminProductsQuery = {}) {
       search,
       stockMax,
       outOfStock,
+      deleted,
       sort,
       order,
     ],
@@ -56,6 +58,7 @@ export function useAdminProducts(query: AdminProductsQuery = {}) {
             search,
             stockMax,
             outOfStock,
+            deleted,
             sort,
             order,
           },
@@ -103,6 +106,32 @@ export function useDeleteProduct() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.delete(`/products/${id}`).then(() => undefined),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+    },
+  });
+}
+
+export function useSetProductAvailability() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, isAvailable }: { id: string; isAvailable: boolean }) =>
+      api
+        .patch<{ data: Product }>(`/products/${id}/status`, { isAvailable })
+        .then((response) => response.data.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+    },
+  });
+}
+
+export function useRestoreProduct() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.post<{ data: Product }>(`/products/${id}/restore`).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["products"] });

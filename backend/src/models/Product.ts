@@ -14,6 +14,7 @@ export class Product extends Model {
   declare isFeatured: boolean;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
+  declare deletedAt: Date | null;
 }
 
 Product.init(
@@ -62,6 +63,11 @@ Product.init(
       allowNull: false,
       defaultValue: false,
     },
+    deletedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'deleted_at',
+    },
   },
   {
     sequelize,
@@ -69,6 +75,7 @@ Product.init(
     tableName: 'products',
     underscored: true,
     timestamps: true,
+    paranoid: true,
     indexes: [{ fields: ['category_id'] }],
   },
 );
