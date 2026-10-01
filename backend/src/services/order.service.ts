@@ -376,17 +376,49 @@ const TOP_PRODUCTS_PERIOD_DAYS: Record<TopProductsPeriod, number> = {
   month: 30,
 };
 
+const resolveMonthRange = (month?: string): { start: Date; end: Date } => {
+  const match = /^(\d{4})-(\d{2})$/.exec(month ?? '');
+  const monthIndex = match ? Number(match[2]) - 1 : -1;
+  if (match && monthIndex >= 0 && monthIndex <= 11) {
+    return {
+      start: new Date(Number(match[1]), monthIndex, 1),
+      end: new Date(Number(match[1]), monthIndex + 1, 1),
+    };
+  }
+  const now = new Date();
+  return {
+    start: new Date(now.getFullYear(), now.getMonth(), 1),
+    end: new Date(now.getFullYear(), now.getMonth() + 1, 1),
+  };
+};
+
 export const getTopProducts = async (
   limit = 8,
   authUserId?: string,
   isAdmin?: boolean,
   period?: TopProductsPeriod,
+  month?: string,
+  week?: number,
 ) => {
   const orderWhere: Record<string, unknown> = {
     currentStatus: { [Op.ne]: 'Cancelado' },
   };
   if (authUserId && !isAdmin) orderWhere.userId = authUserId;
-  if (period) {
+  if (period === 'month') {
+    const range = resolveMonthRange(month);
+    orderWhere.creationDate = { [Op.gte]: range.start, [Op.lt]: range.end };
+  } else if (period === 'week' && /^\d{4}-\d{2}$/.test(month ?? '')) {
+    const range = resolveMonthRange(month);
+    if (week !== undefined && week >= 1 && week <= 5) {
+      const start = new Date(range.start.getTime() + (week - 1) * 7 * 24 * 60 * 60 * 1000);
+      const end = new Date(
+        Math.min(start.getTime() + 7 * 24 * 60 * 60 * 1000, range.end.getTime()),
+      );
+      orderWhere.creationDate = { [Op.gte]: start, [Op.lt]: end };
+    } else {
+      orderWhere.creationDate = { [Op.gte]: range.start, [Op.lt]: range.end };
+    }
+  } else if (period) {
     const days = TOP_PRODUCTS_PERIOD_DAYS[period];
     orderWhere.creationDate = {
       [Op.gte]: new Date(Date.now() - days * 24 * 60 * 60 * 1000),
