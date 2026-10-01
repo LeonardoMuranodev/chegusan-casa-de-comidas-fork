@@ -106,6 +106,11 @@ export const refresh = async (_req: Request, res: Response) => {
     if (!user) {
         return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Usuario no encontrado.' } });
     }
+    if (!user.isActive) {
+        res.clearCookie('accessToken');
+        res.clearCookie('refreshToken');
+        return res.status(401).json({ error: { code: 'ACCOUNT_DISABLED', message: 'Tu cuenta ha sido desactivada.' } });
+    }
 
     const tokens = generateTokens({ id: payload.id, rol: user.role?.name ?? 'usuario' });
 

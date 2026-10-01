@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Pencil, Trash2, UserPlus } from "lucide-react";
+import { RotateCcw, ToggleLeft, ToggleRight, Trash2, UserPlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
 import Badge from "../../components/ui/Badge";
@@ -12,7 +12,13 @@ import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { getErrorMessage } from "../../services/api";
-import { useDeleteUser, useRoles, useUsers } from "../../services/admin";
+import {
+  useDeleteUser,
+  useRestoreUser,
+  useRoles,
+  useSetUserActive,
+  useUsers,
+} from "../../services/admin";
 
 const ACTIVE_FILTERS = [
   { value: "", label: "Todos los estados", dot: "bg-cream/25" },
@@ -20,6 +26,15 @@ const ACTIVE_FILTERS = [
   {
     value: "false",
     label: "Inactivos",
+    dot: "bg-cream/10 border border-cream/25",
+  },
+];
+
+const DELETED_FILTERS = [
+  { value: "", label: "Sin archivados", dot: "bg-cream/25" },
+  {
+    value: "true",
+    label: "Archivados",
     dot: "bg-cream/10 border border-cream/25",
   },
 ];
@@ -34,6 +49,8 @@ export default function AdminUsuariosPage() {
   const search = searchParams.get("search") || "";
   const roleId = searchParams.get("roleId") || "";
   const isActive = searchParams.get("isActive");
+  const deleted = searchParams.get("deleted");
+  const archived = deleted === "true";
 
   const [searchInput, setSearchInput] = useState(search);
 
@@ -56,12 +73,15 @@ export default function AdminUsuariosPage() {
     limit,
     search: search || undefined,
     roleId: roleId || undefined,
+    deleted: archived ? true : undefined,
     isActive:
       isActive !== null && isActive !== "" ? isActive === "true" : undefined,
   });
 
   const { data: roles } = useRoles();
   const deleteUser = useDeleteUser();
+  const setUserActive = useSetUserActive();
+  const restoreUser = useRestoreUser();
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -82,7 +102,7 @@ export default function AdminUsuariosPage() {
   const handleDelete = async (target: { id: string; name: string }) => {
     const ok = await confirm({
       title: "Eliminar usuario",
-      message: `¿Seguro que querés eliminar a ${target.name}? Esta acción no se puede deshacer.`,
+      message: `¿Seguro que querés eliminar a ${target.name}? Se archivará y podrás restaurarlo después.`,
       confirmLabel: "Eliminar",
     });
     if (!ok) return;
@@ -92,6 +112,52 @@ export default function AdminUsuariosPage() {
       },
     });
   };
+
+  const handleSetStatus = async (target: {
+    id: string;
+    name: string;
+    active: boolean;
+  }) => {
+    if (!target.active) {
+      setUserActive.mutate(
+        { id: target.id, isActive: true },
+        {
+          onError: (err) => {
+            void alert({ title: "Atención", message: getErrorMessage(err) });
+          },
+        },
+      );
+      return;
+    }
+    const ok = await confirm({
+      title: "Desactivar usuario",
+      message: `¿Seguro que querés desactivar a ${target.name}? No podrá iniciar sesión hasta que lo vuelvas a activar.`,
+      confirmLabel: "Desactivar",
+    });
+    if (!ok) return;
+    setUserActive.mutate(
+      { id: target.id, isActive: false },
+      {
+        onError: (err) => {
+          void alert({ title: "Atención", message: getErrorMessage(err) });
+        },
+      },
+    );
+  };
+
+  const handleRestore = (target: { id: string }) => {
+    restoreUser.mutate(target.id, {
+      onError: (err) => {
+        void alert({ title: "Atención", message: getErrorMessage(err) });
+      },
+    });
+  };
+
+  const getStatusLabel = (userActive: boolean) =>
+    archived ? "Archivado" : userActive ? "Activo" : "Inactivo";
+
+  const getStatusVariant = (userActive: boolean) =>
+    !archived && userActive ? "primary" : "gray";
 
   const getRoleName = (roleName: string) => {
     const map: Record<string, string> = {
@@ -159,6 +225,19 @@ export default function AdminUsuariosPage() {
             size="sm"
             containerClassName="w-full sm:w-auto sm:min-w-[215px]"
           />
+
+          <InputSelect
+            value={deleted || ""}
+            onChange={(value) => updateParam("deleted", value)}
+            aria-label="Filtrar por archivados"
+            options={DELETED_FILTERS.map((filter) => ({
+              value: filter.value,
+              label: filter.label,
+              dotClass: filter.dot,
+            }))}
+            size="sm"
+            containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+          />
         </div>
       </div>
 
@@ -210,8 +289,8 @@ export default function AdminUsuariosPage() {
                       {user.first_name} {user.last_name}
                     </span>
                     <span className="md:hidden shrink-0">
-                      <Badge variant={user.isActive ? "primary" : "gray"}>
-                        {user.isActive ? "Activo" : "Inactivo"}
+                      <Badge variant={getStatusVariant(user.isActive)}>
+                        {getStatusLabel(user.isActive)}
                       </Badge>
                     </span>
                   </div>
@@ -234,39 +313,82 @@ export default function AdminUsuariosPage() {
                     </Badge>
                   </div>
                   <div role="cell" className="hidden md:block">
-                    <Badge variant={user.isActive ? "primary" : "gray"}>
-                      {user.isActive ? "Activo" : "Inactivo"}
+                    <Badge variant={getStatusVariant(user.isActive)}>
+                      {getStatusLabel(user.isActive)}
                     </Badge>
                   </div>
                   <div role="cell" className="col-span-2 md:col-span-1 flex items-center justify-end gap-1">
                     <RowActions
                       label={`Acciones de ${user.first_name} ${user.last_name}`}
-                      items={[
-                        {
-                          label: "Editar",
-                          icon: <Pencil className="w-4 h-4" aria-hidden="true" />,
-                          to: `/admin/usuarios/${user.id}/editar`,
-                        },
-                        ...(user.id !== currentUser?.id
+                      items={
+                        archived
                           ? [
                               {
-                                label: "Eliminar",
+                                label: "Restaurar",
                                 icon: (
-                                  <Trash2
+                                  <RotateCcw
                                     className="w-4 h-4"
                                     aria-hidden="true"
                                   />
                                 ),
-                                danger: true,
-                                onClick: () =>
-                                  handleDelete({
-                                    id: user.id,
-                                    name: `${user.first_name} ${user.last_name}`,
-                                  }),
+                                onClick: () => handleRestore(user),
                               },
                             ]
-                          : []),
-                      ]}
+                          : user.id === currentUser?.id
+                            ? []
+                            : [
+                                ...(user.isActive
+                                  ? [
+                                      {
+                                        label: "Desactivar",
+                                        icon: (
+                                          <ToggleLeft
+                                            className="w-4 h-4"
+                                            aria-hidden="true"
+                                          />
+                                        ),
+                                        onClick: () =>
+                                          handleSetStatus({
+                                            id: user.id,
+                                            name: `${user.first_name} ${user.last_name}`,
+                                            active: true,
+                                          }),
+                                      },
+                                    ]
+                                  : [
+                                      {
+                                        label: "Activar",
+                                        icon: (
+                                          <ToggleRight
+                                            className="w-4 h-4"
+                                            aria-hidden="true"
+                                          />
+                                        ),
+                                        onClick: () =>
+                                          handleSetStatus({
+                                            id: user.id,
+                                            name: `${user.first_name} ${user.last_name}`,
+                                            active: false,
+                                          }),
+                                      },
+                                    ]),
+                                {
+                                  label: "Eliminar",
+                                  icon: (
+                                    <Trash2
+                                      className="w-4 h-4"
+                                      aria-hidden="true"
+                                    />
+                                  ),
+                                  danger: true,
+                                  onClick: () =>
+                                    handleDelete({
+                                      id: user.id,
+                                      name: `${user.first_name} ${user.last_name}`,
+                                    }),
+                                },
+                              ]
+                      }
                     />
                   </div>
                 </div>

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
@@ -12,44 +12,27 @@ import { InputTextarea } from "../../components/ui/InputTextarea";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import AddressFields from "../../components/AddressFields";
-import AddressManager from "../../components/AddressManager";
 import { ApiError, getErrorMessage } from "../../services/api";
-import {
-  useCreateUser,
-  useRoles,
-  useUpdateUser,
-  useUser,
-} from "../../services/admin";
+import { useCreateUser, useRoles } from "../../services/admin";
 
-import {
-  createSchema,
-  editSchema,
-  type CreateFormData,
-  type EditFormData,
-} from "../../schemas/adminUsuario.schemas";
+import { createSchema, type CreateFormData } from "../../schemas/adminUsuario.schemas";
 
 export default function AdminUsuarioFormPage() {
-  const { id } = useParams<{ id: string }>();
-  const isEditing = Boolean(id);
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
-  const [showAddressManager, setShowAddressManager] = useState(false);
 
-  const { data: existingUser, isLoading: loadingUser } = useUser(id || "");
   const { data: roles } = useRoles();
   const createUser = useCreateUser();
-  const updateUser = useUpdateUser();
 
   const {
     register,
     handleSubmit,
     setValue,
     setError,
-    reset,
     watch,
     formState: { errors },
-  } = useForm<CreateFormData | EditFormData>({
-    resolver: zodResolver(isEditing ? editSchema : createSchema),
+  } = useForm<CreateFormData>({
+    resolver: zodResolver(createSchema),
     mode: "onTouched",
     defaultValues: {
       isActive: true,
@@ -62,56 +45,13 @@ export default function AdminUsuarioFormPage() {
     },
   });
 
-  useEffect(() => {
-    if (isEditing && existingUser) {
-      reset({
-        first_name: existingUser.first_name,
-        last_name: existingUser.last_name,
-        phone: existingUser.phone,
-        email: existingUser.email,
-        password: "",
-        roleId: existingUser.roleId,
-        isActive: existingUser.isActive,
-        street: existingUser.street || "",
-        number: existingUser.number || "",
-        city: existingUser.city || "",
-        postalCode: existingUser.postalCode || "",
-        apartment: existingUser.apartment || "",
-        instructions: existingUser.instructions || "",
-        birth_date: existingUser.birth_date || "",
-        bio: existingUser.bio || "",
-        avatar_url: existingUser.avatar_url || "",
-      });
-    }
-  }, [isEditing, existingUser, reset]);
-
-  const onSubmit = async (data: CreateFormData | EditFormData) => {
+  const onSubmit = async (data: CreateFormData) => {
     setServerError(null);
 
     try {
-      if (isEditing && id) {
-        const payload: Record<string, unknown> = { id, ...data };
-        if (!data.password) delete payload.password;
-        
-        // Si el admin está usando el gestor de direcciones, no enviamos los campos
-        // rápidos para no sobreescribir los cambios que ya se guardaron en tiempo real.
-        if (showAddressManager) {
-          delete payload.street;
-          delete payload.number;
-          delete payload.city;
-          delete payload.postalCode;
-          delete payload.apartment;
-          delete payload.instructions;
-        }
-
-        await updateUser.mutateAsync(
-          payload as Parameters<typeof updateUser.mutateAsync>[0],
-        );
-      } else {
-        await createUser.mutateAsync(
-          data as Parameters<typeof createUser.mutateAsync>[0],
-        );
-      }
+      await createUser.mutateAsync(
+        data as Parameters<typeof createUser.mutateAsync>[0],
+      );
       navigate("/admin/usuarios");
     } catch (err: any) {
       if (err instanceof ApiError) {
@@ -165,30 +105,19 @@ export default function AdminUsuarioFormPage() {
     setValue("phone", val, { shouldValidate: true });
   };
 
-  if (isEditing && loadingUser) {
-    return (
-      <div className="max-w-4xl mx-auto">
-        <div className="animate-pulse motion-reduce:animate-none space-y-4">
-          <div className="h-8 bg-cream/10 rounded-xl w-48" />
-          <div className="h-64 bg-cream/5 rounded-20" />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <Breadcrumb
         items={[
           { label: "Usuarios", to: "/admin/usuarios" },
-          { label: isEditing ? "Editar usuario" : "Nuevo usuario" },
+          { label: "Nuevo usuario" },
         ]}
       />
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
         <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
           <SectionHeader
-            title={isEditing ? "Editar usuario" : "Nuevo usuario"}
+            title="Nuevo usuario"
             subtitle="Completá los datos del usuario."
           />
         </div>
@@ -249,7 +178,7 @@ export default function AdminUsuarioFormPage() {
             />
 
             <InputPassword
-              label={`Contraseña ${isEditing ? "(dejar vacío para no cambiar)" : "*"}`}
+              label="Contraseña *"
               placeholder="••••••••"
               autoComplete="new-password"
               {...register("password")}
@@ -285,25 +214,9 @@ export default function AdminUsuarioFormPage() {
               <h4 className="text-sm font-bold text-white uppercase tracking-widest opacity-80">
                 Dirección Principal
               </h4>
-              {isEditing && (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-cream/70 uppercase">Ver todas</span>
-                  <InputToggle
-                    checked={showAddressManager}
-                    onChange={() => setShowAddressManager(!showAddressManager)}
-                    label="Mostrar gestor de direcciones"
-                  />
-                </div>
-              )}
             </div>
-            
-            {showAddressManager && id ? (
-              <div className="bg-ink-light/50 p-4 rounded-xl border border-white/5 mb-4">
-                <AddressManager userId={id} />
-              </div>
-            ) : (
-              <AddressFields register={register} errors={errors} showApartmentAndInstructions={true} />
-            )}
+
+            <AddressFields register={register} errors={errors} showApartmentAndInstructions={true} />
           </div>
 
           <div className="pt-4 border-t border-white/10 mt-2">
@@ -355,10 +268,10 @@ export default function AdminUsuarioFormPage() {
             <Button
               type="submit"
               variant="primary"
-              disabled={createUser.isPending || updateUser.isPending}
+              disabled={createUser.isPending}
               className="flex-1"
             >
-              {isEditing ? "Guardar cambios" : "Crear usuario"}
+              Crear usuario
             </Button>
           </div>
         </form>
@@ -366,5 +279,3 @@ export default function AdminUsuarioFormPage() {
     </div>
   );
 }
-
-

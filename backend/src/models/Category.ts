@@ -8,6 +8,7 @@ export class Category extends Model {
   declare isActive: boolean;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
+  declare deletedAt: Date | null;
 }
 
 Category.init(
@@ -33,6 +34,11 @@ Category.init(
       allowNull: false,
       defaultValue: true,
     },
+    deletedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'deleted_at',
+    },
   },
   {
     sequelize,
@@ -40,5 +46,6 @@ Category.init(
     tableName: 'categories',
     underscored: true,
     timestamps: true,
+    paranoid: true,
   },
 );

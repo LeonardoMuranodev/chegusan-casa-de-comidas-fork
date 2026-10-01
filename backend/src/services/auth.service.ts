@@ -10,6 +10,10 @@ export const findUserByEmail = async (email: string) => {
     return await User.findOne({ where: { email }, include: [includeRole] });
 };
 
+export const findUserByEmailUnscoped = async (email: string) => {
+    return await User.findOne({ where: { email }, include: [includeRole], paranoid: false });
+};
+
 export const findUserByIdWithoutPassword = async (id: string) => {
     return await User.findByPk(id, {
         attributes: { exclude: ['password'] },
@@ -87,12 +91,6 @@ export const changePassword = async (userId: string, currentPass: string, newPas
 export const deleteOwnAccount = async (userId: string) => {
     const user = await User.findByPk(userId);
     if (!user) throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.', 404);
-
-    const { Order } = await import('../models');
-    const orderCount = await Order.count({ where: { userId } });
-    if (orderCount > 0) {
-        throw new ApiError('USER_HAS_ORDERS', 'No puedes eliminar tu cuenta porque tienes pedidos asociados.', 409);
-    }
 
     await user.destroy();
 };

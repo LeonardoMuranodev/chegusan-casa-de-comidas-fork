@@ -263,14 +263,6 @@ function App() {
             }
           />
           <Route
-            path="usuarios/:id/editar"
-            element={
-              <Suspense fallback={<PageLoader />}>
-                <AdminUsuarioFormPage />
-              </Suspense>
-            }
-          />
-          <Route
             path="reclamos"
             element={
               <Suspense fallback={<PageLoader />}>

@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Branch, Order, Role, User } from '../models';
+import { Branch, Role, User } from '../models';
 import { CreateUserInput, ListUsersQuery, UpdateUserInput } from '../schemas/user.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
@@ -46,7 +46,7 @@ const assertRoleExists = async (roleId: string): Promise<void> => {
 const assertEmailAvailable = async (email: string, excludeId?: string): Promise<void> => {
     const where: Record<string, unknown> = { email };
     if (excludeId) where.id = { [Op.ne]: excludeId };
-    const existing = await User.findOne({ where, attributes: ['id'] });
+    const existing = await User.findOne({ where, attributes: ['id'], paranoid: false });
     if (existing) {
         throw new ApiError('EMAIL_ALREADY_EXISTS', 'Este correo ya está registrado.', 409);
     }
@@ -74,7 +74,7 @@ const assertNotLastAdmin = async (excludeUserId: string): Promise<void> => {
 };
 
 export const listUsers = async (query: ListUsersQuery) => {
-    const { page = 1, limit = 20, roleId, branchId, isActive, search } = query;
+    const { page = 1, limit = 20, roleId, branchId, isActive, search, deleted } = query;
 
     const where: Record<string | symbol, unknown> = {};
     if (roleId) where.roleId = roleId;
@@ -87,6 +87,7 @@ export const listUsers = async (query: ListUsersQuery) => {
             { email: { [Op.iLike]: `%${search}%` } },
         ];
     }
+    if (deleted === true) where.deleted_at = { [Op.ne]: null };
 
     const { rows, count } = await User.findAndCountAll({
         where,
@@ -95,6 +96,7 @@ export const listUsers = async (query: ListUsersQuery) => {
         order: [['createdAt', 'DESC']],
         limit,
         offset: (page - 1) * limit,
+        paranoid: deleted === true ? false : undefined,
     });
 
     return buildPaginatedResponse(rows, page, limit, count);
@@ -216,10 +218,30 @@ export const removeUser = async (id: string, actorId: string): Promise<void> => 
         await assertNotLastAdmin(id);
     }
 
-    const orderCount = await Order.count({ where: { userId: id } });
-    if (orderCount > 0) {
-        throw new ApiError('USER_HAS_ORDERS', 'No se puede eliminar un usuario con pedidos asociados.', 409);
+    await user.destroy();
+};
+
+export const setUserActive = async (id: string, isActive: boolean, actorId: string) => {
+    const user = await findOrThrow(User, id, 'USER_NOT_FOUND', 'Usuario no encontrado.');
+
+    if (!isActive) {
+        if (id === actorId) {
+            throw new ApiError('CANNOT_DEACTIVATE_SELF', 'No podés desactivarte a vos mismo.', 400);
+        }
+        if (await isAdmin(id)) {
+            await assertNotLastAdmin(id);
+        }
     }
 
-    await user.destroy();
+    await user.update({ isActive });
+    return getUserById(id);
+};
+
+export const restoreUser = async (id: string) => {
+    const user = await User.findOne({ where: { id }, paranoid: false });
+    if (!user) {
+        throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.', 404);
+    }
+    await user.restore();
+    return getUserById(id);
 };

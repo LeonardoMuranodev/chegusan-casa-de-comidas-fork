@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Pencil, Plus, Trash2, Utensils } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus, RotateCcw, Trash2, Utensils } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
@@ -14,6 +14,8 @@ import { getErrorMessage } from "../../services/api";
 import {
   useAdminProducts,
   useDeleteProduct,
+  useRestoreProduct,
+  useSetProductAvailability,
 } from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
 
@@ -23,6 +25,15 @@ const ACTIVE_FILTERS = [
   {
     value: "false",
     label: "No disponibles",
+    dot: "bg-cream/10 border border-cream/25",
+  },
+];
+
+const DELETED_FILTERS = [
+  { value: "", label: "Sin archivados", dot: "bg-cream/25" },
+  {
+    value: "true",
+    label: "Archivados",
     dot: "bg-cream/10 border border-cream/25",
   },
 ];
@@ -44,6 +55,8 @@ export default function AdminProductosPage() {
   const search = searchParams.get("search") || "";
   const categoryId = searchParams.get("categoryId") || "";
   const isAvailable = searchParams.get("isAvailable");
+  const deleted = searchParams.get("deleted");
+  const archived = deleted === "true";
 
   const [searchInput, setSearchInput] = useState(search);
 
@@ -68,6 +81,7 @@ export default function AdminProductosPage() {
     limit,
     search: search || undefined,
     categoryId: categoryId || undefined,
+    deleted: archived ? true : undefined,
     isAvailable:
       isAvailable !== null && isAvailable !== ""
         ? isAvailable === "true"
@@ -76,6 +90,8 @@ export default function AdminProductosPage() {
 
   const { data: categoriesData } = useCategories({ limit: 100 });
   const deleteProduct = useDeleteProduct();
+  const setProductAvailability = useSetProductAvailability();
+  const restoreProduct = useRestoreProduct();
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -88,7 +104,7 @@ export default function AdminProductosPage() {
   const handleDelete = async (target: { id: string; name: string }) => {
     const ok = await confirm({
       title: "Eliminar producto",
-      message: `¿Seguro que querés eliminar ${target.name}?`,
+      message: `¿Seguro que querés eliminar ${target.name}? Se archivará y podrás restaurarlo después.`,
       confirmLabel: "Eliminar",
     });
     if (!ok) return;
@@ -101,6 +117,52 @@ export default function AdminProductosPage() {
       },
     });
   };
+
+  const handleSetAvailability = async (target: {
+    id: string;
+    name: string;
+    available: boolean;
+  }) => {
+    if (!target.available) {
+      setProductAvailability.mutate(
+        { id: target.id, isAvailable: true },
+        {
+          onError: (err) => {
+            void alert({ title: "Atención", message: getErrorMessage(err) });
+          },
+        },
+      );
+      return;
+    }
+    const ok = await confirm({
+      title: "Ocultar del menú",
+      message: `¿Seguro que querés ocultar ${target.name}? No aparecerá en el catálogo hasta que lo muestres de nuevo.`,
+      confirmLabel: "Ocultar",
+    });
+    if (!ok) return;
+    setProductAvailability.mutate(
+      { id: target.id, isAvailable: false },
+      {
+        onError: (err) => {
+          void alert({ title: "Atención", message: getErrorMessage(err) });
+        },
+      },
+    );
+  };
+
+  const handleRestore = (target: { id: string }) => {
+    restoreProduct.mutate(target.id, {
+      onError: (err) => {
+        void alert({ title: "Atención", message: getErrorMessage(err) });
+      },
+    });
+  };
+
+  const getStatusLabel = (available: boolean) =>
+    archived ? "Archivado" : available ? "Sí" : "No";
+
+  const getStatusVariant = (available: boolean) =>
+    !archived && available ? "primary" : "gray";
 
   return (
     <>
@@ -150,6 +212,19 @@ export default function AdminProductosPage() {
           onChange={(value) => updateParam("isAvailable", value)}
           aria-label="Filtrar por disponibilidad"
           options={ACTIVE_FILTERS.map((filter) => ({
+            value: filter.value,
+            label: filter.label,
+            dotClass: filter.dot,
+          }))}
+          size="sm"
+          containerClassName="w-full lg:w-auto lg:min-w-[215px]"
+        />
+
+        <InputSelect
+          value={deleted || ""}
+          onChange={(value) => updateParam("deleted", value)}
+          aria-label="Filtrar por archivados"
+          options={DELETED_FILTERS.map((filter) => ({
             value: filter.value,
             label: filter.label,
             dotClass: filter.dot,
@@ -237,8 +312,8 @@ export default function AdminProductosPage() {
                       {product.name}
                     </span>
                     <span className="md:hidden shrink-0">
-                      <Badge variant={product.isAvailable ? "primary" : "gray"}>
-                        {product.isAvailable ? "Sí" : "No"}
+                      <Badge variant={getStatusVariant(product.isAvailable)}>
+                        {getStatusLabel(product.isAvailable)}
                       </Badge>
                     </span>
                   </div>
@@ -277,8 +352,8 @@ export default function AdminProductosPage() {
                     </span>
                   </div>
                   <div role="cell" className="hidden md:block">
-                    <Badge variant={product.isAvailable ? "primary" : "gray"}>
-                      {product.isAvailable ? "Sí" : "No"}
+                    <Badge variant={getStatusVariant(product.isAvailable)}>
+                      {getStatusLabel(product.isAvailable)}
                     </Badge>
                   </div>
                   <div
@@ -287,27 +362,77 @@ export default function AdminProductosPage() {
                   >
                     <RowActions
                       label={`Acciones de ${product.name}`}
-                      items={[
-                        {
-                          label: "Editar",
-                          icon: (
-                            <Pencil className="w-4 h-4" aria-hidden="true" />
-                          ),
-                          to: `/admin/productos/${product.id}/editar`,
-                        },
-                        {
-                          label: "Eliminar",
-                          icon: (
-                            <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          ),
-                          danger: true,
-                          onClick: () =>
-                            handleDelete({
-                              id: product.id,
-                              name: product.name,
-                            }),
-                        },
-                      ]}
+                      items={
+                        archived
+                          ? [
+                              {
+                                label: "Restaurar",
+                                icon: (
+                                  <RotateCcw
+                                    className="w-4 h-4"
+                                    aria-hidden="true"
+                                  />
+                                ),
+                                onClick: () => handleRestore(product),
+                              },
+                            ]
+                          : [
+                              {
+                                label: "Editar",
+                                icon: (
+                                  <Pencil className="w-4 h-4" aria-hidden="true" />
+                                ),
+                                to: `/admin/productos/${product.id}/editar`,
+                              },
+                              ...(product.isAvailable
+                                ? [
+                                    {
+                                      label: "Ocultar del menú",
+                                      icon: (
+                                        <EyeOff
+                                          className="w-4 h-4"
+                                          aria-hidden="true"
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        handleSetAvailability({
+                                          id: product.id,
+                                          name: product.name,
+                                          available: true,
+                                        }),
+                                    },
+                                  ]
+                                : [
+                                    {
+                                      label: "Mostrar en el menú",
+                                      icon: (
+                                        <Eye
+                                          className="w-4 h-4"
+                                          aria-hidden="true"
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        handleSetAvailability({
+                                          id: product.id,
+                                          name: product.name,
+                                          available: false,
+                                        }),
+                                    },
+                                  ]),
+                              {
+                                label: "Eliminar",
+                                icon: (
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                ),
+                                danger: true,
+                                onClick: () =>
+                                  handleDelete({
+                                    id: product.id,
+                                    name: product.name,
+                                  }),
+                              },
+                            ]
+                      }
                     />
                   </div>
                 </div>

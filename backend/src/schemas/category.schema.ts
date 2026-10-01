@@ -22,9 +22,18 @@ export const categoryQuerySchema = z.object({
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
   search: z.string().trim().max(200).optional(),
+  deleted: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+});
+
+export const setCategoryStatusSchema = z.object({
+  isActive: z.boolean(),
 });
 
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
 export type CategoryParamsInput = z.infer<typeof categoryParamsSchema>;
 export type ListCategoriesQuery = z.infer<typeof categoryQuerySchema>;
+export type SetCategoryStatusInput = z.infer<typeof setCategoryStatusSchema>;

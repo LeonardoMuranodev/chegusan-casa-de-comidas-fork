@@ -6,7 +6,7 @@ export interface AuthRequest extends Request {
     user?: { id: string; rol: string };
 }
 
-export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
+export const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
         const token = req.cookies?.accessToken;
 
@@ -15,6 +15,13 @@ export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction)
         }
 
         const payload = verifyAccessToken(token);
+        const user = await authService.findUserByIdWithoutPassword(payload.id);
+        if (!user) {
+            return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Usuario no encontrado.' } });
+        }
+        if (!user.isActive) {
+            return res.status(401).json({ error: { code: 'ACCOUNT_DISABLED', message: 'Tu cuenta ha sido desactivada.' } });
+        }
         req.user = payload;
         next();
     } catch (error) {
@@ -46,7 +53,7 @@ export const requireRole = (roles: string[]) => {
 
 export const checkDuplicateEmail = async (req: Request, res: Response, next: NextFunction) => {
     const { email } = req.body;
-    const existingUser = await authService.findUserByEmail(email);
+    const existingUser = await authService.findUserByEmailUnscoped(email);
     if (existingUser) {
         return res.status(409).json({ error: { code: 'EMAIL_ALREADY_EXISTS', message: 'Este correo ya está registrado' } });
     }
@@ -58,6 +65,9 @@ export const verifyLoginCredentials = async (req: Request, res: Response, next: 
     const user = await authService.findUserByEmail(email);
     if (!user) {
         return res.status(401).json({ error: { message: 'Credenciales inválidas' } });
+    }
+    if (!user.isActive) {
+        return res.status(403).json({ error: { code: 'ACCOUNT_DISABLED', message: 'Tu cuenta ha sido desactivada.' } });
     }
     const isMatch = await authService.validateCredentials(password, user.password);
     if (!isMatch) {

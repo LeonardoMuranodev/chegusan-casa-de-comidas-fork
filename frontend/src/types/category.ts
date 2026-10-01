@@ -13,6 +13,7 @@ export interface CategoriesQuery {
   limit?: number;
   isActive?: boolean;
   search?: string;
+  deleted?: boolean;
 }
 
 export interface CategoryPayload {

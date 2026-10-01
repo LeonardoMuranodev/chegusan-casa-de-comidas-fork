@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { MapPin, Pencil, Store, Trash2 } from "lucide-react";
+import { MapPin, Pencil, RotateCcw, Store, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
@@ -11,7 +11,12 @@ import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
-import { useBranches, useDeleteBranch } from "../../services/branches";
+import {
+  useBranches,
+  useDeleteBranch,
+  useRestoreBranch,
+  useSetBranchActive,
+} from "../../services/branches";
 import { formatBranchAddress } from "../../utils/format";
 
 const ACTIVE_FILTERS = [
@@ -24,6 +29,15 @@ const ACTIVE_FILTERS = [
   },
 ];
 
+const DELETED_FILTERS = [
+  { value: "", label: "Sin archivadas", dot: "bg-cream/25" },
+  {
+    value: "true",
+    label: "Archivadas",
+    dot: "bg-cream/10 border border-cream/25",
+  },
+];
+
 export default function AdminSucursalesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { confirm, alert } = useModal();
@@ -32,6 +46,8 @@ export default function AdminSucursalesPage() {
   const limit = Number(searchParams.get("limit")) || 20;
   const search = searchParams.get("search") || "";
   const isActive = searchParams.get("isActive");
+  const deleted = searchParams.get("deleted");
+  const archived = deleted === "true";
 
   const [searchInput, setSearchInput] = useState(search);
 
@@ -56,11 +72,14 @@ export default function AdminSucursalesPage() {
     page,
     limit,
     search: search || undefined,
+    deleted: archived ? true : undefined,
     isActive:
       isActive !== null && isActive !== "" ? isActive === "true" : undefined,
   });
 
   const deleteBranch = useDeleteBranch();
+  const setBranchActive = useSetBranchActive();
+  const restoreBranch = useRestoreBranch();
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -73,7 +92,7 @@ export default function AdminSucursalesPage() {
   const handleDelete = async (target: { id: string; name: string }) => {
     const ok = await confirm({
       title: "Eliminar sucursal",
-      message: `¿Seguro que querés eliminar ${target.name}? Se bloqueará si tiene usuarios o pedidos.`,
+      message: `¿Seguro que querés eliminar ${target.name}? Se archivará y podrás restaurarla después.`,
       confirmLabel: "Eliminar",
     });
     if (!ok) return;
@@ -83,6 +102,52 @@ export default function AdminSucursalesPage() {
       },
     });
   };
+
+  const handleSetStatus = async (target: {
+    id: string;
+    name: string;
+    active: boolean;
+  }) => {
+    if (!target.active) {
+      setBranchActive.mutate(
+        { id: target.id, isActive: true },
+        {
+          onError: (err) => {
+            void alert({ title: "Atención", message: getErrorMessage(err) });
+          },
+        },
+      );
+      return;
+    }
+    const ok = await confirm({
+      title: "Desactivar sucursal",
+      message: `¿Seguro que querés desactivar ${target.name}? Dejará de mostrarse en el catálogo y no se asignarán pedidos nuevos.`,
+      confirmLabel: "Desactivar",
+    });
+    if (!ok) return;
+    setBranchActive.mutate(
+      { id: target.id, isActive: false },
+      {
+        onError: (err) => {
+          void alert({ title: "Atención", message: getErrorMessage(err) });
+        },
+      },
+    );
+  };
+
+  const handleRestore = (target: { id: string }) => {
+    restoreBranch.mutate(target.id, {
+      onError: (err) => {
+        void alert({ title: "Atención", message: getErrorMessage(err) });
+      },
+    });
+  };
+
+  const getStatusLabel = (active: boolean) =>
+    archived ? "Archivada" : active ? "Activa" : "Inactiva";
+
+  const getStatusVariant = (active: boolean) =>
+    !archived && active ? "primary" : "gray";
 
   return (
     <>
@@ -116,6 +181,19 @@ export default function AdminSucursalesPage() {
           onChange={(value) => updateParam("isActive", value)}
           aria-label="Filtrar por estado"
           options={ACTIVE_FILTERS.map((filter) => ({
+            value: filter.value,
+            label: filter.label,
+            dotClass: filter.dot,
+          }))}
+          size="sm"
+          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+        />
+
+        <InputSelect
+          value={deleted || ""}
+          onChange={(value) => updateParam("deleted", value)}
+          aria-label="Filtrar por archivadas"
+          options={DELETED_FILTERS.map((filter) => ({
             value: filter.value,
             label: filter.label,
             dotClass: filter.dot,
@@ -185,8 +263,8 @@ export default function AdminSucursalesPage() {
                   <div role="cell" className="flex items-center justify-between gap-2 min-w-0">
                     <span className="text-sm font-semibold truncate">{branch.name}</span>
                     <span className="md:hidden shrink-0">
-                      <Badge variant={branch.isActive ? "primary" : "gray"}>
-                        {branch.isActive ? "Activa" : "Inactiva"}
+                      <Badge variant={getStatusVariant(branch.isActive)}>
+                        {getStatusLabel(branch.isActive)}
                       </Badge>
                     </span>
                   </div>
@@ -204,27 +282,77 @@ export default function AdminSucursalesPage() {
                     {branch.phone || "—"}
                   </div>
                   <div role="cell" className="hidden md:block">
-                    <Badge variant={branch.isActive ? "primary" : "gray"}>
-                      {branch.isActive ? "Activa" : "Inactiva"}
+                    <Badge variant={getStatusVariant(branch.isActive)}>
+                      {getStatusLabel(branch.isActive)}
                     </Badge>
                   </div>
                   <div role="cell" className="col-span-2 md:col-span-1 flex items-center justify-end gap-1">
                     <RowActions
                       label={`Acciones de ${branch.name}`}
-                      items={[
-                        {
-                          label: "Editar",
-                          icon: <Pencil className="w-4 h-4" aria-hidden="true" />,
-                          to: `/admin/sucursales/${branch.id}/editar`,
-                        },
-                        {
-                          label: "Eliminar",
-                          icon: <Trash2 className="w-4 h-4" aria-hidden="true" />,
-                          danger: true,
-                          onClick: () =>
-                            handleDelete({ id: branch.id, name: branch.name }),
-                        },
-                      ]}
+                      items={
+                        archived
+                          ? [
+                              {
+                                label: "Restaurar",
+                                icon: (
+                                  <RotateCcw
+                                    className="w-4 h-4"
+                                    aria-hidden="true"
+                                  />
+                                ),
+                                onClick: () => handleRestore(branch),
+                              },
+                            ]
+                          : [
+                              {
+                                label: "Editar",
+                                icon: <Pencil className="w-4 h-4" aria-hidden="true" />,
+                                to: `/admin/sucursales/${branch.id}/editar`,
+                              },
+                              ...(branch.isActive
+                                ? [
+                                    {
+                                      label: "Desactivar",
+                                      icon: (
+                                        <ToggleLeft
+                                          className="w-4 h-4"
+                                          aria-hidden="true"
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        handleSetStatus({
+                                          id: branch.id,
+                                          name: branch.name,
+                                          active: true,
+                                        }),
+                                    },
+                                  ]
+                                : [
+                                    {
+                                      label: "Activar",
+                                      icon: (
+                                        <ToggleRight
+                                          className="w-4 h-4"
+                                          aria-hidden="true"
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        handleSetStatus({
+                                          id: branch.id,
+                                          name: branch.name,
+                                          active: false,
+                                        }),
+                                    },
+                                  ]),
+                              {
+                                label: "Eliminar",
+                                icon: <Trash2 className="w-4 h-4" aria-hidden="true" />,
+                                danger: true,
+                                onClick: () =>
+                                  handleDelete({ id: branch.id, name: branch.name }),
+                              },
+                            ]
+                      }
                     />
                   </div>
                 </div>

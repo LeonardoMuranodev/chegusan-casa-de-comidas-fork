@@ -16,6 +16,7 @@ export class Branch extends Model {
   declare isActive: boolean;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
+  declare deletedAt: Date | null;
 }
 
 Branch.init(
@@ -78,6 +79,11 @@ Branch.init(
       defaultValue: true,
       field: "is_active",
     },
+    deletedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: "deleted_at",
+    },
   },
   {
     sequelize,
@@ -85,5 +91,6 @@ Branch.init(
     tableName: "branches",
     underscored: true,
     timestamps: true,
+    paranoid: true,
   },
 );

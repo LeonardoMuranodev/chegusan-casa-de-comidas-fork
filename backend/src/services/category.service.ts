@@ -1,5 +1,6 @@
 import { Op, col, fn } from 'sequelize';
 import { Category, Product } from '../models';
+import { sequelize } from '../config/database';
 import { CreateCategoryInput, ListCategoriesQuery, UpdateCategoryInput } from '../schemas/category.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
@@ -8,11 +9,12 @@ import { findOrThrow } from '../utils/findOrThrow';
 const CATEGORY_ATTRIBUTES = ['id', 'name', 'imageUrl', 'isActive', 'createdAt', 'updatedAt'];
 
 export const listCategories = async (query: ListCategoriesQuery) => {
-  const { page = 1, limit = 20, isActive, search } = query;
+  const { page = 1, limit = 20, isActive, search, deleted } = query;
 
   const where: Record<string, unknown> = {};
   if (isActive !== undefined) where.isActive = isActive;
   if (search) where.name = { [Op.iLike]: `%${search}%` };
+  if (deleted === true) where.deleted_at = { [Op.ne]: null };
 
   const { rows, count } = await Category.findAndCountAll({
     where,
@@ -20,6 +22,7 @@ export const listCategories = async (query: ListCategoriesQuery) => {
     order: [['name', 'ASC']],
     limit,
     offset: (page - 1) * limit,
+    paranoid: deleted === true ? false : undefined,
   });
 
   // Cantidad de productos disponibles por categoría (para catálogo/home).
@@ -46,7 +49,7 @@ export const getCategoryById = async (id: string) => {
 };
 
 export const createCategory = async (input: CreateCategoryInput) => {
-  const existing = await Category.findOne({ where: { name: input.name }, attributes: ['id'] });
+  const existing = await Category.findOne({ where: { name: input.name }, attributes: ['id'], paranoid: false });
   if (existing) throw new ApiError('CATEGORY_NAME_EXISTS', 'Ya existe una categoría con ese nombre.', 409);
 
   const category = await Category.create({
@@ -62,20 +65,8 @@ export const updateCategory = async (id: string, input: UpdateCategoryInput) => 
   const category = await findOrThrow(Category, id, 'CATEGORY_NOT_FOUND', 'Categoría no encontrada.');
 
   if (input.name && input.name !== category.name) {
-    const dup = await Category.findOne({ where: { name: input.name }, attributes: ['id'] });
+    const dup = await Category.findOne({ where: { name: input.name }, attributes: ['id'], paranoid: false });
     if (dup) throw new ApiError('CATEGORY_NAME_EXISTS', 'Ya existe una categoría con ese nombre.', 409);
-  }
-
-  // Guard: desactivar cuando tiene productos disponibles
-  if (input.isActive === false && category.isActive === true) {
-    const availableCount = await Product.count({ where: { categoryId: id, isAvailable: true } });
-    if (availableCount > 0) {
-      throw new ApiError(
-        'CATEGORY_HAS_AVAILABLE_PRODUCTS',
-        'No se puede desactivar una categoría con productos disponibles.',
-        409,
-      );
-    }
   }
 
   await category.update({
@@ -90,10 +81,24 @@ export const updateCategory = async (id: string, input: UpdateCategoryInput) => 
 export const removeCategory = async (id: string): Promise<void> => {
   const category = await findOrThrow(Category, id, 'CATEGORY_NOT_FOUND', 'Categoría no encontrada.');
 
-  const productCount = await Product.count({ where: { categoryId: id } });
-  if (productCount > 0) {
-    throw new ApiError('CATEGORY_HAS_PRODUCTS', 'No se puede eliminar una categoría con productos asociados.', 409);
-  }
+  await sequelize.transaction(async (transaction) => {
+    await category.destroy({ transaction });
+    await Product.update({ isAvailable: false }, { where: { categoryId: id }, transaction });
+  });
+};
 
-  await category.destroy();
+export const setCategoryActive = async (id: string, isActive: boolean) => {
+  const category = await findOrThrow(Category, id, 'CATEGORY_NOT_FOUND', 'Categoría no encontrada.');
+  await category.update({ isActive });
+  return getCategoryById(id);
+};
+
+export const restoreCategory = async (id: string) => {
+  const category = await Category.findOne({ where: { id }, paranoid: false });
+  if (!category) {
+    throw new ApiError('CATEGORY_NOT_FOUND', 'Categoría no encontrada.', 404);
+  }
+  await category.restore();
+  await Product.update({ isAvailable: true }, { where: { categoryId: id } });
+  return getCategoryById(id);
 };

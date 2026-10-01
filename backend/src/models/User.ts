@@ -20,6 +20,7 @@ export class User extends Model {
     declare readonly role?: Role;
     declare readonly createdAt: Date;
     declare readonly updatedAt: Date;
+    declare deletedAt: Date | null;
 }
 
 User.init(
@@ -92,11 +93,17 @@ User.init(
             type: DataTypes.DATE,
             allowNull: true,
         },
+        deletedAt: {
+            type: DataTypes.DATE,
+            allowNull: true,
+            field: 'deleted_at',
+        },
     },
     {
         sequelize,
         modelName: 'User',
         tableName: 'usuarios',
         timestamps: true,
+        paranoid: true,
     }
 );

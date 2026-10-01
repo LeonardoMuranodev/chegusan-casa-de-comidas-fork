@@ -5,6 +5,7 @@ import {
   createProductSchema,
   productParamsSchema,
   productQuerySchema,
+  setProductStatusSchema,
   updateProductSchema,
 } from '../schemas/product.schema';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -165,7 +166,7 @@ router.patch(
  * /products/{id}:
  *   delete:
  *     tags: [Products]
- *     summary: Eliminar un producto
+ *     summary: Eliminar un producto (borrado logico)
  *     parameters:
  *       - in: path
  *         name: id
@@ -183,6 +184,66 @@ router.delete(
   requireRole(['administrador']),
   validate(productParamsSchema, 'params'),
   asyncHandler(productController.deleteProduct),
+);
+
+/**
+ * @swagger
+ * /products/{id}/status:
+ *   patch:
+ *     tags: [Products]
+ *     summary: Activar o desactivar un producto (oculta del catalogo)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [isAvailable]
+ *             properties:
+ *               isAvailable: { type: boolean }
+ *     responses:
+ *       200:
+ *         description: Producto actualizado
+ *       404:
+ *         description: Producto no encontrado
+ */
+router.patch(
+  '/:id/status',
+  requireAuth,
+  requireRole(['administrador']),
+  validate(productParamsSchema, 'params'),
+  validate(setProductStatusSchema),
+  asyncHandler(productController.setProductStatus),
+);
+
+/**
+ * @swagger
+ * /products/{id}/restore:
+ *   post:
+ *     tags: [Products]
+ *     summary: Restaurar un producto borrado (borrado logico)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Producto restaurado
+ *       404:
+ *         description: Producto no encontrado
+ */
+router.post(
+  '/:id/restore',
+  requireAuth,
+  requireRole(['administrador']),
+  validate(productParamsSchema, 'params'),
+  asyncHandler(productController.restoreProduct),
 );
 
 export default router;

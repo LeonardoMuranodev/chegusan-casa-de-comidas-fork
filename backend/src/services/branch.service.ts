@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Branch, BranchSchedule, Order, User } from '../models';
+import { Branch, BranchSchedule } from '../models';
 import { CreateBranchInput, ListBranchesQuery, UpdateBranchInput } from '../schemas/branch.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
@@ -43,7 +43,7 @@ const resolveCoordinates = async (
 };
 
 export const listBranches = async (query: ListBranchesQuery) => {
-  const { page = 1, limit = 20, isActive, search } = query;
+  const { page = 1, limit = 20, isActive, search, deleted } = query;
 
   const where: Record<string, unknown> = {};
   if (isActive !== undefined) where.isActive = isActive;
@@ -54,6 +54,7 @@ export const listBranches = async (query: ListBranchesQuery) => {
       { city: { [Op.iLike]: `%${search}%` } },
     ];
   }
+  if (deleted === true) where.deleted_at = { [Op.ne]: null };
 
   const [rows, count] = await Promise.all([
     Branch.findAll({
@@ -63,8 +64,9 @@ export const listBranches = async (query: ListBranchesQuery) => {
       order: [['name', 'ASC']],
       limit,
       offset: (page - 1) * limit,
+      paranoid: deleted === true ? false : undefined,
     }),
-    Branch.count({ where }),
+    Branch.count({ where, paranoid: deleted === true ? false : undefined }),
   ]);
 
   return buildPaginatedResponse(rows, page, limit, count);
@@ -76,7 +78,7 @@ export const getBranchById = async (id: string) => {
 };
 
 export const createBranch = async (input: CreateBranchInput) => {
-  const existing = await Branch.findOne({ where: { name: input.name }, attributes: ['id'] });
+  const existing = await Branch.findOne({ where: { name: input.name }, attributes: ['id'], paranoid: false });
   if (existing) throw new ApiError('BRANCH_NAME_EXISTS', 'Ya existe una sucursal con ese nombre.', 409);
 
   let latitude = input.latitude ?? null;
@@ -115,7 +117,7 @@ export const updateBranch = async (id: string, input: UpdateBranchInput) => {
   const branch = await findOrThrow(Branch, id, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.');
 
   if (input.name && input.name !== branch.name) {
-    const dup = await Branch.findOne({ where: { name: input.name }, attributes: ['id'] });
+    const dup = await Branch.findOne({ where: { name: input.name }, attributes: ['id'], paranoid: false });
     if (dup) throw new ApiError('BRANCH_NAME_EXISTS', 'Ya existe una sucursal con ese nombre.', 409);
   }
 
@@ -162,11 +164,20 @@ export const updateBranch = async (id: string, input: UpdateBranchInput) => {
 export const removeBranch = async (id: string): Promise<void> => {
   const branch = await findOrThrow(Branch, id, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.');
 
-  const userCount = await User.count({ where: { branchId: id } });
-  if (userCount > 0) throw new ApiError('BRANCH_HAS_USERS', 'No se puede eliminar una sucursal con usuarios asignados.', 409);
-
-  const orderCount = await Order.count({ where: { branchId: id } });
-  if (orderCount > 0) throw new ApiError('BRANCH_HAS_ORDERS', 'No se puede eliminar una sucursal con pedidos asociados.', 409);
-
   await branch.destroy();
+};
+
+export const setBranchActive = async (id: string, isActive: boolean) => {
+  const branch = await findOrThrow(Branch, id, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.');
+  await branch.update({ isActive });
+  return getBranchById(id);
+};
+
+export const restoreBranch = async (id: string) => {
+  const branch = await Branch.findOne({ where: { id }, paranoid: false });
+  if (!branch) {
+    throw new ApiError('BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404);
+  }
+  await branch.restore();
+  return getBranchById(id);
 };

@@ -54,6 +54,7 @@ export const listProducts = async (query: ListProductsQuery) => {
     outOfStock,
     sort = 'name',
     order = 'asc',
+    deleted,
   } = query;
 
   const where: Record<string, unknown> = {};
@@ -63,6 +64,7 @@ export const listProducts = async (query: ListProductsQuery) => {
   if (search) where.name = { [Op.iLike]: `%${search}%` };
   if (outOfStock !== undefined && outOfStock === 'true') where.stock = 0;
   if (stockMax !== undefined) where.stock = { [Op.lt]: stockMax };
+  if (deleted === true) where.deleted_at = { [Op.ne]: null };
 
   const { rows, count } = await Product.findAndCountAll({
     where,
@@ -71,6 +73,7 @@ export const listProducts = async (query: ListProductsQuery) => {
     order: [[sort, order]],
     limit,
     offset: (page - 1) * limit,
+    paranoid: deleted === true ? false : undefined,
   });
 
   const promotionsMap = await buildProductPromotionsMap();
@@ -112,4 +115,19 @@ export const updateProduct = async (id: string, input: UpdateProductInput) => {
 export const removeProduct = async (id: string): Promise<void> => {
   const product = await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
   await product.destroy();
+};
+
+export const setProductAvailability = async (id: string, isAvailable: boolean) => {
+  const product = await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
+  await product.update({ isAvailable });
+  return getProductById(id);
+};
+
+export const restoreProduct = async (id: string) => {
+  const product = await Product.findOne({ where: { id }, paranoid: false });
+  if (!product) {
+    throw new ApiError('NOT_FOUND', 'Producto no encontrado.', 404);
+  }
+  await product.restore();
+  return getProductById(id);
 };
