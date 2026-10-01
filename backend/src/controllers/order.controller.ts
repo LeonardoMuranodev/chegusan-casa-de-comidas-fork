@@ -26,7 +26,18 @@ export const getTopProducts = async (req: Request, res: Response) => {
   )
     ? (rawPeriod as TopProductsPeriod)
     : undefined;
-  const products = await orderService.getTopProducts(limit, user?.id, isAdmin, period);
+  const month = req.query.month as string | undefined;
+  const rawWeek = Number(req.query.week);
+  const week =
+    Number.isInteger(rawWeek) && rawWeek >= 1 && rawWeek <= 5 ? rawWeek : undefined;
+  const products = await orderService.getTopProducts(
+    limit,
+    user?.id,
+    isAdmin,
+    period,
+    month,
+    week,
+  );
   res.json({ data: products });
 };
 

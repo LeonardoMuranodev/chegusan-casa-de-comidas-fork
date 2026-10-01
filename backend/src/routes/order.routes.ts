@@ -83,6 +83,18 @@ router.get('/stats', requireAuth, asyncHandler(orderController.getOrderStats));
  *         required: false
  *         description: Filtrar por período. Omítase para todo el historial.
  *         schema: { type: string, enum: [day, week, month] }
+ *       - in: query
+ *         name: month
+ *         required: false
+ *         description: |-
+ *           Mes calendario (YYYY-MM). Requerido cuando period=month. Cuando period=week filtra la semana dentro de ese mes.
+ *           Por defecto el mes actual.
+ *         schema: { type: string, pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }
+ *       - in: query
+ *         name: week
+ *         required: false
+ *         description: Semana del mes (1-5) cuando period=week y se envía month. Cada semana son 7 días (la 5 puede quedar corta al fin de mes).
+ *         schema: { type: integer, minimum: 1, maximum: 5 }
  *     responses:
  *       200:
  *         description: Lista de productos ordenados por facturación descendente
