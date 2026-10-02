@@ -54,5 +54,12 @@
     "ts-node": "10.9.2",
     "typescript": "5.2.2",
     "vitest": "^2.1.1"
+  },
+  "allowScripts": {
+    "@scarf/scarf@1.4.0": true,
+    "bcrypt@6.0.0": true,
+    "es5-ext@0.10.64": true,
+    "esbuild@0.21.5": true,
+    "sqlite3@5.1.7": true
   }
 }
