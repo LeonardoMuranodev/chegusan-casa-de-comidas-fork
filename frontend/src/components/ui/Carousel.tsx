@@ -235,7 +235,7 @@ export default function Carousel({
           {slides.map((slide, i) => (
             <div
               key={i}
-              className={`w-full shrink-0 ${slideClassName}`}
+              className={`w-full max-w-full min-w-0 shrink-0 overflow-hidden ${slideClassName}`}
               role="group"
               aria-roledescription="slide"
               aria-label={loop
