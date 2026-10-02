@@ -38,6 +38,8 @@ import {
 } from '../schemas/category.schema';
 import { claimQuerySchema, updateClaimStatusSchema } from '../schemas/claim.schema';
 import { orderParamsSchema, updateOrderStatusSchema } from '../schemas/order.schema';
+import { reportQuerySchema } from '../schemas/report.schema';
+import * as reportController from '../controllers/report.controller';
 
 const router = Router();
 
@@ -1016,6 +1018,76 @@ router.patch(
   validate(orderParamsSchema, 'params'),
   validate(updateOrderStatusSchema, 'body'),
   asyncHandler(orderController.updateOrderStatus)
+);
+
+/**
+ * @swagger
+ * /admin/reports/products-by-units/best-selling:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Productos mas vendidos por unidades (excluye pedidos cancelados)
+ *     description: >-
+ *       Ranking de unidades vendidas de mayor a menor. Difiere de
+ *       /orders/stats/top-products, que ordena por facturacion: un producto
+ *       caro con una unidad queda por debajo de uno barato con cincuenta.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+ *     responses:
+ *       200:
+ *         description: Ranking paginado de unidades vendidas
+ *       400:
+ *         description: Parametros de consulta invalidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/products-by-units/best-selling',
+  validate(reportQuerySchema, 'query'),
+  asyncHandler(reportController.getBestSellingProducts)
+);
+
+/**
+ * @swagger
+ * /admin/reports/products-by-units/least-selling:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Productos menos vendidos por unidades (excluye pedidos cancelados)
+ *     description: >-
+ *       Ranking de unidades vendidas de menor a mayor. Usa el mismo criterio de
+ *       venta valida que el reporte de mas vendidos, asi que los dos rankings son
+ *       complementarios. Los productos nunca vendidos aparecen primero con 0.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+ *     responses:
+ *       200:
+ *         description: Ranking paginado de unidades vendidas
+ *       400:
+ *         description: Parametros de consulta invalidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/products-by-units/least-selling',
+  validate(reportQuerySchema, 'query'),
+  asyncHandler(reportController.getLeastSellingProducts)
 );
 
 export default router;
