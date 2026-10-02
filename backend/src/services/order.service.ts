@@ -1,5 +1,5 @@
 import { Branch, Order, OrderDetail, StatusHistory, Product, User, sequelize } from '../models';
-import { CreateOrderInput, ListOrdersQuery, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
+import { CreateOrderInput, ListOrdersQuery, NON_SALE_ORDER_STATUSES, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
@@ -401,7 +401,7 @@ export const getTopProducts = async (
   week?: number,
 ) => {
   const orderWhere: Record<string, unknown> = {
-    currentStatus: { [Op.ne]: 'Cancelado' },
+    currentStatus: { [Op.notIn]: NON_SALE_ORDER_STATUSES },
   };
   if (authUserId && !isAdmin) orderWhere.userId = authUserId;
   if (period === 'month') {

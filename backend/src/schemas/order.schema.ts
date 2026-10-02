@@ -13,6 +13,23 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+/**
+ * Estados que NO cuentan como venta. Todo pedido que no esté en esta lista se
+ * considera vendido a efectos de reportes y estadísticas de unidades.
+ *
+ * El proyecto no define una noción de "venta válida" en el modelo ni en la
+ * máquina de estados: `ORDER_STATUS_TRANSITIONS` sólo dice qué transiciones
+ * existen, y que `Entregado` y `Cancelado` sean terminales no implica que
+ * todo lo anterior esté vendido. El criterio se decidió en la planificación
+ * de la sección de reportes: todo excepto `Cancelado`, porque un pedido
+ * cancelado devuelve el stock (ver createOrder/updateOrderStatus) y sus
+ * unidades nunca fueron consumidas.
+ *
+ * Vive acá y no inline en cada consulta para que los reportes de productos y
+ * el gráfico de facturación no diverjan si mañana cambia la definición.
+ */
+export const NON_SALE_ORDER_STATUSES: OrderStatus[] = ['Cancelado'];
+
 export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   Pendiente: ['Confirmado', 'Cancelado'],
   Confirmado: ['En preparación', 'Cancelado'],
