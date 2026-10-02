@@ -8,12 +8,16 @@ import { DASHBOARD_TABS } from "../components/admin/dashboard/dashboardTabs";
 import LowStockChart from "../components/admin/dashboard/LowStockChart";
 import OutOfStockSection from "../components/admin/dashboard/OutOfStockSection";
 import TopSellingChart from "../components/admin/dashboard/TopSellingChart";
+import BestSellingChart from "../components/admin/dashboard/BestSellingChart";
+import LeastSellingChart from "../components/admin/dashboard/LeastSellingChart";
 import { useAuth } from "../context/AuthContext";
 
 const TAB_CONTENT: Record<string, ReactNode> = {
   "stock-bajo": <LowStockChart />,
   "sin-stock": <OutOfStockSection />,
   "top-facturacion": <TopSellingChart />,
+  "mas-vendidos": <BestSellingChart />,
+  "menos-vendidos": <LeastSellingChart />,
 };
 
 function AdminDashboardPage() {
