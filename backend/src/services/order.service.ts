@@ -3,7 +3,8 @@ import { CreateOrderInput, ListOrdersQuery, NON_SALE_ORDER_STATUSES, ORDER_STATU
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
-import { findNearestBranch } from '../utils/haversine';
+import { findNearestBranch, haversine } from '../utils/haversine';
+import { findNearestBranchByRoute, getOsrmConfig } from '../utils/osrm';
 import { buildProductPromotionsMap, computeBestLineDiscount, getDrinkProductIds } from './promotion.service';
 import { generateOrderPdf, TicketOrderData } from './ticket.service';
 import { sendOrderConfirmationEmail } from './mailer.service';
@@ -22,7 +23,7 @@ const resolveOrderBranchId = async (
     if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
     return branchId;
   }
-  // 2. Automático: más cercana según dirección del cliente (geocodificada)
+  // 2. Automático: más cercana por tiempo de viaje (OSRM) con fallback a Haversine
   const tryGeocodeNearest = async (addr: string) => {
     try {
       const coords = await geocodeAddress(addr);
@@ -30,7 +31,31 @@ const resolveOrderBranchId = async (
         where: { isActive: true },
         attributes: ['id', 'latitude', 'longitude'],
       });
-      const nearest = findNearestBranch(coords.latitude, coords.longitude, branches as unknown as { id: string; latitude: number | null; longitude: number | null }[]);
+      const list = branches as unknown as { id: string; latitude: number | null; longitude: number | null }[];
+      const { enabled, topCandidates } = getOsrmConfig();
+      // Prefiltro Haversine al top-N para no pedir matrices gigantes al servidor
+      // público y después refina con una sola llamada a OSRM table (1 x N).
+      if (enabled && list.length > 1) {
+        try {
+          const ranked = [...list]
+            .filter((b) => b.latitude != null && b.longitude != null)
+            .sort(
+              (a, b) =>
+                haversine(coords.latitude, coords.longitude, Number(a.latitude), Number(a.longitude)) -
+                haversine(coords.latitude, coords.longitude, Number(b.latitude), Number(b.longitude)),
+            )
+            .slice(0, Math.max(2, Math.min(topCandidates, list.length)));
+          if (ranked.length > 1) {
+            const routed = await findNearestBranchByRoute(coords.latitude, coords.longitude, ranked);
+            if (routed) return (routed as unknown as { id: string }).id;
+            logger.warn('OSRM returned no routable branch, falling back to Haversine');
+          }
+        } catch (error) {
+          // si falla routing (timeout, 5xx, NoRoute), sigue a fallback Haversine
+          logger.warn({ error }, 'OSRM routing failed, falling back to Haversine');
+        }
+      }
+      const nearest = findNearestBranch(coords.latitude, coords.longitude, list);
       if (nearest) return (nearest as unknown as { id: string }).id;
     } catch {
       // si falla geocoding, sigue a fallbacks
