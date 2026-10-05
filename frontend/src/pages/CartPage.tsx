@@ -1,19 +1,28 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, MapPin, Trash2 } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import CardCart from "../components/carrito/CardCart";
 import EmptyCart from "../components/carrito/EmptyCart";
+import AddressSearchBox from "../components/map/AddressSearchBox";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
-import { Input } from "../components/ui/Input";
 import SectionHeader from "../components/ui/SectionHeader";
 import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import * as addressService from "../services/address";
 import { getErrorMessage } from "../services/api";
+import { reversePlace, type GeocodedPlace, type LatLng } from "../services/geocode";
 import { useCreateOrder } from "../services/orders";
+import { usePublicBranches } from "../services/branches";
 import { formatPrice } from "../utils/format";
 import { lineDiscount } from "../utils/promotion";
+
+const DeliveryMapPicker = lazy(() => import("../components/map/DeliveryMapPicker"));
+
+function formatSavedAddress(addr: addressService.Address): string {
+  return `${addr.street} ${addr.number}, ${addr.city} ${addr.postalCode}`;
+}
 
 function CartPage() {
   const {
@@ -29,11 +38,76 @@ function CartPage() {
   const { isAuthenticated, loading, user } = useAuth();
   const navigate = useNavigate();
   const { mutate: createOrder, isPending, error } = useCreateOrder();
+  const { data: branchesData } = usePublicBranches({ limit: 20 });
+
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [coords, setCoords] = useState<LatLng | null>(null);
+  const [savedAddresses, setSavedAddresses] = useState<addressService.Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
+  const [resolving, setResolving] = useState(false);
+  const [focusKey, setFocusKey] = useState(0);
 
   useEffect(() => {
     if (user?.address) setDeliveryAddress(user.address);
   }, [user?.address]);
+
+  useEffect(() => {
+    let cancelled = false;
+    addressService
+      .getAddresses()
+      .then((list) => {
+        if (cancelled) return;
+        setSavedAddresses(list);
+        const main = list.find((a) => a.isMain) ?? list[0];
+        if (main) {
+          setSelectedAddressId(main.id);
+          setDeliveryAddress(formatSavedAddress(main));
+          if (main.latitude != null && main.longitude != null) {
+            setCoords({ latitude: Number(main.latitude), longitude: Number(main.longitude) });
+            setFocusKey((k) => k + 1);
+          }
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSavedSelect = (id: string) => {
+    setSelectedAddressId(id);
+    if (!id) return;
+    const found = savedAddresses.find((a) => a.id === id);
+    if (!found) return;
+    setDeliveryAddress(formatSavedAddress(found));
+    if (found.latitude != null && found.longitude != null) {
+      setCoords({ latitude: Number(found.latitude), longitude: Number(found.longitude) });
+      setFocusKey((k) => k + 1);
+    } else {
+      setCoords(null);
+    }
+  };
+
+  const handleSearchSelect = (place: GeocodedPlace) => {
+    setSelectedAddressId("");
+    setCoords({ latitude: place.latitude, longitude: place.longitude });
+    setDeliveryAddress(place.displayName);
+    setFocusKey((k) => k + 1);
+  };
+
+  const handleMapChange = async (next: LatLng) => {
+    setSelectedAddressId("");
+    setCoords(next);
+    setResolving(true);
+    try {
+      const resolved = await reversePlace(next.latitude, next.longitude);
+      setDeliveryAddress(resolved.displayName);
+    } catch {
+      // Sin reverse no bloqueamos el pedido: se envían coords + texto actual.
+    } finally {
+      setResolving(false);
+    }
+  };
 
   if (loading) {
     return <PageLoaderSkeleton />;
@@ -56,6 +130,9 @@ function CartPage() {
         })),
         paymentMethod: "Efectivo",
         deliveryAddress: trimmed.length >= 5 ? trimmed : undefined,
+        addressId: selectedAddressId || undefined,
+        latitude: coords?.latitude ?? undefined,
+        longitude: coords?.longitude ?? undefined,
       },
       {
         onSuccess: (order) => {
@@ -69,6 +146,8 @@ function CartPage() {
   if (items.length === 0) {
     return <EmptyCart />;
   }
+
+  const branches = branchesData?.data ?? [];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
@@ -137,38 +216,74 @@ function CartPage() {
               <span className="text-white/60">Envío</span>
               <span className="font-bold text-emerald-400">Gratis</span>
             </div>
-            <div className="rounded-2xl bg-zinc-100 p-3 grid gap-2">
+            <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-2">
               <label
                 htmlFor="deliveryAddress"
-                className="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-zinc-600"
+                className="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-cream/70"
               >
                 <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
                 Dirección de entrega
               </label>
-              <Input
-                id="deliveryAddress"
+              {savedAddresses.length > 0 && (
+                <select
+                  aria-label="Direcciones guardadas"
+                  value={selectedAddressId}
+                  onChange={(e) => handleSavedSelect(e.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-black px-3 py-2 text-xs text-cream"
+                >
+                  <option value="">Escribir otra dirección...</option>
+                  {savedAddresses.map((addr) => (
+                    <option key={addr.id} value={addr.id}>
+                      {formatSavedAddress(addr)}
+                      {addr.isMain ? " (Principal)" : ""}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <AddressSearchBox
                 value={deliveryAddress}
-                onChange={(event) => setDeliveryAddress(event.target.value)}
-                placeholder="Av. Corrientes 1234, CABA"
-                maxLength={255}
+                onChange={(v) => {
+                  setDeliveryAddress(v);
+                  setSelectedAddressId("");
+                }}
+                onSelect={handleSearchSelect}
               />
-              <p className="text-xs text-zinc-500">
+              <Suspense fallback={<div className="text-xs text-cream/50">Cargando mapa...</div>}>
+                <DeliveryMapPicker
+                  value={coords}
+                  onChange={handleMapChange}
+                  branches={branches}
+                  height={240}
+                  focusKey={focusKey}
+                />
+              </Suspense>
+              <p className="text-xs text-cream/50">
+                {coords ? (
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                    Ubicación marcada en el mapa
+                    {resolving ? <span className="font-normal text-cream/50"> · buscando dirección...</span> : null}
+                  </span>
+                ) : (
+                  "Mové el pin o buscá tu dirección para marcar la entrega."
+                )}
+              </p>
+              <p className="text-xs text-cream/50">
                 Se usará para asignar la sucursal más cercana.{" "}
-                {!user?.address && (
+                {savedAddresses.length === 0 && !user?.address && (
                   <Link
                     to="/perfil"
-                    className="underline text-zinc-700 hover:text-ink"
+                    className="underline text-cream/80 hover:text-white"
                   >
                     Guardala en tu perfil
                   </Link>
                 )}
-                {user?.address &&
-                  deliveryAddress.trim() === user.address.trim() && (
-                    <span className="text-emerald-600 font-semibold">
-                      {" "}
-                      · Usando tu dirección guardada
-                    </span>
-                  )}
+                {selectedAddressId && (
+                  <span className="text-emerald-400 font-semibold">
+                    {" "}
+                    · Usando tu dirección guardada
+                  </span>
+                )}
               </p>
             </div>
             <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">

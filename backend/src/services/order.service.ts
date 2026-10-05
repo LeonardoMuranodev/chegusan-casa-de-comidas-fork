@@ -15,6 +15,7 @@ const resolveOrderBranchId = async (
   branchId?: string | null,
   authUserId?: string,
   deliveryAddress?: string | null,
+  coords?: { latitude: number | null; longitude: number | null } | null,
 ): Promise<string> => {
   // 1. Si el cliente elige sucursal explícita
   if (branchId) {
@@ -24,9 +25,8 @@ const resolveOrderBranchId = async (
     return branchId;
   }
   // 2. Automático: más cercana por tiempo de viaje (OSRM) con fallback a Haversine
-  const tryGeocodeNearest = async (addr: string) => {
+  const tryNearestFromCoords = async (latitude: number, longitude: number) => {
     try {
-      const coords = await geocodeAddress(addr);
       const branches = await Branch.findAll({
         where: { isActive: true },
         attributes: ['id', 'latitude', 'longitude'],
@@ -41,12 +41,12 @@ const resolveOrderBranchId = async (
             .filter((b) => b.latitude != null && b.longitude != null)
             .sort(
               (a, b) =>
-                haversine(coords.latitude, coords.longitude, Number(a.latitude), Number(a.longitude)) -
-                haversine(coords.latitude, coords.longitude, Number(b.latitude), Number(b.longitude)),
+                haversine(latitude, longitude, Number(a.latitude), Number(a.longitude)) -
+                haversine(latitude, longitude, Number(b.latitude), Number(b.longitude)),
             )
             .slice(0, Math.max(2, Math.min(topCandidates, list.length)));
           if (ranked.length > 1) {
-            const routed = await findNearestBranchByRoute(coords.latitude, coords.longitude, ranked);
+            const routed = await findNearestBranchByRoute(latitude, longitude, ranked);
             if (routed) return (routed as unknown as { id: string }).id;
             logger.warn('OSRM returned no routable branch, falling back to Haversine');
           }
@@ -55,29 +55,48 @@ const resolveOrderBranchId = async (
           logger.warn({ error }, 'OSRM routing failed, falling back to Haversine');
         }
       }
-      const nearest = findNearestBranch(coords.latitude, coords.longitude, list);
+      const nearest = findNearestBranch(latitude, longitude, list);
       if (nearest) return (nearest as unknown as { id: string }).id;
+    } catch {
+      // si falla, sigue a fallbacks
+    }
+    return null;
+  };
+  const tryGeocodeNearest = async (addr: string) => {
+    try {
+      const geocoded = await geocodeAddress(addr);
+      return await tryNearestFromCoords(geocoded.latitude, geocoded.longitude);
     } catch {
       // si falla geocoding, sigue a fallbacks
     }
     return null;
   };
 
+  // 2a. Preferir coordenadas explícitas del mapa (evita un geocoding extra)
+  if (coords?.latitude != null && coords?.longitude != null) {
+    const nearestId = await tryNearestFromCoords(coords.latitude, coords.longitude);
+    if (nearestId) return nearestId;
+  }
   if (deliveryAddress) {
     const nearestId = await tryGeocodeNearest(deliveryAddress);
     if (nearestId) return nearestId;
   }
   // 2b. Intentar con Address principal si no se envió deliveryAddress
-  if (!deliveryAddress && authUserId) {
+  if (!deliveryAddress && !(coords?.latitude != null && coords?.longitude != null) && authUserId) {
     const addresses = await sequelize.query(
-      'SELECT street, number, city FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
+      'SELECT street, number, city, latitude, longitude FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
       { replacements: { userId: authUserId }, type: QueryTypes.SELECT }
-    ) as { street: string; number: string; city: string }[];
+    ) as { street: string; number: string; city: string; latitude: number | null; longitude: number | null }[];
     if (addresses.length > 0) {
       const a = addresses[0];
-      const userAddress = `${a.street} ${a.number}, ${a.city}`;
-      const nearestId = await tryGeocodeNearest(userAddress);
-      if (nearestId) return nearestId;
+      if (a.latitude != null && a.longitude != null) {
+        const nearestId = await tryNearestFromCoords(Number(a.latitude), Number(a.longitude));
+        if (nearestId) return nearestId;
+      } else {
+        const userAddress = `${a.street} ${a.number}, ${a.city}`;
+        const nearestId = await tryGeocodeNearest(userAddress);
+        if (nearestId) return nearestId;
+      }
     }
   }
   // 3. Fallback: sucursal del usuario
@@ -94,7 +113,7 @@ const resolveOrderBranchId = async (
   return fallback.id;
 };
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'deliveryLatitude', 'deliveryLongitude', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
@@ -182,18 +201,38 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       );
     }, 0);
 
-    const resolvedBranchId = await resolveOrderBranchId(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
-
     const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
     let snapshotAddress: string | null = rawDelivery && rawDelivery.length >= 5 ? rawDelivery : null;
+    let snapshotLat: number | null = input.latitude ?? null;
+    let snapshotLng: number | null = input.longitude ?? null;
+    // Si se eligió una dirección guardada, heredar sus coordenadas cuando no se envían explícitas
+    if (input.addressId && (snapshotLat == null || snapshotLng == null)) {
+      const saved = (await sequelize.query(
+        'SELECT latitude, longitude FROM addresses WHERE id = :id LIMIT 1',
+        { replacements: { id: input.addressId }, type: QueryTypes.SELECT, transaction: t }
+      )) as { latitude: number | null; longitude: number | null }[];
+      if (saved.length > 0) {
+        if (snapshotLat == null && saved[0].latitude != null) snapshotLat = Number(saved[0].latitude);
+        if (snapshotLng == null && saved[0].longitude != null) snapshotLng = Number(saved[0].longitude);
+      }
+    }
+    const resolvedBranchId = await resolveOrderBranchId(
+      input.branchId ?? null,
+      authUserId,
+      (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null,
+      { latitude: snapshotLat, longitude: snapshotLng },
+    );
+
     if (!snapshotAddress && authUserId) {
       const addresses = await sequelize.query(
-        'SELECT street, number, city, postal_code FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
+        'SELECT street, number, city, postal_code, latitude, longitude FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
         { replacements: { userId: authUserId }, type: QueryTypes.SELECT, transaction: t }
-      ) as { street: string; number: string; city: string; postal_code: string }[];
+      ) as { street: string; number: string; city: string; postal_code: string; latitude: number | null; longitude: number | null }[];
       if (addresses.length > 0) {
         const a = addresses[0];
         snapshotAddress = `${a.street} ${a.number}, ${a.city} ${a.postal_code}`;
+        if (snapshotLat == null && a.latitude != null) snapshotLat = Number(a.latitude);
+        if (snapshotLng == null && a.longitude != null) snapshotLng = Number(a.longitude);
       }
     }
 
@@ -203,6 +242,8 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         branchId: resolvedBranchId,
         addressId: input.addressId ?? null,
         deliveryAddress: snapshotAddress,
+        deliveryLatitude: snapshotLat,
+        deliveryLongitude: snapshotLng,
         currentStatus: 'Pendiente',
         total: Number((total - discount).toFixed(2)),
         discount: Number(discount.toFixed(2)),

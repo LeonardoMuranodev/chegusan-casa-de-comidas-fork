@@ -41,6 +41,8 @@ export interface OrderDto {
   branchId?: string;
   addressId?: string | null;
   deliveryAddress?: string | null;
+  deliveryLatitude?: number | null;
+  deliveryLongitude?: number | null;
   branch?: {
     id: string;
     name: string;
@@ -95,6 +97,8 @@ export function useCreateOrder() {
       branchId?: string | null;
       addressId?: string | null;
       deliveryAddress?: string | null;
+      latitude?: number | null;
+      longitude?: number | null;
       userId?: string | null;
     }) =>
       api.post<{ data: OrderDto }>("/orders", payload).then((response) => response.data.data),
