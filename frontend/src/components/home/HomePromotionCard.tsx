@@ -50,7 +50,8 @@ export default function HomePromotionCard({ promotion }: { promotion: PublicProm
         hover:-translate-y-1 hover:scale-[1.015] ${colors.glow}
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface
         cursor-pointer
-        aspect-video min-h-[280px]
+        min-h-[280px]
+        max-w-full
       `}
     >
       <div className="absolute inset-0 z-0">
@@ -72,9 +73,9 @@ export default function HomePromotionCard({ promotion }: { promotion: PublicProm
         <div className={`absolute inset-0 ${colors.bg}`} />
       </div>
 
-      <div className="relative z-10 p-6 h-full flex flex-col justify-between">
-        <div>
-          <div className="flex items-start justify-between gap-4">
+      <div className="relative z-10 p-6 h-full flex flex-col justify-between min-w-0 max-w-full">
+        <div className="min-w-0 max-w-full">
+          <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-4">
             <span className={`
               inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider
               ${colors.text} ${colors.bg} border ${colors.border}
@@ -90,33 +91,33 @@ export default function HomePromotionCard({ promotion }: { promotion: PublicProm
             )}
           </div>
 
-          <h3 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-cream leading-tight mt-4 tracking-tight">
+          <h3 className="font-display font-bold text-2xl sm:text-4xl lg:text-5xl text-cream leading-tight mt-4 tracking-tight break-words [overflow-wrap:anywhere] max-w-full">
             {promotion.name}
           </h3>
 
           {promotion.description && (
-            <p className="mt-3 text-sm text-cream/70 line-clamp-2 max-w-xs">
+            <p className="mt-3 text-sm text-cream/70 line-clamp-2 max-w-full break-words [overflow-wrap:anywhere] min-w-0">
               {promotion.description}
             </p>
           )}
         </div>
 
-        <div className="flex flex-col gap-3 pt-4 border-t border-cream/10">
-          <div className="flex items-center gap-2 text-xs text-cream/60">
-            <span className="flex items-center gap-1">
-              <Sun className="w-3.5 h-3.5 text-sun" aria-hidden="true" />
-              <span>{formatTimeRange(promotion.startTime, promotion.endTime)}</span>
+        <div className="flex flex-col gap-3 pt-4 border-t border-cream/10 min-w-0 max-w-full">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-cream/60 min-w-0">
+            <span className="flex items-center gap-1 min-w-0">
+              <Sun className="w-3.5 h-3.5 shrink-0 text-sun" aria-hidden="true" />
+              <span className="break-words [overflow-wrap:anywhere]">{formatTimeRange(promotion.startTime, promotion.endTime)}</span>
             </span>
-            <span className="w-1 h-1 rounded-full bg-cream/20" aria-hidden="true" />
-            <span className="flex items-center gap-1">
-              <Moon className="w-3.5 h-3.5 text-cyan" aria-hidden="true" />
-              <span>
+            <span className="w-1 h-1 rounded-full bg-cream/20 shrink-0" aria-hidden="true" />
+            <span className="flex items-center gap-1 min-w-0">
+              <Moon className="w-3.5 h-3.5 shrink-0 text-cyan" aria-hidden="true" />
+              <span className="break-words [overflow-wrap:anywhere]">
                 {formatValidDays(promotion.validDays).replace(/,\s*/g, " • ")}
               </span>
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {promotion.validDays.map((day) => (
               <span
                 key={day}
