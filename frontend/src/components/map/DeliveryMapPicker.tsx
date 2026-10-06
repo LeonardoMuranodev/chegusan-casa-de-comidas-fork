@@ -3,7 +3,7 @@ import { MapContainer, Marker, TileLayer, Tooltip, useMap, useMapEvents } from "
 import type { LatLngExpression } from "leaflet";
 import type { Branch } from "../../types/branch";
 import type { LatLng } from "../../services/geocode";
-import { fixLeafletIcons } from "./leafletIcons";
+import { fixLeafletIcons, branchIcon } from "./leafletIcons";
 import { FOCUS_ZOOM, TILES_ATTRIBUTION, TILES_URL } from "./mapTiles";
 
 fixLeafletIcons();
@@ -123,7 +123,7 @@ export default function DeliveryMapPicker({
               <Marker
                 key={b.id}
                 position={[Number(b.latitude), Number(b.longitude)]}
-                opacity={0.75}
+                icon={branchIcon}
                 interactive={false}
               >
                 <Tooltip>{b.name}</Tooltip>
