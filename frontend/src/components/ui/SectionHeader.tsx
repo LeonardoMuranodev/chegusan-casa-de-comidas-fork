@@ -14,7 +14,7 @@ export default function SectionHeader({
   const Tag = level;
   return (
     <div
-      className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 w-full"
+      className="flex flex-col sm:flex-row sm:items-end justify-center gap-4 w-full"
     >
       <div>
         <Tag
