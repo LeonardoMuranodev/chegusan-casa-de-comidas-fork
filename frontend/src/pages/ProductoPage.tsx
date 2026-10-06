@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import Badge from "../components/ui/Badge";
@@ -6,6 +6,7 @@ import Button from "../components/ui/Button";
 import Breadcrumb from "../components/ui/Breadcrumb";
 import PromotionTag from "../components/PromotionTag";
 import RelatedProductCard from "../components/producto/RelatedProductCard";
+import ProductOptionsSelector from "../components/producto/ProductOptionsSelector";
 import ErrorState from "../components/ui/ErrorState";
 import { ProductDetailSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
@@ -32,11 +33,46 @@ export default function ProductoPage() {
 
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const { data: relatedData } = useProducts({
     isAvailable: true,
     categoryId: product?.categoryId,
   });
+
+  const availableOptions = useMemo(
+    () => (product?.options ?? []).filter((option) => option.isAvailable),
+    [product],
+  );
+  const sizes = useMemo(
+    () => availableOptions.filter((option) => option.type === "size"),
+    [availableOptions],
+  );
+  const flavors = useMemo(
+    () => availableOptions.filter((option) => option.type === "flavor"),
+    [availableOptions],
+  );
+
+  // Si sólo hay un tamaño o un sabor posible, lo preseleccionamos (como hace
+  // el backend: con una única opción elegirla es obligatorio igual).
+  useEffect(() => {
+    if (!product) return;
+    const initial: string[] = [];
+    if (sizes.length === 1) initial.push(sizes[0].id);
+    if (flavors.length === 1) initial.push(flavors[0].id);
+    setSelectedIds(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id, sizes.length, flavors.length]);
+
+  const selectedOptions = useMemo(
+    () => availableOptions.filter((option) => selectedIds.includes(option.id)),
+    [availableOptions, selectedIds],
+  );
+  const missingSize = sizes.length > 0 && !selectedOptions.some((o) => o.type === "size");
+  const missingFlavor =
+    flavors.length > 0 && !selectedOptions.some((o) => o.type === "flavor");
+  const needsSelection = missingSize || missingFlavor;
+
   const related = useMemo(() => {
     if (!relatedData || !product) return [];
     const all = relatedData.pages.flatMap((page) => page.data);
@@ -45,11 +81,18 @@ export default function ProductoPage() {
       .slice(0, 3);
   }, [relatedData, product]);
 
-  const unitPrice = product?.price ?? 0;
+  const basePrice = product?.price ?? 0;
+  const optionsDelta = selectedOptions.reduce(
+    (sum, option) => sum + Number(option.priceDelta),
+    0,
+  );
+  const unitPrice = basePrice + optionsDelta;
   const total = unitPrice * qty;
   const isOutOfStock = product?.stock === 0;
   const isDrink = product?.category?.name === "Bebidas";
-  const promo = lineDiscount(unitPrice, qty, product?.promotions, isDrink);
+  // La promo se calcula sobre el precio base: el recargo por personalización
+  // no participa del descuento (igual que en el backend).
+  const promo = lineDiscount(basePrice, qty, product?.promotions, isDrink);
   const discountedTotal = Math.max(0, total - promo.amount);
   const discountedUnit = Math.max(0, unitPrice - promo.amount / qty);
   const theme =
@@ -61,9 +104,8 @@ export default function ProductoPage() {
       navigate("/login");
       return;
     }
-    // El carrito guarda producto base; extras se reflejan en cantidad*precio visual.
-    // Si querés extras reales, expandir a product + extras. Por ahora agregamos qty.
-    addItem(product, qty);
+    if (needsSelection) return;
+    addItem(product, qty, selectedOptions);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1400);
   };
@@ -179,6 +221,21 @@ export default function ProductoPage() {
               )}
             </div>
 
+            {availableOptions.length > 0 && (
+              <ProductOptionsSelector
+                options={product.options ?? []}
+                selectedIds={selectedIds}
+                onChange={setSelectedIds}
+              />
+            )}
+            {needsSelection && (
+              <p className="text-xs text-brand font-semibold">
+                Elegí{missingSize ? " un tamaño" : ""}
+                {missingSize && missingFlavor ? " y" : ""}
+                {missingFlavor ? " un sabor" : ""} para continuar.
+              </p>
+            )}
+
             {/* qty + agregar */}
             <div className="flex items-center gap-4 mt-2">
               <div className="flex items-center bg-brand text-white rounded-full p-1 border-1.5 border-brand shrink-0">
@@ -209,7 +266,7 @@ export default function ProductoPage() {
 
               <Button
                 onClick={handleAdd}
-                disabled={!product.isAvailable || isOutOfStock}
+                disabled={!product.isAvailable || isOutOfStock || needsSelection}
                 variant="primary"
                 size="lg"
               >

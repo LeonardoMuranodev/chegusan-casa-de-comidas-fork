@@ -90,6 +90,7 @@ export function useCreateOrder() {
         productId: string;
         quantity: number;
         observations?: string | null;
+        optionIds?: string[];
       }[];
       paymentMethod?: string | null;
       branchId?: string | null;

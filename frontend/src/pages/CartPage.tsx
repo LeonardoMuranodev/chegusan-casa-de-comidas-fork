@@ -14,6 +14,7 @@ import { getErrorMessage } from "../services/api";
 import { useCreateOrder } from "../services/orders";
 import { formatPrice } from "../utils/format";
 import { lineDiscount } from "../utils/promotion";
+import { lineUnitPrice } from "../utils/customization";
 
 function CartPage() {
   const {
@@ -50,9 +51,10 @@ function CartPage() {
     const trimmed = deliveryAddress.trim();
     createOrder(
       {
-        items: items.map(({ product, quantity }) => ({
+        items: items.map(({ product, quantity, options }) => ({
           productId: product.id,
           quantity,
+          ...(options.length > 0 ? { optionIds: options.map((o) => o.id) } : {}),
         })),
         paymentMethod: "Efectivo",
         deliveryAddress: trimmed.length >= 5 ? trimmed : undefined,
@@ -79,7 +81,7 @@ function CartPage() {
       />
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div className="space-y-4">
-          {items.map(({ product, quantity }) => {
+          {items.map(({ product, quantity, options, lineId }) => {
             const isDrink = product.category?.name === "Bebidas";
             const promo = lineDiscount(
               product.price,
@@ -87,11 +89,13 @@ function CartPage() {
               product.promotions,
               isDrink,
             );
-            const lineTotal = product.price * quantity;
+            const lineTotal = lineUnitPrice(product, options) * quantity;
             return (
               <CardCart
-                key={product.id}
+                key={lineId}
                 product={product}
+                options={options}
+                lineId={lineId}
                 quantity={quantity}
                 promo={promo}
                 lineTotal={lineTotal}
