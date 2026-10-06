@@ -11,6 +11,7 @@ import { InputSelect } from "../../components/ui/InputSelect";
 import { InputTextarea } from "../../components/ui/InputTextarea";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
+import ProductOptionsEditor from "../../components/admin/ProductOptionsEditor";
 import { ApiError, getErrorMessage } from "../../services/api";
 import {
   useAdminProduct,
@@ -311,6 +312,21 @@ export default function AdminProductoFormPage() {
           </div>
         </form>
       </div>
+
+      {isEditing && id && existing ? (
+        <ProductOptionsEditor
+          productId={id}
+          options={existing.options ?? []}
+        />
+      ) : (
+        <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 px-6 py-5">
+          <p className="text-sm text-white/60">
+            {isEditing
+              ? "Cargando personalizaciones..."
+              : "Creá el producto para configurar sus personalizaciones (tamaños, sabores, ingredientes)."}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

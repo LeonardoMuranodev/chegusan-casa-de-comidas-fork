@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Paginated, Product, ProductsQuery } from "../types/product";
+import type { Paginated, Product, ProductOptionType, ProductsQuery } from "../types/product";
 
 export interface AdminProductsQuery extends ProductsQuery {
   page?: number;
@@ -98,6 +98,34 @@ export function useUpdateProduct() {
       qc.invalidateQueries({ queryKey: ["admin-product"] });
       qc.invalidateQueries({ queryKey: ["products"] });
       qc.invalidateQueries({ queryKey: ["product"] });
+    },
+  });
+}
+
+export interface ProductOptionInput {
+  type: ProductOptionType;
+  name: string;
+  priceDelta: number;
+  isAvailable: boolean;
+  sortOrder: number;
+}
+
+/**
+ * Reemplaza el conjunto de personalizaciones del producto (PUT = reemplazo
+ * total: las opciones que no vienen en la lista se eliminan).
+ */
+export function useUpdateProductOptions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, options }: { id: string; options: ProductOptionInput[] }) =>
+      api
+        .put<{ data: Product }>(`/products/${id}/options`, { options })
+        .then((response) => response.data.data),
+    onSuccess: (product) => {
+      qc.invalidateQueries({ queryKey: ["admin-product", product.id] });
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["product", product.id] });
+      qc.invalidateQueries({ queryKey: ["products"] });
     },
   });
 }
