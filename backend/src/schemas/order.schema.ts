@@ -45,6 +45,10 @@ const orderItemSchema = z.object({
   productId: z.string().uuid(),
   quantity: z.number().int().min(1).max(100),
   observations: z.string().max(500).optional().nullable(),
+  // Ids de product_options elegidos por el cliente. El backend valida que
+  // pertenezcan al producto, estén disponibles y respeten las reglas de
+  // selección; los precios nunca llegan de acá (se recalculan desde la BD).
+  optionIds: z.array(z.string().uuid()).max(20).optional(),
 });
 
 export const createOrderSchema = z.object({
