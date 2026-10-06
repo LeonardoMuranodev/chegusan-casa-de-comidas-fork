@@ -36,3 +36,8 @@ export const restoreProduct = async (req: Request, res: Response) => {
   const product = await productService.restoreProduct(req.params.id);
   res.json({ data: product });
 };
+
+export const updateProductOptions = async (req: Request, res: Response) => {
+  const product = await productService.replaceProductOptions(req.params.id, req.body);
+  res.json({ data: product });
+};
