@@ -3,8 +3,10 @@ import { Branch } from './Branch';
 import { BranchSchedule } from './BranchSchedule';
 import { Category } from './Category';
 import { Product } from './Product';
+import { ProductOption } from './ProductOption';
 import { Order } from './Order';
 import { OrderDetail } from './OrderDetail';
+import { OrderDetailCustomization } from './OrderDetailCustomization';
 import { StatusHistory } from './StatusHistory';
 import { Role } from './Role';
 import { User } from './User';
@@ -21,6 +23,12 @@ OrderDetail.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
 
 Product.hasMany(OrderDetail, { foreignKey: 'productId', as: 'orderDetails' });
 OrderDetail.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
+
+Product.hasMany(ProductOption, { foreignKey: 'productId', as: 'options', onDelete: 'CASCADE' });
+ProductOption.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
+
+OrderDetail.hasMany(OrderDetailCustomization, { foreignKey: 'orderDetailId', as: 'customizations' });
+OrderDetailCustomization.belongsTo(OrderDetail, { foreignKey: 'orderDetailId', as: 'orderDetail' });
 
 Order.hasMany(StatusHistory, { foreignKey: 'orderId', as: 'statusHistories' });
 StatusHistory.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
@@ -64,8 +72,10 @@ export {
   BranchSchedule,
   Category,
   Product,
+  ProductOption,
   Order,
   OrderDetail,
+  OrderDetailCustomization,
   StatusHistory,
   Role,
   User,
