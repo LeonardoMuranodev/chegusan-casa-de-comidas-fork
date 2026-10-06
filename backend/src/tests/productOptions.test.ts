@@ -211,6 +211,7 @@ describe('Product Options Controller Tests', () => {
       expect(response.status).toBe(200);
       expect(response.body.data.length).toBeGreaterThan(0);
       expect(response.body.data[0]).not.toHaveProperty('options');
+      expect(response.body.data[0].hasOptions).toBe(true);
     });
   });
 });

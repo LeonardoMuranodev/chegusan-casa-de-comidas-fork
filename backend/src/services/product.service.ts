@@ -95,9 +95,18 @@ export const listProducts = async (query: ListProductsQuery) => {
   });
 
   const promotionsMap = await buildProductPromotionsMap();
+  // hasOptions es un flag liviano para el catálogo: si el producto tiene
+  // personalizaciones, el card no puede agregarlo directo (habría que elegir
+  // tamaño/sabor) y navega al detalle. El detalle trae las opciones completas.
+  const optionRows = await ProductOption.findAll({
+    where: { productId: rows.map((product) => product.id) },
+    attributes: ['productId'],
+  });
+  const productsWithOptions = new Set(optionRows.map((option) => option.productId));
   const data = rows.map((product) => {
     const plain = product.get({ plain: true }) as Record<string, unknown>;
     plain.promotions = promotionsMap.get(plain.id as string) ?? [];
+    plain.hasOptions = productsWithOptions.has(plain.id as string);
     return plain;
   });
 
