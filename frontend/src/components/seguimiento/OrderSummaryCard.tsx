@@ -1,5 +1,6 @@
 import Button from "../ui/Button";
 import Card from "../ui/Card";
+import CustomizationList from "../pedidos/CustomizationList";
 import type { OrderDto } from "../../services/orders";
 import { formatPrice } from "../../utils/format";
 
@@ -30,10 +31,13 @@ export default function OrderSummaryCard({ order }: Props) {
       </div>
       <div className="mt-3 grid gap-2 text-sm">
         {order.orderDetails?.map((detail) => (
-          <div key={detail.id} className="flex justify-between">
-            <span className="text-white/90">
-              {detail.product?.name ?? "Producto"} x{detail.quantity}
-            </span>
+          <div key={detail.id} className="flex justify-between gap-3">
+            <div>
+              <span className="text-white/90">
+                {detail.product?.name ?? "Producto"} x{detail.quantity}
+              </span>
+              <CustomizationList customizations={detail.customizations} />
+            </div>
             <span className="font-bold text-white">
               AR$ {formatPrice(Number(detail.unitPrice) * detail.quantity)}
             </span>
