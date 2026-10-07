@@ -12,6 +12,8 @@ const baseConfig: OsrmConfig = {
   timeoutMs: 2000,
   enabled: true,
   topCandidates: 5,
+  haversineFallbackEnabled: true,
+  fallbackSpeedKmh: 30,
 };
 
 const branches = [

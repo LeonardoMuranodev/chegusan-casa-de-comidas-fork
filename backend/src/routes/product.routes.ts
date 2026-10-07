@@ -104,6 +104,7 @@ router.get(
  *               categoryId: { type: string, format: uuid }
  *               imageUrl: { type: string, format: uri, nullable: true }
  *               stock: { type: integer, minimum: 0 }
+ *               prepTimeMinutes: { type: integer, minimum: 1, maximum: 60 }
  *               isAvailable: { type: boolean, default: true }
  *     responses:
  *       201:
@@ -143,6 +144,7 @@ router.post(
  *               categoryId: { type: string, format: uuid }
  *               imageUrl: { type: string, format: uri, nullable: true }
  *               stock: { type: integer, minimum: 0 }
+ *               prepTimeMinutes: { type: integer, minimum: 1, maximum: 60 }
  *               isAvailable: { type: boolean }
  *     responses:
  *       200:

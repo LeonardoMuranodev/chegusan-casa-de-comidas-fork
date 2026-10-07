@@ -9,11 +9,14 @@ export interface OsrmConfig {
   timeoutMs: number;
   enabled: boolean;
   topCandidates: number;
+  haversineFallbackEnabled: boolean;
+  fallbackSpeedKmh: number;
 }
 
 export function getOsrmConfig(): OsrmConfig {
   const timeoutRaw = Number.parseInt(process.env.OSRM_TIMEOUT_MS ?? '2000', 10);
   const topRaw = Number.parseInt(process.env.OSRM_TOP_CANDIDATES ?? '5', 10);
+  const speedRaw = Number.parseFloat(process.env.OSRM_FALLBACK_SPEED_KMH ?? '30');
   return {
     baseUrl: (process.env.OSRM_BASE_URL || 'https://router.project-osrm.org').replace(/\/+$/, ''),
     profile: process.env.OSRM_PROFILE || 'driving',
@@ -21,6 +24,10 @@ export function getOsrmConfig(): OsrmConfig {
     enabled: (process.env.OSRM_ENABLED ?? 'true').toLowerCase() !== 'false',
     topCandidates:
       Number.isFinite(topRaw) && topRaw >= 2 ? topRaw : 5,
+    haversineFallbackEnabled:
+      (process.env.OSRM_HAVERSINE_FALLBACK ?? 'true').toLowerCase() !== 'false',
+    fallbackSpeedKmh:
+      Number.isFinite(speedRaw) && speedRaw > 0 ? speedRaw : 30,
   };
 }
 
@@ -48,6 +55,38 @@ export function buildTableUrl(
 
 type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
+// Duración OSRM en segundos para un par cliente -> sucursal (route/v1).
+// Retorna null si no hay ruta. Lanza error ante fallas de red/protocolo.
+export async function getRouteDurationSeconds(
+  clientLat: number,
+  clientLon: number,
+  branchLat: number,
+  branchLon: number,
+  fetchFn: FetchFn = fetch,
+  config?: OsrmConfig,
+): Promise<number | null> {
+  const cfg = config ?? getOsrmConfig();
+  const url =
+    `${cfg.baseUrl}/route/v1/${cfg.profile}/` +
+    `${clientLon},${clientLat};${branchLon},${branchLat}?overview=false`;
+  let res: Response;
+  try {
+    res = await fetchFn(url, { signal: AbortSignal.timeout(cfg.timeoutMs) });
+  } catch (error) {
+    logger.warn({ error }, 'OSRM request failed');
+    throw error;
+  }
+  if (!res.ok) {
+    throw new Error(`OSRM route request failed with status ${res.status}`);
+  }
+  const data = (await res.json()) as { code: string; routes?: { duration?: number | null }[] };
+  if (data.code !== 'Ok') {
+    throw new Error(`OSRM route returned code ${data.code}`);
+  }
+  const duration = data.routes?.[0]?.duration;
+  return typeof duration === 'number' && Number.isFinite(duration) ? duration : null;
+}
+
 // Devuelve la sucursal con menor duración de viaje según OSRM.
 // Retorna null si ninguna es ruteable (para que el caller aplique fallback
 // a Haversine). Lanza error ante fallas de red/protocolo para diferenciar
@@ -61,11 +100,27 @@ export async function findNearestBranchByRoute<
   fetchFn: FetchFn = fetch,
   config?: OsrmConfig,
 ): Promise<T | null> {
+  const found = await findNearestBranchWithDuration(clientLat, clientLon, branches, fetchFn, config);
+  return found?.branch ?? null;
+}
+
+// Variante que además devuelve la duración OSRM en segundos del ganador.
+// Necesaria para estimar el tiempo de entrega (prep + viaje) sin una
+// segunda llamada a la red.
+export async function findNearestBranchWithDuration<
+  T extends { latitude: number | null; longitude: number | null },
+>(
+  clientLat: number,
+  clientLon: number,
+  branches: T[],
+  fetchFn: FetchFn = fetch,
+  config?: OsrmConfig,
+): Promise<{ branch: T; durationSeconds: number | null } | null> {
   const cfg = config ?? getOsrmConfig();
   const candidates = branches.filter((b) => b.latitude != null && b.longitude != null);
   if (candidates.length === 0) return null;
   // Con 0-1 candidatas no vale la pena el roundtrip de red.
-  if (candidates.length === 1) return candidates[0];
+  if (candidates.length === 1) return { branch: candidates[0], durationSeconds: null };
 
   const url = buildTableUrl(clientLat, clientLon, candidates, cfg);
   let res: Response;
@@ -95,7 +150,7 @@ export async function findNearestBranchByRoute<
         best = candidates[i - 1];
       }
     }
-    if (best) return best;
+    if (best) return { branch: best, durationSeconds: bestValue };
   }
 
   // Sin duraciones válidas, intentar con distancias de ruta antes de rendirse.
@@ -111,7 +166,8 @@ export async function findNearestBranchByRoute<
         best = candidates[i - 1];
       }
     }
-    if (best) return best;
+    // Con distancias no hay duración: el caller aplica fallback Haversine.
+    if (best) return { branch: best, durationSeconds: null };
   }
 
   return null;

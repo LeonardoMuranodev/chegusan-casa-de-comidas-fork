@@ -1,100 +1,240 @@
 import { Branch, Order, OrderDetail, StatusHistory, Product, User, sequelize } from '../models';
-import { CreateOrderInput, ListOrdersQuery, NON_SALE_ORDER_STATUSES, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
+import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, NON_SALE_ORDER_STATUSES, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch, haversine } from '../utils/haversine';
-import { findNearestBranchByRoute, getOsrmConfig } from '../utils/osrm';
+import { findNearestBranchWithDuration, getOsrmConfig, getRouteDurationSeconds } from '../utils/osrm';
+import { buildEstimatedDeliveryAt, haversineTripMinutes, maxPrepMinutes, secondsToMinutes } from '../utils/deliveryEstimate';
 import { buildProductPromotionsMap, computeBestLineDiscount, getDrinkProductIds } from './promotion.service';
 import { generateOrderPdf, TicketOrderData } from './ticket.service';
 import { sendOrderConfirmationEmail } from './mailer.service';
 import { logger } from '../utils/logger';
 import { Op, QueryTypes } from 'sequelize';
 
-const resolveOrderBranchId = async (
+interface BranchCoords { id: string; latitude: number | null; longitude: number | null }
+
+interface ResolvedBranch { branchId: string; tripMin: number | null }
+
+// Viaje cliente -> sucursal: OSRM primero, Haversine configurable como fallback.
+// Sin coordenadas o sin fallback habilitado retorna null (pickup o desconocido).
+const tripToBranch = async (
+  client: { latitude: number; longitude: number },
+  branch: BranchCoords,
+): Promise<number | null> => {
+  if (branch.latitude == null || branch.longitude == null) return null;
+  const { enabled, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
+  if (enabled) {
+    try {
+      const seconds = await getRouteDurationSeconds(
+        client.latitude,
+        client.longitude,
+        Number(branch.latitude),
+        Number(branch.longitude),
+      );
+      if (seconds != null) return secondsToMinutes(seconds);
+      logger.warn('OSRM returned no route, falling back to Haversine');
+    } catch (error) {
+      logger.warn({ error }, 'OSRM routing failed, falling back to Haversine');
+    }
+  }
+  if (!haversineFallbackEnabled) return null;
+  return haversineTripMinutes(
+    client.latitude,
+    client.longitude,
+    Number(branch.latitude),
+    Number(branch.longitude),
+    fallbackSpeedKmh,
+  );
+};
+
+const resolveOrderBranch = async (
   branchId?: string | null,
   authUserId?: string,
   deliveryAddress?: string | null,
-): Promise<string> => {
+): Promise<ResolvedBranch> => {
+  const resolveAddress = async (addr: string | null | undefined) => {
+    if (!addr || addr.trim().length < 5) return null;
+    try {
+      return await geocodeAddress(addr.trim());
+    } catch {
+      return null;
+    }
+  };
+
+  const clientCoords =
+    (await resolveAddress(deliveryAddress)) ??
+    (authUserId && !deliveryAddress ? await resolveMainAddressCoords(authUserId) : null);
+
   // 1. Si el cliente elige sucursal explícita
   if (branchId) {
-    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive'] });
+    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive', 'latitude', 'longitude'] });
     if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal especificada no existe.', 400);
     if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
-    return branchId;
+    const typed = branch as unknown as BranchCoords;
+    const tripMin = clientCoords ? await tripToBranch(clientCoords, typed) : null;
+    return { branchId, tripMin };
   }
   // 2. Automático: más cercana por tiempo de viaje (OSRM) con fallback a Haversine
-  const tryGeocodeNearest = async (addr: string) => {
+  const tryGeocodeNearest = async (addr: string): Promise<ResolvedBranch | null> => {
+    let coords: { latitude: number; longitude: number };
     try {
-      const coords = await geocodeAddress(addr);
+      coords = await geocodeAddress(addr);
+    } catch {
+      return null;
+    }
+    const branches = await Branch.findAll({
+      where: { isActive: true },
+      attributes: ['id', 'latitude', 'longitude'],
+    });
+    const list = branches as unknown as BranchCoords[];
+    const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
+    // Prefiltro Haversine al top-N para no pedir matrices gigantes al servidor
+    // público y después refina con una sola llamada a OSRM table (1 x N).
+    if (enabled && list.length > 1) {
+      try {
+        const ranked = [...list]
+          .filter((b) => b.latitude != null && b.longitude != null)
+          .sort(
+            (a, b) =>
+              haversine(coords.latitude, coords.longitude, Number(a.latitude), Number(a.longitude)) -
+              haversine(coords.latitude, coords.longitude, Number(b.latitude), Number(b.longitude)),
+          )
+          .slice(0, Math.max(2, Math.min(topCandidates, list.length)));
+        if (ranked.length > 1) {
+          const routed = await findNearestBranchWithDuration(coords.latitude, coords.longitude, ranked);
+          if (routed) {
+            const tripMin =
+              routed.durationSeconds != null
+                ? secondsToMinutes(routed.durationSeconds)
+                : haversineFallbackEnabled
+                  ? haversineTripMinutes(
+                      coords.latitude,
+                      coords.longitude,
+                      Number((routed.branch as BranchCoords).latitude),
+                      Number((routed.branch as BranchCoords).longitude),
+                      fallbackSpeedKmh,
+                    )
+                  : null;
+            return { branchId: (routed.branch as unknown as { id: string }).id, tripMin };
+          }
+          logger.warn('OSRM returned no routable branch, falling back to Haversine');
+        }
+      } catch (error) {
+        // si falla routing (timeout, 5xx, NoRoute), sigue a fallback Haversine
+        logger.warn({ error }, 'OSRM routing failed, falling back to Haversine');
+      }
+    }
+    const nearest = findNearestBranch(coords.latitude, coords.longitude, list);
+    if (nearest) {
+      const n = nearest as unknown as BranchCoords;
+      const tripMin =
+        n.latitude != null && n.longitude != null && haversineFallbackEnabled
+          ? haversineTripMinutes(
+              coords.latitude,
+              coords.longitude,
+              Number(n.latitude),
+              Number(n.longitude),
+              fallbackSpeedKmh,
+            )
+          : null;
+      return { branchId: (nearest as unknown as { id: string }).id, tripMin };
+    }
+    return null;
+  };
+
+  if (deliveryAddress) {
+    const nearest = await tryGeocodeNearest(deliveryAddress);
+    if (nearest) return nearest;
+  }
+  // 2b. Intentar con Address principal si no se envió deliveryAddress
+  if (!deliveryAddress && authUserId) {
+    const mainCoords = await resolveMainAddressCoords(authUserId);
+    if (mainCoords) {
       const branches = await Branch.findAll({
         where: { isActive: true },
         attributes: ['id', 'latitude', 'longitude'],
       });
-      const list = branches as unknown as { id: string; latitude: number | null; longitude: number | null }[];
-      const { enabled, topCandidates } = getOsrmConfig();
-      // Prefiltro Haversine al top-N para no pedir matrices gigantes al servidor
-      // público y después refina con una sola llamada a OSRM table (1 x N).
+      const list = branches as unknown as BranchCoords[];
+      const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
       if (enabled && list.length > 1) {
         try {
           const ranked = [...list]
             .filter((b) => b.latitude != null && b.longitude != null)
             .sort(
               (a, b) =>
-                haversine(coords.latitude, coords.longitude, Number(a.latitude), Number(a.longitude)) -
-                haversine(coords.latitude, coords.longitude, Number(b.latitude), Number(b.longitude)),
+                haversine(mainCoords.latitude, mainCoords.longitude, Number(a.latitude), Number(a.longitude)) -
+                haversine(mainCoords.latitude, mainCoords.longitude, Number(b.latitude), Number(b.longitude)),
             )
             .slice(0, Math.max(2, Math.min(topCandidates, list.length)));
           if (ranked.length > 1) {
-            const routed = await findNearestBranchByRoute(coords.latitude, coords.longitude, ranked);
-            if (routed) return (routed as unknown as { id: string }).id;
-            logger.warn('OSRM returned no routable branch, falling back to Haversine');
+            const routed = await findNearestBranchWithDuration(mainCoords.latitude, mainCoords.longitude, ranked);
+            if (routed) {
+              const tripMin =
+                routed.durationSeconds != null
+                  ? secondsToMinutes(routed.durationSeconds)
+                  : haversineFallbackEnabled
+                    ? haversineTripMinutes(
+                        mainCoords.latitude,
+                        mainCoords.longitude,
+                        Number((routed.branch as BranchCoords).latitude),
+                        Number((routed.branch as BranchCoords).longitude),
+                        fallbackSpeedKmh,
+                      )
+                    : null;
+              return { branchId: (routed.branch as unknown as { id: string }).id, tripMin };
+            }
           }
         } catch (error) {
-          // si falla routing (timeout, 5xx, NoRoute), sigue a fallback Haversine
           logger.warn({ error }, 'OSRM routing failed, falling back to Haversine');
         }
       }
-      const nearest = findNearestBranch(coords.latitude, coords.longitude, list);
-      if (nearest) return (nearest as unknown as { id: string }).id;
-    } catch {
-      // si falla geocoding, sigue a fallbacks
-    }
-    return null;
-  };
-
-  if (deliveryAddress) {
-    const nearestId = await tryGeocodeNearest(deliveryAddress);
-    if (nearestId) return nearestId;
-  }
-  // 2b. Intentar con Address principal si no se envió deliveryAddress
-  if (!deliveryAddress && authUserId) {
-    const addresses = await sequelize.query(
-      'SELECT street, number, city FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
-      { replacements: { userId: authUserId }, type: QueryTypes.SELECT }
-    ) as { street: string; number: string; city: string }[];
-    if (addresses.length > 0) {
-      const a = addresses[0];
-      const userAddress = `${a.street} ${a.number}, ${a.city}`;
-      const nearestId = await tryGeocodeNearest(userAddress);
-      if (nearestId) return nearestId;
+      const nearest = findNearestBranch(mainCoords.latitude, mainCoords.longitude, list);
+      if (nearest) {
+        const n = nearest as unknown as BranchCoords;
+        const tripMin =
+          n.latitude != null && n.longitude != null && haversineFallbackEnabled
+            ? haversineTripMinutes(
+                mainCoords.latitude,
+                mainCoords.longitude,
+                Number(n.latitude),
+                Number(n.longitude),
+                fallbackSpeedKmh,
+              )
+            : null;
+        return { branchId: (nearest as unknown as { id: string }).id, tripMin };
+      }
     }
   }
-  // 3. Fallback: sucursal del usuario
+  // 3. Fallback: sucursal del usuario (sin viaje conocido)
   if (authUserId) {
     const user = (await sequelize.models.User.findByPk(authUserId, { attributes: ['branchId'] })) as unknown as { branchId: string | null } | null;
     if (user?.branchId) {
       const branch = await Branch.findByPk(user.branchId, { attributes: ['id', 'isActive'] });
-      if (branch?.isActive) return user.branchId;
+      if (branch?.isActive) return { branchId: user.branchId, tripMin: null };
     }
   }
-  // 4. Fallback final: primera activa
+  // 4. Fallback final: primera activa (sin viaje conocido)
   const fallback = await Branch.findOne({ where: { isActive: true }, order: [['createdAt', 'ASC']], attributes: ['id'] });
   if (!fallback) throw new ApiError('NO_ACTIVE_BRANCH', 'No hay sucursales activas disponibles.', 400);
-  return fallback.id;
+  return { branchId: fallback.id, tripMin: null };
 };
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
+const resolveMainAddressCoords = async (authUserId: string) => {
+  const addresses = await sequelize.query(
+    'SELECT street, number, city FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
+    { replacements: { userId: authUserId }, type: QueryTypes.SELECT },
+  ) as { street: string; number: string; city: string }[];
+  if (addresses.length === 0) return null;
+  const a = addresses[0];
+  try {
+    return await geocodeAddress(`${a.street} ${a.number}, ${a.city}`);
+  } catch {
+    return null;
+  }
+};
+
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'estimatedPrepMin', 'estimatedTripMin', 'estimatedDeliveryAt', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
@@ -129,7 +269,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     // concurrentes lean el mismo stock y ambos validen cantidad suficiente.
     const products = await Product.findAll({
       where: { id: productIds },
-      attributes: ['id', 'name', 'price', 'stock', 'isAvailable'],
+      attributes: ['id', 'name', 'price', 'stock', 'isAvailable', 'prepTimeMinutes'],
       lock: t.LOCK.UPDATE,
       transaction: t,
     });
@@ -182,7 +322,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       );
     }, 0);
 
-    const resolvedBranchId = await resolveOrderBranchId(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
+    const resolved = await resolveOrderBranch(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
 
     const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
     let snapshotAddress: string | null = rawDelivery && rawDelivery.length >= 5 ? rawDelivery : null;
@@ -197,17 +337,31 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       }
     }
 
+    // Estimación de entrega: cocina en paralelo (max prep) + viaje OSRM.
+    // Sin dirección de entrega (retiro) el viaje es null y el total es solo prep.
+    const prepTimes = input.items.map((item) => {
+      const p = productMap.get(item.productId)! as unknown as { prepTimeMinutes?: number | null };
+      return p.prepTimeMinutes ?? 10;
+    });
+    const estimatedPrepMin = maxPrepMinutes(prepTimes);
+    const estimatedTripMin = snapshotAddress ? resolved.tripMin : null;
+    const creationBase = new Date();
+    const estimatedDeliveryAt = buildEstimatedDeliveryAt(creationBase, estimatedPrepMin, estimatedTripMin);
+
     const order = await Order.create(
       {
         userId: authUserId ?? input.userId ?? null,
-        branchId: resolvedBranchId,
+        branchId: resolved.branchId,
         addressId: input.addressId ?? null,
         deliveryAddress: snapshotAddress,
         currentStatus: 'Pendiente',
         total: Number((total - discount).toFixed(2)),
         discount: Number(discount.toFixed(2)),
         paymentMethod: input.paymentMethod ?? null,
-        creationDate: new Date(),
+        creationDate: creationBase,
+        estimatedPrepMin,
+        estimatedTripMin,
+        estimatedDeliveryAt,
       },
       { transaction: t },
     );
@@ -257,6 +411,39 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
   void sendOrderTicketEmail(order);
 
   return order;
+};
+
+// Estimación de solo lectura para el checkout: misma fórmula que createOrder
+// pero sin locks, sin reserva de stock y sin crear nada.
+export const previewEstimate = async (input: EstimatePreviewInput, authUserId?: string) => {
+  const productIds = input.items.map((i) => i.productId);
+  const products = await Product.findAll({
+    where: { id: productIds },
+    attributes: ['id', 'prepTimeMinutes'],
+  });
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  for (const item of input.items) {
+    if (!productMap.has(item.productId)) {
+      throw new ApiError('PRODUCT_NOT_FOUND', `Producto ${item.productId} no encontrado.`, 404);
+    }
+  }
+  const prepMinutes = maxPrepMinutes(
+    input.items.map((item) => {
+      const p = productMap.get(item.productId)! as unknown as { prepTimeMinutes?: number | null };
+      return p.prepTimeMinutes ?? 10;
+    }),
+  );
+  const resolved = await resolveOrderBranch(input.branchId ?? null, authUserId, input.deliveryAddress ?? null);
+  const hasAddress = (input.deliveryAddress?.trim() ?? '').length >= 5;
+  const tripMinutes = hasAddress ? resolved.tripMin : null;
+  const totalMinutes = prepMinutes + (tripMinutes ?? 0);
+  return {
+    branchId: resolved.branchId,
+    prepMinutes,
+    tripMinutes,
+    totalMinutes,
+    estimatedDeliveryAt: buildEstimatedDeliveryAt(new Date(), prepMinutes, tripMinutes),
+  };
 };
 
 const sendOrderTicketEmail = async (order: Order): Promise<void> => {
@@ -318,7 +505,21 @@ export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => 
       );
     }
 
-    await order.update({ currentStatus: nextStatus }, { transaction: t });
+    // Al salir a la calle el prep ya no cuenta: el ETA pasa a ser ahora + viaje.
+    // Si el viaje es desconocido (retiro o sin ruta) se conserva el ETA original.
+    if (nextStatus === 'En camino') {
+      const typed = order as unknown as { estimatedTripMin: number | null };
+      if (typed.estimatedTripMin != null) {
+        await order.update(
+          { currentStatus: nextStatus, estimatedDeliveryAt: new Date(Date.now() + typed.estimatedTripMin * 60_000) },
+          { transaction: t },
+        );
+      } else {
+        await order.update({ currentStatus: nextStatus }, { transaction: t });
+      }
+    } else {
+      await order.update({ currentStatus: nextStatus }, { transaction: t });
+    }
 
     // Si el pedido se cancela se libera el stock reservado al crearlo.
     if (nextStatus === 'Cancelado') {

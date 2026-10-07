@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import * as orderController from '../controllers/order.controller';
 import { validate } from '../middlewares/validate';
-import { createOrderSchema, orderParamsSchema, orderQuerySchema } from '../schemas/order.schema';
+import { createOrderSchema, estimatePreviewSchema, orderParamsSchema, orderQuerySchema } from '../schemas/order.schema';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 
@@ -42,6 +42,36 @@ const router = Router();
  *         description: Error de validacion o producto no disponible
  */
 router.post('/', requireAuth, requireRole(['usuario', 'administrador']), validate(createOrderSchema), asyncHandler(orderController.createOrder));
+
+/**
+ * @swagger
+ * /orders/estimate-preview:
+ *   post:
+ *     tags: [Orders]
+ *     summary: Estimar tiempo de entrega (prep max + viaje) sin crear el pedido
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [items]
+ *             properties:
+ *               items:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   required: [productId, quantity]
+ *                   properties:
+ *                     productId: { type: string, format: uuid }
+ *                     quantity: { type: integer, minimum: 1 }
+ *               branchId: { type: string, format: uuid, nullable: true }
+ *               deliveryAddress: { type: string, minLength: 5, maxLength: 255, nullable: true }
+ *     responses:
+ *       200:
+ *         description: Estimación de entrega
+ */
+router.post('/estimate-preview', requireAuth, validate(estimatePreviewSchema), asyncHandler(orderController.previewEstimate));
 
 /**
  * @swagger

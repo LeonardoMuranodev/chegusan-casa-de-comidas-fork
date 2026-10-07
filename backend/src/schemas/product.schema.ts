@@ -7,6 +7,7 @@ const productFields = {
   categoryId: z.string().uuid(),
   imageUrl: z.string().url().max(500),
   stock: z.number().int().min(0),
+  prepTimeMinutes: z.number().int().min(1).max(60),
   isAvailable: z.boolean(),
   isFeatured: z.boolean(),
 };
@@ -14,6 +15,7 @@ const productFields = {
 export const createProductSchema = z.object({
   ...productFields,
   stock: z.number().int().min(0).optional().default(0),
+  prepTimeMinutes: z.number().int().min(1).max(60).optional().default(10),
   isAvailable: z.boolean().optional().default(true),
   isFeatured: z.boolean().optional().default(false),
 });
