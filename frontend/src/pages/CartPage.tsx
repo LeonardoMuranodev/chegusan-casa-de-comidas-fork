@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import CardCart from "../components/carrito/CardCart";
 import EmptyCart from "../components/carrito/EmptyCart";
 import EstimatePreview from "../components/carrito/EstimatePreview";
+import AddressSearchBox from "../components/map/AddressSearchBox";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
 import SectionHeader from "../components/ui/SectionHeader";
@@ -12,11 +13,13 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import * as addressService from "../services/address";
 import { getErrorMessage } from "../services/api";
+import { reversePlace, type GeocodedPlace, type LatLng } from "../services/geocode";
 import { useCreateOrder, useEstimatePreview } from "../services/orders";
 import { formatPrice } from "../utils/format";
 import { useDebouncedValue } from "../utils/estimate";
 import { lineDiscount } from "../utils/promotion";
 import { lineUnitPrice } from "../utils/customization";
+import { usePublicBranches } from "../services/branches";
 
 const DeliveryMapPicker = lazy(() => import("../components/map/DeliveryMapPicker"));
 
@@ -41,6 +44,11 @@ function CartPage() {
   const { data: branchesData } = usePublicBranches({ limit: 20 });
 
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [coords, setCoords] = useState<LatLng | null>(null);
+  const [savedAddresses, setSavedAddresses] = useState<addressService.Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
+  const [resolving, setResolving] = useState(false);
+  const [focusKey, setFocusKey] = useState(0);
   const debouncedAddress = useDebouncedValue(deliveryAddress);
   const previewItems = items.map(({ product, quantity }) => ({
     productId: product.id,
@@ -225,7 +233,7 @@ function CartPage() {
               <span className="font-bold text-emerald-400">Gratis</span>
             </div>
             <EstimatePreview isLoading={estimateLoading} estimate={estimate} />
-            <div className="rounded-2xl bg-zinc-100 p-3 grid gap-2">
+            <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-2">
               <label
                 htmlFor="deliveryAddress"
                 className="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-cream/70"
