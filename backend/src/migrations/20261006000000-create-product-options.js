@@ -5,8 +5,8 @@
 // producto define su propio conjunto (product_id).
 module.exports = {
   async up(queryInterface, Sequelize) {
-    const table = await queryInterface.describeTable('product_options');
-    if (table.id) return;
+    const exists = await queryInterface.tableExists('product_options');
+    if (exists) return;
 
     await queryInterface.createTable('product_options', {
       id: {
@@ -64,8 +64,8 @@ module.exports = {
   },
 
   async down(queryInterface) {
-    const table = await queryInterface.describeTable('product_options');
-    if (table.id) {
+    const exists = await queryInterface.tableExists('product_options');
+    if (exists) {
       await queryInterface.dropTable('product_options');
     }
   },

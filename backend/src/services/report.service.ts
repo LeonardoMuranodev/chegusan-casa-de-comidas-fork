@@ -1,5 +1,4 @@
-import { Op } from 'sequelize';
-import { Order, OrderDetail, Product, sequelize } from '../models';
+import { Product, sequelize } from '../models';
 import { NON_SALE_ORDER_STATUSES } from '../schemas/order.schema';
 import { ReportQuery } from '../schemas/report.schema';
 import { buildPaginatedResponse } from '../utils/pagination';
@@ -35,50 +34,29 @@ interface RawUnitsRow {
   deletedAt: Date | string | null;
 }
 
-const UNITS_SOLD_EXPR = sequelize.fn(
-  'COALESCE',
-  sequelize.fn('SUM', sequelize.col('order_details.quantity')),
-  0,
-);
+const VALID_SALES_FILTER = `NOT IN (${NON_SALE_ORDER_STATUSES.map((s) => `'${s}'`).join(', ')})`;
 
-const REVENUE_EXPR = sequelize.fn(
-  'COALESCE',
-  sequelize.fn(
-    'SUM',
-    sequelize.literal('order_details.quantity * order_details.unit_price'),
-  ),
-  0,
-);
+// SUM por producto de los detalles de pedidos VÁLIDOS (no cancelados).
+// Se usa una subconsulta correlacionada en vez de un LEFT JOIN a order_details/orders:
+// en un LEFT JOIN, un filtro de estado puesto en el ON no descarta las filas del
+// lado izquierdo, así que los detalles de pedidos cancelados seguían sumando. La
+// subconsulta además les devuelve 0 a los productos sin ventas (o con ventas
+// solamente canceladas), que es el comportamiento esperado del ranking.
+const UNITS_SOLD_EXPR = sequelize.literal(`(
+  SELECT COALESCE(SUM(valid_detail.quantity), 0)
+  FROM order_details AS valid_detail
+  INNER JOIN orders AS valid_order ON valid_order.id = valid_detail.order_id
+  WHERE valid_detail.product_id = "Product"."id"
+    AND valid_order.current_status ${VALID_SALES_FILTER}
+)`);
 
-/**
- * El filtro de estado va en la cláusula ON del LEFT JOIN a orders, no en un
- * WHERE. Sequelize mete el `where` de un include con `required: false` en el
- * ON, que es justo lo que hace falta: si fuera un WHERE, los productos sin
- * ventas (y los que sólo tuvieron pedidos cancelados) quedarían afuera en
- * lugar de aparecer con 0 unidades.
- *
- * `paranoid: false` en Product incluye los productos con borrado lógico: un
- * producto dado de baja sigue teniendo ventas históricas y reportar 0 para él
- * sería información falsa. Se exponen con `deletedAt` para que la interfaz los
- * marque como eliminados.
- */
-const orderDetailsInclude = () => [
-  {
-    model: OrderDetail,
-    as: 'orderDetails',
-    required: false,
-    attributes: [],
-    include: [
-      {
-        model: Order,
-        as: 'order',
-        required: false,
-        attributes: [],
-        where: { currentStatus: { [Op.notIn]: NON_SALE_ORDER_STATUSES } },
-      },
-    ],
-  },
-];
+const REVENUE_EXPR = sequelize.literal(`(
+  SELECT COALESCE(SUM(valid_detail.quantity * valid_detail.unit_price), 0)
+  FROM order_details AS valid_detail
+  INNER JOIN orders AS valid_order ON valid_order.id = valid_detail.order_id
+  WHERE valid_detail.product_id = "Product"."id"
+    AND valid_order.current_status ${VALID_SALES_FILTER}
+)`);
 
 const ORDER_DIRECTION = {
   bestSelling: 'DESC',
@@ -103,8 +81,7 @@ const buildUnitsRanking = async (
       [UNITS_SOLD_EXPR, 'unitsSold'],
       [REVENUE_EXPR, 'revenue'],
     ] as never,
-    include: orderDetailsInclude() as never,
-    group: ['Product.id', 'Product.name', 'Product.deletedAt'],
+    group: ['Product.id', 'Product.name', 'Product.deleted_at'],
     // El desempate por nombre hace la paginación estable: sin él, dos filas
     // con la misma cantidad pueden repetirse o perderse entre páginas.
     order: [
@@ -121,7 +98,6 @@ const buildUnitsRanking = async (
     paranoid: false,
     distinct: true,
     col: 'id',
-    include: orderDetailsInclude() as never,
   });
 
   const data: ProductUnitsRow[] = rows.map((row) => ({

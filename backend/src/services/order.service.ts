@@ -1,4 +1,4 @@
-import { Branch, Order, OrderDetail, StatusHistory, Product, User, sequelize } from '../models';
+import { Branch, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
 import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, NON_SALE_ORDER_STATUSES, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
@@ -447,13 +447,6 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         if (snapshotLng == null && saved[0].longitude != null) snapshotLng = Number(saved[0].longitude);
       }
     }
-    const resolvedBranchId = await resolveOrderBranchId(
-      input.branchId ?? null,
-      authUserId,
-      (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null,
-      { latitude: snapshotLat, longitude: snapshotLng },
-    );
-
     if (!snapshotAddress && authUserId) {
       const addresses = await sequelize.query(
         'SELECT street, number, city, postal_code, latitude, longitude FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
