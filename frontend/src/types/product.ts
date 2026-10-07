@@ -14,6 +14,7 @@ export interface Product {
   price: number;
   imageUrl: string;
   stock: number;
+  prepTimeMinutes?: number;
   isAvailable: boolean;
   isFeatured: boolean;
   createdAt: string;

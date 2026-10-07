@@ -2,6 +2,7 @@ import { CheckCircle } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import OrderStatusTimeline from "../components/seguimiento/OrderStatusTimeline";
 import OrderSummaryCard from "../components/seguimiento/OrderSummaryCard";
+import EstimateCountdown from "../components/seguimiento/EstimateCountdown";
 import DeliveryInfo from "../components/seguimiento/DeliveryInfo";
 import OrderBadge from "../components/pedidos/OrderBadge";
 import Button from "../components/ui/Button";
@@ -123,6 +124,7 @@ export default function SeguimientoPage() {
         </Card>
 
         <div className="grid gap-6">
+          <EstimateCountdown order={order} />
           <OrderSummaryCard order={order} />
           <DeliveryInfo
             deliveryAddress={order?.deliveryAddress ?? order?.user?.address}

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, MapPin, Trash2 } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import CardCart from "../components/carrito/CardCart";
 import EmptyCart from "../components/carrito/EmptyCart";
+import EstimatePreview from "../components/carrito/EstimatePreview";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
@@ -11,8 +12,9 @@ import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { getErrorMessage } from "../services/api";
-import { useCreateOrder } from "../services/orders";
+import { useCreateOrder, useEstimatePreview } from "../services/orders";
 import { formatPrice } from "../utils/format";
+import { useDebouncedValue } from "../utils/estimate";
 import { lineDiscount } from "../utils/promotion";
 
 function CartPage() {
@@ -30,6 +32,16 @@ function CartPage() {
   const navigate = useNavigate();
   const { mutate: createOrder, isPending, error } = useCreateOrder();
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const debouncedAddress = useDebouncedValue(deliveryAddress);
+  const previewItems = items.map(({ product, quantity }) => ({
+    productId: product.id,
+    quantity,
+  }));
+  const { data: estimate, isLoading: estimateLoading } = useEstimatePreview(
+    previewItems,
+    debouncedAddress,
+    items.length > 0,
+  );
 
   useEffect(() => {
     if (user?.address) setDeliveryAddress(user.address);
@@ -137,6 +149,7 @@ function CartPage() {
               <span className="text-white/60">Envío</span>
               <span className="font-bold text-emerald-400">Gratis</span>
             </div>
+            <EstimatePreview isLoading={estimateLoading} estimate={estimate} />
             <div className="rounded-2xl bg-zinc-100 p-3 grid gap-2">
               <label
                 htmlFor="deliveryAddress"
