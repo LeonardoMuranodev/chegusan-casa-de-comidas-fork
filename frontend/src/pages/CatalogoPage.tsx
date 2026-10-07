@@ -10,8 +10,10 @@ import SectionHeader from "../components/ui/SectionHeader";
 import { CatalogSkeleton } from "../components/ui/Skeleton";
 import { useProducts } from "../services/products";
 import { usePublicCategories } from "../services/categories";
+import { usePublicPromotion } from "../services/promotions";
 import type { CategoryRef } from "../types/product";
 import type { PublicPromotion } from "../types/promotion";
+import { formatTimeRange, formatValidDays } from "../utils/promotion";
 import { ChevronLeft } from "lucide-react";
 
 function CatalogoPage() {
@@ -92,6 +94,14 @@ function CatalogoPage() {
     return promo || null;
   }, [allProducts, promoId]);
 
+  const { data: promoInfo, isLoading: isPromoInfoLoading } =
+    usePublicPromotion(promoId);
+
+  const isPromoUnavailable =
+    Boolean(promoId) && !isPromoInfoLoading && !promoInfo?.isLive;
+
+  const isPromoPending = Boolean(promoId) && isPromoInfoLoading;
+
   const clearPromoFilter = () => {
     const params = new URLSearchParams(searchParams);
     params.delete("promo");
@@ -151,7 +161,7 @@ function CatalogoPage() {
         />
       </div>
 
-      {isLoading && <CatalogSkeleton />}
+      {(isLoading || isPromoPending) && <CatalogSkeleton />}
 
       {isError && (
         <ErrorState
@@ -161,16 +171,40 @@ function CatalogoPage() {
         />
       )}
 
-      {!isLoading && !isError && products.length === 0 && (
-        <Card className="border-dashed p-10 text-center">
+      {!isLoading && !isError && isPromoUnavailable && (
+        <Card className="border-dashed p-8 text-center space-y-4">
           <div role="status" className="font-display font-bold text-xl">
-            No hay productos que mostrar
+            Esta promo solo es válida
           </div>
-          <p className="text-sm text-white/60 mt-1">
-            Probá con otro filtro o buscá otro término.
-          </p>
+          {promoInfo ? (
+            <p className="text-sm text-white/60">
+              Los dias {formatValidDays(promoInfo.validDays)}, de{" "}
+              {formatTimeRange(promoInfo.startTime, promoInfo.endTime)}.
+            </p>
+          ) : (
+            <p className="text-sm text-white/60">
+              La promoción ya no está disponible.
+            </p>
+          )}
+          <Button variant="secondary" size="md" onClick={clearPromoFilter}>
+            Ver todo el menú
+          </Button>
         </Card>
       )}
+
+      {!isLoading &&
+        !isError &&
+        !isPromoUnavailable &&
+        products.length === 0 && (
+          <Card className="border-dashed p-10 text-center">
+            <div role="status" className="font-display font-bold text-xl">
+              No hay productos que mostrar
+            </div>
+            <p className="text-sm text-white/60 mt-1">
+              Probá con otro filtro o buscá otro término.
+            </p>
+          </Card>
+        )}
 
       {!isLoading && !isError && products.length > 0 && (
         <>

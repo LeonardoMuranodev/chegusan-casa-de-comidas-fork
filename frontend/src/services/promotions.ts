@@ -18,6 +18,16 @@ export function usePublicPromotions() {
   });
 }
 
+export function usePublicPromotion(id?: string) {
+  return useQuery({
+    queryKey: ["public-promotion", id],
+    queryFn: () =>
+      api.get<{ data: PublicPromotion }>(`/promotions/${id}`).then((r) => r.data.data),
+    enabled: Boolean(id),
+    retry: false,
+  });
+}
+
 export function usePromotions(query: PromotionsQuery = {}) {
   const { page = 1, limit = 20, isActive, search } = query;
   return useQuery({
