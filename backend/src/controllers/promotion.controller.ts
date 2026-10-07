@@ -12,6 +12,11 @@ export const listActivePromotions = async (_req: Request, res: Response) => {
     res.json({ data: promotions });
 };
 
+export const getPublicPromotion = async (req: Request, res: Response) => {
+    const promotion = await promotionService.getPublicPromotionById(req.params.id);
+    res.json({ data: promotion });
+};
+
 export const getPromotion = async (req: Request, res: Response) => {
     const promotion = await promotionService.getPromotionById(req.params.id);
     res.json({ data: promotion });

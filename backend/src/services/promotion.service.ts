@@ -102,6 +102,12 @@ export const getActivePromotions = async (now: Date = new Date()): Promise<Publi
     .sort((a, b) => Number(b.isLive) - Number(a.isLive) || a.name.localeCompare(b.name));
 };
 
+export const getPublicPromotionById = async (id: string, now: Date = new Date()): Promise<PublicPromotion> => {
+  const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
+  const reloaded = await promotion.reload({ attributes: PROMOTION_ATTRIBUTES, include: [LIVE_PRODUCTS_INCLUDE] });
+  return serializePublicPromotion(reloaded, now);
+};
+
 export const buildProductPromotionsMap = async (
   now: Date = new Date(),
 ): Promise<Map<string, PublicPromotion[]>> => {

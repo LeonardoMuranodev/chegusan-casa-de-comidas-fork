@@ -17,4 +17,25 @@ const router = Router();
  */
 router.get('/', asyncHandler(promotionController.listActivePromotions));
 
+/**
+ * @swagger
+ * /promotions/{id}:
+ *   get:
+ *     tags: [Promotions]
+ *     summary: Obtener una promoción por id (público)
+ *     description: Devuelve una promoción activa con su campo isLive. 404 si no existe.
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Promoción encontrada
+ *       404:
+ *         description: Promoción no encontrada
+ */
+router.get('/:id', asyncHandler(promotionController.getPublicPromotion));
+
 export default router;
