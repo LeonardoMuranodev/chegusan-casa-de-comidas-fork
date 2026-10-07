@@ -7,8 +7,8 @@
 // el historial (option_id queda como referencia nullable).
 module.exports = {
   async up(queryInterface, Sequelize) {
-    const table = await queryInterface.describeTable('order_detail_customizations');
-    if (table.id) return;
+    const exists = await queryInterface.tableExists('order_detail_customizations');
+    if (exists) return;
 
     await queryInterface.createTable('order_detail_customizations', {
       id: {
@@ -60,8 +60,8 @@ module.exports = {
   },
 
   async down(queryInterface) {
-    const table = await queryInterface.describeTable('order_detail_customizations');
-    if (table.id) {
+    const exists = await queryInterface.tableExists('order_detail_customizations');
+    if (exists) {
       await queryInterface.dropTable('order_detail_customizations');
     }
   },
