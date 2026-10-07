@@ -39,6 +39,8 @@ export const createAddress = async (userId: string, input: any) => {
     postalCode: input.postalCode,
     apartment: input.apartment || null,
     instructions: input.instructions || null,
+    latitude: input.latitude ?? null,
+    longitude: input.longitude ?? null,
     isMain: existingCount === 0, // First address is always main
   });
 

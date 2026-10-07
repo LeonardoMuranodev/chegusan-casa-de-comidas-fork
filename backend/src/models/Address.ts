@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/database';
+import { decimalGetter } from '../utils/decimalGetter';
 
 interface AddressAttributes {
   id: string;
@@ -10,6 +11,8 @@ interface AddressAttributes {
   postalCode: string;
   apartment?: string | null;
   instructions?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   isMain: boolean;
   createdAt?: Date;
   updatedAt?: Date;
@@ -26,6 +29,8 @@ export class Address extends Model<AddressAttributes, AddressCreationAttributes>
   declare public postalCode: string;
   declare public apartment: string | null;
   declare public instructions: string | null;
+  declare public latitude: number | null;
+  declare public longitude: number | null;
   declare public isMain: boolean;
   
   declare public readonly createdAt: Date;
@@ -68,6 +73,20 @@ Address.init(
     instructions: {
       type: DataTypes.STRING(255),
       allowNull: true,
+    },
+    latitude: {
+      type: DataTypes.DECIMAL(10, 7),
+      allowNull: true,
+      get() {
+        return decimalGetter.call(this, 'latitude');
+      },
+    },
+    longitude: {
+      type: DataTypes.DECIMAL(10, 7),
+      allowNull: true,
+      get() {
+        return decimalGetter.call(this, 'longitude');
+      },
     },
     isMain: {
       type: DataTypes.BOOLEAN,

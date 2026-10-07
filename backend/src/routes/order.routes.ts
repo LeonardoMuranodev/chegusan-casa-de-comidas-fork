@@ -34,6 +34,9 @@ const router = Router();
  *               paymentMethod: { type: string, maxLength: 100, nullable: true, example: "Efectivo" }
  *               branchId: { type: string, format: uuid, nullable: true }
  *               addressId: { type: string, format: uuid, nullable: true }
+ *               deliveryAddress: { type: string, maxLength: 255, nullable: true }
+ *               latitude: { type: number, minimum: -90, maximum: 90, nullable: true }
+ *               longitude: { type: number, minimum: -180, maximum: 180, nullable: true }
  *               userId: { type: string, format: uuid, nullable: true }
  *     responses:
  *       201:
