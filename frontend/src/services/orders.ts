@@ -37,6 +37,9 @@ export interface OrderDto {
   currentStatus: PedidoEstado;
   paymentMethod: string | null;
   creationDate: string;
+  estimatedPrepMin?: number | null;
+  estimatedTripMin?: number | null;
+  estimatedDeliveryAt?: string | null;
   createdAt: string;
   updatedAt: string;
   branchId?: string;
@@ -192,6 +195,43 @@ export function useOrder(id: string) {
       return count < 2;
     },
     refetchInterval: 2000,
+  });
+}
+
+export interface EstimatePreviewItem {
+  productId: string;
+  quantity: number;
+}
+
+export interface EstimatePreviewDto {
+  branchId: string;
+  prepMinutes: number;
+  tripMinutes: number | null;
+  totalMinutes: number;
+  estimatedDeliveryAt: string;
+}
+
+// Estimación de entrega sin crear el pedido. El caller debounced los
+// parámetros para no spamear al backend en cada keystroke.
+export function useEstimatePreview(
+  items: EstimatePreviewItem[],
+  deliveryAddress?: string | null,
+  enabled = true,
+) {
+  const trimmed = (deliveryAddress ?? "").trim();
+  const address = trimmed.length >= 5 ? trimmed : undefined;
+  return useQuery({
+    queryKey: ["estimatePreview", items, address],
+    queryFn: () =>
+      api
+        .post<{ data: EstimatePreviewDto }>("/orders/estimate-preview", {
+          items,
+          deliveryAddress: address,
+        })
+        .then((response) => response.data.data),
+    enabled: enabled && items.length > 0,
+    staleTime: 30_000,
+    retry: false,
   });
 }
 

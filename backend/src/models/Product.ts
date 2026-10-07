@@ -10,6 +10,7 @@ export class Product extends Model {
   declare price: number;
   declare imageUrl: string;
   declare stock: number;
+  declare prepTimeMinutes: number;
   declare isAvailable: boolean;
   declare isFeatured: boolean;
   declare readonly createdAt: Date;
@@ -52,6 +53,13 @@ Product.init(
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 0,
+    },
+    prepTimeMinutes: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 10,
+      field: 'prep_time_minutes',
+      validate: { min: 1, max: 60 },
     },
     isAvailable: {
       type: DataTypes.BOOLEAN,

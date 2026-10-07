@@ -15,6 +15,9 @@ export class Order extends Model {
   declare discount: number;
   declare paymentMethod: string | null;
   declare creationDate: Date;
+  declare estimatedPrepMin: number | null;
+  declare estimatedTripMin: number | null;
+  declare estimatedDeliveryAt: Date | null;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -93,6 +96,21 @@ Order.init(
       type: DataTypes.DATE,
       allowNull: false,
       defaultValue: DataTypes.NOW,
+    },
+    estimatedPrepMin: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      field: 'estimated_prep_min',
+    },
+    estimatedTripMin: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      field: 'estimated_trip_min',
+    },
+    estimatedDeliveryAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'estimated_delivery_at',
     },
   },
   {

@@ -17,6 +17,11 @@ export const productFormSchema = z.object({
     .number()
     .int("Stock debe ser un número entero")
     .min(0, "Stock no puede ser negativo"),
+  prepTimeMinutes: z.coerce
+    .number()
+    .int("Debe ser un número entero")
+    .min(1, "Mínimo 1 minuto")
+    .max(60, "Máximo 60 minutos"),
   categoryId: z.string().uuid("Categoría inválida"),
   imageUrl: z.string().trim().url("URL inválida").max(500, "Máximo 500"),
   isAvailable: z.boolean(),

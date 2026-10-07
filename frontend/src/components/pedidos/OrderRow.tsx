@@ -4,6 +4,7 @@ import type { OrderDto } from "../../services/orders";
 import OrderBadge from "./OrderBadge";
 import RowActions from "../ui/RowActions";
 import { formatPrice } from "../../utils/format";
+import { formatEtaTime, isActiveOrder } from "../../utils/estimate";
 
 export default function OrderRow({
   pedido,
@@ -41,6 +42,11 @@ export default function OrderRow({
       </div>
       <div role="cell" className="min-w-0">
         <OrderBadge estado={pedido.estado} />
+        {isActiveOrder(order.currentStatus) && order.estimatedDeliveryAt && (
+          <p className="mt-1 text-xs text-white/60 tabular-nums">
+            Llega {formatEtaTime(order.estimatedDeliveryAt) ?? "—"}
+          </p>
+        )}
       </div>
       <div role="cell" className="flex items-center justify-end gap-1 min-w-0">
         <RowActions

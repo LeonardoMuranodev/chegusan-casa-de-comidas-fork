@@ -62,6 +62,12 @@ export const createOrderSchema = z.object({
   userId: z.string().uuid().optional().nullable(),
 });
 
+export const estimatePreviewSchema = z.object({
+  items: z.array(orderItemSchema).min(1).max(50),
+  branchId: z.string().uuid().optional().nullable(),
+  deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
+});
+
 export const orderParamsSchema = z.object({
   id: z.string().uuid(),
 });
@@ -83,6 +89,7 @@ export const updateOrderStatusSchema = z.object({
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+export type EstimatePreviewInput = z.infer<typeof estimatePreviewSchema>;
 export type OrderParamsInput = z.infer<typeof orderParamsSchema>;
 export type ListOrdersQuery = z.infer<typeof orderQuerySchema>;
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;

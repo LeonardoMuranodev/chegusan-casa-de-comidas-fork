@@ -19,6 +19,7 @@ const PRODUCT_ATTRIBUTES = [
   'price',
   'imageUrl',
   'stock',
+  'prepTimeMinutes',
   'isAvailable',
   'isFeatured',
   'createdAt',

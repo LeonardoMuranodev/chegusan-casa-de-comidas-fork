@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { ListOrdersQuery, UpdateOrderStatusInput } from '../schemas/order.schema';
+import { ListOrdersQuery, UpdateOrderStatusInput, EstimatePreviewInput } from '../schemas/order.schema';
 import * as orderService from '../services/order.service';
 import type { TopProductsPeriod } from '../services/order.service';
 
@@ -7,6 +7,12 @@ export const createOrder = async (req: Request, res: Response) => {
   const userId = (req as unknown as { user?: { id: string } }).user?.id;
   const order = await orderService.createOrder(req.body, userId);
   res.status(201).json({ data: order });
+};
+
+export const previewEstimate = async (req: Request, res: Response) => {
+  const userId = (req as unknown as { user?: { id: string } }).user?.id;
+  const estimate = await orderService.previewEstimate(req.body as EstimatePreviewInput, userId);
+  res.json({ data: estimate });
 };
 
 export const getOrderStats = async (req: Request, res: Response) => {

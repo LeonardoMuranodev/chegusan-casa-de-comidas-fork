@@ -66,6 +66,15 @@ export default function AdminOrderDetailPage() {
   const nextStates: PedidoEstado[] =
     ORDER_STATUS_TRANSITIONS[order.currentStatus] ?? [];
 
+  const etaLabel = order.estimatedDeliveryAt
+    ? new Date(order.estimatedDeliveryAt).toLocaleString("es-AR", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : null;
+
   const handleTransition = async (next: PedidoEstado) => {
     // Guardia sincrona: `isPending` de react-query recien refleja el click en el
     // siguiente render, asi que entre ambos hay una ventana para un segundo envio. Un
@@ -229,6 +238,36 @@ export default function AdminOrderDetailPage() {
           </dl>
         </Card>
       </div>
+
+      <Card className="rounded-20" padding="p-5">
+        <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
+          Tiempo estimado de entrega
+        </h2>
+        {order.estimatedDeliveryAt ? (
+          <dl className="space-y-3 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-white">Preparación (máx)</dt>
+              <dd className="text-white font-semibold tabular-nums">
+                {order.estimatedPrepMin ?? "—"} min
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-white">Viaje</dt>
+              <dd className="text-white font-semibold tabular-nums">
+                {order.estimatedTripMin != null ? `${order.estimatedTripMin} min` : "— (retiro o sin ruta)"}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-white">Entrega estimada</dt>
+              <dd className="text-white font-semibold tabular-nums">{etaLabel}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="text-sm text-cream/60">
+            Sin estimación (pedido anterior a esta función o sin dirección).
+          </p>
+        )}
+      </Card>
 
       <Card className="rounded-20" padding="p-5">
         <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">

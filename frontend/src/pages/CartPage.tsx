@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, MapPin, Trash2 } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import CardCart from "../components/carrito/CardCart";
 import EmptyCart from "../components/carrito/EmptyCart";
-import AddressSearchBox from "../components/map/AddressSearchBox";
+import EstimatePreview from "../components/carrito/EstimatePreview";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
 import SectionHeader from "../components/ui/SectionHeader";
@@ -12,10 +12,9 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import * as addressService from "../services/address";
 import { getErrorMessage } from "../services/api";
-import { reversePlace, type GeocodedPlace, type LatLng } from "../services/geocode";
-import { useCreateOrder } from "../services/orders";
-import { usePublicBranches } from "../services/branches";
+import { useCreateOrder, useEstimatePreview } from "../services/orders";
 import { formatPrice } from "../utils/format";
+import { useDebouncedValue } from "../utils/estimate";
 import { lineDiscount } from "../utils/promotion";
 import { lineUnitPrice } from "../utils/customization";
 
@@ -42,11 +41,16 @@ function CartPage() {
   const { data: branchesData } = usePublicBranches({ limit: 20 });
 
   const [deliveryAddress, setDeliveryAddress] = useState("");
-  const [coords, setCoords] = useState<LatLng | null>(null);
-  const [savedAddresses, setSavedAddresses] = useState<addressService.Address[]>([]);
-  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
-  const [resolving, setResolving] = useState(false);
-  const [focusKey, setFocusKey] = useState(0);
+  const debouncedAddress = useDebouncedValue(deliveryAddress);
+  const previewItems = items.map(({ product, quantity }) => ({
+    productId: product.id,
+    quantity,
+  }));
+  const { data: estimate, isLoading: estimateLoading } = useEstimatePreview(
+    previewItems,
+    debouncedAddress,
+    items.length > 0,
+  );
 
   useEffect(() => {
     if (user?.address) setDeliveryAddress(user.address);
@@ -220,7 +224,8 @@ function CartPage() {
               <span className="text-white/60">Envío</span>
               <span className="font-bold text-emerald-400">Gratis</span>
             </div>
-            <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-2">
+            <EstimatePreview isLoading={estimateLoading} estimate={estimate} />
+            <div className="rounded-2xl bg-zinc-100 p-3 grid gap-2">
               <label
                 htmlFor="deliveryAddress"
                 className="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-cream/70"

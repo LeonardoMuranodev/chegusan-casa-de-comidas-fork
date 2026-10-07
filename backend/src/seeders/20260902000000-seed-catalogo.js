@@ -160,6 +160,7 @@ module.exports = {
               image_url: p.image_url,
               stock: p.stock,
               is_available: p.is_available,
+              prep_time_minutes: 5 + Math.floor(Math.random() * 11),
               created_at: now,
               updated_at: now,
             },
@@ -167,6 +168,24 @@ module.exports = {
           {},
         );
       }
+    }
+
+    // Backfill: productos existentes sin tiempo de preparación (5-15 min).
+    // Idempotente y seguro si la columna aún no existe en DBs viejas.
+    try {
+      const cols = await queryInterface.describeTable('products');
+      if (cols.prep_time_minutes) {
+        const dialect = queryInterface.sequelize.getDialect();
+        const randomExpr =
+          dialect === 'postgres'
+            ? '5 + FLOOR(RANDOM() * 11)'
+            : '5 + ABS(RANDOM() % 11)';
+        await queryInterface.sequelize.query(
+          `UPDATE products SET prep_time_minutes = (${randomExpr}), updated_at = NOW() WHERE prep_time_minutes IS NULL`,
+        );
+      }
+    } catch {
+      // columna inexistente o dialecto sin soporte: lo cubre la migración
     }
   },
 

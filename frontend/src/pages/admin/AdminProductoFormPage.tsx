@@ -62,6 +62,7 @@ export default function AdminProductoFormPage() {
       description: null as unknown as string | null,
       price: 0 as unknown as number,
       stock: 0,
+      prepTimeMinutes: 10,
       categoryId: "",
       imageUrl: "",
       isAvailable: true,
@@ -78,6 +79,7 @@ export default function AdminProductoFormPage() {
         description: existing.description ?? (null as unknown as string | null),
         price: existing.price,
         stock: existing.stock,
+        prepTimeMinutes: existing.prepTimeMinutes ?? 10,
         categoryId: existing.categoryId,
         imageUrl: existing.imageUrl,
         isAvailable: existing.isAvailable,
@@ -94,6 +96,7 @@ export default function AdminProductoFormPage() {
         description: data.description || null,
         price: Number(data.price),
         stock: Number(data.stock),
+        prepTimeMinutes: Number(data.prepTimeMinutes),
         categoryId: data.categoryId,
         imageUrl: data.imageUrl,
         isAvailable: data.isAvailable,
@@ -205,6 +208,19 @@ export default function AdminProductoFormPage() {
               placeholder="10"
               {...register("stock")}
               error={errors.stock?.message as string}
+            />
+
+            <Input
+              label="Preparación (min)"
+              required
+              type="number"
+              step="1"
+              min="1"
+              max="60"
+              inputMode="numeric"
+              placeholder="10"
+              {...register("prepTimeMinutes")}
+              error={errors.prepTimeMinutes?.message as string}
             />
 
             <InputSelect

@@ -14,6 +14,7 @@ export interface ProductPayload {
   categoryId: string;
   imageUrl?: string | null;
   stock?: number;
+  prepTimeMinutes?: number;
   isAvailable?: boolean;
   isFeatured?: boolean;
 }
