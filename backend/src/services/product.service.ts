@@ -1,9 +1,10 @@
 import { Op } from 'sequelize';
-import { Category, Product } from '../models';
+import { Category, Product, ProductOption, sequelize } from '../models';
 import {
   CreateProductInput,
   ListProductsQuery,
   UpdateProductInput,
+  UpsertProductOptionsInput,
 } from '../schemas/product.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
@@ -29,6 +30,23 @@ const CATEGORY_INCLUDE = {
   model: Category,
   as: 'category',
   attributes: ['id', 'name', 'imageUrl'],
+};
+
+const PRODUCT_OPTION_INCLUDE = {
+  model: ProductOption,
+  as: 'options',
+  attributes: ['id', 'productId', 'type', 'name', 'priceDelta', 'isAvailable', 'sortOrder'],
+};
+
+// El include no ordena filas anidadas, así que el orden de presentación
+// (sortOrder, desempate por nombre) se resuelve acá, igual que en el editor admin.
+const sortProductOptions = (raw: unknown): unknown => {
+  if (!Array.isArray(raw)) return [];
+  return [...raw].sort((a, b) => {
+    const optionA = a as { sortOrder: number; name: string };
+    const optionB = b as { sortOrder: number; name: string };
+    return optionA.sortOrder - optionB.sortOrder || optionA.name.localeCompare(optionB.name);
+  });
 };
 
 const assertCategoryActive = async (categoryId: string): Promise<void> => {
@@ -78,9 +96,18 @@ export const listProducts = async (query: ListProductsQuery) => {
   });
 
   const promotionsMap = await buildProductPromotionsMap();
+  // hasOptions es un flag liviano para el catálogo: si el producto tiene
+  // personalizaciones, el card no puede agregarlo directo (habría que elegir
+  // tamaño/sabor) y navega al detalle. El detalle trae las opciones completas.
+  const optionRows = await ProductOption.findAll({
+    where: { productId: rows.map((product) => product.id) },
+    attributes: ['productId'],
+  });
+  const productsWithOptions = new Set(optionRows.map((option) => option.productId));
   const data = rows.map((product) => {
     const plain = product.get({ plain: true }) as Record<string, unknown>;
     plain.promotions = promotionsMap.get(plain.id as string) ?? [];
+    plain.hasOptions = productsWithOptions.has(plain.id as string);
     return plain;
   });
 
@@ -89,11 +116,15 @@ export const listProducts = async (query: ListProductsQuery) => {
 
 export const getProductById = async (id: string) => {
   const product = await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
-  await product.reload({ attributes: PRODUCT_ATTRIBUTES, include: [CATEGORY_INCLUDE] });
+  await product.reload({
+    attributes: PRODUCT_ATTRIBUTES,
+    include: [CATEGORY_INCLUDE, PRODUCT_OPTION_INCLUDE],
+  });
 
   const promotionsMap = await buildProductPromotionsMap();
   const plain = product.get({ plain: true }) as Record<string, unknown>;
   plain.promotions = promotionsMap.get(id) ?? [];
+  plain.options = sortProductOptions(plain.options);
 
   return plain;
 };
@@ -130,5 +161,24 @@ export const restoreProduct = async (id: string) => {
     throw new ApiError('NOT_FOUND', 'Producto no encontrado.', 404);
   }
   await product.restore();
+  return getProductById(id);
+};
+
+// Reemplazo total del conjunto de opciones del producto en una transacción.
+// Los pedidos viejos no se tocan: sus personalizaciones viven en
+// order_detail_customizations (snapshot), no acá.
+export const replaceProductOptions = async (id: string, input: UpsertProductOptionsInput) => {
+  await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
+
+  await sequelize.transaction(async (t) => {
+    await ProductOption.destroy({ where: { productId: id }, transaction: t });
+    if (input.options.length > 0) {
+      await ProductOption.bulkCreate(
+        input.options.map((option) => ({ ...option, productId: id })),
+        { transaction: t },
+      );
+    }
+  });
+
   return getProductById(id);
 };

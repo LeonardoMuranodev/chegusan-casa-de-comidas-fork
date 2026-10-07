@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import OrderBadge from "../../components/pedidos/OrderBadge";
+import CustomizationList from "../../components/pedidos/CustomizationList";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
@@ -283,6 +284,7 @@ export default function AdminOrderDetailPage() {
                   {detail.product?.name ?? "Producto"}
                 </span>
                 <span className="text-white ml-2">x{detail.quantity}</span>
+                <CustomizationList customizations={detail.customizations} />
                 {detail.observations && (
                   <div className="text-xs text-white mt-0.5">
                     {detail.observations}

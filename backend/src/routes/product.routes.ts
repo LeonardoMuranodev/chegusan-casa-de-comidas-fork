@@ -7,6 +7,7 @@ import {
   productQuerySchema,
   setProductStatusSchema,
   updateProductSchema,
+  upsertProductOptionsSchema,
 } from '../schemas/product.schema';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware';
@@ -246,6 +247,59 @@ router.post(
   requireRole(['administrador']),
   validate(productParamsSchema, 'params'),
   asyncHandler(productController.restoreProduct),
+);
+
+/**
+ * @swagger
+ * /products/{id}/options:
+ *   put:
+ *     tags: [Products]
+ *     summary: Reemplazar las opciones de personalizacion de un producto
+ *     description: >-
+ *       Recibe el conjunto completo de opciones (ingredientes adicionales,
+ *       eliminables, tamaños y sabores). Borra las anteriores y crea las
+ *       nuevas en una transacción. Las opciones de tipo remove siempre
+ *       guardan priceDelta 0.
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [options]
+ *             properties:
+ *               options:
+ *                 type: array
+ *                 maxItems: 50
+ *                 items:
+ *                   type: object
+ *                   required: [type, name]
+ *                   properties:
+ *                     type: { type: string, enum: [extra, remove, size, flavor] }
+ *                     name: { type: string, minLength: 1, maxLength: 120 }
+ *                     priceDelta: { type: number, minimum: 0, default: 0 }
+ *                     isAvailable: { type: boolean, default: true }
+ *                     sortOrder: { type: integer, minimum: 0, default: 0 }
+ *     responses:
+ *       200:
+ *         description: Opciones actualizadas (devuelve el producto con sus opciones)
+ *       400:
+ *         description: Error de validacion
+ *       404:
+ *         description: Producto no encontrado
+ */
+router.put(
+  '/:id/options',
+  requireAuth,
+  requireRole(['administrador']),
+  validate(productParamsSchema, 'params'),
+  validate(upsertProductOptionsSchema),
+  asyncHandler(productController.updateProductOptions),
 );
 
 export default router;

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "./api";
 import type { Paginated } from "../types/user";
 import type { PedidoEstado } from "../types/pedido";
+import type { ProductOptionType } from "../types/product";
 
 export const ORDER_STATUS_TRANSITIONS: Record<PedidoEstado, PedidoEstado[]> = {
   Pendiente: ["Confirmado", "Cancelado"],
@@ -44,6 +45,8 @@ export interface OrderDto {
   branchId?: string;
   addressId?: string | null;
   deliveryAddress?: string | null;
+  deliveryLatitude?: number | null;
+  deliveryLongitude?: number | null;
   branch?: {
     id: string;
     name: string;
@@ -60,6 +63,14 @@ export interface OrderDto {
     unitPrice: number;
     observations: string | null;
     product?: { id: string; name: string; price: number };
+    /** Snapshot histórico: nombre y precio de las opciones al momento de la compra. */
+    customizations?: {
+      id?: string;
+      optionId?: string | null;
+      type: ProductOptionType;
+      name: string;
+      priceDelta: number;
+    }[];
   }[];
   statusHistories?: { id: string; status: PedidoEstado; dateTime: string }[];
 }
@@ -93,11 +104,14 @@ export function useCreateOrder() {
         productId: string;
         quantity: number;
         observations?: string | null;
+        optionIds?: string[];
       }[];
       paymentMethod?: string | null;
       branchId?: string | null;
       addressId?: string | null;
       deliveryAddress?: string | null;
+      latitude?: number | null;
+      longitude?: number | null;
       userId?: string | null;
     }) =>
       api.post<{ data: OrderDto }>("/orders", payload).then((response) => response.data.data),

@@ -15,12 +15,46 @@ interface TicketProduct {
   name: string;
 }
 
+export interface TicketCustomization {
+  type: string;
+  name: string;
+}
+
 interface TicketOrderDetail {
   quantity: number;
   unitPrice: number;
   observations?: string | null;
   product?: TicketProduct | null;
+  customizations?: TicketCustomization[] | null;
 }
+
+// Orden de presentación de las personalizaciones en el ticket: primero la
+// elección (tamaño/sabor), después lo que se agrega y al final lo que se quita.
+const CUSTOMIZATION_TYPE_PRIORITY: Record<string, number> = {
+  size: 1,
+  flavor: 2,
+  extra: 3,
+  remove: 4,
+};
+
+export const customizationLabel = (customization: TicketCustomization): string => {
+  switch (customization.type) {
+    case 'size':
+      return `Tamaño: ${customization.name}`;
+    case 'flavor':
+      return `Sabor: ${customization.name}`;
+    case 'remove':
+      return `Sin ${customization.name}`;
+    default:
+      return `+ ${customization.name}`;
+  }
+};
+
+export const sortCustomizations = <T extends { type: string }>(customizations: T[]): T[] =>
+  [...customizations].sort(
+    (a, b) =>
+      (CUSTOMIZATION_TYPE_PRIORITY[a.type] ?? 5) - (CUSTOMIZATION_TYPE_PRIORITY[b.type] ?? 5),
+  );
 
 export interface TicketBranch {
   name?: string | null;
@@ -163,13 +197,23 @@ export const generateOrderPdf = (order: TicketOrderData): Promise<Buffer> =>
     );
 
     for (const detail of order.orderDetails ?? []) {
-      ensureSpace(3);
+      const customizations = sortCustomizations(detail.customizations ?? []);
+      ensureSpace(3 + customizations.length);
       const name = detail.product?.name || 'Producto';
       const obs = detail.observations?.trim();
       doc
         .font('Helvetica-Bold')
         .fontSize(7.5)
         .text(name, { width: contentWidth, lineBreak: true });
+      for (const customization of customizations) {
+        doc
+          .font('Helvetica')
+          .fontSize(6.5)
+          .text(`   ${customizationLabel(customization)}`, {
+            width: contentWidth,
+            lineBreak: true,
+          });
+      }
       if (obs) {
         doc
           .font('Helvetica-Oblique')

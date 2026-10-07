@@ -240,7 +240,14 @@ const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
   as: 'orderDetails',
   attributes: ['id', 'quantity', 'unitPrice', 'observations'],
-  include: [{ model: Product, as: 'product', attributes: ['id', 'name', 'price'] }],
+  include: [
+    { model: Product, as: 'product', attributes: ['id', 'name', 'price'] },
+    {
+      model: OrderDetailCustomization,
+      as: 'customizations',
+      attributes: ['id', 'optionId', 'type', 'name', 'priceDelta'],
+    },
+  ],
 };
 
 const STATUS_INCLUDE = {
@@ -260,6 +267,90 @@ const BRANCH_INCLUDE = {
   model: Branch,
   as: 'branch',
   attributes: ['id', 'name', 'street', 'number', 'city', 'postalCode', 'phone'],
+};
+
+type ResolvedCustomization = {
+  optionId: string;
+  type: string;
+  name: string;
+  priceDelta: number;
+};
+
+type ResolvedItem = {
+  item: CreateOrderInput['items'][number];
+  unitPrice: number;
+  customizations: ResolvedCustomization[];
+};
+
+/**
+ * Valida las personalizaciones pedidas por el cliente contra las opciones que
+ * el producto tiene hoy en la BD (nunca contra lo que envía el frontend) y
+ * calcula el precio unitario final.
+ *
+ * Reglas:
+ * - cada opción tiene que existir, pertenecer al producto y estar disponible;
+ * - a lo sumo un tamaño y a lo sumo un sabor;
+ * - si el producto ofrece tamaños/sabores disponibles, elegir uno es
+ *   obligatorio (si sólo tiene uno, el frontend lo preselecciona);
+ * - el precio final es precio base + suma de priceDelta de las opciones
+ *   elegidas. Los `remove` siempre aportan 0: quitar ingrediente no descuenta.
+ */
+const resolveItemCustomizations = (
+  item: CreateOrderInput['items'][number],
+  product: Product,
+  productOptions: ProductOption[],
+): ResolvedItem => {
+  const requestedIds = [...new Set(item.optionIds ?? [])];
+  const optionsById = new Map(productOptions.map((option) => [option.id, option]));
+
+  const selected: ProductOption[] = [];
+  for (const optionId of requestedIds) {
+    const option = optionsById.get(optionId);
+    if (!option) {
+      throw new ApiError(
+        'CUSTOMIZATION_OPTION_NOT_FOUND',
+        `La opción ${optionId} no pertenece al producto "${product.name}".`,
+        400,
+      );
+    }
+    if (!option.isAvailable) {
+      throw new ApiError(
+        'CUSTOMIZATION_OPTION_UNAVAILABLE',
+        `La opción "${option.name}" no está disponible.`,
+        400,
+      );
+    }
+    selected.push(option);
+  }
+
+  const sizes = selected.filter((option) => option.type === 'size');
+  const flavors = selected.filter((option) => option.type === 'flavor');
+  if (sizes.length > 1) {
+    throw new ApiError('INVALID_CUSTOMIZATION', 'Sólo podés elegir un tamaño.', 400);
+  }
+  if (flavors.length > 1) {
+    throw new ApiError('INVALID_CUSTOMIZATION', 'Sólo podés elegir un sabor.', 400);
+  }
+  const offersSize = productOptions.some((o) => o.type === 'size' && o.isAvailable);
+  const offersFlavor = productOptions.some((o) => o.type === 'flavor' && o.isAvailable);
+  if (offersSize && sizes.length === 0) {
+    throw new ApiError('INVALID_CUSTOMIZATION', `Elegí un tamaño para "${product.name}".`, 400);
+  }
+  if (offersFlavor && flavors.length === 0) {
+    throw new ApiError('INVALID_CUSTOMIZATION', `Elegí un sabor para "${product.name}".`, 400);
+  }
+
+  const priceDelta = selected.reduce((sum, option) => sum + Number(option.priceDelta), 0);
+  return {
+    item,
+    unitPrice: Number(product.price) + priceDelta,
+    customizations: selected.map((option) => ({
+      optionId: option.id,
+      type: option.type,
+      name: option.name,
+      priceDelta: Number(option.priceDelta),
+    })),
+  };
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
@@ -293,6 +384,24 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       }
     }
 
+    // Personalizaciones: se leen las opciones del producto dentro de la
+    // transacción (antes de tocar stock) para validar pertenencia,
+    // disponibilidad y reglas de selección, y para calcular el precio aquí.
+    const productOptions = await ProductOption.findAll({
+      where: { productId: productIds },
+      transaction: t,
+    });
+    const optionsByProduct = new Map<string, ProductOption[]>();
+    for (const option of productOptions) {
+      const list = optionsByProduct.get(option.productId) ?? [];
+      list.push(option);
+      optionsByProduct.set(option.productId, list);
+    }
+    const resolvedItems = input.items.map((item) => {
+      const product = productMap.get(item.productId)!;
+      return resolveItemCustomizations(item, product, optionsByProduct.get(item.productId) ?? []);
+    });
+
     // Reserva de stock: los productos están lockeados por el findAll anterior, así
     // que el decremento es seguro ante pedidos concurrentes.
     for (const item of input.items) {
@@ -300,9 +409,8 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       await product.decrement('stock', { by: item.quantity, transaction: t });
     }
 
-    const total = input.items.reduce((sum, item) => {
-      const product = productMap.get(item.productId)!;
-      return sum + Number(product.price) * item.quantity;
+    const total = resolvedItems.reduce((sum, resolved) => {
+      return sum + resolved.unitPrice * resolved.item.quantity;
     }, 0);
 
     const [drinkIds, promotionsMap] = await Promise.all([
@@ -326,14 +434,36 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
     const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
     let snapshotAddress: string | null = rawDelivery && rawDelivery.length >= 5 ? rawDelivery : null;
+    let snapshotLat: number | null = input.latitude ?? null;
+    let snapshotLng: number | null = input.longitude ?? null;
+    // Si se eligió una dirección guardada, heredar sus coordenadas cuando no se envían explícitas
+    if (input.addressId && (snapshotLat == null || snapshotLng == null)) {
+      const saved = (await sequelize.query(
+        'SELECT latitude, longitude FROM addresses WHERE id = :id LIMIT 1',
+        { replacements: { id: input.addressId }, type: QueryTypes.SELECT, transaction: t }
+      )) as { latitude: number | null; longitude: number | null }[];
+      if (saved.length > 0) {
+        if (snapshotLat == null && saved[0].latitude != null) snapshotLat = Number(saved[0].latitude);
+        if (snapshotLng == null && saved[0].longitude != null) snapshotLng = Number(saved[0].longitude);
+      }
+    }
+    const resolvedBranchId = await resolveOrderBranchId(
+      input.branchId ?? null,
+      authUserId,
+      (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null,
+      { latitude: snapshotLat, longitude: snapshotLng },
+    );
+
     if (!snapshotAddress && authUserId) {
       const addresses = await sequelize.query(
-        'SELECT street, number, city, postal_code FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
+        'SELECT street, number, city, postal_code, latitude, longitude FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
         { replacements: { userId: authUserId }, type: QueryTypes.SELECT, transaction: t }
-      ) as { street: string; number: string; city: string; postal_code: string }[];
+      ) as { street: string; number: string; city: string; postal_code: string; latitude: number | null; longitude: number | null }[];
       if (addresses.length > 0) {
         const a = addresses[0];
         snapshotAddress = `${a.street} ${a.number}, ${a.city} ${a.postal_code}`;
+        if (snapshotLat == null && a.latitude != null) snapshotLat = Number(a.latitude);
+        if (snapshotLng == null && a.longitude != null) snapshotLng = Number(a.longitude);
       }
     }
 
@@ -354,6 +484,8 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         branchId: resolved.branchId,
         addressId: input.addressId ?? null,
         deliveryAddress: snapshotAddress,
+        deliveryLatitude: snapshotLat,
+        deliveryLongitude: snapshotLng,
         currentStatus: 'Pendiente',
         total: Number((total - discount).toFixed(2)),
         discount: Number(discount.toFixed(2)),
@@ -366,19 +498,35 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       { transaction: t },
     );
 
-    await OrderDetail.bulkCreate(
-      input.items.map((item) => {
-        const product = productMap.get(item.productId)!;
-        return {
-          orderId: order.id,
-          productId: item.productId,
-          quantity: item.quantity,
-          unitPrice: Number(product.price),
-          observations: item.observations ?? null,
-        };
-      }),
-      { transaction: t },
+    // unitPrice guarda el precio final unitario (base + personalizaciones):
+    // el subtotal del ticket sigue siendo Σ unitPrice * quantity.
+    // El descuento de promos se calcula sólo sobre el precio base (ver arriba):
+    // el recargo por personalización no se promociona.
+    const createdDetails = await OrderDetail.bulkCreate(
+      resolvedItems.map((resolved) => ({
+        orderId: order.id,
+        productId: resolved.item.productId,
+        quantity: resolved.item.quantity,
+        unitPrice: resolved.unitPrice,
+        observations: resolved.item.observations ?? null,
+      })),
+      { transaction: t, returning: true },
     );
+
+    // Snapshot histórico de personalizaciones (nombre + precio al momento de
+    // la compra): un cambio posterior de las opciones del producto no altera
+    // los pedidos anteriores.
+    const customizationRows = resolvedItems.flatMap((resolved, index) => {
+      const detailId = createdDetails[index]?.id;
+      if (!detailId) return [];
+      return resolved.customizations.map((customization) => ({
+        orderDetailId: detailId,
+        ...customization,
+      }));
+    });
+    if (customizationRows.length > 0) {
+      await OrderDetailCustomization.bulkCreate(customizationRows, { transaction: t });
+    }
 
     const now = new Date();
     // El offset de 1 ms no es un instante inventado: rompe el empate entre las dos

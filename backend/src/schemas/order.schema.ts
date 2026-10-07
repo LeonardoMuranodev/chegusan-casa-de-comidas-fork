@@ -45,6 +45,10 @@ const orderItemSchema = z.object({
   productId: z.string().uuid(),
   quantity: z.number().int().min(1).max(100),
   observations: z.string().max(500).optional().nullable(),
+  // Ids de product_options elegidos por el cliente. El backend valida que
+  // pertenezcan al producto, estén disponibles y respeten las reglas de
+  // selección; los precios nunca llegan de acá (se recalculan desde la BD).
+  optionIds: z.array(z.string().uuid()).max(20).optional(),
 });
 
 export const createOrderSchema = z.object({
@@ -53,6 +57,8 @@ export const createOrderSchema = z.object({
   branchId: z.string().uuid().optional().nullable(),
   addressId: z.string().uuid().optional().nullable(),
   deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
+  latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
+  longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
   userId: z.string().uuid().optional().nullable(),
 });
 

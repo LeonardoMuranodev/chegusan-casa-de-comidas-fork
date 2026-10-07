@@ -1,5 +1,6 @@
 import type { OrderDto } from "../../services/orders";
 import { formatBranchAddress, formatPrice } from "../../utils/format";
+import CustomizationList from "../pedidos/CustomizationList";
 
 // Mismo dato fiscal ficticio que genera el PDF en el backend (ticket.service.ts).
 const FISCAL_DATA = {
@@ -103,6 +104,10 @@ export default function TicketSheet({
                 ({detail.observations.trim()})
               </p>
             )}
+            <CustomizationList
+              customizations={detail.customizations}
+              className="text-[11px] text-ink/70"
+            />
           </div>
         ))}
       </div>

@@ -8,6 +8,8 @@ export class Order extends Model {
   declare branchId: string;
   declare addressId: string | null;
   declare deliveryAddress: string | null;
+  declare deliveryLatitude: number | null;
+  declare deliveryLongitude: number | null;
   declare currentStatus: string;
   declare total: number;
   declare discount: number;
@@ -48,6 +50,22 @@ Order.init(
       type: DataTypes.STRING(255),
       allowNull: true,
       field: 'delivery_address',
+    },
+    deliveryLatitude: {
+      type: DataTypes.DECIMAL(10, 7),
+      allowNull: true,
+      field: 'delivery_latitude',
+      get() {
+        return decimalGetter.call(this, 'deliveryLatitude');
+      },
+    },
+    deliveryLongitude: {
+      type: DataTypes.DECIMAL(10, 7),
+      allowNull: true,
+      field: 'delivery_longitude',
+      get() {
+        return decimalGetter.call(this, 'deliveryLongitude');
+      },
     },
     currentStatus: {
       type: DataTypes.STRING(50),

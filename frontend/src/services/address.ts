@@ -9,6 +9,8 @@ export interface Address {
   postalCode: string;
   apartment?: string;
   instructions?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   isMain: boolean;
   createdAt: string;
   updatedAt: string;
@@ -21,6 +23,8 @@ export interface CreateAddressInput {
   postalCode: string;
   apartment?: string;
   instructions?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export const getAddresses = async (userId?: string): Promise<Address[]> => {

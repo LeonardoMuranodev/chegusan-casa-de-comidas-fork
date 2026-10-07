@@ -1,0 +1,108 @@
+import type { ProductOption, ProductOptionType } from "../../types/product";
+import { formatPrice } from "../../utils/format";
+
+interface ProductOptionsSelectorProps {
+  options: ProductOption[];
+  selectedIds: string[];
+  onChange: (ids: string[]) => void;
+}
+
+const GROUP_ORDER: ProductOptionType[] = ["size", "flavor", "extra", "remove"];
+
+const GROUP_META: Record<
+  ProductOptionType,
+  { title: string; hint: string; multiple: boolean }
+> = {
+  size: { title: "Tamaño", hint: "Obligatorio", multiple: false },
+  flavor: { title: "Sabor", hint: "Obligatorio", multiple: false },
+  extra: { title: "Ingredientes adicionales", hint: "Opcional", multiple: true },
+  remove: { title: "Sin ingredientes", hint: "Opcional", multiple: true },
+};
+
+const sortByName = (a: ProductOption, b: ProductOption) =>
+  a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
+
+export default function ProductOptionsSelector({
+  options,
+  selectedIds,
+  onChange,
+}: ProductOptionsSelectorProps) {
+  const available = options.filter((option) => option.isAvailable);
+  const groups = GROUP_ORDER.map((type) => ({
+    type,
+    options: available.filter((option) => option.type === type).sort(sortByName),
+  })).filter((group) => group.options.length > 0);
+
+  const isSelected = (option: ProductOption) => selectedIds.includes(option.id);
+
+  const handleSingle = (group: ProductOption[], option: ProductOption) => {
+    const rest = selectedIds.filter(
+      (id) => !group.some((groupOption) => groupOption.id === id),
+    );
+    onChange([...rest, option.id]);
+  };
+
+  const handleMultiple = (option: ProductOption) => {
+    onChange(
+      isSelected(option)
+        ? selectedIds.filter((id) => id !== option.id)
+        : [...selectedIds, option.id],
+    );
+  };
+
+  if (groups.length === 0) return null;
+
+  return (
+    <div className="grid gap-4">
+      {groups.map(({ type, options: groupOptions }) => {
+        const meta = GROUP_META[type];
+        return (
+          <fieldset key={type}>
+            <legend className="text-xs font-bold uppercase tracking-wider text-white/60 mb-2">
+              {meta.title}
+              <span className="ml-2 normal-case tracking-normal font-semibold text-brand">
+                {meta.hint}
+              </span>
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {groupOptions.map((option) => {
+                const selected = isSelected(option);
+                const label =
+                  type === "remove" ? `Sin ${option.name}` : option.name;
+                return (
+                  <label
+                    key={option.id}
+                    className={[
+                      "flex items-center gap-2 rounded-full border-1.5 px-4 py-2 text-sm font-body font-semibold cursor-pointer transition-colors",
+                      selected
+                        ? "border-brand bg-brand/20 text-white"
+                        : "border-white/20 text-white/70 hover:border-white/45",
+                    ].join(" ")}
+                  >
+                    <input
+                      type={meta.multiple ? "checkbox" : "radio"}
+                      name={`product-option-${type}`}
+                      className="sr-only"
+                      checked={selected}
+                      onChange={() =>
+                        meta.multiple
+                          ? handleMultiple(option)
+                          : handleSingle(groupOptions, option)
+                      }
+                    />
+                    <span>{label}</span>
+                    {option.priceDelta > 0 && (
+                      <span className="text-xs font-bold text-brand">
+                        + AR$ {formatPrice(option.priceDelta)}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        );
+      })}
+    </div>
+  );
+}
