@@ -2,9 +2,11 @@ import { Client } from 'pg';
 
 export default async function setup() {
   // Conectamos a la base de datos por defecto 'postgres'
-  const client = new Client({
-    connectionString: 'postgresql://postgres:postgres@localhost:5432/postgres'
-  });
+  const connectionString =
+    process.env.TEST_DATABASE_ADMIN_URL ??
+    `postgresql://${encodeURIComponent(process.env.PGUSER ?? 'postgres')}:${encodeURIComponent(process.env.PGPASSWORD ?? 'postgres')}@${process.env.PGHOST ?? 'localhost'}:${process.env.PGPORT ?? '5432'}/postgres`;
+
+  const client = new Client({ connectionString });
   
   try {
     await client.connect();
@@ -20,7 +22,17 @@ export default async function setup() {
       console.log('La base de datos "app_pizza_test" ya existe.');
     }
   } catch (error) {
-    console.error('Error verificando o creando la base de datos de test:', error);
+    // Antes este error se logueaba y la suite seguía, para fallar después con un
+    // error de conexión mucho menos descriptivo. Se corta acá con la causa real.
+    console.error('\nNo se pudo preparar la base de datos de test.\n');
+    console.error('  Credenciales usadas:', connectionString.replace(/:[^:@/]*@/, ':***@'));
+    console.error('  Motivo:', (error as Error).message);
+    console.error(
+      '\n  Si tu Postgres local no usa postgres/postgres, exportá PGUSER y PGPASSWORD\n' +
+        '  (o TEST_DATABASE_URL) antes de correr la suite. Las variables están\n' +
+        '  documentadas en .env.example.\n',
+    );
+    process.exit(1);
   } finally {
     await client.end();
   }

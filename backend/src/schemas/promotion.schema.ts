@@ -6,7 +6,7 @@ export type PromotionType = (typeof PROMOTION_TYPES)[number];
 export const PROMOTION_TYPE_DISCOUNT: Record<PromotionType, number | null> = {
   two_for_one: null,
   off_15: 15,
-  happy_hour: null,
+  happy_hour: 50,
   combo: 20,
 };
 

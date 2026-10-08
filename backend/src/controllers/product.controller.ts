@@ -26,3 +26,18 @@ export const deleteProduct = async (req: Request, res: Response) => {
   await productService.removeProduct(req.params.id);
   res.status(204).send();
 };
+
+export const setProductStatus = async (req: Request, res: Response) => {
+  const product = await productService.setProductAvailability(req.params.id, req.body.isAvailable);
+  res.json({ data: product });
+};
+
+export const restoreProduct = async (req: Request, res: Response) => {
+  const product = await productService.restoreProduct(req.params.id);
+  res.json({ data: product });
+};
+
+export const updateProductOptions = async (req: Request, res: Response) => {
+  const product = await productService.replaceProductOptions(req.params.id, req.body);
+  res.json({ data: product });
+};

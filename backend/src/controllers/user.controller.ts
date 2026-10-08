@@ -27,3 +27,13 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
     await userService.removeUser(req.params.id, req.user!.id);
     res.status(204).send();
 };
+
+export const setUserStatus = async (req: AuthRequest, res: Response) => {
+    const user = await userService.setUserActive(req.params.id, req.body.isActive, req.user!.id);
+    res.json({ data: user });
+};
+
+export const restoreUser = async (req: Request, res: Response) => {
+    const user = await userService.restoreUser(req.params.id);
+    res.json({ data: user });
+};

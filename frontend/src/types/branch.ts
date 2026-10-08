@@ -9,7 +9,10 @@ export interface BranchSchedule {
 export interface Branch {
   id: string;
   name: string;
-  addressText: string;
+  street: string;
+  number: string;
+  city: string;
+  postalCode: string;
   phone: string;
   imageUrl: string;
   latitude: number | null;
@@ -25,11 +28,15 @@ export interface BranchesQuery {
   limit?: number;
   isActive?: boolean;
   search?: string;
+  deleted?: boolean;
 }
 
 export interface BranchPayload {
   name: string;
-  addressText: string;
+  street: string;
+  number: string;
+  city: string;
+  postalCode?: string;
   phone: string;
   imageUrl: string;
   isActive?: boolean;

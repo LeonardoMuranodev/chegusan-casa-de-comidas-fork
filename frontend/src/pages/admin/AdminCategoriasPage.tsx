@@ -1,29 +1,52 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { useCategories, useDeleteCategory } from "../../services/categories";
-import { getErrorMessage } from "../../services/api";
+import { useSearchParams } from "react-router-dom";
+import { LayoutGrid, Pencil, Plus, RotateCcw, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
+import Badge from "../../components/ui/Badge";
+import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
-import ConfirmModal from "../../components/ui/ConfirmModal";
-import AlertModal from "../../components/ui/AlertModal";
-import { LayoutGrid, Pencil, Trash2, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
+import Pagination from "../../components/ui/Pagination";
+import RowActions from "../../components/ui/RowActions";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { useModal } from "../../context/ModalContext";
+import { getErrorMessage } from "../../services/api";
+import {
+  useCategories,
+  useDeleteCategory,
+  useRestoreCategory,
+  useSetCategoryActive,
+} from "../../services/categories";
 
 const ACTIVE_FILTERS = [
-  { value: "", label: "Todas", dot: "bg-cream/25" },
+  { value: "", label: "Todos los estados", dot: "bg-cream/25" },
   { value: "true", label: "Activas", dot: "bg-emerald-400" },
-  { value: "false", label: "Inactivas", dot: "bg-cream/10 border border-cream/25" },
+  {
+    value: "false",
+    label: "Inactivas",
+    dot: "bg-cream/10 border border-cream/25",
+  },
+];
+
+const DELETED_FILTERS = [
+  { value: "", label: "Sin archivados", dot: "bg-cream/25" },
+  {
+    value: "true",
+    label: "Archivadas",
+    dot: "bg-cream/10 border border-cream/25",
+  },
 ];
 
 export default function AdminCategoriasPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
-  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const { confirm, alert } = useModal();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
   const search = searchParams.get("search") || "";
   const isActive = searchParams.get("isActive");
+  const deleted = searchParams.get("deleted");
+  const archived = deleted === "true";
 
   const [searchInput, setSearchInput] = useState(search);
 
@@ -47,10 +70,14 @@ export default function AdminCategoriasPage() {
     page,
     limit,
     search: search || undefined,
-    isActive: isActive !== null && isActive !== "" ? isActive === "true" : undefined,
+    deleted: archived ? true : undefined,
+    isActive:
+      isActive !== null && isActive !== "" ? isActive === "true" : undefined,
   });
 
   const deleteCategory = useDeleteCategory();
+  const setCategoryActive = useSetCategoryActive();
+  const restoreCategory = useRestoreCategory();
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -60,160 +87,308 @@ export default function AdminCategoriasPage() {
     setSearchParams(next);
   };
 
-  const handleDelete = () => {
-    if (!confirmDelete) return;
-    deleteCategory.mutate(confirmDelete.id, {
-      onError: (err) => setAlertMessage(getErrorMessage(err)),
+  const handleDelete = async (target: { id: string; name: string }) => {
+    const ok = await confirm({
+      title: "Eliminar categoría",
+      message: `¿Seguro que querés eliminar ${target.name}? Se archivará, sus productos quedarán ocultos y podrás restaurarla después.`,
+      confirmLabel: "Eliminar",
     });
-    setConfirmDelete(null);
+    if (!ok) return;
+    deleteCategory.mutate(target.id, {
+      onError: (err) => {
+        void alert({ title: "Atención", message: getErrorMessage(err) });
+      },
+    });
   };
 
+  const handleSetStatus = async (target: {
+    id: string;
+    name: string;
+    active: boolean;
+  }) => {
+    if (!target.active) {
+      setCategoryActive.mutate(
+        { id: target.id, isActive: true },
+        {
+          onError: (err) => {
+            void alert({ title: "Atención", message: getErrorMessage(err) });
+          },
+        },
+      );
+      return;
+    }
+    const ok = await confirm({
+      title: "Desactivar categoría",
+      message: `¿Seguro que querés desactivar ${target.name}? Se ocultará del catálogo y no se podrán crear productos en ella.`,
+      confirmLabel: "Desactivar",
+    });
+    if (!ok) return;
+    setCategoryActive.mutate(
+      { id: target.id, isActive: false },
+      {
+        onError: (err) => {
+          void alert({ title: "Atención", message: getErrorMessage(err) });
+        },
+      },
+    );
+  };
+
+  const handleRestore = (target: { id: string }) => {
+    restoreCategory.mutate(target.id, {
+      onError: (err) => {
+        void alert({ title: "Atención", message: getErrorMessage(err) });
+      },
+    });
+  };
+
+  const getStatusLabel = (active: boolean) =>
+    archived ? "Archivada" : active ? "Activa" : "Inactiva";
+
+  const getStatusVariant = (active: boolean) =>
+    !archived && active ? "primary" : "gray";
+
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <h1 className="font-display font-extrabold text-28 tracking-tight text-cream flex items-center gap-3">
-          <LayoutGrid className="w-7 h-7 text-brand" />
-          Categorías
-        </h1>
-        <Link
-          to="/admin/categorias/nuevo"
-          className="bg-brand text-white rounded-full px-5 py-2.5 text-sm font-bold flex items-center gap-2 hover:opacity-90 transition self-start"
-        >
-          <Plus className="w-4 h-4" />
-          Nueva categoría
-        </Link>
+    <>
+      <SectionHeader
+        level="h1"
+        title="Categorías"
+        subtitle="Organizá las categorías del menú."
+        action={
+          <Button
+            to="/admin/categorias/nuevo"
+            variant="primary"
+            size="md"
+            className="self-start"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            Nueva categoría
+          </Button>
+        }
+      />
+
+      <div className="flex flex-col sm:flex-row gap-3">
+        <InputSearch
+          placeholder="Buscar categoría..."
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          aria-label="Buscar categoría"
+        />
+        <InputSelect
+          value={isActive || ""}
+          onChange={(value) => updateParam("isActive", value)}
+          aria-label="Filtrar por estado"
+          options={ACTIVE_FILTERS.map((filter) => ({
+            value: filter.value,
+            label: filter.label,
+            dotClass: filter.dot,
+          }))}
+          size="sm"
+          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+        />
+        <InputSelect
+          value={deleted || ""}
+          onChange={(value) => updateParam("deleted", value)}
+          aria-label="Filtrar por archivadas"
+          options={DELETED_FILTERS.map((filter) => ({
+            value: filter.value,
+            label: filter.label,
+            dotClass: filter.dot,
+          }))}
+          size="sm"
+          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+        />
       </div>
 
-      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
-        <div className="p-4 border-b border-cream/10 flex flex-col sm:flex-row gap-3">
-          <InputSearch
-            placeholder="Buscar categoría..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-          />
-          <InputSelect
-            value={isActive || ""}
-            onChange={(v) => updateParam("isActive", v)}
-            options={ACTIVE_FILTERS.map((f) => ({ value: f.value, label: f.label, dotClass: f.dot }))}
-            size="sm"
-          />
-        </div>
-
+      <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">
         {isLoading ? (
           <div className="p-8 text-center text-cream/40">
-            <div className="animate-pulse space-y-3">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-12 bg-cream/5 rounded-xl" />
+            <div
+              role="status"
+              aria-label="Cargando…"
+              className="animate-pulse motion-reduce:animate-none space-y-3"
+            >
+              {Array.from({ length: 5 }).map((_, index) => (
+                <div key={index} className="h-12 bg-cream/5 rounded-xl" />
               ))}
             </div>
           </div>
         ) : error ? (
           <div className="p-8">
-            <ErrorState title="Error al cargar categorías" error={error} onRetry={() => refetch()} />
+            <ErrorState
+              title="Error al cargar categorías"
+              error={error}
+              onRetry={() => refetch()}
+            />
           </div>
         ) : !data?.data.length ? (
-          <div className="p-8 text-center text-cream/40 text-sm font-bold">No hay categorías para mostrar.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-cream/10 text-cream/50 text-xs tracking-wider uppercase">
-                  <th className="text-left px-4 py-3 font-bold">Imagen</th>
-                  <th className="text-left px-4 py-3 font-bold">Nombre</th>
-                  <th className="text-left px-4 py-3 font-bold hidden md:table-cell">Estado</th>
-                  <th className="text-right px-4 py-3 font-bold">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.data.map((c) => (
-                  <tr key={c.id} className="border-b border-cream/5 hover:bg-cream/5 transition-colors">
-                    <td className="px-4 py-3">
-                      {c.imageUrl ? (
-                        <img src={c.imageUrl} alt={c.name} className="w-10 h-10 rounded-lg object-cover border border-cream/15" />
-                      ) : (
-                        <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
-                          <LayoutGrid className="w-4 h-4 text-cream/30" />
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-cream font-bold whitespace-nowrap">{c.name}</td>
-                    <td className="px-4 py-3 hidden md:table-cell">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                          c.isActive ? "bg-emerald/15 text-emerald border-emerald/25" : "bg-cream/10 text-cream/50 border-cream/15"
-                        }`}
-                      >
-                        {c.isActive ? "Activa" : "Inactiva"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Link
-                          to={`/admin/categorias/${c.id}/editar`}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/50 hover:text-brand hover:bg-brand/10 transition"
-                          title="Editar"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </Link>
-                        <button
-                          onClick={() => setConfirmDelete({ id: c.id, name: c.name })}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/50 hover:text-red-400 hover:bg-red-400/10 transition cursor-pointer"
-                          title="Eliminar"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div
+            role="status"
+            className="p-8 text-center text-cream/40 text-sm font-bold"
+          >
+            No hay categorías para mostrar.
           </div>
-        )}
-
-        {data && data.pagination.totalPages > 1 && (
-          <div className="p-4 border-t border-cream/10 flex items-center justify-between text-sm text-cream/50">
-            <span className="font-bold">
-              {data.pagination.total} categoría{data.pagination.total !== 1 ? "s" : ""}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => updateParam("page", String(page - 1))}
-                disabled={page <= 1}
-                className="w-8 h-8 rounded-lg flex items-center justify-center border border-cream/15 hover:bg-cream/10 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="font-bold text-cream">
-                {page} / {data.pagination.totalPages}
+        ) : (
+          <div role="table" aria-label="Categorías">
+            <div
+              role="row"
+              className="hidden md:grid grid-cols-[3rem_1.4fr_0.6fr_0.8fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+            >
+              <span role="columnheader">Imagen</span>
+              <span role="columnheader">Nombre</span>
+              <span role="columnheader">Productos</span>
+              <span role="columnheader">Estado</span>
+              <span role="columnheader" className="text-right">
+                Acciones
               </span>
-              <button
-                onClick={() => updateParam("page", String(page + 1))}
-                disabled={page >= data.pagination.totalPages}
-                className="w-8 h-8 rounded-lg flex items-center justify-center border border-cream/15 hover:bg-cream/10 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+            </div>
+            <div className="divide-y divide-white/10">
+              {data.data.map((category) => (
+                <div
+                  key={category.id}
+                  role="row"
+                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.4fr_0.6fr_0.8fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                >
+                  <div role="cell" className="row-span-2 md:row-span-1">
+                    {category.imageUrl ? (
+                      <img
+                        src={category.imageUrl}
+                        alt={category.name}
+                        className="w-10 h-10 rounded-lg object-cover border border-cream/15"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
+                        <LayoutGrid
+                          className="w-4 h-4 text-cream/30"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <div
+                    role="cell"
+                    className="flex items-center justify-between gap-2 min-w-0"
+                  >
+                    <span className="text-sm font-semibold truncate">
+                      {category.name}
+                    </span>
+                    <span className="md:hidden shrink-0">
+                      <Badge variant={getStatusVariant(category.isActive)}>
+                        {getStatusLabel(category.isActive)}
+                      </Badge>
+                    </span>
+                  </div>
+                  <div role="cell" className="min-w-0">
+                    <span className="text-sm text-white font-semibold tabular-nums">
+                      {category.productCount ?? 0}
+                    </span>
+                  </div>
+                  <div role="cell" className="hidden md:block">
+                    <Badge variant={getStatusVariant(category.isActive)}>
+                      {getStatusLabel(category.isActive)}
+                    </Badge>
+                  </div>
+                  <div
+                    role="cell"
+                    className="col-span-2 md:col-span-1 flex items-center justify-end gap-1"
+                  >
+                    <RowActions
+                      label={`Acciones de ${category.name}`}
+                      items={
+                        archived
+                          ? [
+                              {
+                                label: "Restaurar",
+                                icon: (
+                                  <RotateCcw
+                                    className="w-4 h-4"
+                                    aria-hidden="true"
+                                  />
+                                ),
+                                onClick: () => handleRestore(category),
+                              },
+                            ]
+                          : [
+                              {
+                                label: "Editar",
+                                icon: (
+                                  <Pencil className="w-4 h-4" aria-hidden="true" />
+                                ),
+                                to: `/admin/categorias/${category.id}/editar`,
+                              },
+                              ...(category.isActive
+                                ? [
+                                    {
+                                      label: "Desactivar",
+                                      icon: (
+                                        <ToggleLeft
+                                          className="w-4 h-4"
+                                          aria-hidden="true"
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        handleSetStatus({
+                                          id: category.id,
+                                          name: category.name,
+                                          active: true,
+                                        }),
+                                    },
+                                  ]
+                                : [
+                                    {
+                                      label: "Activar",
+                                      icon: (
+                                        <ToggleRight
+                                          className="w-4 h-4"
+                                          aria-hidden="true"
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        handleSetStatus({
+                                          id: category.id,
+                                          name: category.name,
+                                          active: false,
+                                        }),
+                                    },
+                                  ]),
+                              {
+                                label: "Eliminar",
+                                icon: (
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                ),
+                                danger: true,
+                                onClick: () =>
+                                  handleDelete({
+                                    id: category.id,
+                                    name: category.name,
+                                  }),
+                              },
+                            ]
+                      }
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
       </div>
 
-      <ConfirmModal
-        isOpen={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        onConfirm={handleDelete}
-        title="Eliminar categoría"
-        message={`¿Seguro que querés eliminar ${confirmDelete?.name}? Se bloqueará si tiene productos.`}
-        confirmLabel="Eliminar"
-      />
-
-      <AlertModal
-        isOpen={!!alertMessage}
-        onClose={() => setAlertMessage(null)}
-        title="Atención"
-        message={alertMessage || ""}
-      />
-    </div>
+      {data && data.pagination.total > 0 && (
+        <Pagination
+          page={page}
+          totalPages={data.pagination.totalPages}
+          total={data.pagination.total}
+          shown={data.data.length}
+          entityLabel="categorías"
+          hrefForPage={(page) => {
+            const next = new URLSearchParams(searchParams);
+            if (page <= 1) next.delete("page");
+            else next.set("page", String(page));
+            const qs = next.toString();
+            return qs ? `?${qs}` : "?";
+          }}
+        />
+      )}
+    </>
   );
 }

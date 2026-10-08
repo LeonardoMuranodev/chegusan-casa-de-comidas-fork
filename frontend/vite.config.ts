@@ -10,7 +10,10 @@ export default defineConfig({
   test: {
     globals:true,
     setupFiles:"./src/tests/setup.ts",
-    environment: "jsdom"
+    environment: "jsdom",
+    // Sólo los tests del frontend: evita que vitest levante archivos de otros
+    // proyectos/artefactos locales (p. ej. worktrees) que aparezcan en frontend/.
+    include: ["src/**/*.{test,spec}.{ts,tsx}"]
   },
   server: {
     host: '0.0.0.0',

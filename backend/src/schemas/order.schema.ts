@@ -1,9 +1,54 @@
 import { z } from 'zod';
 
+export const ORDER_STATUSES = [
+  'Pendiente',
+  'Confirmado',
+  'En preparación',
+  'Listo para entregar',
+  'Despachado',
+  'En camino',
+  'Entregado',
+  'Cancelado',
+] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/**
+ * Estados que NO cuentan como venta. Todo pedido que no esté en esta lista se
+ * considera vendido a efectos de reportes y estadísticas de unidades.
+ *
+ * El proyecto no define una noción de "venta válida" en el modelo ni en la
+ * máquina de estados: `ORDER_STATUS_TRANSITIONS` sólo dice qué transiciones
+ * existen, y que `Entregado` y `Cancelado` sean terminales no implica que
+ * todo lo anterior esté vendido. El criterio se decidió en la planificación
+ * de la sección de reportes: todo excepto `Cancelado`, porque un pedido
+ * cancelado devuelve el stock (ver createOrder/updateOrderStatus) y sus
+ * unidades nunca fueron consumidas.
+ *
+ * Vive acá y no inline en cada consulta para que los reportes de productos y
+ * el gráfico de facturación no diverjan si mañana cambia la definición.
+ */
+export const NON_SALE_ORDER_STATUSES: OrderStatus[] = ['Cancelado'];
+
+export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  Pendiente: ['Confirmado', 'Cancelado'],
+  Confirmado: ['En preparación', 'Cancelado'],
+  'En preparación': ['Listo para entregar', 'Cancelado'],
+  'Listo para entregar': ['Despachado', 'Cancelado'],
+  Despachado: ['En camino', 'Cancelado'],
+  'En camino': ['Entregado'],
+  Entregado: [],
+  Cancelado: [],
+};
+
 const orderItemSchema = z.object({
   productId: z.string().uuid(),
   quantity: z.number().int().min(1).max(100),
   observations: z.string().max(500).optional().nullable(),
+  // Ids de product_options elegidos por el cliente. El backend valida que
+  // pertenezcan al producto, estén disponibles y respeten las reglas de
+  // selección; los precios nunca llegan de acá (se recalculan desde la BD).
+  optionIds: z.array(z.string().uuid()).max(20).optional(),
 });
 
 export const createOrderSchema = z.object({
@@ -12,7 +57,15 @@ export const createOrderSchema = z.object({
   branchId: z.string().uuid().optional().nullable(),
   addressId: z.string().uuid().optional().nullable(),
   deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
+  latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
+  longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
   userId: z.string().uuid().optional().nullable(),
+});
+
+export const estimatePreviewSchema = z.object({
+  items: z.array(orderItemSchema).min(1).max(50),
+  branchId: z.string().uuid().optional().nullable(),
+  deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
 });
 
 export const orderParamsSchema = z.object({
@@ -22,11 +75,21 @@ export const orderParamsSchema = z.object({
 export const orderQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(['Pendiente', 'Confirmado', 'En camino', 'Entregado']).optional(),
+  status: z.enum(ORDER_STATUSES, {
+    errorMap: () => ({ message: 'El estado especificado no es válido.' }),
+  }).optional(),
   branchId: z.string().uuid().optional(),
   search: z.string().max(100).optional(),
 });
 
+export const updateOrderStatusSchema = z.object({
+  status: z.enum(ORDER_STATUSES, {
+    errorMap: () => ({ message: 'El estado especificado no es válido.' }),
+  }),
+});
+
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+export type EstimatePreviewInput = z.infer<typeof estimatePreviewSchema>;
 export type OrderParamsInput = z.infer<typeof orderParamsSchema>;
 export type ListOrdersQuery = z.infer<typeof orderQuerySchema>;
+export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;

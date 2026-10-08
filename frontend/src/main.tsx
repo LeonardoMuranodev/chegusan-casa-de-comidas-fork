@@ -5,13 +5,14 @@ import App from './App.tsx'
 import { CartProvider } from './context/CartContext'
 import { AuthProvider } from './context/AuthContext'
 import './index.css'
+import 'leaflet/dist/leaflet.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
-      refetchOnWindowFocus: false,
-      staleTime: 60_000,
+      refetchOnWindowFocus: true,
+      staleTime: 0,
     },
   },
 })

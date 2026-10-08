@@ -1,11 +1,11 @@
 import { ArrowRight } from "lucide-react";
-import ActionButton from "../ui/ActionButton";
-import Pill from "../ui/Pill";
+import Button from "../ui/Button";
+import Badge from "../ui/Badge";
 import Logo from "../../assets/logo-solid-small.svg?react";
 
 export default function AboutHero() {
   return (
-    <section className="relative overflow-hidden w-full -mt-18 pt-[calc(72px+3rem)] pb-12 lg:pb-16">
+    <section className="relative overflow-hidden w-full -mt-18 pt-30 pb-12 lg:pb-16">
       <div
         className="absolute inset-0 bg-linear-to-b from-brand/12 via-transparent to-transparent"
         aria-hidden="true"
@@ -14,11 +14,9 @@ export default function AboutHero() {
         aria-hidden="true"
         className="absolute -right-10 top-16 w-64 h-64 sm:w-96 sm:h-96 object-contain opacity-10 rotate-12 pointer-events-none select-none"
       />
-      <div className="relative max-w-7xl mx-auto px-4 w-full">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-8 w-full">
         <div className="max-w-2xl">
-          <Pill variant="sun" size="sm">
-            Casa de comidas — desde 2019
-          </Pill>
+          <Badge variant="sun">Casa de comidas — desde 2019</Badge>
           <h1 className="mt-4 font-display font-extrabold text-36 md:text-56 lg:text-64 leading-90 tracking-minus03 text-cream">
             Cocina,
             <br />
@@ -34,10 +32,10 @@ export default function AboutHero() {
             bueno.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <ActionButton to="/catalogo" variant="brand" size="lg">
+            <Button to="/catalogo" variant="primary" size="lg">
               Pedir ahora
-              <ArrowRight className="w-5 h-5" />
-            </ActionButton>
+              <ArrowRight className="w-5 h-5" aria-hidden="true" />
+            </Button>
           </div>
         </div>
       </div>

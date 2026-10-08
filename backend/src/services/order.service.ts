@@ -1,99 +1,367 @@
-import { Branch, Order, OrderDetail, StatusHistory, Product, User, sequelize } from '../models';
-import { CreateOrderInput, ListOrdersQuery } from '../schemas/order.schema';
+import { Branch, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
+import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, NON_SALE_ORDER_STATUSES, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
-import { findNearestBranch } from '../utils/haversine';
-import { Op } from 'sequelize';
+import { findNearestBranch, haversine } from '../utils/haversine';
+import { findNearestBranchWithDuration, getOsrmConfig, getRouteDurationSeconds } from '../utils/osrm';
+import { buildEstimatedDeliveryAt, haversineTripMinutes, maxPrepMinutes, secondsToMinutes } from '../utils/deliveryEstimate';
+import { buildProductPromotionsMap, computeBestLineDiscount, getDrinkProductIds } from './promotion.service';
+import { generateOrderPdf, TicketOrderData } from './ticket.service';
+import { sendOrderConfirmationEmail } from './mailer.service';
+import { logger } from '../utils/logger';
+import { Op, QueryTypes } from 'sequelize';
 
-const resolveOrderBranchId = async (
+interface BranchCoords { id: string; latitude: number | null; longitude: number | null }
+
+interface ResolvedBranch { branchId: string; tripMin: number | null }
+
+// Viaje cliente -> sucursal: OSRM primero, Haversine configurable como fallback.
+// Sin coordenadas o sin fallback habilitado retorna null (pickup o desconocido).
+const tripToBranch = async (
+  client: { latitude: number; longitude: number },
+  branch: BranchCoords,
+): Promise<number | null> => {
+  if (branch.latitude == null || branch.longitude == null) return null;
+  const { enabled, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
+  if (enabled) {
+    try {
+      const seconds = await getRouteDurationSeconds(
+        client.latitude,
+        client.longitude,
+        Number(branch.latitude),
+        Number(branch.longitude),
+      );
+      if (seconds != null) return secondsToMinutes(seconds);
+      logger.warn('OSRM returned no route, falling back to Haversine');
+    } catch (error) {
+      logger.warn({ error }, 'OSRM routing failed, falling back to Haversine');
+    }
+  }
+  if (!haversineFallbackEnabled) return null;
+  return haversineTripMinutes(
+    client.latitude,
+    client.longitude,
+    Number(branch.latitude),
+    Number(branch.longitude),
+    fallbackSpeedKmh,
+  );
+};
+
+const resolveOrderBranch = async (
   branchId?: string | null,
   authUserId?: string,
   deliveryAddress?: string | null,
-): Promise<string> => {
+): Promise<ResolvedBranch> => {
+  const resolveAddress = async (addr: string | null | undefined) => {
+    if (!addr || addr.trim().length < 5) return null;
+    try {
+      return await geocodeAddress(addr.trim());
+    } catch {
+      return null;
+    }
+  };
+
+  const clientCoords =
+    (await resolveAddress(deliveryAddress)) ??
+    (authUserId && !deliveryAddress ? await resolveMainAddressCoords(authUserId) : null);
+
   // 1. Si el cliente elige sucursal explícita
   if (branchId) {
-    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive'] });
+    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive', 'latitude', 'longitude'] });
     if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal especificada no existe.', 400);
     if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
-    return branchId;
+    const typed = branch as unknown as BranchCoords;
+    const tripMin = clientCoords ? await tripToBranch(clientCoords, typed) : null;
+    return { branchId, tripMin };
   }
-  // 2. Automático: más cercana según dirección del cliente (geocodificada)
-  const tryGeocodeNearest = async (addr: string) => {
+  // 2. Automático: más cercana por tiempo de viaje (OSRM) con fallback a Haversine
+  const tryGeocodeNearest = async (addr: string): Promise<ResolvedBranch | null> => {
+    let coords: { latitude: number; longitude: number };
     try {
-      const coords = await geocodeAddress(addr);
-      const branches = await Branch.findAll({
-        where: { isActive: true },
-        attributes: ['id', 'latitude', 'longitude'],
-      });
-      const nearest = findNearestBranch(coords.latitude, coords.longitude, branches as unknown as { id: string; latitude: number | null; longitude: number | null }[]);
-      if (nearest) return (nearest as unknown as { id: string }).id;
+      coords = await geocodeAddress(addr);
     } catch {
-      // si falla geocoding, sigue a fallbacks
+      return null;
+    }
+    const branches = await Branch.findAll({
+      where: { isActive: true },
+      attributes: ['id', 'latitude', 'longitude'],
+    });
+    const list = branches as unknown as BranchCoords[];
+    const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
+    // Prefiltro Haversine al top-N para no pedir matrices gigantes al servidor
+    // público y después refina con una sola llamada a OSRM table (1 x N).
+    if (enabled && list.length > 1) {
+      try {
+        const ranked = [...list]
+          .filter((b) => b.latitude != null && b.longitude != null)
+          .sort(
+            (a, b) =>
+              haversine(coords.latitude, coords.longitude, Number(a.latitude), Number(a.longitude)) -
+              haversine(coords.latitude, coords.longitude, Number(b.latitude), Number(b.longitude)),
+          )
+          .slice(0, Math.max(2, Math.min(topCandidates, list.length)));
+        if (ranked.length > 1) {
+          const routed = await findNearestBranchWithDuration(coords.latitude, coords.longitude, ranked);
+          if (routed) {
+            const tripMin =
+              routed.durationSeconds != null
+                ? secondsToMinutes(routed.durationSeconds)
+                : haversineFallbackEnabled
+                  ? haversineTripMinutes(
+                      coords.latitude,
+                      coords.longitude,
+                      Number((routed.branch as BranchCoords).latitude),
+                      Number((routed.branch as BranchCoords).longitude),
+                      fallbackSpeedKmh,
+                    )
+                  : null;
+            return { branchId: (routed.branch as unknown as { id: string }).id, tripMin };
+          }
+          logger.warn('OSRM returned no routable branch, falling back to Haversine');
+        }
+      } catch (error) {
+        // si falla routing (timeout, 5xx, NoRoute), sigue a fallback Haversine
+        logger.warn({ error }, 'OSRM routing failed, falling back to Haversine');
+      }
+    }
+    const nearest = findNearestBranch(coords.latitude, coords.longitude, list);
+    if (nearest) {
+      const n = nearest as unknown as BranchCoords;
+      const tripMin =
+        n.latitude != null && n.longitude != null && haversineFallbackEnabled
+          ? haversineTripMinutes(
+              coords.latitude,
+              coords.longitude,
+              Number(n.latitude),
+              Number(n.longitude),
+              fallbackSpeedKmh,
+            )
+          : null;
+      return { branchId: (nearest as unknown as { id: string }).id, tripMin };
     }
     return null;
   };
 
   if (deliveryAddress) {
-    const nearestId = await tryGeocodeNearest(deliveryAddress);
-    if (nearestId) return nearestId;
+    const nearest = await tryGeocodeNearest(deliveryAddress);
+    if (nearest) return nearest;
   }
-  // 2b. Intentar con User.address si no se envió deliveryAddress
+  // 2b. Intentar con Address principal si no se envió deliveryAddress
   if (!deliveryAddress && authUserId) {
-    const addrUser = (await sequelize.models.User.findByPk(authUserId, { attributes: ['address'] })) as unknown as { address: string | null } | null;
-    const userAddress = addrUser?.address?.trim();
-    if (userAddress) {
-      const nearestId = await tryGeocodeNearest(userAddress);
-      if (nearestId) return nearestId;
+    const mainCoords = await resolveMainAddressCoords(authUserId);
+    if (mainCoords) {
+      const branches = await Branch.findAll({
+        where: { isActive: true },
+        attributes: ['id', 'latitude', 'longitude'],
+      });
+      const list = branches as unknown as BranchCoords[];
+      const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
+      if (enabled && list.length > 1) {
+        try {
+          const ranked = [...list]
+            .filter((b) => b.latitude != null && b.longitude != null)
+            .sort(
+              (a, b) =>
+                haversine(mainCoords.latitude, mainCoords.longitude, Number(a.latitude), Number(a.longitude)) -
+                haversine(mainCoords.latitude, mainCoords.longitude, Number(b.latitude), Number(b.longitude)),
+            )
+            .slice(0, Math.max(2, Math.min(topCandidates, list.length)));
+          if (ranked.length > 1) {
+            const routed = await findNearestBranchWithDuration(mainCoords.latitude, mainCoords.longitude, ranked);
+            if (routed) {
+              const tripMin =
+                routed.durationSeconds != null
+                  ? secondsToMinutes(routed.durationSeconds)
+                  : haversineFallbackEnabled
+                    ? haversineTripMinutes(
+                        mainCoords.latitude,
+                        mainCoords.longitude,
+                        Number((routed.branch as BranchCoords).latitude),
+                        Number((routed.branch as BranchCoords).longitude),
+                        fallbackSpeedKmh,
+                      )
+                    : null;
+              return { branchId: (routed.branch as unknown as { id: string }).id, tripMin };
+            }
+          }
+        } catch (error) {
+          logger.warn({ error }, 'OSRM routing failed, falling back to Haversine');
+        }
+      }
+      const nearest = findNearestBranch(mainCoords.latitude, mainCoords.longitude, list);
+      if (nearest) {
+        const n = nearest as unknown as BranchCoords;
+        const tripMin =
+          n.latitude != null && n.longitude != null && haversineFallbackEnabled
+            ? haversineTripMinutes(
+                mainCoords.latitude,
+                mainCoords.longitude,
+                Number(n.latitude),
+                Number(n.longitude),
+                fallbackSpeedKmh,
+              )
+            : null;
+        return { branchId: (nearest as unknown as { id: string }).id, tripMin };
+      }
     }
   }
-  // 3. Fallback: sucursal del usuario
+  // 3. Fallback: sucursal del usuario (sin viaje conocido)
   if (authUserId) {
     const user = (await sequelize.models.User.findByPk(authUserId, { attributes: ['branchId'] })) as unknown as { branchId: string | null } | null;
     if (user?.branchId) {
       const branch = await Branch.findByPk(user.branchId, { attributes: ['id', 'isActive'] });
-      if (branch?.isActive) return user.branchId;
+      if (branch?.isActive) return { branchId: user.branchId, tripMin: null };
     }
   }
-  // 4. Fallback final: primera activa
+  // 4. Fallback final: primera activa (sin viaje conocido)
   const fallback = await Branch.findOne({ where: { isActive: true }, order: [['createdAt', 'ASC']], attributes: ['id'] });
   if (!fallback) throw new ApiError('NO_ACTIVE_BRANCH', 'No hay sucursales activas disponibles.', 400);
-  return fallback.id;
+  return { branchId: fallback.id, tripMin: null };
 };
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'paymentMethod', 'creationDate', 'createdAt', 'updatedAt'];
+const resolveMainAddressCoords = async (authUserId: string) => {
+  const addresses = await sequelize.query(
+    'SELECT street, number, city FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
+    { replacements: { userId: authUserId }, type: QueryTypes.SELECT },
+  ) as { street: string; number: string; city: string }[];
+  if (addresses.length === 0) return null;
+  const a = addresses[0];
+  try {
+    return await geocodeAddress(`${a.street} ${a.number}, ${a.city}`);
+  } catch {
+    return null;
+  }
+};
+
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'estimatedPrepMin', 'estimatedTripMin', 'estimatedDeliveryAt', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
   as: 'orderDetails',
   attributes: ['id', 'quantity', 'unitPrice', 'observations'],
-  include: [{ model: Product, as: 'product', attributes: ['id', 'name', 'price'] }],
+  include: [
+    { model: Product, as: 'product', attributes: ['id', 'name', 'price'] },
+    {
+      model: OrderDetailCustomization,
+      as: 'customizations',
+      attributes: ['id', 'optionId', 'type', 'name', 'priceDelta'],
+    },
+  ],
 };
 
 const STATUS_INCLUDE = {
   model: StatusHistory,
   as: 'statusHistories',
   attributes: ['id', 'status', 'dateTime'],
+  order: [['dateTime', 'ASC']] as [string, string][],
 };
 
 const USER_INCLUDE = {
   model: User,
   as: 'user',
-  attributes: ['id', 'first_name', 'last_name', 'email', 'address'],
+  attributes: ['id', 'first_name', 'last_name', 'email'],
 };
 
 const BRANCH_INCLUDE = {
   model: Branch,
   as: 'branch',
-  attributes: ['id', 'name', 'addressText'],
+  attributes: ['id', 'name', 'street', 'number', 'city', 'postalCode', 'phone'],
+};
+
+type ResolvedCustomization = {
+  optionId: string;
+  type: string;
+  name: string;
+  priceDelta: number;
+};
+
+type ResolvedItem = {
+  item: CreateOrderInput['items'][number];
+  unitPrice: number;
+  customizations: ResolvedCustomization[];
+};
+
+/**
+ * Valida las personalizaciones pedidas por el cliente contra las opciones que
+ * el producto tiene hoy en la BD (nunca contra lo que envía el frontend) y
+ * calcula el precio unitario final.
+ *
+ * Reglas:
+ * - cada opción tiene que existir, pertenecer al producto y estar disponible;
+ * - a lo sumo un tamaño y a lo sumo un sabor;
+ * - si el producto ofrece tamaños/sabores disponibles, elegir uno es
+ *   obligatorio (si sólo tiene uno, el frontend lo preselecciona);
+ * - el precio final es precio base + suma de priceDelta de las opciones
+ *   elegidas. Los `remove` siempre aportan 0: quitar ingrediente no descuenta.
+ */
+const resolveItemCustomizations = (
+  item: CreateOrderInput['items'][number],
+  product: Product,
+  productOptions: ProductOption[],
+): ResolvedItem => {
+  const requestedIds = [...new Set(item.optionIds ?? [])];
+  const optionsById = new Map(productOptions.map((option) => [option.id, option]));
+
+  const selected: ProductOption[] = [];
+  for (const optionId of requestedIds) {
+    const option = optionsById.get(optionId);
+    if (!option) {
+      throw new ApiError(
+        'CUSTOMIZATION_OPTION_NOT_FOUND',
+        `La opción ${optionId} no pertenece al producto "${product.name}".`,
+        400,
+      );
+    }
+    if (!option.isAvailable) {
+      throw new ApiError(
+        'CUSTOMIZATION_OPTION_UNAVAILABLE',
+        `La opción "${option.name}" no está disponible.`,
+        400,
+      );
+    }
+    selected.push(option);
+  }
+
+  const sizes = selected.filter((option) => option.type === 'size');
+  const flavors = selected.filter((option) => option.type === 'flavor');
+  if (sizes.length > 1) {
+    throw new ApiError('INVALID_CUSTOMIZATION', 'Sólo podés elegir un tamaño.', 400);
+  }
+  if (flavors.length > 1) {
+    throw new ApiError('INVALID_CUSTOMIZATION', 'Sólo podés elegir un sabor.', 400);
+  }
+  const offersSize = productOptions.some((o) => o.type === 'size' && o.isAvailable);
+  const offersFlavor = productOptions.some((o) => o.type === 'flavor' && o.isAvailable);
+  if (offersSize && sizes.length === 0) {
+    throw new ApiError('INVALID_CUSTOMIZATION', `Elegí un tamaño para "${product.name}".`, 400);
+  }
+  if (offersFlavor && flavors.length === 0) {
+    throw new ApiError('INVALID_CUSTOMIZATION', `Elegí un sabor para "${product.name}".`, 400);
+  }
+
+  const priceDelta = selected.reduce((sum, option) => sum + Number(option.priceDelta), 0);
+  return {
+    item,
+    unitPrice: Number(product.price) + priceDelta,
+    customizations: selected.map((option) => ({
+      optionId: option.id,
+      type: option.type,
+      name: option.name,
+      priceDelta: Number(option.priceDelta),
+    })),
+  };
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
-  return sequelize.transaction(async (t) => {
+  const order = await sequelize.transaction(async (t) => {
     const productIds = input.items.map((i) => i.productId);
+    // lock UPDATE (SELECT ... FOR UPDATE) sobre los productos: evita que dos pedidos
+    // concurrentes lean el mismo stock y ambos validen cantidad suficiente.
     const products = await Product.findAll({
       where: { id: productIds },
-      attributes: ['id', 'price', 'isAvailable'],
+      attributes: ['id', 'name', 'price', 'stock', 'isAvailable', 'prepTimeMinutes'],
+      lock: t.LOCK.UPDATE,
       transaction: t,
     });
 
@@ -107,56 +375,161 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       if (!product.isAvailable) {
         throw new ApiError('PRODUCT_UNAVAILABLE', `Producto ${product.id} no disponible.`, 400);
       }
+      if (product.stock < item.quantity) {
+        throw new ApiError(
+          'PRODUCT_OUT_OF_STOCK',
+          `No hay stock suficiente para "${product.name}" (disponibles: ${product.stock}).`,
+          400,
+        );
+      }
     }
 
-    const total = input.items.reduce((sum, item) => {
+    // Personalizaciones: se leen las opciones del producto dentro de la
+    // transacción (antes de tocar stock) para validar pertenencia,
+    // disponibilidad y reglas de selección, y para calcular el precio aquí.
+    const productOptions = await ProductOption.findAll({
+      where: { productId: productIds },
+      transaction: t,
+    });
+    const optionsByProduct = new Map<string, ProductOption[]>();
+    for (const option of productOptions) {
+      const list = optionsByProduct.get(option.productId) ?? [];
+      list.push(option);
+      optionsByProduct.set(option.productId, list);
+    }
+    const resolvedItems = input.items.map((item) => {
       const product = productMap.get(item.productId)!;
-      return sum + Number(product.price) * item.quantity;
+      return resolveItemCustomizations(item, product, optionsByProduct.get(item.productId) ?? []);
+    });
+
+    // Reserva de stock: los productos están lockeados por el findAll anterior, así
+    // que el decremento es seguro ante pedidos concurrentes.
+    for (const item of input.items) {
+      const product = productMap.get(item.productId)!;
+      await product.decrement('stock', { by: item.quantity, transaction: t });
+    }
+
+    const total = resolvedItems.reduce((sum, resolved) => {
+      return sum + resolved.unitPrice * resolved.item.quantity;
     }, 0);
 
-    const resolvedBranchId = await resolveOrderBranchId(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
+    const [drinkIds, promotionsMap] = await Promise.all([
+      getDrinkProductIds(),
+      buildProductPromotionsMap(new Date()),
+    ]);
+    const discount = input.items.reduce((sum, item) => {
+      const product = productMap.get(item.productId)!;
+      return (
+        sum +
+        computeBestLineDiscount(
+          Number(product.price),
+          item.quantity,
+          promotionsMap.get(item.productId) ?? [],
+          drinkIds.has(item.productId),
+        )
+      );
+    }, 0);
+
+    const resolved = await resolveOrderBranch(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
 
     const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
     let snapshotAddress: string | null = rawDelivery && rawDelivery.length >= 5 ? rawDelivery : null;
-    if (!snapshotAddress && authUserId) {
-      const addrUser = (await User.findByPk(authUserId, { attributes: ['address'], transaction: t })) as unknown as { address: string | null } | null;
-      const ua = addrUser?.address?.trim() ?? null;
-      if (ua && ua.length >= 5) snapshotAddress = ua;
+    let snapshotLat: number | null = input.latitude ?? null;
+    let snapshotLng: number | null = input.longitude ?? null;
+    // Si se eligió una dirección guardada, heredar sus coordenadas cuando no se envían explícitas
+    if (input.addressId && (snapshotLat == null || snapshotLng == null)) {
+      const saved = (await sequelize.query(
+        'SELECT latitude, longitude FROM addresses WHERE id = :id LIMIT 1',
+        { replacements: { id: input.addressId }, type: QueryTypes.SELECT, transaction: t }
+      )) as { latitude: number | null; longitude: number | null }[];
+      if (saved.length > 0) {
+        if (snapshotLat == null && saved[0].latitude != null) snapshotLat = Number(saved[0].latitude);
+        if (snapshotLng == null && saved[0].longitude != null) snapshotLng = Number(saved[0].longitude);
+      }
     }
+    if (!snapshotAddress && authUserId) {
+      const addresses = await sequelize.query(
+        'SELECT street, number, city, postal_code, latitude, longitude FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
+        { replacements: { userId: authUserId }, type: QueryTypes.SELECT, transaction: t }
+      ) as { street: string; number: string; city: string; postal_code: string; latitude: number | null; longitude: number | null }[];
+      if (addresses.length > 0) {
+        const a = addresses[0];
+        snapshotAddress = `${a.street} ${a.number}, ${a.city} ${a.postal_code}`;
+        if (snapshotLat == null && a.latitude != null) snapshotLat = Number(a.latitude);
+        if (snapshotLng == null && a.longitude != null) snapshotLng = Number(a.longitude);
+      }
+    }
+
+    // Estimación de entrega: cocina en paralelo (max prep) + viaje OSRM.
+    // Sin dirección de entrega (retiro) el viaje es null y el total es solo prep.
+    const prepTimes = input.items.map((item) => {
+      const p = productMap.get(item.productId)! as unknown as { prepTimeMinutes?: number | null };
+      return p.prepTimeMinutes ?? 10;
+    });
+    const estimatedPrepMin = maxPrepMinutes(prepTimes);
+    const estimatedTripMin = snapshotAddress ? resolved.tripMin : null;
+    const creationBase = new Date();
+    const estimatedDeliveryAt = buildEstimatedDeliveryAt(creationBase, estimatedPrepMin, estimatedTripMin);
 
     const order = await Order.create(
       {
         userId: authUserId ?? input.userId ?? null,
-        branchId: resolvedBranchId,
+        branchId: resolved.branchId,
         addressId: input.addressId ?? null,
         deliveryAddress: snapshotAddress,
+        deliveryLatitude: snapshotLat,
+        deliveryLongitude: snapshotLng,
         currentStatus: 'Pendiente',
-        total: Number(total.toFixed(2)),
+        total: Number((total - discount).toFixed(2)),
+        discount: Number(discount.toFixed(2)),
         paymentMethod: input.paymentMethod ?? null,
-        creationDate: new Date(),
+        creationDate: creationBase,
+        estimatedPrepMin,
+        estimatedTripMin,
+        estimatedDeliveryAt,
       },
       { transaction: t },
     );
 
-    await OrderDetail.bulkCreate(
-      input.items.map((item) => {
-        const product = productMap.get(item.productId)!;
-        return {
-          orderId: order.id,
-          productId: item.productId,
-          quantity: item.quantity,
-          unitPrice: Number(product.price),
-          observations: item.observations ?? null,
-        };
-      }),
-      { transaction: t },
+    // unitPrice guarda el precio final unitario (base + personalizaciones):
+    // el subtotal del ticket sigue siendo Σ unitPrice * quantity.
+    // El descuento de promos se calcula sólo sobre el precio base (ver arriba):
+    // el recargo por personalización no se promociona.
+    const createdDetails = await OrderDetail.bulkCreate(
+      resolvedItems.map((resolved) => ({
+        orderId: order.id,
+        productId: resolved.item.productId,
+        quantity: resolved.item.quantity,
+        unitPrice: resolved.unitPrice,
+        observations: resolved.item.observations ?? null,
+      })),
+      { transaction: t, returning: true },
     );
 
+    // Snapshot histórico de personalizaciones (nombre + precio al momento de
+    // la compra): un cambio posterior de las opciones del producto no altera
+    // los pedidos anteriores.
+    const customizationRows = resolvedItems.flatMap((resolved, index) => {
+      const detailId = createdDetails[index]?.id;
+      if (!detailId) return [];
+      return resolved.customizations.map((customization) => ({
+        orderDetailId: detailId,
+        ...customization,
+      }));
+    });
+    if (customizationRows.length > 0) {
+      await OrderDetailCustomization.bulkCreate(customizationRows, { transaction: t });
+    }
+
     const now = new Date();
+    // El offset de 1 ms no es un instante inventado: rompe el empate entre las dos
+    // filas para que ORDER BY dateTime sea determinista. Sin el, Postgres no garantiza
+    // el orden relativo entre Pendiente y Confirmado y la duracion entre ambos sale 0
+    // o negativa. No usar el mismo `now` en las dos filas.
     await StatusHistory.bulkCreate(
       [
         { orderId: order.id, status: 'Pendiente', dateTime: now },
-        { orderId: order.id, status: 'Confirmado', dateTime: new Date(now.getTime() + 1000) },
+        { orderId: order.id, status: 'Confirmado', dateTime: new Date(now.getTime() + 1) },
       ],
       { transaction: t },
     );
@@ -169,6 +542,63 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       transaction: t,
     });
   });
+
+  if (!order) {
+    throw new ApiError('INTERNAL', 'El pedido se creó pero no pudo recuperarse.', 500);
+  }
+
+  // El pedido ya quedó Confirmado. Enviamos el comprobante por mail fuera de la
+  // transacción, fire-and-forget: no bloquea la respuesta si el SMTP tarda/falla.
+  void sendOrderTicketEmail(order);
+
+  return order;
+};
+
+// Estimación de solo lectura para el checkout: misma fórmula que createOrder
+// pero sin locks, sin reserva de stock y sin crear nada.
+export const previewEstimate = async (input: EstimatePreviewInput, authUserId?: string) => {
+  const productIds = input.items.map((i) => i.productId);
+  const products = await Product.findAll({
+    where: { id: productIds },
+    attributes: ['id', 'prepTimeMinutes'],
+  });
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  for (const item of input.items) {
+    if (!productMap.has(item.productId)) {
+      throw new ApiError('PRODUCT_NOT_FOUND', `Producto ${item.productId} no encontrado.`, 404);
+    }
+  }
+  const prepMinutes = maxPrepMinutes(
+    input.items.map((item) => {
+      const p = productMap.get(item.productId)! as unknown as { prepTimeMinutes?: number | null };
+      return p.prepTimeMinutes ?? 10;
+    }),
+  );
+  const resolved = await resolveOrderBranch(input.branchId ?? null, authUserId, input.deliveryAddress ?? null);
+  const hasAddress = (input.deliveryAddress?.trim() ?? '').length >= 5;
+  const tripMinutes = hasAddress ? resolved.tripMin : null;
+  const totalMinutes = prepMinutes + (tripMinutes ?? 0);
+  return {
+    branchId: resolved.branchId,
+    prepMinutes,
+    tripMinutes,
+    totalMinutes,
+    estimatedDeliveryAt: buildEstimatedDeliveryAt(new Date(), prepMinutes, tripMinutes),
+  };
+};
+
+const sendOrderTicketEmail = async (order: Order): Promise<void> => {
+  const email = (order as unknown as { user?: { email?: string | null } | null }).user?.email;
+  if (!email) {
+    logger.warn({ orderId: order.id }, 'Pedido sin email de usuario: no se envía comprobante.');
+    return;
+  }
+  try {
+    const pdf = await generateOrderPdf(order as unknown as TicketOrderData);
+    await sendOrderConfirmationEmail(email, pdf, order.id);
+  } catch (error) {
+    logger.error({ orderId: order.id, error }, 'No se pudo enviar el comprobante de pago.');
+  }
 };
 
 export const getOrderById = async (id: string, authUserId?: string, isAdmin?: boolean) => {
@@ -189,6 +619,76 @@ export const getOrderById = async (id: string, authUserId?: string, isAdmin?: bo
     }
   }
   return order;
+};
+
+export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => {
+  return sequelize.transaction(async (t) => {
+    // lock UPDATE (SELECT ... FOR UPDATE) serializa transiciones concurrentes sobre el
+    // mismo pedido. Sin el, dos admins que transicionan a la vez leen el mismo
+    // current_status, ambos validan y ambos escriben: se pierde una transicion y queda
+    // una fila de historial duplicada.
+    const order = await Order.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!order) {
+      throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
+    }
+
+    const currentStatus = order.currentStatus as OrderStatus;
+    const allowed = ORDER_STATUS_TRANSITIONS[currentStatus] ?? [];
+
+    if (!allowed.includes(nextStatus)) {
+      const detail = allowed.length
+        ? `Estados válidos desde '${currentStatus}': ${allowed.join(', ')}.`
+        : `'${currentStatus}' es un estado terminal y no admite cambios.`;
+      throw new ApiError(
+        'ORDER_INVALID_TRANSITION',
+        `No se puede pasar de '${currentStatus}' a '${nextStatus}'. ${detail}`,
+        400,
+      );
+    }
+
+    // Al salir a la calle el prep ya no cuenta: el ETA pasa a ser ahora + viaje.
+    // Si el viaje es desconocido (retiro o sin ruta) se conserva el ETA original.
+    if (nextStatus === 'En camino') {
+      const typed = order as unknown as { estimatedTripMin: number | null };
+      if (typed.estimatedTripMin != null) {
+        await order.update(
+          { currentStatus: nextStatus, estimatedDeliveryAt: new Date(Date.now() + typed.estimatedTripMin * 60_000) },
+          { transaction: t },
+        );
+      } else {
+        await order.update({ currentStatus: nextStatus }, { transaction: t });
+      }
+    } else {
+      await order.update({ currentStatus: nextStatus }, { transaction: t });
+    }
+
+    // Si el pedido se cancela se libera el stock reservado al crearlo.
+    if (nextStatus === 'Cancelado') {
+      const details = await OrderDetail.findAll({
+        where: { orderId: order.id },
+        attributes: ['productId', 'quantity'],
+        transaction: t,
+      });
+      for (const detail of details) {
+        await Product.increment('stock', {
+          by: detail.quantity,
+          where: { id: detail.productId },
+          transaction: t,
+        });
+      }
+    }
+
+    await StatusHistory.create(
+      { orderId: order.id, status: nextStatus, dateTime: new Date() },
+      { transaction: t },
+    );
+
+    return Order.findByPk(order.id, {
+      attributes: ORDER_ATTRIBUTES,
+      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      transaction: t,
+    });
+  });
 };
 
 export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
@@ -235,6 +735,113 @@ export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
   };
 };
 
+export type TopProductsPeriod = 'day' | 'week' | 'month';
+
+const TOP_PRODUCTS_PERIOD_DAYS: Record<TopProductsPeriod, number> = {
+  day: 1,
+  week: 7,
+  month: 30,
+};
+
+const resolveMonthRange = (month?: string): { start: Date; end: Date } => {
+  const match = /^(\d{4})-(\d{2})$/.exec(month ?? '');
+  const monthIndex = match ? Number(match[2]) - 1 : -1;
+  if (match && monthIndex >= 0 && monthIndex <= 11) {
+    return {
+      start: new Date(Number(match[1]), monthIndex, 1),
+      end: new Date(Number(match[1]), monthIndex + 1, 1),
+    };
+  }
+  const now = new Date();
+  return {
+    start: new Date(now.getFullYear(), now.getMonth(), 1),
+    end: new Date(now.getFullYear(), now.getMonth() + 1, 1),
+  };
+};
+
+export const getTopProducts = async (
+  limit = 8,
+  authUserId?: string,
+  isAdmin?: boolean,
+  period?: TopProductsPeriod,
+  month?: string,
+  week?: number,
+) => {
+  const orderWhere: Record<string, unknown> = {
+    currentStatus: { [Op.notIn]: NON_SALE_ORDER_STATUSES },
+  };
+  if (authUserId && !isAdmin) orderWhere.userId = authUserId;
+  if (period === 'month') {
+    const range = resolveMonthRange(month);
+    orderWhere.creationDate = { [Op.gte]: range.start, [Op.lt]: range.end };
+  } else if (period === 'week' && /^\d{4}-\d{2}$/.test(month ?? '')) {
+    const range = resolveMonthRange(month);
+    if (week !== undefined && week >= 1 && week <= 5) {
+      const start = new Date(range.start.getTime() + (week - 1) * 7 * 24 * 60 * 60 * 1000);
+      const end = new Date(
+        Math.min(start.getTime() + 7 * 24 * 60 * 60 * 1000, range.end.getTime()),
+      );
+      orderWhere.creationDate = { [Op.gte]: start, [Op.lt]: end };
+    } else {
+      orderWhere.creationDate = { [Op.gte]: range.start, [Op.lt]: range.end };
+    }
+  } else if (period) {
+    const days = TOP_PRODUCTS_PERIOD_DAYS[period];
+    orderWhere.creationDate = {
+      [Op.gte]: new Date(Date.now() - days * 24 * 60 * 60 * 1000),
+    };
+  }
+
+  const revenueExpr = sequelize.literal(
+    'quantity * unit_price',
+  );
+
+  const rows = (await OrderDetail.findAll({
+    attributes: [
+      'productId',
+      [sequelize.fn('SUM', revenueExpr), 'revenue'],
+      [sequelize.fn('SUM', sequelize.col('quantity')), 'totalQuantity'],
+    ],
+    include: [{
+      model: Order,
+      as: 'order',
+      attributes: [],
+      where: orderWhere,
+    }],
+    group: ['productId'],
+    order: [[sequelize.fn('SUM', revenueExpr), 'DESC']],
+    limit,
+    raw: true,
+  })) as unknown as {
+    productId: string;
+    revenue: string | number;
+    totalQuantity: string | number;
+  }[];
+
+  const productIds = rows
+    .map((row) => row.productId)
+    .filter((id): id is string => Boolean(id));
+
+  const products =
+    productIds.length > 0
+      ? await Product.findAll({ where: { id: productIds }, attributes: ['id', 'name'] })
+      : [];
+
+  const nameById = new Map(
+    products.map((product) => {
+      const typed = product as unknown as { id: string; name: string };
+      return [typed.id, typed.name];
+    }),
+  );
+
+  return rows.map((row) => ({
+    productId: row.productId,
+    name: nameById.get(row.productId) ?? 'Producto eliminado',
+    revenue: Math.round(Number(row.revenue ?? 0)),
+    totalQuantity: Number(row.totalQuantity ?? 0),
+  }));
+};
+
 export const listOrders = async (query: ListOrdersQuery, authUserId?: string, isAdmin?: boolean) => {
   const { page = 1, limit = 20, status, branchId, search } = query;
 
@@ -247,7 +854,7 @@ export const listOrders = async (query: ListOrdersQuery, authUserId?: string, is
     ? {
         model: User,
         as: 'user',
-        attributes: ['id', 'first_name', 'last_name', 'email', 'address'],
+        attributes: ['id', 'first_name', 'last_name', 'email'],
         where: {
           [Op.or]: [
             { first_name: { [Op.iLike]: `%${search}%` } },

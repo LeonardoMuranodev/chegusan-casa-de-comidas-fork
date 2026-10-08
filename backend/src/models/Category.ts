@@ -4,10 +4,11 @@ import { sequelize } from '../config/database';
 export class Category extends Model {
   declare id: string;
   declare name: string;
-  declare imageUrl: string | null;
+  declare imageUrl: string;
   declare isActive: boolean;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
+  declare deletedAt: Date | null;
 }
 
 Category.init(
@@ -25,13 +26,18 @@ Category.init(
     },
     imageUrl: {
       type: DataTypes.STRING(500),
-      allowNull: true,
+      allowNull: false,
       field: 'image_url',
     },
     isActive: {
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: true,
+    },
+    deletedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'deleted_at',
     },
   },
   {
@@ -40,5 +46,6 @@ Category.init(
     tableName: 'categories',
     underscored: true,
     timestamps: true,
+    paranoid: true,
   },
 );

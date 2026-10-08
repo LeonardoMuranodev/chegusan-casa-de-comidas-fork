@@ -12,7 +12,6 @@ export class User extends Model {
     declare roleId: string;
     declare branchId: string;
     declare isActive: boolean;
-    declare address: string | null;
     declare birth_date: Date | string | null;
     declare bio: string | null;
     declare avatar_url: string | null;
@@ -21,6 +20,7 @@ export class User extends Model {
     declare readonly role?: Role;
     declare readonly createdAt: Date;
     declare readonly updatedAt: Date;
+    declare deletedAt: Date | null;
 }
 
 User.init(
@@ -73,10 +73,6 @@ User.init(
             defaultValue: true,
             field: 'is_active',
         },
-        address: {
-            type: DataTypes.STRING(255),
-            allowNull: true,
-        },
         birth_date: {
             type: DataTypes.DATEONLY,
             allowNull: true,
@@ -97,11 +93,17 @@ User.init(
             type: DataTypes.DATE,
             allowNull: true,
         },
+        deletedAt: {
+            type: DataTypes.DATE,
+            allowNull: true,
+            field: 'deleted_at',
+        },
     },
     {
         sequelize,
         modelName: 'User',
         tableName: 'usuarios',
         timestamps: true,
+        paranoid: true,
     }
 );

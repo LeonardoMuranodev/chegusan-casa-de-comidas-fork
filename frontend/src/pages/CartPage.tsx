@@ -1,16 +1,31 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, MapPin, Trash2 } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { MapPin, ShoppingCart, Trash2, Minus, Plus, ArrowRight } from "lucide-react";
-import { useCart } from "../context/CartContext";
+import CardCart from "../components/carrito/CardCart";
+import EmptyCart from "../components/carrito/EmptyCart";
+import EstimatePreview from "../components/carrito/EstimatePreview";
+import AddressSearchBox from "../components/map/AddressSearchBox";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import SectionHeader from "../components/ui/SectionHeader";
+import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
-import { useCreateOrder } from "../services/orders";
+import { useCart } from "../context/CartContext";
+import * as addressService from "../services/address";
 import { getErrorMessage } from "../services/api";
-import Pill from "../components/ui/Pill";
-import ActionButton from "../components/ui/ActionButton";
-import Card from "../components/ui/Card";
-import { Skeleton } from "../components/ui/Skeleton";
+import { reversePlace, type GeocodedPlace, type LatLng } from "../services/geocode";
+import { useCreateOrder, useEstimatePreview } from "../services/orders";
 import { formatPrice } from "../utils/format";
-import { Input } from "../components/ui/Input";
+import { useDebouncedValue } from "../utils/estimate";
+import { lineDiscount } from "../utils/promotion";
+import { lineUnitPrice } from "../utils/customization";
+import { usePublicBranches } from "../services/branches";
+
+const DeliveryMapPicker = lazy(() => import("../components/map/DeliveryMapPicker"));
+
+function formatSavedAddress(addr: addressService.Address): string {
+  return `${addr.street} ${addr.number}, ${addr.city} ${addr.postalCode}`;
+}
 
 function CartPage() {
   const {
@@ -18,24 +33,97 @@ function CartPage() {
     updateQuantity,
     removeItem,
     clearCart,
+    getSubtotal,
+    getDiscount,
     getTotal,
     getTotalItems,
   } = useCart();
   const { isAuthenticated, loading, user } = useAuth();
   const navigate = useNavigate();
   const { mutate: createOrder, isPending, error } = useCreateOrder();
+  const { data: branchesData } = usePublicBranches({ limit: 20 });
+
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [coords, setCoords] = useState<LatLng | null>(null);
+  const [savedAddresses, setSavedAddresses] = useState<addressService.Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
+  const [resolving, setResolving] = useState(false);
+  const [focusKey, setFocusKey] = useState(0);
+  const debouncedAddress = useDebouncedValue(deliveryAddress);
+  const previewItems = items.map(({ product, quantity }) => ({
+    productId: product.id,
+    quantity,
+  }));
+  const { data: estimate, isLoading: estimateLoading } = useEstimatePreview(
+    previewItems,
+    debouncedAddress,
+    items.length > 0,
+  );
 
   useEffect(() => {
     if (user?.address) setDeliveryAddress(user.address);
   }, [user?.address]);
 
+  useEffect(() => {
+    let cancelled = false;
+    addressService
+      .getAddresses()
+      .then((list) => {
+        if (cancelled) return;
+        setSavedAddresses(list);
+        const main = list.find((a) => a.isMain) ?? list[0];
+        if (main) {
+          setSelectedAddressId(main.id);
+          setDeliveryAddress(formatSavedAddress(main));
+          if (main.latitude != null && main.longitude != null) {
+            setCoords({ latitude: Number(main.latitude), longitude: Number(main.longitude) });
+            setFocusKey((k) => k + 1);
+          }
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSavedSelect = (id: string) => {
+    setSelectedAddressId(id);
+    if (!id) return;
+    const found = savedAddresses.find((a) => a.id === id);
+    if (!found) return;
+    setDeliveryAddress(formatSavedAddress(found));
+    if (found.latitude != null && found.longitude != null) {
+      setCoords({ latitude: Number(found.latitude), longitude: Number(found.longitude) });
+      setFocusKey((k) => k + 1);
+    } else {
+      setCoords(null);
+    }
+  };
+
+  const handleSearchSelect = (place: GeocodedPlace) => {
+    setSelectedAddressId("");
+    setCoords({ latitude: place.latitude, longitude: place.longitude });
+    setDeliveryAddress(place.displayName);
+    setFocusKey((k) => k + 1);
+  };
+
+  const handleMapChange = async (next: LatLng) => {
+    setSelectedAddressId("");
+    setCoords(next);
+    setResolving(true);
+    try {
+      const resolved = await reversePlace(next.latitude, next.longitude);
+      setDeliveryAddress(resolved.displayName);
+    } catch {
+      // Sin reverse no bloqueamos el pedido: se envían coords + texto actual.
+    } finally {
+      setResolving(false);
+    }
+  };
+
   if (loading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-        <Skeleton variant="page" />
-      </div>
-    );
+    return <PageLoaderSkeleton />;
   }
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -49,12 +137,16 @@ function CartPage() {
     const trimmed = deliveryAddress.trim();
     createOrder(
       {
-        items: items.map(({ product, quantity }) => ({
+        items: items.map(({ product, quantity, options }) => ({
           productId: product.id,
           quantity,
+          ...(options.length > 0 ? { optionIds: options.map((o) => o.id) } : {}),
         })),
         paymentMethod: "Efectivo",
         deliveryAddress: trimmed.length >= 5 ? trimmed : undefined,
+        addressId: selectedAddressId || undefined,
+        latitude: coords?.latitude ?? undefined,
+        longitude: coords?.longitude ?? undefined,
       },
       {
         onSuccess: (order) => {
@@ -66,186 +158,175 @@ function CartPage() {
   };
 
   if (items.length === 0) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-        <h1 className="font-display font-extrabold text-32 tracking-tight mb-6">
-          Tu carrito
-        </h1>
-        <Card className="border-dashed p-10 text-center">
-          <ShoppingCart className="w-12 h-12 mx-auto opacity-20" />
-          <div className="font-display font-bold text-xl mt-2">
-            Tu carrito está vacío
-          </div>
-          <ActionButton
-            to="/catalogo"
-            variant="brand"
-            size="sm"
-            className="mt-3 px-6"
-          >
-            Ir al menú
-          </ActionButton>
-        </Card>
-      </div>
-    );
+    return <EmptyCart />;
   }
 
+  const branches = branchesData?.data ?? [];
+
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 w-full">
-      <h1 className="font-display font-extrabold text-32 tracking-tight mb-6">
-        Tu carrito
-      </h1>
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
+      <SectionHeader
+        level="h1"
+        title="Tu carrito"
+        subtitle="Revisá tu pedido antes de confirmarlo."
+      />
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div className="space-y-4">
-          {items.map(({ product, quantity }) => (
-            <Card key={product.id} className="p-4 flex gap-4">
-              <div className="w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
-                {product.imageUrl ? (
-                  <img
-                    src={product.imageUrl}
-                    alt={product.name}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="w-full h-full grid place-items-center font-display font-extrabold text-white/25">
-                    CG
-                  </div>
-                )}
-              </div>
-              <div className="flex-1">
-                <div className="flex justify-between">
-                  <div>
-                    <div className="font-display font-bold">{product.name}</div>
-                    <div className="text-xs text-white/80">
-                      {product.description}
-                    </div>
-                    <div className="text-xs font-bold mt-1 text-white">
-                      AR$ {formatPrice(product.price)}
-                    </div>
-                  </div>
-                  <ActionButton
-                    onClick={() => removeItem(product.id)}
-                    variant="secondary"
-                    size="iconSm"
-                    className="bg-zinc-100 border-0 hover:bg-red-50 w-8 h-8"
-                    aria-label={`Eliminar ${product.name}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </ActionButton>
-                </div>
-                <div className="mt-3 flex items-center justify-between">
-                  <div className="flex items-center bg-zinc-100 text-ink rounded-full p-1">
-                    <ActionButton
-                      onClick={() => updateQuantity(product.id, -1)}
-                      variant="secondary"
-                      size="iconSm"
-                      className="bg-white shadow-sm"
-                      aria-label="Reducir cantidad"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </ActionButton>
-                    <span className="w-10 text-center font-body font-bold">
-                      {quantity}
-                    </span>
-                    <ActionButton
-                      onClick={() => updateQuantity(product.id, 1)}
-                      variant="secondary"
-                      size="iconSm"
-                      className="bg-white shadow-sm"
-                      aria-label="Aumentar cantidad"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </ActionButton>
-                  </div>
-                  <div className="font-body font-bold text-lg">
-                    AR$ <span>{formatPrice(product.price * quantity)}</span>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          ))}
+          {items.map(({ product, quantity, options, lineId }) => {
+            const isDrink = product.category?.name === "Bebidas";
+            const promo = lineDiscount(
+              product.price,
+              quantity,
+              product.promotions,
+              isDrink,
+            );
+            const lineTotal = lineUnitPrice(product, options) * quantity;
+            return (
+              <CardCart
+                key={lineId}
+                product={product}
+                options={options}
+                lineId={lineId}
+                quantity={quantity}
+                promo={promo}
+                lineTotal={lineTotal}
+                onRemove={removeItem}
+                onUpdateQuantity={updateQuantity}
+              />
+            );
+          })}
 
           <div className="flex gap-2">
-            <ActionButton to="/catalogo" variant="secondary" size="sm">
-              ← Seguir comprando
-            </ActionButton>
-            <ActionButton
-              onClick={clearCart}
-              variant="secondary"
-              size="sm"
-              className="gap-2 hover:bg-red-50"
-            >
+            <Button to="/catalogo" variant="secondary" size="sm">
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              Seguir comprando
+            </Button>
+            <Button onClick={clearCart} variant="secondary" size="sm">
               <Trash2 className="w-4 h-4" />
               Vaciar carrito
-            </ActionButton>
+            </Button>
           </div>
         </div>
 
-        <aside className="lg:sticky lg:top-21 h-fit">
-          <Card className="rounded-28 p-0 overflow-hidden" padding="p-0">
-            <div className="bg-ink text-white px-5 py-4 flex justify-between items-center">
-              <span className="font-display font-bold">Resumen</span>
-              <Pill>{getTotalItems()} ítems</Pill>
+        <aside className="lg:sticky lg:top-21 h-fit bg-cream/10 backdrop-blur-xl text-cream rounded-28 border-1.5 border-cream/15 overflow-hidden">
+          <div className="bg-ink text-white px-5 py-4 flex justify-between items-center">
+            <span className="font-display font-bold">Resumen</span>
+            <Badge>{getTotalItems()} ítems</Badge>
+          </div>
+          <div className="p-5 grid gap-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-white/60">Subtotal</span>
+              <span className="font-bold">
+                AR$ {formatPrice(getSubtotal())}
+              </span>
             </div>
-            <div className="p-5 grid gap-3 text-sm">
+            {getDiscount() > 0 && (
               <div className="flex justify-between">
-                <span className="text-white/60">Subtotal</span>
-                <span className="font-bold">AR$ {formatPrice(getTotal())}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/60">Envío</span>
-                <span className="font-bold text-emerald-400">Gratis</span>
-              </div>
-              <div className="rounded-2xl bg-zinc-100 p-3 grid gap-2">
-                <label
-                  htmlFor="deliveryAddress"
-                  className="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-zinc-600"
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  Dirección de entrega
-                </label>
-                <Input
-                  id="deliveryAddress"
-                  value={deliveryAddress}
-                  onChange={(e) => setDeliveryAddress(e.target.value)}
-                  placeholder="Av. Corrientes 1234, CABA"
-                  maxLength={255}
-                />
-                <p className="text-xs text-zinc-500">
-                  Se usará para asignar la sucursal más cercana.{" "}
-                  {!user?.address && (
-                    <Link to="/perfil" className="underline text-zinc-700 hover:text-ink">
-                      Guardala en tu perfil
-                    </Link>
-                  )}
-                  {user?.address && deliveryAddress.trim() === user.address.trim() && (
-                    <span className="text-emerald-600 font-semibold"> · Usando tu dirección guardada</span>
-                  )}
-                </p>
-              </div>
-              <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">
-                <span className="font-display font-bold text-lg">Total</span>
-                <span className="font-body font-extrabold text-2xl">
-                  AR$ {formatPrice(getTotal())}
+                <span className="text-white/60">Descuentos</span>
+                <span className="font-bold text-emerald-400">
+                  − AR$ {formatPrice(getDiscount())}
                 </span>
               </div>
-              <ActionButton
-                onClick={handleConfirm}
-                disabled={isPending || items.length === 0}
-                variant="brand"
-                size="md"
-                className="w-full py-3"
-              >
-                {isPending ? "Confirmando..." : "Confirmar pedido"}
-                {!isPending && <ArrowRight className="w-4 h-4" />}
-              </ActionButton>
-              {error && (
-                <p className="text-xs text-red-400 text-center">
-                  {getErrorMessage(error)}
-                </p>
-              )}
+            )}
+            <div className="flex justify-between">
+              <span className="text-white/60">Envío</span>
+              <span className="font-bold text-emerald-400">Gratis</span>
             </div>
-          </Card>
+            <EstimatePreview isLoading={estimateLoading} estimate={estimate} />
+            <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-2">
+              <label
+                htmlFor="deliveryAddress"
+                className="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-cream/70"
+              >
+                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                Dirección de entrega
+              </label>
+              {savedAddresses.length > 0 && (
+                <select
+                  aria-label="Direcciones guardadas"
+                  value={selectedAddressId}
+                  onChange={(e) => handleSavedSelect(e.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-black px-3 py-2 text-xs text-cream"
+                >
+                  <option value="">Escribir otra dirección...</option>
+                  {savedAddresses.map((addr) => (
+                    <option key={addr.id} value={addr.id}>
+                      {formatSavedAddress(addr)}
+                      {addr.isMain ? " (Principal)" : ""}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <AddressSearchBox
+                value={deliveryAddress}
+                onChange={(v) => {
+                  setDeliveryAddress(v);
+                  setSelectedAddressId("");
+                }}
+                onSelect={handleSearchSelect}
+              />
+              <Suspense fallback={<div className="text-xs text-cream/50">Cargando mapa...</div>}>
+                <DeliveryMapPicker
+                  value={coords}
+                  onChange={handleMapChange}
+                  branches={branches}
+                  height={240}
+                  focusKey={focusKey}
+                />
+              </Suspense>
+              <p className="text-xs text-cream/50">
+                {coords ? (
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                    Ubicación marcada en el mapa
+                    {resolving ? <span className="font-normal text-cream/50"> · buscando dirección...</span> : null}
+                  </span>
+                ) : (
+                  "Mové el pin o buscá tu dirección para marcar la entrega."
+                )}
+              </p>
+              <p className="text-xs text-cream/50">
+                Se usará para asignar la sucursal más cercana.{" "}
+                {savedAddresses.length === 0 && !user?.address && (
+                  <Link
+                    to="/perfil"
+                    className="underline text-cream/80 hover:text-white"
+                  >
+                    Guardala en tu perfil
+                  </Link>
+                )}
+                {selectedAddressId && (
+                  <span className="text-emerald-400 font-semibold">
+                    {" "}
+                    · Usando tu dirección guardada
+                  </span>
+                )}
+              </p>
+            </div>
+            <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">
+              <span className="font-display font-bold text-lg">Total</span>
+              <span className="font-body font-extrabold text-2xl tabular-nums">
+                AR$ {formatPrice(getTotal())}
+              </span>
+            </div>
+            <Button
+              onClick={handleConfirm}
+              disabled={isPending || items.length === 0}
+              variant="primary"
+              size="md"
+              className="w-full py-3"
+            >
+              {isPending ? "Confirmando..." : "Confirmar pedido"}
+              {!isPending && (
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              )}
+            </Button>
+            {error && (
+              <p role="alert" className="text-xs text-red-400 text-center">
+                {getErrorMessage(error)}
+              </p>
+            )}
+          </div>
         </aside>
       </div>
     </div>

@@ -11,7 +11,9 @@ const scheduleItemSchema = z.object({
 
 export const createBranchSchema = z.object({
   name: z.string().trim().min(2, 'Mínimo 2 caracteres').max(120, 'Máximo 120 caracteres'),
-  addressText: z.string().trim().min(5, 'Mínimo 5 caracteres').max(255, 'Máximo 255 caracteres'),
+  street: z.string().trim().min(3, 'Mínimo 3 caracteres').max(150, 'Máximo 150 caracteres'),
+  number: z.string().trim().min(1, 'Mínimo 1 carácter').max(20, 'Máximo 20 caracteres'),
+  city: z.string().trim().min(2, 'Mínimo 2 caracteres').max(100, 'Máximo 100 caracteres'),
   phone: z
     .string()
     .trim()
@@ -35,7 +37,9 @@ export const createBranchSchema = z.object({
 
 export const updateBranchSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
-  addressText: z.string().trim().min(5).max(255).optional(),
+  street: z.string().trim().min(3).max(150).optional(),
+  number: z.string().trim().min(1).max(20).optional(),
+  city: z.string().trim().min(2).max(100).optional(),
   phone: z
     .string()
     .trim()
@@ -60,9 +64,18 @@ export const branchQuerySchema = z.object({
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
   search: z.string().trim().max(200).optional(),
+  deleted: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+});
+
+export const setBranchStatusSchema = z.object({
+  isActive: z.boolean(),
 });
 
 export type CreateBranchInput = z.infer<typeof createBranchSchema>;
 export type UpdateBranchInput = z.infer<typeof updateBranchSchema>;
 export type BranchParamsInput = z.infer<typeof branchParamsSchema>;
 export type ListBranchesQuery = z.infer<typeof branchQuerySchema>;
+export type SetBranchStatusInput = z.infer<typeof setBranchStatusSchema>;

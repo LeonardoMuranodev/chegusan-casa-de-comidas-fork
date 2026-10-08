@@ -4,7 +4,7 @@ import { validate } from '../middlewares/validate';
 import { createRoleSchema, roleParamsSchema, updateRoleSchema } from '../schemas/role.schema';
 import {
   createUserSchema,
-  updateUserSchema,
+  setUserStatusSchema,
   userParamsSchema,
   userQuerySchema,
 } from '../schemas/user.schema';
@@ -24,17 +24,22 @@ import {
   branchParamsSchema,
   branchQuerySchema,
   createBranchSchema,
+  setBranchStatusSchema,
   updateBranchSchema,
 } from '../schemas/branch.schema';
 import * as categoryController from '../controllers/category.controller';
+import * as orderController from '../controllers/order.controller';
 import {
   categoryParamsSchema,
   categoryQuerySchema,
   createCategorySchema,
+  setCategoryStatusSchema,
   updateCategorySchema,
 } from '../schemas/category.schema';
 import { claimQuerySchema, updateClaimStatusSchema } from '../schemas/claim.schema';
-import { param } from 'express-validator';
+import { orderParamsSchema, updateOrderStatusSchema } from '../schemas/order.schema';
+import { reportQuerySchema } from '../schemas/report.schema';
+import * as reportController from '../controllers/report.controller';
 
 const router = Router();
 
@@ -135,10 +140,10 @@ router.get('/users/:id', validate(userParamsSchema, 'params'), asyncHandler(user
 
 /**
  * @swagger
- * /admin/users/{id}:
+ * /admin/users/{id}/status:
  *   patch:
  *     tags: [Users]
- *     summary: Actualizar parcialmente un usuario (nombre, rol, password, sucursal, etc.)
+ *     summary: Activar o desactivar un usuario (no puede conectarse si se desactiva)
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -152,31 +157,51 @@ router.get('/users/:id', validate(userParamsSchema, 'params'), asyncHandler(user
  *         application/json:
  *           schema:
  *             type: object
+ *             required: [isActive]
  *             properties:
- *               first_name: { type: string, minLength: 3 }
- *               last_name: { type: string, minLength: 3 }
- *               phone: { type: string, minLength: 6 }
- *               email: { type: string, format: email }
- *               password: { type: string, minLength: 5 }
- *               roleId: { type: string, format: uuid }
- *               branchId: { type: string, format: uuid, nullable: true }
+ *               isActive: { type: boolean }
  *     responses:
  *       200:
  *         description: Usuario actualizado
  *       400:
- *         description: Error de validacion, rol inexistente o ultimo administrador
+ *         description: No te podes desactivar a vos mismo o es el ultimo administrador
  *       403:
  *         description: Accion solo para administradores
  *       404:
  *         description: Usuario no encontrado
- *       409:
- *         description: Email ya registrado
  */
 router.patch(
-  '/users/:id',
+  '/users/:id/status',
   validate(userParamsSchema, 'params'),
-  validate(updateUserSchema),
-  asyncHandler(userController.updateUser),
+  validate(setUserStatusSchema),
+  asyncHandler(userController.setUserStatus),
+);
+
+/**
+ * @swagger
+ * /admin/users/{id}/restore:
+ *   post:
+ *     tags: [Users]
+ *     summary: Restaurar un usuario borrado (borrado logico)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Usuario restaurado
+ *       403:
+ *         description: Accion solo para administradores
+ *       404:
+ *         description: Usuario no encontrado
+ */
+router.post(
+  '/users/:id/restore',
+  validate(userParamsSchema, 'params'),
+  asyncHandler(userController.restoreUser),
 );
 
 /**
@@ -184,7 +209,7 @@ router.patch(
  * /admin/users/{id}:
  *   delete:
  *     tags: [Users]
- *     summary: Eliminar fisicamente un usuario (con guardas)
+ *     summary: Eliminar un usuario (borrado logico)
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -201,14 +226,46 @@ router.patch(
  *         description: Accion solo para administradores
  *       404:
  *         description: Usuario no encontrado
- *       409:
- *         description: Usuario con pedidos asociados
  */
 router.delete(
   '/users/:id',
   validate(userParamsSchema, 'params'),
   asyncHandler(userController.deleteUser),
 );
+
+// --- Admin Address Routes ---
+router.get(
+  '/users/:userId/addresses',
+  asyncHandler(async (req, res) => {
+    const addresses = await import('../services/address.service').then(m => m.listUserAddresses(req.params.userId));
+    res.json(addresses);
+  })
+);
+
+router.post(
+  '/users/:userId/addresses',
+  asyncHandler(async (req, res) => {
+    const address = await import('../services/address.service').then(m => m.createAddress(req.params.userId, req.body));
+    res.status(201).json(address);
+  })
+);
+
+router.delete(
+  '/users/:userId/addresses/:id',
+  asyncHandler(async (req, res) => {
+    await import('../services/address.service').then(m => m.removeAddress(req.params.userId, req.params.id));
+    res.json({ message: 'Dirección eliminada' });
+  })
+);
+
+router.patch(
+  '/users/:userId/addresses/:id/main',
+  asyncHandler(async (req, res) => {
+    const address = await import('../services/address.service').then(m => m.setMainAddress(req.params.userId, req.params.id));
+    res.json(address);
+  })
+);
+
 
 /**
  * @swagger
@@ -563,10 +620,12 @@ router.get('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name, addressText]
+ *             required: [name, street, number, city]
  *             properties:
  *               name: { type: string, minLength: 2, maxLength: 120 }
- *               addressText: { type: string, minLength: 5, maxLength: 255 }
+ *               street: { type: string, minLength: 3, maxLength: 150 }
+ *               number: { type: string, minLength: 1, maxLength: 20 }
+ *               city: { type: string, minLength: 2, maxLength: 100 }
  *               phone: { type: string, nullable: true }
  *               latitude: { type: number, nullable: true }
  *               longitude: { type: number, nullable: true }
@@ -613,7 +672,7 @@ router.patch(
  * /admin/branches/{id}:
  *   delete:
  *     tags: [Branches]
- *     summary: Eliminar sucursal (bloquea si tiene usuarios/pedidos)
+ *     summary: Eliminar sucursal (borrado logico)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - in: path
@@ -622,9 +681,63 @@ router.patch(
  *         schema: { type: string, format: uuid }
  *     responses:
  *       204: { description: Eliminada }
- *       409: { description: Tiene usuarios/pedidos }
+ *       404: { description: No encontrada }
  */
 router.delete('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler(branchController.deleteBranch));
+
+/**
+ * @swagger
+ * /admin/branches/{id}/status:
+ *   patch:
+ *     tags: [Branches]
+ *     summary: Activar o desactivar una sucursal
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [isActive]
+ *             properties:
+ *               isActive: { type: boolean }
+ *     responses:
+ *       200: { description: Sucursal actualizada }
+ *       404: { description: Sucursal no encontrada }
+ */
+router.patch(
+  '/branches/:id/status',
+  validate(branchParamsSchema, 'params'),
+  validate(setBranchStatusSchema),
+  asyncHandler(branchController.setBranchStatus),
+);
+
+/**
+ * @swagger
+ * /admin/branches/{id}/restore:
+ *   post:
+ *     tags: [Branches]
+ *     summary: Restaurar una sucursal borrada (borrado logico)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200: { description: Sucursal restaurada }
+ *       404: { description: Sucursal no encontrada }
+ */
+router.post(
+  '/branches/:id/restore',
+  validate(branchParamsSchema, 'params'),
+  asyncHandler(branchController.restoreBranch),
+);
 
 /**
  * @swagger
@@ -724,7 +837,7 @@ router.post('/categories', validate(createCategorySchema), asyncHandler(category
  * /admin/categories/{id}:
  *   patch:
  *     tags: [Categories]
- *     summary: Actualizar categoría (bloquea desactivar con productos disponibles)
+ *     summary: Actualizar categoría
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - in: path
@@ -733,7 +846,7 @@ router.post('/categories', validate(createCategorySchema), asyncHandler(category
  *         schema: { type: string, format: uuid }
  *     responses:
  *       200: { description: Actualizada }
- *       409: { description: Tiene productos disponibles }
+ *       409: { description: Nombre duplicado }
  */
 router.patch(
   '/categories/:id',
@@ -747,7 +860,7 @@ router.patch(
  * /admin/categories/{id}:
  *   delete:
  *     tags: [Categories]
- *     summary: Eliminar categoría (bloquea si tiene productos)
+ *     summary: Eliminar categoría (borrado logico, oculta sus productos)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - in: path
@@ -756,9 +869,63 @@ router.patch(
  *         schema: { type: string, format: uuid }
  *     responses:
  *       204: { description: Eliminada }
- *       409: { description: Tiene productos }
+ *       404: { description: No encontrada }
  */
 router.delete('/categories/:id', validate(categoryParamsSchema, 'params'), asyncHandler(categoryController.deleteCategory));
+
+/**
+ * @swagger
+ * /admin/categories/{id}/status:
+ *   patch:
+ *     tags: [Categories]
+ *     summary: Activar o desactivar una categoría (oculta/expone del catálogo)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [isActive]
+ *             properties:
+ *               isActive: { type: boolean }
+ *     responses:
+ *       200: { description: Categoría actualizada }
+ *       404: { description: No encontrada }
+ */
+router.patch(
+  '/categories/:id/status',
+  validate(categoryParamsSchema, 'params'),
+  validate(setCategoryStatusSchema),
+  asyncHandler(categoryController.setCategoryStatus),
+);
+
+/**
+ * @swagger
+ * /admin/categories/{id}/restore:
+ *   post:
+ *     tags: [Categories]
+ *     summary: Restaurar una categoría borrada y reactivar sus productos
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200: { description: Categoría restaurada }
+ *       404: { description: No encontrada }
+ */
+router.post(
+  '/categories/:id/restore',
+  validate(categoryParamsSchema, 'params'),
+  asyncHandler(categoryController.restoreCategory),
+);
 
 // ── Claims (Reclamos) ──────────────────────────────────────────────────
 
@@ -801,6 +968,126 @@ router.patch(
   '/claims/:id',
   validate(updateClaimStatusSchema, 'body'),
   asyncHandler(claimController.updateClaimStatus)
+);
+
+// ── Orders (Pedidos) ─────────────────────────────────────────────────────
+/**
+ * @swagger
+ * /admin/orders/{id}/status:
+ *   patch:
+ *     tags: [Orders]
+ *     summary: Actualizar el estado de un pedido (avance o cancelacion)
+ *     description: >-
+ *       Aplica una transicion de la maquina de estados del pedido. Rechaza
+ *       saltos, retrocesos y cualquier salida desde un estado terminal con
+ *       ORDER_INVALID_TRANSITION. Registra una fila de historial con la fecha
+ *       y hora reales del cambio, en la misma transaccion que actualiza
+ *       current_status.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [status]
+ *             properties:
+ *               status:
+ *                 type: string
+ *                 enum: [Pendiente, Confirmado, En preparación, Listo para entregar, Despachado, En camino, Entregado, Cancelado]
+ *                 example: En preparación
+ *     responses:
+ *       200:
+ *         description: Pedido actualizado con su historial
+ *       400:
+ *         description: Transicion invalida (ORDER_INVALID_TRANSITION) o cuerpo invalido
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ *       404:
+ *         description: Pedido no encontrado
+ */
+router.patch(
+  '/orders/:id/status',
+  validate(orderParamsSchema, 'params'),
+  validate(updateOrderStatusSchema, 'body'),
+  asyncHandler(orderController.updateOrderStatus)
+);
+
+/**
+ * @swagger
+ * /admin/reports/products-by-units/best-selling:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Productos mas vendidos por unidades (excluye pedidos cancelados)
+ *     description: >-
+ *       Ranking de unidades vendidas de mayor a menor. Difiere de
+ *       /orders/stats/top-products, que ordena por facturacion: un producto
+ *       caro con una unidad queda por debajo de uno barato con cincuenta.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+ *     responses:
+ *       200:
+ *         description: Ranking paginado de unidades vendidas
+ *       400:
+ *         description: Parametros de consulta invalidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/products-by-units/best-selling',
+  validate(reportQuerySchema, 'query'),
+  asyncHandler(reportController.getBestSellingProducts)
+);
+
+/**
+ * @swagger
+ * /admin/reports/products-by-units/least-selling:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Productos menos vendidos por unidades (excluye pedidos cancelados)
+ *     description: >-
+ *       Ranking de unidades vendidas de menor a mayor. Usa el mismo criterio de
+ *       venta valida que el reporte de mas vendidos, asi que los dos rankings son
+ *       complementarios. Los productos nunca vendidos aparecen primero con 0.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+ *     responses:
+ *       200:
+ *         description: Ranking paginado de unidades vendidas
+ *       400:
+ *         description: Parametros de consulta invalidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/products-by-units/least-selling',
+  validate(reportQuerySchema, 'query'),
+  asyncHandler(reportController.getLeastSellingProducts)
 );
 
 export default router;

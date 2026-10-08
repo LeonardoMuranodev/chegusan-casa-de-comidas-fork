@@ -1,19 +1,61 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "./api";
 import type { Paginated } from "../types/user";
+import type { PedidoEstado } from "../types/pedido";
+import type { ProductOptionType } from "../types/product";
+
+export const ORDER_STATUS_TRANSITIONS: Record<PedidoEstado, PedidoEstado[]> = {
+  Pendiente: ["Confirmado", "Cancelado"],
+  Confirmado: ["En preparación", "Cancelado"],
+  "En preparación": ["Listo para entregar", "Cancelado"],
+  "Listo para entregar": ["Despachado", "Cancelado"],
+  Despachado: ["En camino", "Cancelado"],
+  "En camino": ["Entregado"],
+  Entregado: [],
+  Cancelado: [],
+};
+
+export const ORDER_STATUS_FLOW: PedidoEstado[] = [
+  "Pendiente",
+  "Confirmado",
+  "En preparación",
+  "Listo para entregar",
+  "Despachado",
+  "En camino",
+  "Entregado",
+];
+
+export const ORDER_STATUSES: PedidoEstado[] = [...ORDER_STATUS_FLOW, "Cancelado"];
+
+export const isPedidoEstado = (value: string): value is PedidoEstado =>
+  (ORDER_STATUSES as string[]).includes(value);
 
 export interface OrderDto {
   id: string;
   total: number;
-  currentStatus: string;
+  discount: number;
+  currentStatus: PedidoEstado;
   paymentMethod: string | null;
   creationDate: string;
+  estimatedPrepMin?: number | null;
+  estimatedTripMin?: number | null;
+  estimatedDeliveryAt?: string | null;
   createdAt: string;
   updatedAt: string;
   branchId?: string;
   addressId?: string | null;
   deliveryAddress?: string | null;
-  branch?: { id: string; name: string; addressText: string } | null;
+  deliveryLatitude?: number | null;
+  deliveryLongitude?: number | null;
+  branch?: {
+    id: string;
+    name: string;
+    street?: string | null;
+    number?: string | null;
+    city?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
+  } | null;
   user?: { id: string; first_name: string; last_name: string; email: string; address?: string | null } | null;
   orderDetails?: {
     id: string;
@@ -21,19 +63,35 @@ export interface OrderDto {
     unitPrice: number;
     observations: string | null;
     product?: { id: string; name: string; price: number };
+    /** Snapshot histórico: nombre y precio de las opciones al momento de la compra. */
+    customizations?: {
+      id?: string;
+      optionId?: string | null;
+      type: ProductOptionType;
+      name: string;
+      priceDelta: number;
+    }[];
   }[];
-  statusHistories?: { id: string; status: string; dateTime: string }[];
+  statusHistories?: { id: string; status: PedidoEstado; dateTime: string }[];
 }
 
 export interface AdminOrderDto extends OrderDto {
   user?: { id: string; first_name: string; last_name: string; email: string; address?: string | null };
-  branch?: { id: string; name: string; addressText: string } | null;
+  branch?: {
+    id: string;
+    name: string;
+    street?: string | null;
+    number?: string | null;
+    city?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
+  } | null;
 }
 
 export interface AdminOrdersQuery {
   page?: number;
   limit?: number;
-  status?: string;
+  status?: PedidoEstado;
   branchId?: string;
   search?: string;
 }
@@ -46,17 +104,22 @@ export function useCreateOrder() {
         productId: string;
         quantity: number;
         observations?: string | null;
+        optionIds?: string[];
       }[];
       paymentMethod?: string | null;
       branchId?: string | null;
       addressId?: string | null;
       deliveryAddress?: string | null;
+      latitude?: number | null;
+      longitude?: number | null;
       userId?: string | null;
     }) =>
-      api.post<{ data: OrderDto }>("/orders", payload).then((r) => r.data.data),
+      api.post<{ data: OrderDto }>("/orders", payload).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["orderStats"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["product"] });
     },
   });
 }
@@ -70,8 +133,9 @@ export function useOrders(page = 1, limit = 20, status?: string) {
           data: OrderDto[];
           pagination: unknown;
         }>("/orders", { params: { page, limit, status } })
-        .then((r) => r.data),
+        .then((response) => response.data),
     staleTime: 0,
+    refetchInterval: 2000,
   });
 }
 
@@ -88,7 +152,35 @@ export function useOrderStats() {
             favoriteProduct: string;
           };
         }>("/orders/stats")
-        .then((r) => r.data.data),
+        .then((response) => response.data.data),
+    refetchInterval: 2000,
+  });
+}
+
+export interface TopProductDto {
+  productId: string;
+  name: string;
+  revenue: number;
+  totalQuantity: number;
+}
+
+export type TopProductsPeriod = "day" | "week" | "month";
+
+export function useTopProducts(
+  limit = 8,
+  period?: TopProductsPeriod,
+  month?: string,
+  week?: number,
+) {
+  return useQuery({
+    queryKey: ["topProducts", limit, period, month, week],
+    queryFn: () =>
+      api
+        .get<{ data: TopProductDto[] }>("/orders/stats/top-products", {
+          params: { limit, period, month, week },
+        })
+        .then((response) => response.data.data),
+    refetchInterval: 2000,
   });
 }
 
@@ -96,12 +188,50 @@ export function useOrder(id: string) {
   return useQuery({
     queryKey: ["order", id],
     queryFn: () =>
-      api.get<{ data: OrderDto }>(`/orders/${id}`).then((r) => r.data.data),
+      api.get<{ data: OrderDto }>(`/orders/${id}`).then((response) => response.data.data),
     enabled: Boolean(id),
     retry: (count, err) => {
       if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return false;
       return count < 2;
     },
+    refetchInterval: 2000,
+  });
+}
+
+export interface EstimatePreviewItem {
+  productId: string;
+  quantity: number;
+}
+
+export interface EstimatePreviewDto {
+  branchId: string;
+  prepMinutes: number;
+  tripMinutes: number | null;
+  totalMinutes: number;
+  estimatedDeliveryAt: string;
+}
+
+// Estimación de entrega sin crear el pedido. El caller debounced los
+// parámetros para no spamear al backend en cada keystroke.
+export function useEstimatePreview(
+  items: EstimatePreviewItem[],
+  deliveryAddress?: string | null,
+  enabled = true,
+) {
+  const trimmed = (deliveryAddress ?? "").trim();
+  const address = trimmed.length >= 5 ? trimmed : undefined;
+  return useQuery({
+    queryKey: ["estimatePreview", items, address],
+    queryFn: () =>
+      api
+        .post<{ data: EstimatePreviewDto }>("/orders/estimate-preview", {
+          items,
+          deliveryAddress: address,
+        })
+        .then((response) => response.data.data),
+    enabled: enabled && items.length > 0,
+    staleTime: 30_000,
+    retry: false,
   });
 }
 
@@ -114,7 +244,24 @@ export function useAdminOrders(query: AdminOrdersQuery = {}) {
         .get<Paginated<AdminOrderDto>>("/orders", {
           params: { page, limit, status, branchId, search },
         })
-        .then((r) => r.data),
+        .then((response) => response.data),
     staleTime: 0,
+    refetchInterval: 2000,
+  });
+}
+
+export function useUpdateOrderStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: PedidoEstado }) =>
+      api
+        .patch<{ data: OrderDto }>(`/admin/orders/${id}/status`, { status })
+        .then((response) => response.data.data),
+    onSuccess: (order) => {
+      qc.invalidateQueries({ queryKey: ["order", order.id] });
+      qc.invalidateQueries({ queryKey: ["adminOrders"] });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: ["orderStats"] });
+    },
   });
 }

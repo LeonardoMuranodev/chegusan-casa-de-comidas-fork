@@ -6,7 +6,14 @@ dotenv.config();
 let sequelize: Sequelize;
 
 if (process.env.NODE_ENV === 'test') {
-  sequelize = new Sequelize('postgresql://postgres:postgres@localhost:5432/app_pizza_test', {
+  // La URL de test sale del entorno para no dejar credenciales fijas en el código.
+  // Si no esta definida, se reconstruye desde las piezas sueltas, que es lo que
+  // permite apuntar a un Postgres local con otra contraseña sin tocar el repo.
+  const testUrl =
+    process.env.TEST_DATABASE_URL ??
+    `postgresql://${encodeURIComponent(process.env.PGUSER ?? 'postgres')}:${encodeURIComponent(process.env.PGPASSWORD ?? 'postgres')}@${process.env.PGHOST ?? 'localhost'}:${process.env.PGPORT ?? '5432'}/app_pizza_test`;
+
+  sequelize = new Sequelize(testUrl, {
     dialect: 'postgres',
     logging: false,
   });

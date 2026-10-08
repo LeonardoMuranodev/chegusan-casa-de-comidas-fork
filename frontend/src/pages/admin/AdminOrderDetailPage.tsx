@@ -1,42 +1,56 @@
-import { useParams, Link } from "react-router-dom";
-import { useOrder } from "../../services/orders";
-import { ArrowLeft } from "lucide-react";
+import { useRef, useState } from "react";
+import { useParams } from "react-router-dom";
 import OrderBadge from "../../components/pedidos/OrderBadge";
+import CustomizationList from "../../components/pedidos/CustomizationList";
+import Breadcrumb from "../../components/ui/Breadcrumb";
+import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { useModal } from "../../context/ModalContext";
+import { getErrorMessage } from "../../services/api";
+import { Printer } from "lucide-react";
+import {
+  ORDER_STATUS_TRANSITIONS,
+  useOrder,
+  useUpdateOrderStatus,
+} from "../../services/orders";
+import type { PedidoEstado } from "../../types/pedido";
 import { formatPrice } from "../../utils/format";
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: order, isLoading, error } = useOrder(id ?? "");
+  const { confirm, alert } = useModal();
+  const updateStatus = useUpdateOrderStatus();
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto">
-        <div className="animate-pulse space-y-4">
+      <>
+        <div
+          role="status"
+          aria-label="Cargando…"
+          className="animate-pulse motion-reduce:animate-none space-y-4"
+        >
           <div className="h-8 bg-cream/5 rounded-xl w-48" />
           <div className="h-40 bg-cream/5 rounded-20" />
           <div className="h-60 bg-cream/5 rounded-20" />
         </div>
-      </div>
+      </>
     );
   }
 
   if (error || !order) {
     return (
-      <div className="max-w-4xl mx-auto">
-        <Link
-          to="/admin/pedidos"
-          className="inline-flex items-center gap-2 text-cream/60 hover:text-cream text-sm font-bold mb-6 transition"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Volver a pedidos
-        </Link>
+      <>
+        <Breadcrumb items={[{ label: "Pedidos", to: "/admin/pedidos" }]} />
         <Card className="rounded-20 p-8 text-center">
           <p className="text-cream/60">
             {error?.message ?? "Pedido no encontrado."}
           </p>
         </Card>
-      </div>
+      </>
     );
   }
 
@@ -49,124 +63,262 @@ export default function AdminOrderDetailPage() {
     minute: "2-digit",
   });
 
-  return (
-    <div className="max-w-4xl mx-auto">
-      <Link
-        to="/admin/pedidos"
-        className="inline-flex items-center gap-2 text-cream/60 hover:text-cream text-sm font-bold mb-6 transition"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Volver a pedidos
-      </Link>
+  const nextStates: PedidoEstado[] =
+    ORDER_STATUS_TRANSITIONS[order.currentStatus] ?? [];
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <h1 className="font-display font-extrabold text-28 tracking-tight text-cream">
-          Pedido #{shortId}
-        </h1>
-        <OrderBadge
-          estado={
-            order.currentStatus as
-              | "Pendiente"
-              | "Confirmado"
-              | "En camino"
-              | "Entregado"
-          }
-        />
-      </div>
+  const etaLabel = order.estimatedDeliveryAt
+    ? new Date(order.estimatedDeliveryAt).toLocaleString("es-AR", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : null;
+
+  const handleTransition = async (next: PedidoEstado) => {
+    // Guardia sincrona: `isPending` de react-query recien refleja el click en el
+    // siguiente render, asi que entre ambos hay una ventana para un segundo envio. Un
+    // ref se escribe en el acto y cierra el hueco.
+    if (inFlight.current) return;
+
+    // El ref se levanta ANTES del confirm. Si se levantara despues, un segundo clic
+    // mientras el dialogo esta abierto pasaria la guarda, abriria un segundo dialogo
+    // encima y su `resolve` reemplazaria al del primero: el `await confirm` original
+    // nunca se resolveria y el dialogo quedaria colgado con la accion ya ejecutada.
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      if (next === "Cancelado") {
+        const ok = await confirm({
+          title: "Cancelar pedido",
+          message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
+          confirmLabel: "Sí, cancelar",
+          cancelLabel: "Volver",
+        });
+        if (!ok) return;
+      }
+
+      await updateStatus.mutateAsync({ id: order.id, status: next });
+      await alert({
+        title: "Estado actualizado",
+        message: `El pedido pasó a "${next}".`,
+      });
+    } catch (err) {
+      await alert({
+        title: "No se pudo actualizar el estado",
+        message: getErrorMessage(err),
+      });
+    } finally {
+      // En todos los caminos, incluido "el usuario cerro el dialogo": si la guarda
+      // quedara levantada, el pedido quedaria congelado sin transicion posible.
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Breadcrumb
+        items={[
+          { label: "Pedidos", to: "/admin/pedidos" },
+          { label: `Pedido #${shortId}` },
+        ]}
+      />
+
+      <SectionHeader
+        level="h1"
+        title={
+          <>
+            Pedido <span className="font-body tabular-nums">#{shortId}</span>
+          </>
+        }
+        subtitle="Detalle completo del pedido."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <OrderBadge estado={order.currentStatus} />
+            <Button
+              to={`/admin/pedidos/${order.id}/ticket`}
+              variant="secondary"
+              size="sm"
+            >
+              <Printer className="w-4 h-4" aria-hidden="true" />
+              Imprimir ticket
+            </Button>
+          </div>
+        }
+      />
+
+      <Card className="rounded-20" padding="p-5">
+        <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
+          Gestión de estado
+        </h2>
+        {nextStates.length === 0 ? (
+          <p className="text-sm text-cream/60">
+            Este pedido está en estado terminal: no admite más transiciones.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-cream/60 mb-4">
+              Desde <strong className="text-cream">{order.currentStatus}</strong> podés
+              pasar a:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {nextStates.map((next) => (
+                <Button
+                  key={next}
+                  onClick={() => handleTransition(next)}
+                  disabled={busy || updateStatus.isPending}
+                  variant={next === "Cancelado" ? "secondary" : "primary"}
+                  size="sm"
+                >
+                  {next === "Cancelado" ? "Cancelar pedido" : `Marcar ${next}`}
+                </Button>
+              ))}
+            </div>
+          </>
+        )}
+      </Card>
 
       <div className="grid md:grid-cols-2 gap-4">
         <Card className="rounded-20" padding="p-5">
-          <h2 className="font-display font-bold text-sm text-cream/50 tracking-widest uppercase mb-3">
+          <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
             Información del pedido
           </h2>
-          <div className="space-y-3 text-sm">
+          <dl className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-cream/60">Fecha</span>
-              <span className="text-cream font-bold">{fecha}</span>
+              <dt className="text-white">Fecha</dt>
+              <dd className="text-white font-semibold">{fecha}</dd>
             </div>
             <div className="flex justify-between">
-              <span className="text-cream/60">Método de pago</span>
-              <span className="text-cream font-bold">
+              <dt className="text-white">Método de pago</dt>
+              <dd className="text-white font-semibold">
                 {order.paymentMethod ?? "—"}
-              </span>
+              </dd>
             </div>
             <div className="flex justify-between">
-              <span className="text-cream/60">Sucursal</span>
-              <span className="text-cream font-bold">
-                {(order as Record<string, unknown>).branch
-                  ? ((order as Record<string, unknown>).branch as { name: string }).name
+              <dt className="text-white">Sucursal</dt>
+              <dd className="text-white font-semibold">
+                {(order as unknown as Record<string, unknown>).branch
+                  ? (
+                      (order as unknown as Record<string, unknown>).branch as {
+                        name: string;
+                      }
+                    ).name
                   : "—"}
-              </span>
+              </dd>
             </div>
-          </div>
+          </dl>
         </Card>
 
         <Card className="rounded-20" padding="p-5">
-          <h2 className="font-display font-bold text-sm text-cream/50 tracking-widest uppercase mb-3">
+          <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
             Cliente
           </h2>
-          <div className="space-y-3 text-sm">
+          <dl className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-cream/60">Nombre</span>
-              <span className="text-cream font-bold">
-                {(order as Record<string, unknown>).user
-                  ? `${((order as Record<string, unknown>).user as { first_name: string }).first_name} ${((order as Record<string, unknown>).user as { last_name: string }).last_name}`
+              <dt className="text-white">Nombre</dt>
+              <dd className="text-white font-semibold">
+                {(order as unknown as Record<string, unknown>).user
+                  ? `${((order as unknown as Record<string, unknown>).user as { first_name: string }).first_name} ${((order as unknown as Record<string, unknown>).user as { last_name: string }).last_name}`
                   : "—"}
-              </span>
+              </dd>
             </div>
             <div className="flex justify-between">
-              <span className="text-cream/60">Email</span>
-              <span className="text-cream font-bold">
-                {(order as Record<string, unknown>).user
-                  ? ((order as Record<string, unknown>).user as { email: string }).email
+              <dt className="text-white">Email</dt>
+              <dd className="text-white font-semibold">
+                {(order as unknown as Record<string, unknown>).user
+                  ? (
+                      (order as unknown as Record<string, unknown>).user as {
+                        email: string;
+                      }
+                    ).email
                   : "—"}
-              </span>
+              </dd>
             </div>
-          </div>
+          </dl>
         </Card>
       </div>
 
-      <Card className="rounded-20 mt-4" padding="p-5">
-        <h2 className="font-display font-bold text-sm text-cream/50 tracking-widest uppercase mb-3">
+      <Card className="rounded-20" padding="p-5">
+        <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
+          Tiempo estimado de entrega
+        </h2>
+        {order.estimatedDeliveryAt ? (
+          <dl className="space-y-3 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-white">Preparación (máx)</dt>
+              <dd className="text-white font-semibold tabular-nums">
+                {order.estimatedPrepMin ?? "—"} min
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-white">Viaje</dt>
+              <dd className="text-white font-semibold tabular-nums">
+                {order.estimatedTripMin != null ? `${order.estimatedTripMin} min` : "— (retiro o sin ruta)"}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-white">Entrega estimada</dt>
+              <dd className="text-white font-semibold tabular-nums">{etaLabel}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="text-sm text-cream/60">
+            Sin estimación (pedido anterior a esta función o sin dirección).
+          </p>
+        )}
+      </Card>
+
+      <Card className="rounded-20" padding="p-5">
+        <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
           Ítems del pedido
         </h2>
-        <div className="divide-y divide-cream/10">
-          {order.orderDetails?.map((d) => (
-            <div
-              key={d.id}
+        <ul className="divide-y divide-cream/10">
+          {order.orderDetails?.map((detail) => (
+            <li
+              key={detail.id}
               className="flex justify-between items-center py-3 text-sm"
             >
               <div>
-                <span className="text-cream font-bold">
-                  {d.product?.name ?? "Producto"}
+                <span className="text-white font-semibold">
+                  {detail.product?.name ?? "Producto"}
                 </span>
-                <span className="text-cream/50 ml-2">x{d.quantity}</span>
-                {d.observations && (
-                  <div className="text-xs text-cream/40 mt-0.5">
-                    {d.observations}
+                <span className="text-white ml-2">x{detail.quantity}</span>
+                <CustomizationList customizations={detail.customizations} />
+                {detail.observations && (
+                  <div className="text-xs text-white mt-0.5">
+                    {detail.observations}
                   </div>
                 )}
               </div>
-              <span className="text-cream font-bold">
-                AR$ {formatPrice(Number(d.unitPrice) * d.quantity)}
+              <span className="text-white font-semibold tabular-nums">
+                AR$ {formatPrice(Number(detail.unitPrice) * detail.quantity)}
               </span>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
+        {Number(order.discount) > 0 && (
+          <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center text-sm">
+            <span className="text-cream/60">Descuentos</span>
+            <span className="font-bold text-emerald-400">
+              − AR$ {formatPrice(Number(order.discount))}
+            </span>
+          </div>
+        )}
         <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center">
-          <span className="font-display font-bold text-cream">Total</span>
-          <span className="font-extrabold text-xl text-cream">
+          <span className="font-display font-semibold text-white">Total</span>
+          <span className="font-extrabold text-xl text-white">
             AR$ {formatPrice(order.total)}
           </span>
         </div>
       </Card>
 
       {order.statusHistories && order.statusHistories.length > 0 && (
-        <Card className="rounded-20 mt-4" padding="p-5">
-          <h2 className="font-display font-bold text-sm text-cream/50 tracking-widest uppercase mb-3">
+        <Card className="rounded-20" padding="p-5">
+          <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
             Historial de estados
           </h2>
-          <div className="space-y-3">
+          <ol className="space-y-3">
             {order.statusHistories
               .slice()
               .sort(
@@ -174,25 +326,30 @@ export default function AdminOrderDetailPage() {
                   new Date(a.dateTime).getTime() -
                   new Date(b.dateTime).getTime(),
               )
-              .map((h) => (
-                <div
-                  key={h.id}
+              .map((history) => (
+                <li
+                  key={history.id}
                   className="flex items-center justify-between text-sm"
                 >
-                  <span className="text-cream font-bold">{h.status}</span>
-                  <span className="text-cream/50">
-                    {new Date(h.dateTime).toLocaleString("es-AR", {
+                  <span className="text-white font-semibold">
+                    {history.status}
+                  </span>
+                  <time
+                    dateTime={history.dateTime}
+                    className="text-white tabular-nums"
+                  >
+                    {new Date(history.dateTime).toLocaleString("es-AR", {
                       day: "2-digit",
                       month: "short",
                       hour: "2-digit",
                       minute: "2-digit",
                     })}
-                  </span>
-                </div>
+                  </time>
+                </li>
               ))}
-          </div>
+          </ol>
         </Card>
       )}
-    </div>
+    </>
   );
 }

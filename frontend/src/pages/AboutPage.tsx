@@ -1,8 +1,8 @@
+import AboutCta from "../components/about/AboutCta";
 import AboutHero from "../components/about/AboutHero";
-import AboutValues from "../components/about/AboutValues";
 import AboutIdeas from "../components/about/AboutIdeas";
 import AboutTeam from "../components/about/AboutTeam";
-import AboutCta from "../components/about/AboutCta";
+import AboutValues from "../components/about/AboutValues";
 
 function AboutPage() {
   return (

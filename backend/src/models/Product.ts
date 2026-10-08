@@ -8,10 +8,14 @@ export class Product extends Model {
   declare name: string;
   declare description: string | null;
   declare price: number;
-  declare imageUrl: string | null;
+  declare imageUrl: string;
+  declare stock: number;
+  declare prepTimeMinutes: number;
   declare isAvailable: boolean;
+  declare isFeatured: boolean;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
+  declare deletedAt: Date | null;
 }
 
 Product.init(
@@ -43,12 +47,34 @@ Product.init(
     },
     imageUrl: {
       type: DataTypes.STRING(500),
-      allowNull: true,
+      allowNull: false,
+    },
+    stock: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
+    prepTimeMinutes: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 10,
+      field: 'prep_time_minutes',
+      validate: { min: 1, max: 60 },
     },
     isAvailable: {
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: true,
+    },
+    isFeatured: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    deletedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'deleted_at',
     },
   },
   {
@@ -57,6 +83,7 @@ Product.init(
     tableName: 'products',
     underscored: true,
     timestamps: true,
+    paranoid: true,
     indexes: [{ fields: ['category_id'] }],
   },
 );

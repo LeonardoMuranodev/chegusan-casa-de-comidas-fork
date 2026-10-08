@@ -1,18 +1,19 @@
 import type { PedidoEstado } from "../../types/pedido";
-
-import Pill from "../ui/Pill";
+import Badge from "../ui/Badge";
 
 export default function OrderBadge({ estado }: { estado: PedidoEstado }) {
-  const variantMap: Record<PedidoEstado, "sun" | "cyan" | "brand" | "emerald"> =
-    {
-      Pendiente: "sun",
-      Confirmado: "cyan",
-      "En camino": "brand",
-      Entregado: "emerald",
-    };
-  return (
-    <Pill variant={variantMap[estado]} size="md">
-      {estado}
-    </Pill>
-  );
+  const variantMap: Record<
+    PedidoEstado,
+    "gray" | "blue" | "sun" | "violet" | "indigo" | "emerald" | "rose" | "primary"
+  > = {
+    Pendiente: "gray",
+    Confirmado: "blue",
+    "En preparación": "sun",
+    "Listo para entregar": "violet",
+    Despachado: "primary",
+    "En camino": "indigo",
+    Entregado: "emerald",
+    Cancelado: "rose",
+  };
+  return <Badge variant={variantMap[estado]}>{estado}</Badge>;
 }

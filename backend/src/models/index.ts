@@ -3,15 +3,17 @@ import { Branch } from './Branch';
 import { BranchSchedule } from './BranchSchedule';
 import { Category } from './Category';
 import { Product } from './Product';
+import { ProductOption } from './ProductOption';
 import { Order } from './Order';
 import { OrderDetail } from './OrderDetail';
+import { OrderDetailCustomization } from './OrderDetailCustomization';
 import { StatusHistory } from './StatusHistory';
 import { Role } from './Role';
-
 import { User } from './User';
 import { Promotion } from './Promotion';
 import { PromotionProduct } from './PromotionProduct';
 import { Claim } from './Claim';
+import { Address } from './Address';
 
 Category.hasMany(Product, { foreignKey: 'categoryId', as: 'products' });
 Product.belongsTo(Category, { foreignKey: 'categoryId', as: 'category' });
@@ -21,6 +23,12 @@ OrderDetail.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
 
 Product.hasMany(OrderDetail, { foreignKey: 'productId', as: 'orderDetails' });
 OrderDetail.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
+
+Product.hasMany(ProductOption, { foreignKey: 'productId', as: 'options', onDelete: 'CASCADE' });
+ProductOption.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
+
+OrderDetail.hasMany(OrderDetailCustomization, { foreignKey: 'orderDetailId', as: 'customizations' });
+OrderDetailCustomization.belongsTo(OrderDetail, { foreignKey: 'orderDetailId', as: 'orderDetail' });
 
 Order.hasMany(StatusHistory, { foreignKey: 'orderId', as: 'statusHistories' });
 StatusHistory.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
@@ -42,6 +50,9 @@ Order.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 User.hasMany(Claim, { foreignKey: 'userId', as: 'claims' });
 Claim.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
+User.hasMany(Address, { foreignKey: 'userId', as: 'addresses', onDelete: 'CASCADE' });
+Address.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 Promotion.belongsToMany(Product, {
   through: PromotionProduct,
   foreignKey: 'promotionId',
@@ -61,12 +72,15 @@ export {
   BranchSchedule,
   Category,
   Product,
+  ProductOption,
   Order,
   OrderDetail,
+  OrderDetailCustomization,
   StatusHistory,
   Role,
   User,
   Promotion,
   PromotionProduct,
   Claim,
+  Address,
 };

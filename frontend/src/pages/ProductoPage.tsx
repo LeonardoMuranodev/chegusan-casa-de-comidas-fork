@@ -1,53 +1,100 @@
-import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Minus,
-  Plus,
-  ShoppingBag,
-} from "lucide-react";
-import { useProduct, useProducts } from "../services/products";
-import { useCart } from "../context/CartContext";
+import { useEffect, useMemo, useState } from "react";
+import { Minus, Plus, ShoppingBag } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import Breadcrumb from "../components/ui/Breadcrumb";
+import PromotionTag from "../components/PromotionTag";
+import RelatedProductCard from "../components/producto/RelatedProductCard";
+import ProductOptionsSelector from "../components/producto/ProductOptionsSelector";
+import ErrorState from "../components/ui/ErrorState";
+import { ProductDetailSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
-import { ApiError, getErrorMessage } from "../services/api";
+import { useCart } from "../context/CartContext";
+import { ApiError } from "../services/api";
+import { isUuid, isValidationIdError } from "../utils/uuid";
+import { useProduct, useProducts } from "../services/products";
 import { formatPrice } from "../utils/format";
+import { lineDiscount } from "../utils/promotion";
 import NotFoundPage from "./NotFoundPage";
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function isValidationIdError(err: unknown): boolean {
-  if (!(err instanceof ApiError)) return false;
-  if (err.code !== "VALIDATION_ERROR") return false;
-  return err.issues?.some((i: { field: string }) => i.field === "id") ?? false;
-}
 
 export default function ProductoPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { addItem } = useCart();
   const { isAuthenticated } = useAuth();
-  const isInvalidId = Boolean(id && !UUID_RE.test(id));
-  const { data: product, isLoading, isError, error } = useProduct(
-    isInvalidId ? undefined : id,
-  );
+  const isInvalidId = Boolean(id && !isUuid(id));
+  const {
+    data: product,
+    isLoading,
+    isError,
+    error,
+  } = useProduct(isInvalidId ? undefined : id);
 
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const { data: relatedData } = useProducts({
     isAvailable: true,
     categoryId: product?.categoryId,
   });
+
+  const availableOptions = useMemo(
+    () => (product?.options ?? []).filter((option) => option.isAvailable),
+    [product],
+  );
+  const sizes = useMemo(
+    () => availableOptions.filter((option) => option.type === "size"),
+    [availableOptions],
+  );
+  const flavors = useMemo(
+    () => availableOptions.filter((option) => option.type === "flavor"),
+    [availableOptions],
+  );
+
+  // Si sólo hay un tamaño o un sabor posible, lo preseleccionamos (como hace
+  // el backend: con una única opción elegirla es obligatorio igual).
+  useEffect(() => {
+    if (!product) return;
+    const initial: string[] = [];
+    if (sizes.length === 1) initial.push(sizes[0].id);
+    if (flavors.length === 1) initial.push(flavors[0].id);
+    setSelectedIds(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id, sizes.length, flavors.length]);
+
+  const selectedOptions = useMemo(
+    () => availableOptions.filter((option) => selectedIds.includes(option.id)),
+    [availableOptions, selectedIds],
+  );
+  const missingSize = sizes.length > 0 && !selectedOptions.some((o) => o.type === "size");
+  const missingFlavor =
+    flavors.length > 0 && !selectedOptions.some((o) => o.type === "flavor");
+  const needsSelection = missingSize || missingFlavor;
+
   const related = useMemo(() => {
     if (!relatedData || !product) return [];
-    const all = relatedData.pages.flatMap((p) => p.data);
-    return all.filter((p) => p.id !== product.id).slice(0, 3);
+    const all = relatedData.pages.flatMap((page) => page.data);
+    return all
+      .filter((relatedProduct) => relatedProduct.id !== product.id)
+      .slice(0, 3);
   }, [relatedData, product]);
 
-  const unitPrice = product?.price ?? 0;
+  const basePrice = product?.price ?? 0;
+  const optionsDelta = selectedOptions.reduce(
+    (sum, option) => sum + Number(option.priceDelta),
+    0,
+  );
+  const unitPrice = basePrice + optionsDelta;
   const total = unitPrice * qty;
+  const isOutOfStock = product?.stock === 0;
+  const isDrink = product?.category?.name === "Bebidas";
+  // La promo se calcula sobre el precio base: el recargo por personalización
+  // no participa del descuento (igual que en el backend).
+  const promo = lineDiscount(basePrice, qty, product?.promotions, isDrink);
+  const discountedTotal = Math.max(0, total - promo.amount);
+  const discountedUnit = Math.max(0, unitPrice - promo.amount / qty);
   const theme =
     product?.category?.name === "Combos" ? "45 100% 50%" : "0 85% 55%";
 
@@ -57,9 +104,8 @@ export default function ProductoPage() {
       navigate("/login");
       return;
     }
-    // El carrito guarda producto base; extras se reflejan en cantidad*precio visual.
-    // Si querés extras reales, expandir a product + extras. Por ahora agregamos qty.
-    addItem(product, qty);
+    if (needsSelection) return;
+    addItem(product, qty, selectedOptions);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1400);
   };
@@ -69,19 +115,7 @@ export default function ProductoPage() {
   }
 
   if (isLoading) {
-    return (
-      <div className="max-w-[1280px] mx-auto px-4 py-8 w-full">
-        <div className="h-4 w-28 bg-cream/10 rounded-full animate-pulse" />
-        <div className="grid lg:grid-cols-2 gap-8 mt-8">
-          <div className="h-[340px] sm:h-[440px] rounded-[28px] bg-cream/6 animate-pulse" />
-          <div className="space-y-4">
-            <div className="h-6 w-32 bg-cream/10 rounded-full animate-pulse" />
-            <div className="h-10 w-3/4 bg-cream/10 rounded-2xl animate-pulse" />
-            <div className="h-20 bg-cream/6 rounded-2xl animate-pulse" />
-          </div>
-        </div>
-      </div>
-    );
+    return <ProductDetailSkeleton />;
   }
 
   const isNotFound =
@@ -98,79 +132,56 @@ export default function ProductoPage() {
 
   if (isError || !product) {
     return (
-      <div className="max-w-[1280px] mx-auto px-4 py-10">
-        <Link
-          to="/catalogo"
-          className="inline-flex items-center gap-2 text-xs font-bold text-white/60 hover:text-white transition"
-        >
-          <ArrowLeft className="w-4 h-4" /> Volver al menú
-        </Link>
-        <div className="mt-6 bg-cream/10 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-cream/15 p-10 text-center">
-          <div className="font-display font-bold text-xl">
-            No pudimos cargar el producto
-          </div>
-          <p className="text-sm text-white/60 mt-2">
-            {isError ? getErrorMessage(error) : "Producto no encontrado."}
-          </p>
-          <div className="flex justify-center gap-3 mt-4">
-            <Link
-              to="/catalogo"
-              className="inline-flex bg-white text-ink rounded-full px-6 py-2.5 text-sm font-bold border-1.5 border-ink hover:bg-zinc-50 transition"
-            >
-              Volver al menú
-            </Link>
-          </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full">
+        <Breadcrumb items={[{ label: "Menú", to: "/catalogo" }]} />
+        <div className="mt-6">
+          <ErrorState
+            title="No pudimos cargar el producto"
+            error={isError ? error : undefined}
+            message={isError ? undefined : "Producto no encontrado."}
+            actionTo="/catalogo"
+            actionLabel="Volver al menú"
+          />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 w-full">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
       {/* breadcrumb */}
-      <div className="max-w-[1280px] mx-auto px-4 pt-6">
-        <Link
-          to="/catalogo"
-          className="inline-flex items-center gap-2 text-xs font-bold text-white/60 hover:text-white transition"
-        >
-          <ArrowLeft className="w-4 h-4" /> Volver al menú
-        </Link>
-      </div>
+      <Breadcrumb
+        items={[{ label: "Menú", to: "/catalogo" }, { label: product.name }]}
+      />
 
       {/* detalle */}
-      <section className="max-w-[1280px] mx-auto px-4 py-8">
+      <section>
         <div className="grid lg:grid-cols-2 gap-8 items-start">
           {/* imagen */}
           <div
-            className="relative w-full h-[340px] sm:h-[440px] rounded-[28px] overflow-hidden border-[1.5px] border-ink"
+            className="relative w-full h-85 sm:h-110 rounded-28 overflow-hidden border-1.5 border-ink"
             style={{ ["--theme-color" as string]: theme }}
           >
             {product.imageUrl ? (
-              <>
-                <div
-                  className="absolute inset-0 bg-cover bg-center"
-                  style={{ backgroundImage: `url('${product.imageUrl}')` }}
-                />
-                <div
-                  className="absolute inset-0"
-                  style={{
-                    background: `linear-gradient(to top, hsl(var(--theme-color) / 0.55), transparent 45%)`,
-                  }}
-                />
-              </>
+              <img
+                src={product.imageUrl}
+                alt={product.name}
+                width={800}
+                height={600}
+                className="absolute inset-0 w-full h-full object-cover"
+              />
             ) : (
               <div className="absolute inset-0 bg-linear-to-br from-brand/40 to-zinc-900" />
             )}
+            <PromotionTag promotions={product.promotions} />
             {/* badge categoría / disponibilidad */}
-            {product.category?.name && (
-              <span className="absolute top-4 left-4 inline-flex bg-white text-ink rounded-full px-3 py-1 text-[11px] font-bold border border-black/5">
-                {product.category.name}
-              </span>
-            )}
-            {!product.isAvailable && (
-              <span className="absolute top-4 right-4 inline-flex bg-ink text-white rounded-full px-3 py-1 text-[11px] font-bold">
-                No disponible
-              </span>
+            {(!product.isAvailable || isOutOfStock) && (
+              <Badge
+                variant={isOutOfStock ? "primary" : "gray"}
+                className="absolute top-4 right-4"
+              >
+                {isOutOfStock ? "Sin stock" : "No disponible"}
+              </Badge>
             )}
           </div>
 
@@ -178,11 +189,9 @@ export default function ProductoPage() {
           <div className="flex flex-col gap-5">
             <div>
               {product.category?.name && (
-                <span className="inline-flex bg-[#FFF2D8] text-brand rounded-full px-3 py-1 text-[11px] font-bold">
-                  {product.category.name}
-                </span>
+                <Badge variant="secondary">{product.category.name}</Badge>
               )}
-              <h1 className="font-display font-extrabold text-[32px] sm:text-[40px] tracking-tight mt-3 leading-90">
+              <h1 className="font-display font-extrabold text-[32px] sm:text-[40px] text-balance tracking-tight mt-3 leading-90">
                 {product.name}
               </h1>
               {product.description && (
@@ -199,47 +208,80 @@ export default function ProductoPage() {
             </div>
 
             <div className="flex items-center gap-3">
+              {promo.amount > 0 && (
+                <span className="line-through text-white/40 font-body font-semibold text-xl">
+                  AR$ {formatPrice(unitPrice)}
+                </span>
+              )}
               <span className="font-body font-extrabold text-3xl">
-                AR$ {formatPrice(unitPrice)}
+                AR$ {formatPrice(discountedUnit)}
               </span>
+              {promo.amount > 0 && promo.label && (
+                <Badge variant="emerald">{promo.label}</Badge>
+              )}
             </div>
+
+            {availableOptions.length > 0 && (
+              <ProductOptionsSelector
+                options={product.options ?? []}
+                selectedIds={selectedIds}
+                onChange={setSelectedIds}
+              />
+            )}
+            {needsSelection && (
+              <p className="text-xs text-brand font-semibold">
+                Elegí{missingSize ? " un tamaño" : ""}
+                {missingSize && missingFlavor ? " y" : ""}
+                {missingFlavor ? " un sabor" : ""} para continuar.
+              </p>
+            )}
 
             {/* qty + agregar */}
-            <div className="flex items-center justify-between gap-4 mt-2">
-              <div className="flex items-center bg-white text-ink rounded-full p-1 border-[1.5px] border-ink shrink-0">
-                <button
+            <div className="flex items-center gap-4 mt-2">
+              <div className="flex items-center bg-brand text-white rounded-full p-1 border-1.5 border-brand shrink-0">
+                <Button
                   type="button"
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="w-10 h-10 rounded-full bg-zinc-50 shadow-sm grid place-items-center hover:bg-zinc-100 transition"
+                  onClick={() =>
+                    setQty((quantity) => Math.max(1, quantity - 1))
+                  }
+                  variant="primary"
+                  size="icon"
                   aria-label="Reducir cantidad"
                 >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <span className="w-12 text-center font-body font-bold text-lg">
+                  <Minus className="w-5 h-5" strokeWidth={2.5} />
+                </Button>
+                <span className="w-12 text-center font-body font-bold text-lg tabular-nums">
                   {qty}
                 </span>
-                <button
+                <Button
                   type="button"
-                  onClick={() => setQty((q) => q + 1)}
-                  className="w-10 h-10 rounded-full bg-zinc-50 shadow-sm grid place-items-center hover:bg-zinc-100 transition"
+                  onClick={() => setQty((quantity) => quantity + 1)}
+                  variant="primary"
+                  size="icon"
                   aria-label="Aumentar cantidad"
                 >
-                  <Plus className="w-4 h-4" />
-                </button>
+                  <Plus className="w-5 h-5" strokeWidth={2.5} />
+                </Button>
               </div>
 
-              <button
-                type="button"
+              <Button
                 onClick={handleAdd}
-                disabled={!product.isAvailable}
-                className="flex-1 h-14 inline-flex items-center justify-center gap-2 bg-brand text-white rounded-full font-bold text-sm hover:bg-brand-hover transition disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={!product.isAvailable || isOutOfStock || needsSelection}
+                variant="primary"
+                size="lg"
               >
-                <ShoppingBag className="w-4 h-4" />
-                {added ? "Agregado ✓" : "Agregar"} · AR$ {formatPrice(total)}
-              </button>
+                <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                {added ? "Agregado ✓" : "Agregar"} · AR${" "}
+                {formatPrice(discountedTotal)}
+              </Button>
             </div>
 
-            {!product.isAvailable && (
+            {isOutOfStock && (
+              <p className="text-xs text-white/50 text-center">
+                Este producto se agotó por ahora. Volvé pronto.
+              </p>
+            )}
+            {!product.isAvailable && !isOutOfStock && (
               <p className="text-xs text-white/50 text-center">
                 Este producto no está disponible por el momento.
               </p>
@@ -250,41 +292,14 @@ export default function ProductoPage() {
 
       {/* te puede tentar */}
       {related.length > 0 && (
-        <section className="max-w-[1280px] mx-auto px-4 pb-10">
+        <section className="mt-8">
           <h3 className="font-display font-bold text-lg">Te puede tentar</h3>
           <div className="grid sm:grid-cols-3 gap-4 mt-3">
-            {related.map((p) => (
-              <Link
-                key={p.id}
-                to={`/producto/${p.id}`}
-                className="group bg-cream/8 backdrop-blur-xl text-cream rounded-3xl border-1.5 border-ink p-3 overflow-hidden hover:border-white/15 transition-colors flex gap-3"
-              >
-                {p.imageUrl ? (
-                  <div className="w-20 h-20 rounded-2xl overflow-hidden bg-zinc-100 shrink-0">
-                    <img
-                      src={p.imageUrl}
-                      alt={p.name}
-                      className="w-full h-full object-cover transition duration-500 group-hover:scale-[1.04]"
-                      loading="lazy"
-                    />
-                  </div>
-                ) : (
-                  <div className="w-20 h-20 rounded-2xl bg-zinc-900 grid place-items-center text-white/40 font-display font-bold shrink-0">
-                    CG
-                  </div>
-                )}
-                <div className="min-w-0 flex flex-col justify-center">
-                  <div className="font-display font-bold leading-tight line-clamp-1">
-                    {p.name}
-                  </div>
-                  <div className="text-xs text-white/60 font-semibold">
-                    Desde AR$ {formatPrice(p.price)}
-                  </div>
-                  <span className="inline-flex mt-1.5 bg-white text-ink rounded-full px-2.5 py-1 text-[11px] font-bold w-fit items-center gap-1 border border-ink/10">
-                    Ver <ArrowRight className="w-3 h-3" />
-                  </span>
-                </div>
-              </Link>
+            {related.map((relatedProduct) => (
+              <RelatedProductCard
+                key={relatedProduct.id}
+                product={relatedProduct}
+              />
             ))}
           </div>
         </section>

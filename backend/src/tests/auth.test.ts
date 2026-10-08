@@ -15,7 +15,9 @@ describe('Auth Controller Tests', () => {
     const role = await Role.create({ name: 'Encargado Auth' });
     const branch = await Branch.create({ 
       name: 'Test Branch Auth', 
-      addressText: 'Test 123', 
+      street: 'Test', 
+      number: '123',
+      city: 'Test City',
       phone: '1234567890', 
       imageUrl: 'http://test.com/image.png', 
       isActive: true 

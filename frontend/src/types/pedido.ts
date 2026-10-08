@@ -1,12 +1,17 @@
 export type PedidoEstado =
   | "Pendiente"
   | "Confirmado"
+  | "En preparación"
+  | "Listo para entregar"
+  | "Despachado"
   | "En camino"
-  | "Entregado";
+  | "Entregado"
+  | "Cancelado";
 
 export interface Pedido {
   id: number;
   fecha: string;
+  dateTime?: string;
   items: string;
   total: number;
   estado: PedidoEstado;

@@ -6,16 +6,17 @@ const DEFAULT_LIMIT = 12;
 
 export function useProducts(
   filters: Omit<ProductsQuery, "page" | "limit"> = {},
+  limit: number = DEFAULT_LIMIT,
 ) {
   return useInfiniteQuery<Paginated<Product>>({
-    queryKey: ["products", filters],
+    queryKey: ["products", filters, limit],
     queryFn: ({ pageParam }) =>
       api
         .get<Paginated<Product>>("/products", {
           params: {
             ...filters,
             page: pageParam,
-            limit: DEFAULT_LIMIT,
+            limit,
           },
         })
         .then((res) => res.data),

@@ -1,0 +1,39 @@
+import { v4 as uuidv4 } from 'uuid';
+import pinoHttp from 'pino-http';
+import { logger } from '../utils/logger';
+import { Request, Response, NextFunction } from 'express';
+
+// Extendemos Request de Express para asegurar que TypeScript reconozca reqId
+declare global {
+  namespace Express {
+    interface Request {
+      reqId: string;
+    }
+  }
+}
+
+// Pino-http maneja automáticamente el logging de entrada y salida (req/res)
+// y adjunta el logger instanciado a req.log
+export const loggerMiddleware = pinoHttp({
+  logger,
+  genReqId: function (req, res) {
+    // Si ya existe un header de tracking, lo usamos, si no generamos UUID v4
+    const existingId = req.id ?? req.headers['x-request-id'];
+    if (existingId) return existingId;
+    const id = uuidv4();
+    res.setHeader('X-Request-Id', id);
+    return id;
+  },
+  customProps: function (req) {
+    // Adjuntamos el reqId a cada línea de log generada dentro de esta request
+    return {
+      reqId: req.id,
+    };
+  },
+});
+
+// Middleware extra simple para hacer el reqId accesible directamente desde req.reqId
+export const attachReqId = (req: Request, res: Response, next: NextFunction) => {
+  req.reqId = req.id as string;
+  next();
+};

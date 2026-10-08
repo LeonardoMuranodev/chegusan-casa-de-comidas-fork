@@ -10,6 +10,10 @@ export const findUserByEmail = async (email: string) => {
     return await User.findOne({ where: { email }, include: [includeRole] });
 };
 
+export const findUserByEmailUnscoped = async (email: string) => {
+    return await User.findOne({ where: { email }, include: [includeRole], paranoid: false });
+};
+
 export const findUserByIdWithoutPassword = async (id: string) => {
     return await User.findByPk(id, {
         attributes: { exclude: ['password'] },
@@ -36,12 +40,28 @@ export const createUser = async (userData: any) => {
         if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
     }
 
-    return await User.create({
+    const user = await User.create({
         ...userData,
         branchId,
         password: hashedPassword,
         roleId: usuarioRole ? usuarioRole.id : null,
     });
+
+    if (userData.street && userData.number && userData.city && userData.postalCode) {
+        const { Address } = await import('../models/Address');
+        await Address.create({
+            userId: user.id,
+            street: userData.street,
+            number: userData.number,
+            city: userData.city,
+            postalCode: userData.postalCode,
+            apartment: userData.apartment || null,
+            instructions: userData.instructions || null,
+            isMain: true,
+        });
+    }
+
+    return user;
 };
 
 export const updateProfile = async (userId: string, data: any) => {
@@ -71,12 +91,6 @@ export const changePassword = async (userId: string, currentPass: string, newPas
 export const deleteOwnAccount = async (userId: string) => {
     const user = await User.findByPk(userId);
     if (!user) throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.', 404);
-
-    const { Order } = await import('../models');
-    const orderCount = await Order.count({ where: { userId } });
-    if (orderCount > 0) {
-        throw new ApiError('USER_HAS_ORDERS', 'No puedes eliminar tu cuenta porque tienes pedidos asociados.', 409);
-    }
 
     await user.destroy();
 };

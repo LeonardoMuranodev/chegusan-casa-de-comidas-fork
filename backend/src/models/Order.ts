@@ -8,10 +8,16 @@ export class Order extends Model {
   declare branchId: string;
   declare addressId: string | null;
   declare deliveryAddress: string | null;
+  declare deliveryLatitude: number | null;
+  declare deliveryLongitude: number | null;
   declare currentStatus: string;
   declare total: number;
+  declare discount: number;
   declare paymentMethod: string | null;
   declare creationDate: Date;
+  declare estimatedPrepMin: number | null;
+  declare estimatedTripMin: number | null;
+  declare estimatedDeliveryAt: Date | null;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -45,6 +51,22 @@ Order.init(
       allowNull: true,
       field: 'delivery_address',
     },
+    deliveryLatitude: {
+      type: DataTypes.DECIMAL(10, 7),
+      allowNull: true,
+      field: 'delivery_latitude',
+      get() {
+        return decimalGetter.call(this, 'deliveryLatitude');
+      },
+    },
+    deliveryLongitude: {
+      type: DataTypes.DECIMAL(10, 7),
+      allowNull: true,
+      field: 'delivery_longitude',
+      get() {
+        return decimalGetter.call(this, 'deliveryLongitude');
+      },
+    },
     currentStatus: {
       type: DataTypes.STRING(50),
       allowNull: false,
@@ -58,6 +80,14 @@ Order.init(
         return decimalGetter.call(this, 'total');
       },
     },
+    discount: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: false,
+      defaultValue: 0,
+      get() {
+        return decimalGetter.call(this, 'discount');
+      },
+    },
     paymentMethod: {
       type: DataTypes.STRING(100),
       allowNull: true,
@@ -66,6 +96,21 @@ Order.init(
       type: DataTypes.DATE,
       allowNull: false,
       defaultValue: DataTypes.NOW,
+    },
+    estimatedPrepMin: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      field: 'estimated_prep_min',
+    },
+    estimatedTripMin: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      field: 'estimated_trip_min',
+    },
+    estimatedDeliveryAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'estimated_delivery_at',
     },
   },
   {

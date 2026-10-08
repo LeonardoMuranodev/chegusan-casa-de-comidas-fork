@@ -1,6 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Paginated, Promotion, PromotionPayload, PromotionsQuery } from "../types/promotion";
+import type {
+  Paginated,
+  Promotion,
+  PromotionPayload,
+  PromotionsQuery,
+  PublicPromotion,
+} from "../types/promotion";
+
+export function usePublicPromotions() {
+  return useQuery({
+    queryKey: ["public-promotions"],
+    queryFn: () =>
+      api.get<{ data: PublicPromotion[] }>("/promotions").then((r) => r.data.data),
+    refetchInterval: 60_000,
+    staleTime: 0,
+  });
+}
+
+export function usePublicPromotion(id?: string) {
+  return useQuery({
+    queryKey: ["public-promotion", id],
+    queryFn: () =>
+      api.get<{ data: PublicPromotion }>(`/promotions/${id}`).then((r) => r.data.data),
+    enabled: Boolean(id),
+    retry: false,
+  });
+}
 
 export function usePromotions(query: PromotionsQuery = {}) {
   const { page = 1, limit = 20, isActive, search } = query;
@@ -11,7 +37,7 @@ export function usePromotions(query: PromotionsQuery = {}) {
         .get<Paginated<Promotion>>("/admin/promotions", {
           params: { page, limit, isActive, search },
         })
-        .then((r) => r.data),
+        .then((response) => response.data),
     staleTime: 0,
   });
 }
@@ -20,8 +46,10 @@ export function usePromotion(id: string) {
   return useQuery({
     queryKey: ["promotion", id],
     queryFn: () =>
-      api.get<{ data: Promotion }>(`/admin/promotions/${id}`).then((r) => r.data.data),
+      api.get<{ data: Promotion }>(`/admin/promotions/${id}`).then((response) => response.data.data),
     enabled: Boolean(id),
+    refetchOnMount: false,
+    refetchOnReconnect: false,
   });
 }
 
@@ -29,9 +57,10 @@ export function useCreatePromotion() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: PromotionPayload) =>
-      api.post<{ data: Promotion }>("/admin/promotions", payload).then((r) => r.data.data),
+      api.post<{ data: Promotion }>("/admin/promotions", payload).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["promotions"] });
+      qc.invalidateQueries({ queryKey: ["public-promotions"] });
     },
   });
 }
@@ -40,10 +69,11 @@ export function useUpdatePromotion() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...payload }: { id: string } & Partial<PromotionPayload>) =>
-      api.patch<{ data: Promotion }>(`/admin/promotions/${id}`, payload).then((r) => r.data.data),
+      api.patch<{ data: Promotion }>(`/admin/promotions/${id}`, payload).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["promotions"] });
       qc.invalidateQueries({ queryKey: ["promotion"] });
+      qc.invalidateQueries({ queryKey: ["public-promotions"] });
     },
   });
 }
@@ -55,6 +85,7 @@ export function useDeletePromotion() {
       api.delete(`/admin/promotions/${id}`).then(() => undefined),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["promotions"] });
+      qc.invalidateQueries({ queryKey: ["public-promotions"] });
     },
   });
 }

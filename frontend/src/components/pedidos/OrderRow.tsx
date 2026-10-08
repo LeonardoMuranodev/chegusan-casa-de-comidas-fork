@@ -1,34 +1,69 @@
-import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { Eye, Repeat } from "lucide-react";
 import type { Pedido } from "../../types/pedido";
+import type { OrderDto } from "../../services/orders";
 import OrderBadge from "./OrderBadge";
+import RowActions from "../ui/RowActions";
 import { formatPrice } from "../../utils/format";
+import { formatEtaTime, isActiveOrder } from "../../utils/estimate";
 
-export default function OrderRow({ pedido }: { pedido: Pedido }) {
+export default function OrderRow({
+  pedido,
+  order,
+  onRepeat,
+}: {
+  pedido: Pedido;
+  order: OrderDto;
+  onRepeat: (order: OrderDto) => void;
+}) {
   return (
-    <div className="grid md:grid-cols-[1.2fr_1fr_1fr_0.9fr_0.9fr] gap-2 px-5 py-4 items-center hover:bg-white/5 text-white">
-      <div>
+    <div
+      role="row"
+      className="grid md:grid-cols-[1.2fr_1fr_1fr_0.9fr_0.9fr_auto] gap-2 px-5 py-4 items-center hover:bg-white/5 text-white"
+    >
+      <div role="cell" className="min-w-0">
         <div className="font-body font-bold">
           #{String(pedido.id).slice(0, 8).toUpperCase()}
         </div>
-        <Link
-          to={`/seguimiento/${pedido.id}`}
-          className="mt-1 inline-flex items-center gap-1 bg-brand text-white rounded-full px-3 py-1.5 text-xs font-bold hover:bg-brand-hover transition shadow-sm"
-        >
-          Ver seguimiento
-          <ArrowRight className="w-3 h-3" />
-        </Link>
       </div>
-      <div className="text-sm">
-        <div className="font-bold">{pedido.fecha}</div>
-        <div className="text-xs text-white/60">
-          {pedido.tipoEntrega ?? "Delivery"}
-        </div>
+      <div role="cell" className="text-sm min-w-0">
+        <time dateTime={pedido.dateTime} className="font-bold">
+          {pedido.fecha}
+        </time>
       </div>
-      <div className="text-sm opacity-80">{pedido.items}</div>
-      <div className="font-body font-bold">AR$ {formatPrice(pedido.total)}</div>
-      <div>
+      <div
+        role="cell"
+        className="text-sm opacity-80 min-w-0 line-clamp-2"
+        title={pedido.items}
+      >
+        {pedido.items}
+      </div>
+      <div role="cell" className="font-body font-bold tabular-nums min-w-0">
+        AR$ {formatPrice(pedido.total)}
+      </div>
+      <div role="cell" className="min-w-0">
         <OrderBadge estado={pedido.estado} />
+        {isActiveOrder(order.currentStatus) && order.estimatedDeliveryAt && (
+          <p className="mt-1 text-xs text-white/60 tabular-nums">
+            Llega {formatEtaTime(order.estimatedDeliveryAt) ?? "—"}
+          </p>
+        )}
+      </div>
+      <div role="cell" className="flex items-center justify-end gap-1 min-w-0">
+        <RowActions
+          label={`Acciones del pedido #${String(pedido.id).slice(0, 8).toUpperCase()}`}
+          items={[
+            {
+              label: "Ver seguimiento",
+              icon: <Eye className="w-4 h-4" aria-hidden="true" />,
+              to: `/seguimiento/${pedido.id}`,
+            },
+            {
+              label: "Repetir pedido",
+              icon: <Repeat className="w-4 h-4" aria-hidden="true" />,
+              onClick: () => onRepeat(order),
+            },
+          ]}
+        />
       </div>
     </div>
   );

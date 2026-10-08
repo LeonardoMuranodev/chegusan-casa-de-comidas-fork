@@ -22,9 +22,9 @@ function setAuthCookies(res: Response, accessToken: string, refreshToken: string
 }
 
 export const register = async (req: Request, res: Response) => {
-    const { first_name, last_name, phone, email, password, address, birth_date } = req.body;
+    const { first_name, last_name, phone, email, password, street, number, city, postalCode, apartment, instructions, birth_date } = req.body;
 
-    const newUser = await authService.createUser({ first_name, last_name, phone, email, password, address, birth_date });
+    const newUser = await authService.createUser({ first_name, last_name, phone, email, password, street, number, city, postalCode, apartment, instructions, birth_date });
 
     const { accessToken, refreshToken } = generateTokens({ id: newUser.id, rol: newUser.role?.name ?? 'usuario' });
 
@@ -39,7 +39,6 @@ export const register = async (req: Request, res: Response) => {
         rol: newUser.role?.name ?? 'usuario',
         roleId: newUser.roleId,
         branchId: newUser.branchId,
-        address: newUser.address,
         birth_date: newUser.birth_date,
         bio: newUser.bio,
         avatar_url: newUser.avatar_url,
@@ -65,7 +64,6 @@ export const login = async (_req: Request, res: Response) => {
         rol: user.role?.name ?? 'usuario',
         roleId: user.roleId,
         branchId: user.branchId,
-        address: user.address,
         birth_date: user.birth_date,
         bio: user.bio,
         avatar_url: user.avatar_url,
@@ -93,7 +91,6 @@ export const me = async (_req: AuthRequest, res: Response) => {
         rol: user.role?.name ?? 'usuario',
         roleId: user.roleId,
         branchId: user.branchId,
-        address: user.address,
         birth_date: user.birth_date,
         bio: user.bio,
         avatar_url: user.avatar_url,
@@ -108,6 +105,11 @@ export const refresh = async (_req: Request, res: Response) => {
     const user = await authService.findUserByIdWithoutPassword(payload.id);
     if (!user) {
         return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Usuario no encontrado.' } });
+    }
+    if (!user.isActive) {
+        res.clearCookie('accessToken');
+        res.clearCookie('refreshToken');
+        return res.status(401).json({ error: { code: 'ACCOUNT_DISABLED', message: 'Tu cuenta ha sido desactivada.' } });
     }
 
     const tokens = generateTokens({ id: payload.id, rol: user.role?.name ?? 'usuario' });
@@ -132,7 +134,6 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
         rol: user.role?.name ?? 'usuario',
         roleId: user.roleId,
         branchId: user.branchId,
-        address: user.address,
         birth_date: user.birth_date,
         bio: user.bio,
         avatar_url: user.avatar_url,
