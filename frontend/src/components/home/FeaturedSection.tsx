@@ -22,9 +22,11 @@ export default function FeaturedSection() {
     return (
       <section className="bg-transparent border-y-1.5 border-cream/13">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-          <h2 className="font-display font-extrabold text-26 text-center md-text-start">
-            Los más destacados
-          </h2>
+          <SectionHeader
+            title="Los más destacados"
+            subtitle="Los favoritos del barrio."
+            level="h2"
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
             {Array.from({ length: 3 }).map((_, index) => (
               <Skeleton key={index} variant="card" />
@@ -39,9 +41,11 @@ export default function FeaturedSection() {
     return (
       <section className="bg-transparent border-y-1.5 border-cream/13">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-          <h2 className="font-display font-extrabold text-26 text-center md-text-start">
-            Los más pedidos
-          </h2>
+          <SectionHeader
+            title="Los más destacados"
+            subtitle="Los favoritos del barrio."
+            level="h2"
+          />
           <div className="mt-6">
             <ErrorState error={error} onRetry={() => refetch()} />
           </div>
