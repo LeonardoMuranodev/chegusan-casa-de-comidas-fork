@@ -3,14 +3,13 @@ import { api } from "./api";
 import type { AdminUser, AdminUsersQuery, Paginated, Role } from "../types/user";
 
 export function useUsers(query: AdminUsersQuery = {}) {
-  const { page = 1, limit = 20, roleId, branchId, isActive, search, deleted } =
-    query;
+  const { page = 1, limit = 20, roleId, branchId, isActive, search } = query;
   return useQuery({
-    queryKey: ["users", page, limit, roleId, branchId, isActive, search, deleted],
+    queryKey: ["users", page, limit, roleId, branchId, isActive, search],
     queryFn: () =>
       api
         .get<Paginated<AdminUser>>("/admin/users", {
-          params: { page, limit, roleId, branchId, isActive, search, deleted },
+          params: { page, limit, roleId, branchId, isActive, search },
         })
         .then((response) => response.data),
     staleTime: 0,
@@ -38,17 +37,6 @@ export function useCreateUser() {
   });
 }
 
-export function useDeleteUser() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) =>
-      api.delete(`/admin/users/${id}`).then(() => undefined),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["users"] });
-    },
-  });
-}
-
 export function useSetUserActive() {
   const qc = useQueryClient();
   return useMutation({
@@ -56,17 +44,6 @@ export function useSetUserActive() {
       api
         .patch<{ data: AdminUser }>(`/admin/users/${id}/status`, { isActive })
         .then((response) => response.data.data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["users"] });
-    },
-  });
-}
-
-export function useRestoreUser() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) =>
-      api.post<{ data: AdminUser }>(`/admin/users/${id}/restore`).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["users"] });
     },
