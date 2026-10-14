@@ -40,3 +40,48 @@ export interface AttendedOrderDto {
   branchName: string;
   attendedCount: number;
 }
+
+// ── Reports: Promotions ────────────────────────────────────────────────
+
+export interface PromotionUsageDto {
+  promotionId: string;
+  name: string;
+  type: string;
+  ordersCount: number;
+  unitsUsed: number;
+}
+
+export interface PromotionsMoreUsedResponse {
+  data: PromotionUsageDto[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface PromotionsMoreUsedQuery {
+  period?: 'day' | 'week' | 'month';
+  month?: string;
+  week?: number;
+  page?: number;
+  limit?: number;
+}
+
+export interface PromotionSalesImpactResponse {
+  promotionId: string | null;
+  promotionName: string | null;
+  ordersCount: number;
+  grossTotal: number;
+  discountTotal: number;
+  netTotal: number;
+  impactPercent: number;
+}
+
+export interface PromotionSalesImpactQuery {
+  promotionId?: string;
+  period?: 'day' | 'week' | 'month';
+  month?: string;
+  week?: number;
+}

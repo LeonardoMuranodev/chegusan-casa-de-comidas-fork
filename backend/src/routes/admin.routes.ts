@@ -44,8 +44,13 @@ import {
   productsByBranchQuerySchema,
   salesByBranchQuerySchema,
 } from '../schemas/reports/branches.schema';
+import {
+  promotionsMoreUsedQuerySchema,
+  promotionSalesImpactQuerySchema,
+} from '../schemas/reports/promotions.schema';
 import * as reportController from '../controllers/report.controller';
 import * as branchReportController from '../controllers/reports/branches.controller';
+import * as promotionReportController from '../controllers/reports/promotions.controller';
 
 const router = Router();
 
@@ -1220,6 +1225,96 @@ router.get(
   '/reports/branches/orders-attended',
   validate(attendedOrdersQuerySchema, 'query'),
   asyncHandler(branchReportController.getAttendedOrders),
+);
+
+// ── Reports: Promotions ────────────────────────────────────────────────
+
+/**
+ * @swagger
+ * /admin/reports/promotions/more-used:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Promociones más utilizadas (ranking por cantidad de pedidos)
+ *     description: >
+ *       Ranking de promociones ordenadas por cantidad de pedidos válidos que
+ *       incluyen al menos un producto de la promoción. Incluye unidades
+ *       vendidas de esos productos. Acepta el mismo filtro de período que el
+ *       gráfico de facturación (period/day/week/month) y paginación.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [day, week, month] }
+ *       - in: query
+ *         name: month
+ *         schema: { type: string, example: "2026-10" }
+ *       - in: query
+ *         name: week
+ *         schema: { type: integer, minimum: 1, maximum: 5 }
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+ *     responses:
+ *       200:
+ *         description: Ranking paginado de promociones más usadas
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/promotions/more-used',
+  validate(promotionsMoreUsedQuerySchema, 'query'),
+  asyncHandler(promotionReportController.getMoreUsedPromotions),
+);
+
+/**
+ * @swagger
+ * /admin/reports/promotions/sales-impact:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Impacto sobre las ventas de una promoción
+ *     description: >
+ *       Métricas de impacto de una promoción específica (o agregado de todas
+ *       las promociones si no se filtra). Incluye: pedidos con la promo, total
+ *       bruto, descuento total, total neto y % de impacto. Filtra por
+ *       promotionId (opcional) y período.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: promotionId
+ *         schema: { type: string, format: uuid }
+ *         description: UUID de la promoción a analizar (opcional, sin él = todas)
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [day, week, month] }
+ *       - in: query
+ *         name: month
+ *         schema: { type: string, example: "2026-10" }
+ *       - in: query
+ *         name: week
+ *         schema: { type: integer, minimum: 1, maximum: 5 }
+ *     responses:
+ *       200:
+ *         description: Métricas de impacto de la promoción
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/promotions/sales-impact',
+  validate(promotionSalesImpactQuerySchema, 'query'),
+  asyncHandler(promotionReportController.getPromotionSalesImpact),
 );
 
 export default router;

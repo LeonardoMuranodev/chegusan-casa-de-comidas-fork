@@ -13,3 +13,8 @@ export const BRANCH_DASHBOARD_TABS: TabOption[] = [
   { id: "sucursales-productos", label: "Productos por sucursal" },
   { id: "sucursales-atendidos", label: "Pedidos atendidos" },
 ];
+
+export const PROMOTIONS_DASHBOARD_TABS: TabOption[] = [
+  { id: "promociones-mas-utilizadas", label: "Más utilizadas" },
+  { id: "promociones-impacto-ventas", label: "Impacto en ventas" },
+];
