@@ -272,16 +272,16 @@ export default function AdminProductoFormPage() {
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
             <label
-              htmlFor="toggle-disponible"
+              htmlFor="toggle-activo"
               className="text-sm font-bold text-white cursor-pointer"
             >
-              Disponible
+              {watched.isAvailable ? "Activo" : "Desactivado"}
             </label>
             <InputToggle
-              id="toggle-disponible"
+              id="toggle-activo"
               checked={watched.isAvailable}
               onChange={() => setValue("isAvailable", !watched.isAvailable)}
-              label="Disponible"
+              label="Activo"
             />
           </div>
 

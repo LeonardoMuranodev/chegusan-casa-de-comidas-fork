@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Eye, EyeOff, Pencil, Plus, RotateCcw, Trash2, Utensils } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus, Utensils } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
@@ -13,27 +13,17 @@ import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import {
   useAdminProducts,
-  useDeleteProduct,
-  useRestoreProduct,
   useSetProductAvailability,
 } from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
 
-const ACTIVE_FILTERS = [
-  { value: "", label: "Todos los estados", dot: "bg-cream/25" },
-  { value: "true", label: "Disponibles", dot: "bg-emerald-400" },
+// Por defecto solo se muestran los productos activos; los desactivados se ven
+// eligiendo "Desactivados" en el filtro.
+const STATUS_FILTERS = [
+  { value: "true", label: "Activos", dot: "bg-emerald-400" },
   {
     value: "false",
-    label: "No disponibles",
-    dot: "bg-cream/10 border border-cream/25",
-  },
-];
-
-const DELETED_FILTERS = [
-  { value: "", label: "Sin archivados", dot: "bg-cream/25" },
-  {
-    value: "true",
-    label: "Archivados",
+    label: "Desactivados",
     dot: "bg-cream/10 border border-cream/25",
   },
 ];
@@ -54,9 +44,8 @@ export default function AdminProductosPage() {
   const limit = Number(searchParams.get("limit")) || 20;
   const search = searchParams.get("search") || "";
   const categoryId = searchParams.get("categoryId") || "";
-  const isAvailable = searchParams.get("isAvailable");
-  const deleted = searchParams.get("deleted");
-  const archived = deleted === "true";
+  const statusParam = searchParams.get("isAvailable");
+  const statusFilter = statusParam === "false" ? "false" : "true";
 
   const [searchInput, setSearchInput] = useState(search);
 
@@ -81,17 +70,11 @@ export default function AdminProductosPage() {
     limit,
     search: search || undefined,
     categoryId: categoryId || undefined,
-    deleted: archived ? true : undefined,
-    isAvailable:
-      isAvailable !== null && isAvailable !== ""
-        ? isAvailable === "true"
-        : undefined,
+    isAvailable: statusFilter === "true",
   });
 
   const { data: categoriesData } = useCategories({ limit: 100 });
-  const deleteProduct = useDeleteProduct();
   const setProductAvailability = useSetProductAvailability();
-  const restoreProduct = useRestoreProduct();
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -99,23 +82,6 @@ export default function AdminProductosPage() {
     else next.delete(key);
     if (key !== "page") next.set("page", "1");
     setSearchParams(next);
-  };
-
-  const handleDelete = async (target: { id: string; name: string }) => {
-    const ok = await confirm({
-      title: "Eliminar producto",
-      message: `¿Seguro que querés eliminar ${target.name}? Se archivará y podrás restaurarlo después.`,
-      confirmLabel: "Eliminar",
-    });
-    if (!ok) return;
-    deleteProduct.mutate(target.id, {
-      onError: (err) => {
-        void alert({
-          title: "No se pudo eliminar",
-          message: getErrorMessage(err),
-        });
-      },
-    });
   };
 
   const handleSetAvailability = async (target: {
@@ -135,9 +101,9 @@ export default function AdminProductosPage() {
       return;
     }
     const ok = await confirm({
-      title: "Ocultar del menú",
-      message: `¿Seguro que querés ocultar ${target.name}? No aparecerá en el catálogo hasta que lo muestres de nuevo.`,
-      confirmLabel: "Ocultar",
+      title: "Desactivar producto",
+      message: `¿Seguro que querés desactivar ${target.name}? No aparecerá en el catálogo hasta que lo actives de nuevo.`,
+      confirmLabel: "Desactivar",
     });
     if (!ok) return;
     setProductAvailability.mutate(
@@ -150,19 +116,11 @@ export default function AdminProductosPage() {
     );
   };
 
-  const handleRestore = (target: { id: string }) => {
-    restoreProduct.mutate(target.id, {
-      onError: (err) => {
-        void alert({ title: "Atención", message: getErrorMessage(err) });
-      },
-    });
-  };
-
   const getStatusLabel = (available: boolean) =>
-    archived ? "Archivado" : available ? "Sí" : "No";
+    available ? "Activo" : "Desactivado";
 
   const getStatusVariant = (available: boolean) =>
-    !archived && available ? "primary" : "gray";
+    available ? "primary" : "gray";
 
   return (
     <>
@@ -208,23 +166,10 @@ export default function AdminProductosPage() {
         />
 
         <InputSelect
-          value={isAvailable || ""}
+          value={statusFilter}
           onChange={(value) => updateParam("isAvailable", value)}
-          aria-label="Filtrar por disponibilidad"
-          options={ACTIVE_FILTERS.map((filter) => ({
-            value: filter.value,
-            label: filter.label,
-            dotClass: filter.dot,
-          }))}
-          size="sm"
-          containerClassName="w-full lg:w-auto lg:min-w-[215px]"
-        />
-
-        <InputSelect
-          value={deleted || ""}
-          onChange={(value) => updateParam("deleted", value)}
-          aria-label="Filtrar por archivados"
-          options={DELETED_FILTERS.map((filter) => ({
+          aria-label="Filtrar por estado"
+          options={STATUS_FILTERS.map((filter) => ({
             value: filter.value,
             label: filter.label,
             dotClass: filter.dot,
@@ -273,7 +218,7 @@ export default function AdminProductosPage() {
               <span role="columnheader">Categoría</span>
               <span role="columnheader">Precio</span>
               <span role="columnheader">Stock</span>
-              <span role="columnheader">Disponible</span>
+              <span role="columnheader">Estado</span>
               <span role="columnheader" className="text-right">
                 Acciones
               </span>
@@ -362,77 +307,50 @@ export default function AdminProductosPage() {
                   >
                     <RowActions
                       label={`Acciones de ${product.name}`}
-                      items={
-                        archived
+                      items={[
+                        {
+                          label: "Editar",
+                          icon: (
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          ),
+                          to: `/admin/productos/${product.id}/editar`,
+                        },
+                        ...(product.isAvailable
                           ? [
                               {
-                                label: "Restaurar",
+                                label: "Desactivar",
                                 icon: (
-                                  <RotateCcw
+                                  <EyeOff
                                     className="w-4 h-4"
                                     aria-hidden="true"
                                   />
                                 ),
-                                onClick: () => handleRestore(product),
+                                onClick: () =>
+                                  handleSetAvailability({
+                                    id: product.id,
+                                    name: product.name,
+                                    available: true,
+                                  }),
                               },
                             ]
                           : [
                               {
-                                label: "Editar",
+                                label: "Activar",
                                 icon: (
-                                  <Pencil className="w-4 h-4" aria-hidden="true" />
+                                  <Eye
+                                    className="w-4 h-4"
+                                    aria-hidden="true"
+                                  />
                                 ),
-                                to: `/admin/productos/${product.id}/editar`,
-                              },
-                              ...(product.isAvailable
-                                ? [
-                                    {
-                                      label: "Ocultar del menú",
-                                      icon: (
-                                        <EyeOff
-                                          className="w-4 h-4"
-                                          aria-hidden="true"
-                                        />
-                                      ),
-                                      onClick: () =>
-                                        handleSetAvailability({
-                                          id: product.id,
-                                          name: product.name,
-                                          available: true,
-                                        }),
-                                    },
-                                  ]
-                                : [
-                                    {
-                                      label: "Mostrar en el menú",
-                                      icon: (
-                                        <Eye
-                                          className="w-4 h-4"
-                                          aria-hidden="true"
-                                        />
-                                      ),
-                                      onClick: () =>
-                                        handleSetAvailability({
-                                          id: product.id,
-                                          name: product.name,
-                                          available: false,
-                                        }),
-                                    },
-                                  ]),
-                              {
-                                label: "Eliminar",
-                                icon: (
-                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
-                                ),
-                                danger: true,
                                 onClick: () =>
-                                  handleDelete({
+                                  handleSetAvailability({
                                     id: product.id,
                                     name: product.name,
+                                    available: false,
                                   }),
                               },
-                            ]
-                      }
+                            ]),
+                      ]}
                     />
                   </div>
                 </div>
