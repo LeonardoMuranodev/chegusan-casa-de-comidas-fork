@@ -24,7 +24,7 @@ export interface BranchProductRow {
   productName: string;
   unitsSold: number;
   revenue: number;
-  isDeleted: boolean;
+  isInactive: boolean;
 }
 
 export interface AttendedOrdersRow {
@@ -163,13 +163,12 @@ export const getProductsByBranch = async (query: ProductsByBranchQuery) => {
 
     const products = await Product.findAll({
       where: { id: rows.map((r) => r.productId) },
-      attributes: ['id', 'name', 'deletedAt'],
-      paranoid: false,
+      attributes: ['id', 'name', 'isAvailable'],
     });
     const byId = new Map(
       products.map((p) => [
         p.id,
-        p as unknown as { name: string; deletedAt: Date | string | null },
+        p as unknown as { name: string; isAvailable: boolean },
       ]),
     );
     const names = await branchNameById(branchId ? [branchId] : []);
@@ -184,7 +183,7 @@ export const getProductsByBranch = async (query: ProductsByBranchQuery) => {
         productName: product?.name ?? 'Producto eliminado',
         unitsSold: Number(row.unitsSold ?? 0),
         revenue: Math.round(Number(row.revenue ?? 0)),
-        isDeleted: Boolean(product?.deletedAt),
+        isInactive: product?.isAvailable === false,
       };
     });
 
@@ -222,14 +221,13 @@ export const getProductsByBranch = async (query: ProductsByBranchQuery) => {
   const products = productIds.length
     ? await Product.findAll({
         where: { id: productIds },
-        attributes: ['id', 'name', 'deletedAt'],
-        paranoid: false,
+        attributes: ['id', 'name', 'isAvailable'],
       })
     : [];
   const productsById = new Map(
     products.map((p) => [
       p.id,
-      p as unknown as { name: string; deletedAt: Date | string | null },
+      p as unknown as { name: string; isAvailable: boolean },
     ]),
   );
   // Con raw:true, la columna del modelo incluido llega como 'order.branchId'.
@@ -248,7 +246,7 @@ export const getProductsByBranch = async (query: ProductsByBranchQuery) => {
       productName: product?.name ?? 'Producto eliminado',
       unitsSold: Number(row.unitsSold ?? 0),
       revenue: Math.round(Number(row.revenue ?? 0)),
-      isDeleted: Boolean(product?.deletedAt),
+      isInactive: product?.isAvailable === false,
     };
   });
 

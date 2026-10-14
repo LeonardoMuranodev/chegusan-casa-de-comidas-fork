@@ -4,10 +4,10 @@ export interface ProductUnitsDto {
   unitsSold: number;
   revenue: number;
   /**
-   * El producto tiene borrado lógico: sigue teniendo ventas históricas, así
-   * que el reporte lo incluye en lugar de reportar 0. La interfaz lo marca.
+   * El producto está desactivado: sigue teniendo ventas históricas, así que el
+   * reporte lo incluye en lugar de reportar 0. La interfaz lo marca.
    */
-  isDeleted: boolean;
+  isInactive: boolean;
 }
 
 // ── Reports: Branches (Sucursales) ──────────────────────────────────────
@@ -32,7 +32,7 @@ export interface BranchProductDto {
   productName: string;
   unitsSold: number;
   revenue: number;
-  isDeleted: boolean;
+  isInactive: boolean;
 }
 
 export interface AttendedOrderDto {

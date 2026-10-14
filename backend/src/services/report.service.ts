@@ -18,7 +18,7 @@ export interface ProductUnitsRow {
   name: string;
   unitsSold: number;
   revenue: number;
-  isDeleted: boolean;
+  isInactive: boolean;
 }
 
 /**
@@ -31,7 +31,7 @@ interface RawUnitsRow {
   name: string;
   unitsSold: string | number | null;
   revenue: string | number | null;
-  deletedAt: Date | string | null;
+  isAvailable: boolean;
 }
 
 const VALID_SALES_FILTER = `NOT IN (${NON_SALE_ORDER_STATUSES.map((s) => `'${s}'`).join(', ')})`;
@@ -77,11 +77,11 @@ const buildUnitsRanking = async (
     attributes: [
       'id',
       'name',
-      'deletedAt',
+      'isAvailable',
       [UNITS_SOLD_EXPR, 'unitsSold'],
       [REVENUE_EXPR, 'revenue'],
     ] as never,
-    group: ['Product.id', 'Product.name', 'Product.deleted_at'],
+    group: ['Product.id', 'Product.name', 'Product.is_available'],
     // El desempate por nombre hace la paginación estable: sin él, dos filas
     // con la misma cantidad pueden repetirse o perderse entre páginas.
     order: [
@@ -105,7 +105,7 @@ const buildUnitsRanking = async (
     name: row.name,
     unitsSold: Number(row.unitsSold ?? 0),
     revenue: Math.round(Number(row.revenue ?? 0)),
-    isDeleted: Boolean(row.deletedAt),
+    isInactive: !row.isAvailable,
   }));
 
   return buildPaginatedResponse(data, page, limit, total);

@@ -193,10 +193,9 @@ describe('Reportes admin de productos por unidades', () => {
       expect(response.body.pagination.total).toBe(0);
     });
 
-    it('incluye productos con borrado logico marcados como isDeleted', async () => {
-      const dadoDeBaja = await createProduct('DadoDeBaja');
-      await createOrderWith(dadoDeBaja.id, 2, 'Entregado');
-      await dadoDeBaja.destroy();
+    it('marca como inactivo un producto no disponible', async () => {
+      const desactivado = await createProduct('Desactivado', { isAvailable: false });
+      await createOrderWith(desactivado.id, 2, 'Entregado');
 
       const response = await request(app)
         .get('/api/admin/reports/products-by-units/best-selling')
@@ -204,8 +203,8 @@ describe('Reportes admin de productos por unidades', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.data).toHaveLength(1);
-      expect(response.body.data[0].isDeleted).toBe(true);
-      // Soft delete no borra el historial de ventas.
+      expect(response.body.data[0].isInactive).toBe(true);
+      // Desactivar un producto no borra su historial de ventas.
       expect(response.body.data[0].unitsSold).toBe(2);
     });
   });

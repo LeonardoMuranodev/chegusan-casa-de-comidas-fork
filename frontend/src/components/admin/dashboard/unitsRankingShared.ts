@@ -11,16 +11,16 @@ export function truncateName(name: string) {
  * entre en el eje Y, pero se conserva el original para el tooltip: truncar el
  * dato que se muestra en el tooltip sería pérdida de información en pantalla.
  *
- * Los productos con borrado lógico se marcan con un sufijo en el eje. Siguen
+ * Los productos desactivados se marcan con un sufijo en el eje. Siguen
  * teniendo ventas históricas, así que listarlos sin distintivo haría creer que
  * están a la venta.
  */
 export function buildUnitsRankingRows(data?: ProductUnitsDto[]) {
   return (data ?? []).map((item) => ({
-    name: `${truncateName(item.name)}${item.isDeleted ? " (dado de baja)" : ""}`,
+    name: `${truncateName(item.name)}${item.isInactive ? " (desactivado)" : ""}`,
     fullName: item.name,
     unitsSold: item.unitsSold,
     revenue: item.revenue,
-    isDeleted: item.isDeleted,
+    isInactive: item.isInactive,
   }));
 }
