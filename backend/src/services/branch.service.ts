@@ -43,7 +43,7 @@ const resolveCoordinates = async (
 };
 
 export const listBranches = async (query: ListBranchesQuery) => {
-  const { page = 1, limit = 20, isActive, search, deleted } = query;
+  const { page = 1, limit = 20, isActive, search } = query;
 
   const where: Record<string, unknown> = {};
   if (isActive !== undefined) where.isActive = isActive;
@@ -54,7 +54,6 @@ export const listBranches = async (query: ListBranchesQuery) => {
       { city: { [Op.iLike]: `%${search}%` } },
     ];
   }
-  if (deleted === true) where.deleted_at = { [Op.ne]: null };
 
   const [rows, count] = await Promise.all([
     Branch.findAll({
@@ -64,9 +63,8 @@ export const listBranches = async (query: ListBranchesQuery) => {
       order: [['name', 'ASC']],
       limit,
       offset: (page - 1) * limit,
-      paranoid: deleted === true ? false : undefined,
     }),
-    Branch.count({ where, paranoid: deleted === true ? false : undefined }),
+    Branch.count({ where }),
   ]);
 
   return buildPaginatedResponse(rows, page, limit, count);

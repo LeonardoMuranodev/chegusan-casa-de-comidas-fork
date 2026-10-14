@@ -73,7 +73,6 @@ export const listProducts = async (query: ListProductsQuery) => {
     outOfStock,
     sort = 'name',
     order = 'asc',
-    deleted,
   } = query;
 
   const where: Record<string, unknown> = {};
@@ -83,7 +82,6 @@ export const listProducts = async (query: ListProductsQuery) => {
   if (search) where.name = { [Op.iLike]: `%${search}%` };
   if (outOfStock !== undefined && outOfStock === 'true') where.stock = 0;
   if (stockMax !== undefined) where.stock = { [Op.lt]: stockMax };
-  if (deleted === true) where.deleted_at = { [Op.ne]: null };
 
   const { rows, count } = await Product.findAndCountAll({
     where,
@@ -92,7 +90,6 @@ export const listProducts = async (query: ListProductsQuery) => {
     order: [[sort, order]],
     limit,
     offset: (page - 1) * limit,
-    paranoid: deleted === true ? false : undefined,
   });
 
   const promotionsMap = await buildProductPromotionsMap();

@@ -74,7 +74,7 @@ const assertNotLastAdmin = async (excludeUserId: string): Promise<void> => {
 };
 
 export const listUsers = async (query: ListUsersQuery) => {
-    const { page = 1, limit = 20, roleId, branchId, isActive, search, deleted } = query;
+    const { page = 1, limit = 20, roleId, branchId, isActive, search } = query;
 
     const where: Record<string | symbol, unknown> = {};
     if (roleId) where.roleId = roleId;
@@ -87,7 +87,6 @@ export const listUsers = async (query: ListUsersQuery) => {
             { email: { [Op.iLike]: `%${search}%` } },
         ];
     }
-    if (deleted === true) where.deleted_at = { [Op.ne]: null };
 
     const { rows, count } = await User.findAndCountAll({
         where,
@@ -96,7 +95,6 @@ export const listUsers = async (query: ListUsersQuery) => {
         order: [['createdAt', 'DESC']],
         limit,
         offset: (page - 1) * limit,
-        paranoid: deleted === true ? false : undefined,
     });
 
     return buildPaginatedResponse(rows, page, limit, count);

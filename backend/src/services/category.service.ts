@@ -9,12 +9,11 @@ import { findOrThrow } from '../utils/findOrThrow';
 const CATEGORY_ATTRIBUTES = ['id', 'name', 'imageUrl', 'isActive', 'createdAt', 'updatedAt'];
 
 export const listCategories = async (query: ListCategoriesQuery) => {
-  const { page = 1, limit = 20, isActive, search, deleted } = query;
+  const { page = 1, limit = 20, isActive, search } = query;
 
   const where: Record<string, unknown> = {};
   if (isActive !== undefined) where.isActive = isActive;
   if (search) where.name = { [Op.iLike]: `%${search}%` };
-  if (deleted === true) where.deleted_at = { [Op.ne]: null };
 
   const { rows, count } = await Category.findAndCountAll({
     where,
@@ -22,7 +21,6 @@ export const listCategories = async (query: ListCategoriesQuery) => {
     order: [['name', 'ASC']],
     limit,
     offset: (page - 1) * limit,
-    paranoid: deleted === true ? false : undefined,
   });
 
   // Cantidad de productos disponibles por categoría (para catálogo/home).
@@ -89,7 +87,10 @@ export const removeCategory = async (id: string): Promise<void> => {
 
 export const setCategoryActive = async (id: string, isActive: boolean) => {
   const category = await findOrThrow(Category, id, 'CATEGORY_NOT_FOUND', 'Categoría no encontrada.');
-  await category.update({ isActive });
+  await sequelize.transaction(async (transaction) => {
+    await category.update({ isActive }, { transaction });
+    await Product.update({ isAvailable: isActive }, { where: { categoryId: id }, transaction });
+  });
   return getCategoryById(id);
 };
 
