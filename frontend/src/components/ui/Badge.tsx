@@ -35,7 +35,7 @@ export default function Badge({
   return (
       <span
         className={twMerge(
-          "font-bold rounded-full px-3 py-1 text-xs tabular-nums w-fit shrink-0",
+          "font-bold rounded-full px-3 py-1 text-xs tabular-nums w-fit shrink-0 whitespace-nowrap",
           variantStyles[variant],
           className,
         )}

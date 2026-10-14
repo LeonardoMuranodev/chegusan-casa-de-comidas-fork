@@ -30,6 +30,16 @@ export const ORDER_STATUSES: PedidoEstado[] = [...ORDER_STATUS_FLOW, "Cancelado"
 export const isPedidoEstado = (value: string): value is PedidoEstado =>
   (ORDER_STATUSES as string[]).includes(value);
 
+/**
+ * Siguiente estado del flujo lineal (avance normal, nunca Cancelado).
+ * Devuelve null en estados terminales (Entregado, Cancelado) o desconocidos.
+ */
+export function getNextFlowState(status: PedidoEstado): PedidoEstado | null {
+  const index = ORDER_STATUS_FLOW.indexOf(status);
+  if (index === -1 || index === ORDER_STATUS_FLOW.length - 1) return null;
+  return ORDER_STATUS_FLOW[index + 1];
+}
+
 export interface OrderDto {
   id: string;
   total: number;

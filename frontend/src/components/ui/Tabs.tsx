@@ -67,7 +67,7 @@ export default function Tabs({
       aria-label={label}
       onKeyDown={onKeyDown}
       className={[
-        "flex items-center gap-1 rounded-full bg-white/10 backdrop-blur-sm border-1.5 border-cream/15 p-1 w-fit",
+        "flex items-center gap-1 rounded-full bg-white/10 backdrop-blur-sm border-1.5 border-cream/15 p-1 w-fit max-w-full overflow-x-auto tablist-scroll",
         className,
       ].join(" ")}
     >
@@ -84,7 +84,7 @@ export default function Tabs({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.id)}
             className={[
-              "rounded-full font-bold tracking-wide transition-colors",
+              "rounded-full font-bold tracking-wide transition-colors whitespace-nowrap shrink-0",
               baseButtonClasses(size),
               selected
                 ? "bg-brand text-white shadow"
