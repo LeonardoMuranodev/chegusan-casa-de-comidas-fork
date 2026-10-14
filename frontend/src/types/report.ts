@@ -9,3 +9,34 @@ export interface ProductUnitsDto {
    */
   isDeleted: boolean;
 }
+
+// ── Reports: Branches (Sucursales) ──────────────────────────────────────
+
+export interface BranchSalesDto {
+  branchId: string;
+  branchName: string;
+  ordersCount: number;
+  revenue: number;
+  averageTicket: number;
+}
+
+export interface BranchSalesTotals {
+  ordersCount: number;
+  revenue: number;
+}
+
+export interface BranchProductDto {
+  branchId: string;
+  branchName: string;
+  productId: string;
+  productName: string;
+  unitsSold: number;
+  revenue: number;
+  isDeleted: boolean;
+}
+
+export interface AttendedOrderDto {
+  branchId: string;
+  branchName: string;
+  attendedCount: number;
+}

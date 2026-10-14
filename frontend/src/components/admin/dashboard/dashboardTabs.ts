@@ -7,3 +7,9 @@ export const DASHBOARD_TABS: TabOption[] = [
   { id: "mas-vendidos", label: "Más vendidos" },
   { id: "menos-vendidos", label: "Menos vendidos" },
 ];
+
+export const BRANCH_DASHBOARD_TABS: TabOption[] = [
+  { id: "sucursales-ventas", label: "Ventas por sucursal" },
+  { id: "sucursales-productos", label: "Productos por sucursal" },
+  { id: "sucursales-atendidos", label: "Pedidos atendidos" },
+];

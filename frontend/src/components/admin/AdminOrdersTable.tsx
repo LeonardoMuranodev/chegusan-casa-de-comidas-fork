@@ -1,5 +1,11 @@
-import { Eye } from "lucide-react";
-import type { AdminOrderDto } from "../../services/orders";
+import { ArrowRight, Eye } from "lucide-react";
+import {
+  getNextFlowState,
+  useUpdateOrderStatus,
+  type AdminOrderDto,
+} from "../../services/orders";
+import { useModal } from "../../context/ModalContext";
+import { getErrorMessage } from "../../services/api";
 import OrderBadge from "../pedidos/OrderBadge";
 import RowActions from "../ui/RowActions";
 import { formatPrice } from "../../utils/format";
@@ -9,6 +15,8 @@ export default function AdminOrdersTable({
 }: {
   orders: AdminOrderDto[];
 }) {
+  const { alert } = useModal();
+  const updateStatus = useUpdateOrderStatus();
   if (orders.length === 0) {
     return (
       <div
@@ -24,7 +32,7 @@ export default function AdminOrdersTable({
     <div role="table" aria-label="Pedidos">
       <div
         role="row"
-        className="hidden md:grid grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_0.8fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+        className="hidden md:grid grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_auto_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
       >
         <span role="columnheader">Pedido</span>
         <span role="columnheader">Cliente</span>
@@ -51,12 +59,30 @@ export default function AdminOrdersTable({
             ? `${order.user.first_name} ${order.user.last_name}`
             : "—";
           const sucursal = order.branch?.name ?? "—";
+          // Avance lineal (nunca Cancelado): null en Entregado/Cancelado.
+          const nextFlow = getNextFlowState(order.currentStatus);
+
+          const handleAdvance = async () => {
+            if (!nextFlow || updateStatus.isPending) return;
+            try {
+              await updateStatus.mutateAsync({ id: order.id, status: nextFlow });
+              await alert({
+                title: "Estado actualizado",
+                message: `El pedido pasó a "${nextFlow}".`,
+              });
+            } catch (err) {
+              await alert({
+                title: "No se pudo actualizar el estado",
+                message: getErrorMessage(err),
+              });
+            }
+          };
 
           return (
             <div
               key={order.id}
               role="row"
-              className="grid grid-cols-[auto_1fr] md:grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_0.8fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+              className="grid grid-cols-[auto_1fr] md:grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_auto_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
             >
               <div
                 role="cell"
@@ -117,6 +143,18 @@ export default function AdminOrdersTable({
                       icon: <Eye className="w-4 h-4" aria-hidden="true" />,
                       to: `/admin/pedidos/${order.id}`,
                     },
+                    ...(nextFlow
+                      ? [
+                          {
+                            label: "Pasar de estado",
+                            icon: (
+                              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                            ),
+                            onClick: handleAdvance,
+                            disabled: updateStatus.isPending,
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </div>

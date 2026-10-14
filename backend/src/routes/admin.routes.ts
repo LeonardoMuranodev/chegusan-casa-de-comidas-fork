@@ -39,7 +39,13 @@ import {
 import { claimQuerySchema, updateClaimStatusSchema } from '../schemas/claim.schema';
 import { orderParamsSchema, updateOrderStatusSchema } from '../schemas/order.schema';
 import { reportQuerySchema } from '../schemas/report.schema';
+import {
+  attendedOrdersQuerySchema,
+  productsByBranchQuerySchema,
+  salesByBranchQuerySchema,
+} from '../schemas/reports/branches.schema';
 import * as reportController from '../controllers/report.controller';
+import * as branchReportController from '../controllers/reports/branches.controller';
 
 const router = Router();
 
@@ -1088,6 +1094,132 @@ router.get(
   '/reports/products-by-units/least-selling',
   validate(reportQuerySchema, 'query'),
   asyncHandler(reportController.getLeastSellingProducts)
+);
+
+// ── Reports: Branches (Sucursales) ─────────────────────────────────────
+
+/**
+ * @swagger
+ * /admin/reports/branches/sales:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Ventas agregadas por sucursal (pedidos, facturación, ticket promedio)
+ *     description: >-
+ *       Agrupa los pedidos válidos (todo excepto Cancelado) por sucursal.
+ *       Acepta el mismo filtro de período que el gráfico de facturación
+ *       (period/day/week/month). Incluye sucursales inactivas o con borrado
+ *       lógico si tienen ventas en el período.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [day, week, month] }
+ *       - in: query
+ *         name: month
+ *         schema: { type: string, example: "2026-10" }
+ *       - in: query
+ *         name: week
+ *         schema: { type: integer, minimum: 1, maximum: 5 }
+ *     responses:
+ *       200:
+ *         description: Ventas por sucursal con totales
+ *       400:
+ *         description: Parametros de consulta invalidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/branches/sales',
+  validate(salesByBranchQuerySchema, 'query'),
+  asyncHandler(branchReportController.getSalesByBranch),
+);
+
+/**
+ * @swagger
+ * /admin/reports/branches/products:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Productos vendidos por sucursal (unidades y facturación)
+ *     description: >-
+ *       Con branchId devuelve el ranking de productos de esa sucursal
+ *       (paginado, ordenado por unidades). Sin branchId devuelve la
+ *       comparativa sucursal x producto (solo combos con ventas).
+ *       Usa el mismo criterio de venta válida que el resto de reportes.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: branchId
+ *         schema: { type: string, format: uuid }
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [day, week, month] }
+ *       - in: query
+ *         name: month
+ *         schema: { type: string, example: "2026-10" }
+ *       - in: query
+ *         name: week
+ *         schema: { type: integer, minimum: 1, maximum: 5 }
+ *     responses:
+ *       200:
+ *         description: Productos por sucursal (paginado)
+ *       400:
+ *         description: Parametros de consulta invalidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/branches/products',
+  validate(productsByBranchQuerySchema, 'query'),
+  asyncHandler(branchReportController.getProductsByBranch),
+);
+
+/**
+ * @swagger
+ * /admin/reports/branches/orders-attended:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Cantidad de pedidos atendidos (Entregado) por sucursal
+ *     description: >-
+ *       Solo cuenta pedidos en estado Entregado, con desglose por sucursal.
+ *       Acepta el mismo filtro de período que el resto de reportes.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [day, week, month] }
+ *       - in: query
+ *         name: month
+ *         schema: { type: string, example: "2026-10" }
+ *       - in: query
+ *         name: week
+ *         schema: { type: integer, minimum: 1, maximum: 5 }
+ *     responses:
+ *       200:
+ *         description: Total de atendidos con desglose por sucursal
+ *       400:
+ *         description: Parametros de consulta invalidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/branches/orders-attended',
+  validate(attendedOrdersQuerySchema, 'query'),
+  asyncHandler(branchReportController.getAttendedOrders),
 );
 
 export default router;

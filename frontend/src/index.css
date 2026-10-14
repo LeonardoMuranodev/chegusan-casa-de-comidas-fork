@@ -207,3 +207,13 @@ a,
 .scroll-area::-webkit-scrollbar-thumb:hover {
   background: rgba(227, 27, 36, 0.6);
 }
+
+/* Tablist con scroll horizontal en mobile: la píldora conserva su forma y los
+   botones no se comprimen. Scrollbar oculta para no romper la estética. */
+.tablist-scroll {
+  scrollbar-width: none;
+}
+
+.tablist-scroll::-webkit-scrollbar {
+  display: none;
+}
