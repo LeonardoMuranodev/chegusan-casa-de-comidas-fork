@@ -41,6 +41,20 @@ export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   Cancelado: [],
 };
 
+/**
+ * Estados desde los que un CLIENTE (dueño del pedido) puede cancelarlo.
+ *
+ * Es más restrictivo que ORDER_STATUS_TRANSITIONS: el administrador puede
+ * cancelar desde cualquier estado no terminal (hasta 'Despachado'), pero el
+ * cliente sólo mientras el pedido todavía no entró en preparación. A partir de
+ * 'En preparación' el local ya comprometió insumos/mano de obra, así que la
+ * cancelación queda en manos del administrador.
+ *
+ * Vive acá y no inline en el servicio para que el frontend y el backend no
+ * diverjan si mañana cambia la política.
+ */
+export const CLIENT_CANCELLABLE_STATUSES: OrderStatus[] = ['Pendiente', 'Confirmado'];
+
 const orderItemSchema = z.object({
   productId: z.string().uuid(),
   quantity: z.number().int().min(1).max(100),

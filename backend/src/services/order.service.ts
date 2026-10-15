@@ -1,5 +1,5 @@
 import { Branch, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
-import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, NON_SALE_ORDER_STATUSES, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
+import { CLIENT_CANCELLABLE_STATUSES, CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, NON_SALE_ORDER_STATUSES, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
@@ -10,7 +10,7 @@ import { buildProductPromotionsMap, computeBestLineDiscount, getDrinkProductIds 
 import { generateOrderPdf, TicketOrderData } from './ticket.service';
 import { sendOrderConfirmationEmail } from './mailer.service';
 import { logger } from '../utils/logger';
-import { Op, QueryTypes } from 'sequelize';
+import { Op, QueryTypes, Transaction } from 'sequelize';
 
 interface BranchCoords { id: string; latitude: number | null; longitude: number | null }
 
@@ -646,42 +646,104 @@ export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => 
       );
     }
 
-    // Al salir a la calle el prep ya no cuenta: el ETA pasa a ser ahora + viaje.
-    // Si el viaje es desconocido (retiro o sin ruta) se conserva el ETA original.
-    if (nextStatus === 'En camino') {
-      const typed = order as unknown as { estimatedTripMin: number | null };
-      if (typed.estimatedTripMin != null) {
-        await order.update(
-          { currentStatus: nextStatus, estimatedDeliveryAt: new Date(Date.now() + typed.estimatedTripMin * 60_000) },
-          { transaction: t },
-        );
-      } else {
-        await order.update({ currentStatus: nextStatus }, { transaction: t });
-      }
+    await applyStatusChange(order, nextStatus, t);
+
+    return Order.findByPk(order.id, {
+      attributes: ORDER_ATTRIBUTES,
+      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      transaction: t,
+    });
+  });
+};
+
+/**
+ * Aplica el efecto de un cambio de estado ya validado: actualiza current_status,
+ * libera el stock reservado si el pedido se cancela y registra la fila de
+ * historial. Debe llamarse dentro de una transacción con el pedido ya lockeado.
+ *
+ * La comparten el flujo del administrador (updateOrderStatus) y el del cliente
+ * (cancelOrderByClient) para que la restitución de stock y el historial no
+ * diverjan entre ambos caminos.
+ */
+const applyStatusChange = async (
+  order: Order,
+  nextStatus: OrderStatus,
+  t: Transaction,
+) => {
+  // Al salir a la calle el prep ya no cuenta: el ETA pasa a ser ahora + viaje.
+  // Si el viaje es desconocido (retiro o sin ruta) se conserva el ETA original.
+  if (nextStatus === 'En camino') {
+    const typed = order as unknown as { estimatedTripMin: number | null };
+    if (typed.estimatedTripMin != null) {
+      await order.update(
+        { currentStatus: nextStatus, estimatedDeliveryAt: new Date(Date.now() + typed.estimatedTripMin * 60_000) },
+        { transaction: t },
+      );
     } else {
       await order.update({ currentStatus: nextStatus }, { transaction: t });
     }
+  } else {
+    await order.update({ currentStatus: nextStatus }, { transaction: t });
+  }
 
-    // Si el pedido se cancela se libera el stock reservado al crearlo.
-    if (nextStatus === 'Cancelado') {
-      const details = await OrderDetail.findAll({
-        where: { orderId: order.id },
-        attributes: ['productId', 'quantity'],
+  // Si el pedido se cancela se libera el stock reservado al crearlo.
+  if (nextStatus === 'Cancelado') {
+    const details = await OrderDetail.findAll({
+      where: { orderId: order.id },
+      attributes: ['productId', 'quantity'],
+      transaction: t,
+    });
+    for (const detail of details) {
+      await Product.increment('stock', {
+        by: detail.quantity,
+        where: { id: detail.productId },
         transaction: t,
       });
-      for (const detail of details) {
-        await Product.increment('stock', {
-          by: detail.quantity,
-          where: { id: detail.productId },
-          transaction: t,
-        });
-      }
+    }
+  }
+
+  await StatusHistory.create(
+    { orderId: order.id, status: nextStatus, dateTime: new Date() },
+    { transaction: t },
+  );
+};
+
+/**
+ * Cancelación iniciada por el propio cliente.
+ *
+ * Reglas (centralizadas acá, nunca delegadas al frontend):
+ * - el pedido tiene que existir (404);
+ * - el usuario autenticado tiene que ser el dueño (403);
+ * - el estado tiene que permitir cancelación del cliente (Pendiente/Confirmado),
+ *   si no 400 ORDER_NOT_CANCELLABLE. A partir de 'En preparación' sólo el
+ *   administrador puede cancelar.
+ *
+ * Se toma el lock de la fila, así que una segunda cancelación concurrente lee el
+ * estado ya en 'Cancelado' y cae en la validación de estado: el stock se restituye
+ * exactamente una vez.
+ */
+export const cancelOrderByClient = async (id: string, authUserId: string) => {
+  return sequelize.transaction(async (t) => {
+    const order = await Order.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!order) {
+      throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
     }
 
-    await StatusHistory.create(
-      { orderId: order.id, status: nextStatus, dateTime: new Date() },
-      { transaction: t },
-    );
+    const ownerId = (order as unknown as { userId: string | null }).userId;
+    if (!ownerId || ownerId !== authUserId) {
+      throw new ApiError('FORBIDDEN', 'No tenés permiso para cancelar este pedido.', 403);
+    }
+
+    const currentStatus = order.currentStatus as OrderStatus;
+    if (!CLIENT_CANCELLABLE_STATUSES.includes(currentStatus)) {
+      throw new ApiError(
+        'ORDER_NOT_CANCELLABLE',
+        `No podés cancelar un pedido en estado '${currentStatus}'. Sólo se puede cancelar si todavía está 'Pendiente' o 'Confirmado'.`,
+        400,
+      );
+    }
+
+    await applyStatusChange(order, 'Cancelado', t);
 
     return Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
