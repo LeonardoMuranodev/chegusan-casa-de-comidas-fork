@@ -1,6 +1,6 @@
 import { Op } from 'sequelize';
 import { Branch, Order, OrderDetail, Product, sequelize } from '../../models';
-import { NON_SALE_ORDER_STATUSES } from '../../schemas/order.schema';
+import { getOrderStatusConfig } from '../orderStatus.service';
 import { buildPeriodFilter } from '../../utils/reportPeriod';
 import { buildPaginatedResponse } from '../../utils/pagination';
 import type {
@@ -33,9 +33,10 @@ export interface AttendedOrdersRow {
   attendedCount: number;
 }
 
-const VALID_SALES_WHERE = {
-  currentStatus: { [Op.notIn]: NON_SALE_ORDER_STATUSES },
-};
+/** Filtro de "venta válida" construido con los estados no-venta del catálogo. */
+const validSalesWhere = async (): Promise<{ currentStatus: unknown }> => ({
+  currentStatus: { [Op.notIn]: (await getOrderStatusConfig()).nonSale },
+});
 
 interface RawBranchAggRow {
   branchId: string;
@@ -69,7 +70,7 @@ export const getSalesByBranch = async (query: SalesByBranchQuery) => {
       [sequelize.fn('COUNT', sequelize.col('id')), 'ordersCount'],
       [sequelize.fn('SUM', sequelize.col('total')), 'revenue'],
     ],
-    where: { ...VALID_SALES_WHERE, ...periodWhere },
+    where: { ...(await validSalesWhere()), ...periodWhere },
     group: ['branchId'],
     order: [[sequelize.fn('SUM', sequelize.col('total')), 'DESC']],
     raw: true,
@@ -116,7 +117,7 @@ export const getProductsByBranch = async (query: ProductsByBranchQuery) => {
   const { branchId, page, limit } = query;
   const periodWhere = buildPeriodFilter(query.period, query.month, query.week) ?? {};
   const orderWhere: Record<string, unknown> = {
-    ...VALID_SALES_WHERE,
+    ...(await validSalesWhere()),
     ...periodWhere,
   };
   if (branchId) orderWhere.branchId = branchId;

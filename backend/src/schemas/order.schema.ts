@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+/**
+ * Catálogo histórico de estados de pedido.
+ *
+ * Los estados son configurables desde el panel de administración (tabla
+ * `order_statuses`); estas constantes son el VALOR POR DEFECTO que replica el
+ * seeder `20261015000000-seed-order-statuses.js` y sirve de fallback cuando la
+ * tabla está vacía (tests con sync({force:true}) sin seeders, entorno sin
+ * migrar). El runtime lee el catálogo desde `orderStatus.service`.
+ */
 export const ORDER_STATUSES = [
   'Pendiente',
   'Confirmado',
@@ -89,17 +98,18 @@ export const orderParamsSchema = z.object({
 export const orderQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(ORDER_STATUSES, {
-    errorMap: () => ({ message: 'El estado especificado no es válido.' }),
-  }).optional(),
+  // El catálogo de estados es configurable en BD: la validación contra los
+  // estados vigentes se hace en order.service (contra getOrderStatusConfig()).
+  status: z.string().trim().min(1, 'El estado no puede estar vacío.').max(50).optional(),
   branchId: z.string().uuid().optional(),
   search: z.string().max(100).optional(),
 });
 
 export const updateOrderStatusSchema = z.object({
-  status: z.enum(ORDER_STATUSES, {
-    errorMap: () => ({ message: 'El estado especificado no es válido.' }),
-  }),
+  // Ver comentario en orderQuerySchema: la pertenencia al catálogo dinámico
+  // se valida en updateOrderStatus para poder responder 400 VALIDATION_ERROR
+  // con issues[0].field === 'status' cuando el estado no existe.
+  status: z.string().trim().min(1, 'El estado no puede estar vacío.').max(50),
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;

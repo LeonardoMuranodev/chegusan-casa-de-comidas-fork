@@ -1,6 +1,6 @@
 import { Op } from 'sequelize';
 import { Branch, Order, OrderDetail, Product, StatusHistory, sequelize } from '../../models';
-import { NON_SALE_ORDER_STATUSES, ORDER_STATUSES } from '../../schemas/order.schema';
+import { getOrderStatusConfig } from '../orderStatus.service';
 import { buildPeriodFilter } from '../../utils/reportPeriod';
 import { buildPaginatedResponse } from '../../utils/pagination';
 import type {
@@ -71,9 +71,10 @@ export interface CancelledOrdersResponse {
   totals: CancelledOrdersTotals;
 }
 
-const VALID_SALES_WHERE = {
-  currentStatus: { [Op.notIn]: NON_SALE_ORDER_STATUSES },
-};
+/** Filtro de "venta válida" construido con los estados no-venta del catálogo. */
+const validSalesWhere = async (): Promise<{ currentStatus: unknown }> => ({
+  currentStatus: { [Op.notIn]: (await getOrderStatusConfig()).nonSale },
+});
 
 const branchNameById = async (ids: string[]): Promise<Map<string, string>> => {
   if (ids.length === 0) return new Map();
@@ -98,7 +99,7 @@ export const getOrdersByBranch = async (query: OrdersByBranchQuery) => {
   const periodWhere = buildPeriodFilter(period, month, week) ?? {};
 
   const whereClause = {
-    ...VALID_SALES_WHERE,
+    ...(await validSalesWhere()),
     ...periodWhere,
     ...(branchId ? { branchId } : {}),
   };
@@ -161,7 +162,18 @@ export const getOrdersByStatus = async (query: OrdersByStatusQuery) => {
 
   const total = rows.reduce((sum, row) => sum + Number(row.count ?? 0), 0);
 
-  const data: OrdersByStatusRow[] = ORDER_STATUSES.map((status) => {
+  // Catálogo configurado + estados observados en la BD: así un estado borrado
+  // o desactivado que todavía tiene pedidos no desaparece del gráfico.
+  const config = await getOrderStatusConfig();
+  const catalog = config.statuses.filter((s) => !s.isCancellation).map((s) => s.name);
+  const observed = rows.map((r) => r.currentStatus);
+  const statuses = [...new Set([...catalog, ...observed])].sort(
+    (a, b) =>
+      (config.byName.get(a)?.sortOrder ?? Number.MAX_SAFE_INTEGER) -
+      (config.byName.get(b)?.sortOrder ?? Number.MAX_SAFE_INTEGER),
+  );
+
+  const data: OrdersByStatusRow[] = statuses.map((status) => {
     const row = rows.find((r) => r.currentStatus === status);
     const count = Number(row?.count ?? 0);
     return {

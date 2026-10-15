@@ -1,5 +1,7 @@
 import { Branch, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
-import { CLIENT_CANCELLABLE_STATUSES, CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, NON_SALE_ORDER_STATUSES, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
+import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus } from '../schemas/order.schema';
+import { getOrderStatusConfig, OrderStatusConfig } from './orderStatus.service';
+import { ZodError, ZodIssueCode } from 'zod';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
@@ -15,6 +17,23 @@ import { Op, QueryTypes, Transaction } from 'sequelize';
 interface BranchCoords { id: string; latitude: number | null; longitude: number | null }
 
 interface ResolvedBranch { branchId: string; tripMin: number | null }
+
+/**
+ * Valida que un estado pertenezca al catálogo configurado en BD (o al de
+ * fallback). Lanza un ZodError con path ['status'] para conservar el contrato
+ * histórico 400 VALIDATION_ERROR / issues[0].field === 'status' que antes
+ * resolvía el z.enum en el schema.
+ */
+const assertStatusInCatalog = (status: string, config: OrderStatusConfig): void => {
+  if (config.byName.has(status)) return;
+  throw new ZodError([
+    {
+      code: ZodIssueCode.custom,
+      path: ['status'],
+      message: 'El estado especificado no es válido.',
+    },
+  ]);
+};
 
 // Viaje cliente -> sucursal: OSRM primero, Haversine configurable como fallback.
 // Sin coordenadas o sin fallback habilitado retorna null (pickup o desconocido).
@@ -621,7 +640,12 @@ export const getOrderById = async (id: string, authUserId?: string, isAdmin?: bo
   return order;
 };
 
-export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => {
+export const updateOrderStatus = async (id: string, nextStatus: string) => {
+  const config = await getOrderStatusConfig();
+  // Estado fuera del catálogo configurado: mismo contrato de error que el
+  // z.enum histórico (400 VALIDATION_ERROR con issues[0].field === 'status').
+  assertStatusInCatalog(nextStatus, config);
+
   return sequelize.transaction(async (t) => {
     // lock UPDATE (SELECT ... FOR UPDATE) serializa transiciones concurrentes sobre el
     // mismo pedido. Sin el, dos admins que transicionan a la vez leen el mismo
@@ -632,8 +656,8 @@ export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => 
       throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
     }
 
-    const currentStatus = order.currentStatus as OrderStatus;
-    const allowed = ORDER_STATUS_TRANSITIONS[currentStatus] ?? [];
+    const currentStatus = order.currentStatus as string;
+    const allowed = config.transitions.get(currentStatus) ?? [];
 
     if (!allowed.includes(nextStatus)) {
       const detail = allowed.length
@@ -646,7 +670,7 @@ export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => 
       );
     }
 
-    await applyStatusChange(order, nextStatus, t);
+    await applyStatusChange(order, nextStatus, t, config);
 
     return Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
@@ -667,9 +691,11 @@ export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => 
  */
 const applyStatusChange = async (
   order: Order,
-  nextStatus: OrderStatus,
+  nextStatus: string,
   t: Transaction,
+  config: OrderStatusConfig,
 ) => {
+  const statusDef = config.byName.get(nextStatus);
   // Al salir a la calle el prep ya no cuenta: el ETA pasa a ser ahora + viaje.
   // Si el viaje es desconocido (retiro o sin ruta) se conserva el ETA original.
   if (nextStatus === 'En camino') {
@@ -686,8 +712,9 @@ const applyStatusChange = async (
     await order.update({ currentStatus: nextStatus }, { transaction: t });
   }
 
-  // Si el pedido se cancela se libera el stock reservado al crearlo.
-  if (nextStatus === 'Cancelado') {
+  // Si el pedido pasa a un estado marcado como cancelación se libera el stock
+  // reservado al crearlo ('Cancelado' en el catálogo por defecto).
+  if (statusDef?.isCancellation) {
     const details = await OrderDetail.findAll({
       where: { orderId: order.id },
       attributes: ['productId', 'quantity'],
@@ -723,6 +750,7 @@ const applyStatusChange = async (
  * exactamente una vez.
  */
 export const cancelOrderByClient = async (id: string, authUserId: string) => {
+  const config = await getOrderStatusConfig();
   return sequelize.transaction(async (t) => {
     const order = await Order.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
     if (!order) {
@@ -734,16 +762,18 @@ export const cancelOrderByClient = async (id: string, authUserId: string) => {
       throw new ApiError('FORBIDDEN', 'No tenés permiso para cancelar este pedido.', 403);
     }
 
-    const currentStatus = order.currentStatus as OrderStatus;
-    if (!CLIENT_CANCELLABLE_STATUSES.includes(currentStatus)) {
+    const currentStatus = order.currentStatus as string;
+    if (!config.clientCancellable.includes(currentStatus)) {
       throw new ApiError(
         'ORDER_NOT_CANCELLABLE',
-        `No podés cancelar un pedido en estado '${currentStatus}'. Sólo se puede cancelar si todavía está 'Pendiente' o 'Confirmado'.`,
+        `No podés cancelar un pedido en estado '${currentStatus}': este estado no permite la cancelación por parte del cliente.`,
         400,
       );
     }
 
-    await applyStatusChange(order, 'Cancelado', t);
+    const cancellationStatus =
+      config.statuses.find((s) => s.isCancellation)?.name ?? 'Cancelado';
+    await applyStatusChange(order, cancellationStatus, t, config);
 
     return Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
@@ -829,8 +859,9 @@ export const getTopProducts = async (
   month?: string,
   week?: number,
 ) => {
+  const { nonSale } = await getOrderStatusConfig();
   const orderWhere: Record<string, unknown> = {
-    currentStatus: { [Op.notIn]: NON_SALE_ORDER_STATUSES },
+    currentStatus: { [Op.notIn]: nonSale },
   };
   if (authUserId && !isAdmin) orderWhere.userId = authUserId;
   if (period === 'month') {
@@ -906,6 +937,10 @@ export const getTopProducts = async (
 
 export const listOrders = async (query: ListOrdersQuery, authUserId?: string, isAdmin?: boolean) => {
   const { page = 1, limit = 20, status, branchId, search } = query;
+
+  // El filtro de estado se valida contra el catálogo configurado (antes lo
+  // resolvía el z.enum del schema); conserva el contrato 400/field='status'.
+  if (status) assertStatusInCatalog(status, await getOrderStatusConfig());
 
   const where: Record<string, unknown> = {};
   if (status) where.currentStatus = status;
