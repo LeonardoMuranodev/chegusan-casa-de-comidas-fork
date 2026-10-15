@@ -66,3 +66,12 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
   const order = await orderService.updateOrderStatus(req.params.id, status);
   res.json({ data: order });
 };
+
+export const cancelOrder = async (req: Request, res: Response) => {
+  const userId = (req as unknown as { user?: { id: string } }).user?.id;
+  if (!userId) {
+    throw new Error('cancelOrder requiere requireAuth: no hay usuario en la request.');
+  }
+  const order = await orderService.cancelOrderByClient(req.params.id, userId);
+  res.json({ data: order });
+};
