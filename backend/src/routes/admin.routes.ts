@@ -45,6 +45,12 @@ import {
   salesByBranchQuerySchema,
 } from '../schemas/reports/branches.schema';
 import {
+  ordersByBranchQuerySchema,
+  ordersByStatusQuerySchema,
+  avgDeliveryTimeQuerySchema,
+  cancelledOrdersQuerySchema,
+} from '../schemas/reports/orders.schema';
+import {
   promotionsMoreUsedQuerySchema,
   promotionSalesImpactQuerySchema,
 } from '../schemas/reports/promotions.schema';
@@ -1317,4 +1323,360 @@ router.get(
   asyncHandler(promotionReportController.getPromotionSalesImpact),
 );
 
+<<<<<<< HEAD
+=======
+/**
+ * @swagger
+ * /admin/reports/combos/sold:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Combos vendidos (unidades y facturación)
+ *     description: >
+ *       Devuelve la lista de combos vendidos con cantidad de unidades y facturación,
+ *       desglosada por combo. Filtrable por período y sucursal.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *       - in: query
+ *         name: branchId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filtrar por sucursal
+ *     responses:
+ *       200:
+ *         description: Combos vendidos
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       comboId: { type: string, format: uuid }
+ *                       comboName: { type: string }
+ *                       quantity: { type: integer }
+ *                       revenue: { type: integer }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     quantity: { type: integer }
+ *                     revenue: { type: integer }
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/combos/sold',
+  validate(combosSoldQuerySchema, 'query'),
+  asyncHandler(combosReportController.getCombosSoldController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/orders/by-branch:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Pedidos por sucursal (conteo, facturación, ticket promedio)
+ *     description: >
+ *       Ranking de sucursales por facturación de pedidos válidos (no cancelados).
+ *       Filtrable por período (day/week/month) y sucursal opcional.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *       - in: query
+ *         name: branchId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filtrar por sucursal
+ *     responses:
+ *       200:
+ *         description: Pedidos por sucursal
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       branchId: { type: string, format: uuid }
+ *                       branchName: { type: string }
+ *                       ordersCount: { type: integer }
+ *                       revenue: { type: integer }
+ *                       averageTicket: { type: integer }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     ordersCount: { type: integer }
+ *                     revenue: { type: integer }
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/orders/by-branch',
+  validate(ordersByBranchQuerySchema, 'query'),
+  asyncHandler(ordersReportController.getOrdersByBranchController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/orders/by-status:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Pedidos por estado
+ *     description: >
+ *       Conteo y porcentaje de pedidos por cada estado. No paginación.
+ *       Filtrable por período.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *     responses:
+ *       200:
+ *         description: Pedidos por estado
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       status: { type: string }
+ *                       count: { type: integer }
+ *                       percentage: { type: number }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     ordersCount: { type: integer }
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/orders/by-status',
+  validate(ordersByStatusQuerySchema, 'query'),
+  asyncHandler(ordersReportController.getOrdersByStatusController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/orders/avg-delivery-time:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Tiempo promedio de entrega
+ *     description: >
+ *       Calcula la diferencia entre creationDate y el primer status_histories con status='Entregado'.
+ *       Opcional branchId para filtrar por sucursal.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *       - in: query
+ *         name: branchId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filtrar por sucursal
+ *     responses:
+ *       200:
+ *         description: Tiempo promedio de entrega
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 avgSeconds: { type: integer }
+ *                 avgFormatted: { type: string }
+ *                 ordersCount: { type: integer }
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/orders/avg-delivery-time',
+  validate(avgDeliveryTimeQuerySchema, 'query'),
+  asyncHandler(ordersReportController.getAvgDeliveryTimeController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/orders/cancelled:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Pedidos cancelados
+ *     description: >
+ *       Lista paginada de pedidos cancelados con detalles básicos.
+ *       Filtrable por período y sucursal.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 20
+ *       - in: query
+ *         name: branchId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filtrar por sucursal
+ *     responses:
+ *       200:
+ *         description: Pedidos cancelados
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       orderId: { type: string, format: uuid }
+ *                       date: { type: string, format: date-time }
+ *                       branchName: { type: string }
+ *                       total: { type: integer }
+ *                       cancellationReason: { type: string, nullable: true }
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     page: { type: integer }
+ *                     limit: { type: integer }
+ *                     total: { type: integer }
+ *                     totalPages: { type: integer }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     count: { type: integer }
+ *                     revenueLost: { type: integer }
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/orders/cancelled',
+  validate(cancelledOrdersQuerySchema, 'query'),
+  asyncHandler(ordersReportController.getCancelledOrdersController),
+);
+
+>>>>>>> 2721e23 (feat(reports): agregando reportes de pedidos por sucursal, estados, timpo de entrega y cancelados)
 export default router;

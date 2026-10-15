@@ -18,3 +18,10 @@ export const PROMOTIONS_DASHBOARD_TABS: TabOption[] = [
   { id: "promociones-mas-utilizadas", label: "Más utilizadas" },
   { id: "promociones-impacto-ventas", label: "Impacto en ventas" },
 ];
+
+export const ORDERS_DASHBOARD_TABS: TabOption[] = [
+  { id: "pedidos-por-sucursal", label: "Por sucursal" },
+  { id: "pedidos-por-estado", label: "Por estado" },
+  { id: "pedidos-tiempo-entrega", label: "Tiempo de entrega" },
+  { id: "pedidos-cancelados", label: "Cancelados" },
+];
