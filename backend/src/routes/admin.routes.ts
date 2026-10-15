@@ -29,6 +29,13 @@ import {
 } from '../schemas/branch.schema';
 import * as categoryController from '../controllers/category.controller';
 import * as orderController from '../controllers/order.controller';
+import * as orderStatusController from '../controllers/orderStatus.controller';
+import {
+  createOrderStatusSchema,
+  orderStatusParamsSchema,
+  setOrderStatusActiveSchema,
+  updateOrderStatusSchema as updateOrderStatusBodySchema,
+} from '../schemas/orderStatus.schema';
 import {
   categoryParamsSchema,
   categoryQuerySchema,
@@ -1036,6 +1043,196 @@ router.patch(
   validate(orderParamsSchema, 'params'),
   validate(updateOrderStatusSchema, 'body'),
   asyncHandler(orderController.updateOrderStatus)
+);
+
+// ── Order statuses (Estados de pedido configurables) ─────────────────────
+
+/**
+ * @swagger
+ * /admin/order-statuses:
+ *   get:
+ *     tags: [OrderStatuses]
+ *     summary: Listar estados de pedido (incluye inactivos) con sus transiciones
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200:
+ *         description: Lista de estados configurados
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get('/order-statuses', asyncHandler(orderStatusController.listOrderStatuses));
+
+/**
+ * @swagger
+ * /admin/order-statuses/{id}:
+ *   get:
+ *     tags: [OrderStatuses]
+ *     summary: Obtener un estado de pedido por id
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Estado encontrado
+ *       404:
+ *         description: Estado no encontrado
+ */
+router.get(
+  '/order-statuses/:id',
+  validate(orderStatusParamsSchema, 'params'),
+  asyncHandler(orderStatusController.getOrderStatus),
+);
+
+/**
+ * @swagger
+ * /admin/order-statuses:
+ *   post:
+ *     tags: [OrderStatuses]
+ *     summary: Crear un estado de pedido y sus transiciones
+ *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name: { type: string, minLength: 2, maxLength: 50 }
+ *               color: { type: string, example: "#3B82F6", nullable: true }
+ *               sortOrder: { type: integer, minimum: 0 }
+ *               isTerminal: { type: boolean, default: false }
+ *               isCancellation: { type: boolean, default: false }
+ *               countsAsSale: { type: boolean, default: true }
+ *               clientCancellable: { type: boolean, default: false }
+ *               isActive: { type: boolean, default: true }
+ *               transitions:
+ *                 type: array
+ *                 items: { type: string }
+ *                 description: Nombres de los estados destino permitidos
+ *     responses:
+ *       201:
+ *         description: Estado creado
+ *       400:
+ *         description: Datos invalidos o nombre duplicado
+ *       404:
+ *         description: Estado destino de transicion inexistente
+ */
+router.post(
+  '/order-statuses',
+  validate(createOrderStatusSchema),
+  asyncHandler(orderStatusController.createOrderStatus),
+);
+
+/**
+ * @swagger
+ * /admin/order-statuses/{id}:
+ *   patch:
+ *     tags: [OrderStatuses]
+ *     summary: Editar un estado de pedido (y opcionalmente sus transiciones)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name: { type: string, minLength: 2, maxLength: 50 }
+ *               color: { type: string, nullable: true }
+ *               sortOrder: { type: integer }
+ *               isTerminal: { type: boolean }
+ *               isCancellation: { type: boolean }
+ *               countsAsSale: { type: boolean }
+ *               clientCancellable: { type: boolean }
+ *               isActive: { type: boolean }
+ *               transitions: { type: array, items: { type: string } }
+ *     responses:
+ *       200:
+ *         description: Estado actualizado
+ *       400:
+ *         description: Estado del sistema no renombrable
+ *       404:
+ *         description: Estado no encontrado
+ */
+router.patch(
+  '/order-statuses/:id',
+  validate(orderStatusParamsSchema, 'params'),
+  validate(updateOrderStatusBodySchema),
+  asyncHandler(orderStatusController.updateOrderStatus),
+);
+
+/**
+ * @swagger
+ * /admin/order-statuses/{id}/status:
+ *   patch:
+ *     tags: [OrderStatuses]
+ *     summary: Activar o desactivar un estado de pedido
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [isActive]
+ *             properties:
+ *               isActive: { type: boolean }
+ *     responses:
+ *       200:
+ *         description: Estado actualizado
+ *       404:
+ *         description: Estado no encontrado
+ */
+router.patch(
+  '/order-statuses/:id/status',
+  validate(orderStatusParamsSchema, 'params'),
+  validate(setOrderStatusActiveSchema),
+  asyncHandler(orderStatusController.setOrderStatusActive),
+);
+
+/**
+ * @swagger
+ * /admin/order-statuses/{id}:
+ *   delete:
+ *     tags: [OrderStatuses]
+ *     summary: Eliminar un estado de pedido sin uso
+ *     description: >-
+ *       Sólo elimina estados que ningún pedido ni historial referencia.
+ *       Si está en uso responde 400 ORDER_STATUS_IN_USE: hay que desactivarlo.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       204:
+ *         description: Estado eliminado
+ *       400:
+ *         description: Estado en uso por pedidos o historial
+ *       404:
+ *         description: Estado no encontrado
+ */
+router.delete(
+  '/order-statuses/:id',
+  validate(orderStatusParamsSchema, 'params'),
+  asyncHandler(orderStatusController.deleteOrderStatus),
 );
 
 /**

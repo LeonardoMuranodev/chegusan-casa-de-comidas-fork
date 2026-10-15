@@ -15,6 +15,7 @@ import promotionRoutes from './routes/promotion.routes';
 import claimRoutes from './routes/claim.routes';
 import addressRoutes from './routes/address.routes';
 import geocodeRoutes from './routes/geocode.routes';
+import orderStatusRoutes from './routes/orderStatus.routes';
 import cookieParser from 'cookie-parser';
 import { loggerMiddleware, attachReqId } from './middlewares/logger.middleware';
 import { logger } from './utils/logger';
@@ -48,6 +49,7 @@ app.use('/api/claims', claimRoutes);
 app.use('/api/promotions', promotionRoutes);
 app.use('/api/addresses', addressRoutes);
 app.use('/api/geocode', geocodeRoutes);
+app.use('/api/order-statuses', orderStatusRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use((_req: Request, res: Response) => {
