@@ -57,6 +57,7 @@ import {
 import * as reportController from '../controllers/report.controller';
 import * as branchReportController from '../controllers/reports/branches.controller';
 import * as promotionReportController from '../controllers/reports/promotions.controller';
+import * as ordersReportController from '../controllers/reports/orders.controller';
 
 const router = Router();
 
@@ -1323,78 +1324,6 @@ router.get(
   asyncHandler(promotionReportController.getPromotionSalesImpact),
 );
 
-<<<<<<< HEAD
-=======
-/**
- * @swagger
- * /admin/reports/combos/sold:
- *   get:
- *     tags: [Reports]
- *     summary: Combos vendidos (unidades y facturación)
- *     description: >
- *       Devuelve la lista de combos vendidos con cantidad de unidades y facturación,
- *       desglosada por combo. Filtrable por período y sucursal.
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: period
- *         schema:
- *           type: string
- *           enum: [day, week, month]
- *         description: Período (day, week, month)
- *       - in: query
- *         name: month
- *         schema:
- *           type: string
- *           pattern: '^\d{4}-\d{2}$'
- *         description: Mes en formato YYYY-MM (requerido si period=month)
- *       - in: query
- *         name: week
- *         schema:
- *           type: integer
- *           minimum: 1
- *           maximum: 5
- *         description: Número de semana (requerido si period=week)
- *       - in: query
- *         name: branchId
- *         schema:
- *           type: string
- *           format: uuid
- *         description: Filtrar por sucursal
- *     responses:
- *       200:
- *         description: Combos vendidos
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 data:
- *                   type: array
- *                   items:
- *                     type: object
- *                     properties:
- *                       comboId: { type: string, format: uuid }
- *                       comboName: { type: string }
- *                       quantity: { type: integer }
- *                       revenue: { type: integer }
- *                 totals:
- *                   type: object
- *                   properties:
- *                     quantity: { type: integer }
- *                     revenue: { type: integer }
- *       401:
- *         description: No autenticado
- *       403:
- *         description: Rol insuficiente
- */
-router.get(
-  '/reports/combos/sold',
-  validate(combosSoldQuerySchema, 'query'),
-  asyncHandler(combosReportController.getCombosSoldController),
-);
-
 /**
  * @swagger
  * /admin/reports/orders/by-branch:
@@ -1678,5 +1607,4 @@ router.get(
   asyncHandler(ordersReportController.getCancelledOrdersController),
 );
 
->>>>>>> 2721e23 (feat(reports): agregando reportes de pedidos por sucursal, estados, timpo de entrega y cancelados)
 export default router;
