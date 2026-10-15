@@ -16,6 +16,8 @@ describe('Order Controller Tests', () => {
   let testAdminId: string;
   let testBranchId: string;
   let testProductId: string;
+  let otherUserId: string;
+  let otherCookie: string;
 
   beforeAll(async () => {
     await sequelize.sync({ force: true });
@@ -61,6 +63,25 @@ describe('Order Controller Tests', () => {
       password: 'Password123!'
     });
     userCookie = loginRes.headers['set-cookie'][0];
+
+    // Segundo cliente, para probar que no se puede cancelar el pedido de otro.
+    const otherUser = await User.create({
+      first_name: 'Otro',
+      last_name: 'User',
+      email: 'orderother@example.com',
+      password: hashedPassword,
+      phone: '1234567899',
+      active: true,
+      roleId: role.id,
+      branchId: branch.id,
+    });
+    otherUserId = otherUser.id;
+
+    const otherLoginRes = await request(app).post('/api/auth/login').send({
+      email: 'orderother@example.com',
+      password: 'Password123!'
+    });
+    otherCookie = otherLoginRes.headers['set-cookie'][0];
 
     const adminRole = await Role.create({ name: 'administrador' });
     const admin = await User.create({
@@ -516,6 +537,176 @@ describe('Order Controller Tests', () => {
         .get(`/api/orders/${order.id}`)
         .set('Cookie', adminCookie);
       expect(detail.body.data.statusHistories).toHaveLength(1);
+    });
+  });
+
+  describe('PATCH /api/orders/:id/cancel (cancelacion por el cliente)', () => {
+    const makeOrder = async (currentStatus: OrderStatus, userId = testUserId) =>
+      Order.create({
+        userId,
+        branchId: testBranchId,
+        currentStatus,
+        total: 1000,
+        discount: 0,
+        paymentMethod: 'Efectivo',
+        creationDate: new Date(),
+      });
+
+    const cancel = (id: string, cookie = userCookie) =>
+      request(app).patch(`/api/orders/${id}/cancel`).set('Cookie', cookie);
+
+    it('debe permitir al cliente cancelar su propio pedido Pendiente', async () => {
+      const order = await makeOrder('Pendiente');
+
+      const response = await cancel(order.id);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.currentStatus).toBe('Cancelado');
+    });
+
+    it('debe permitir al cliente cancelar su propio pedido Confirmado', async () => {
+      const order = await makeOrder('Confirmado');
+
+      const response = await cancel(order.id);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.currentStatus).toBe('Cancelado');
+    });
+
+    it('debe registrar la cancelacion en el historial', async () => {
+      const order = await makeOrder('Confirmado');
+
+      const response = await cancel(order.id);
+
+      const statuses = response.body.data.statusHistories.map(
+        (h: { status: string }) => h.status,
+      );
+      expect(statuses).toContain('Cancelado');
+    });
+
+    // Estados en los que el cliente ya NO puede cancelar (incluye el terminal).
+    const NOT_CANCELLABLE_BY_CLIENT: OrderStatus[] = [
+      'En preparación',
+      'Listo para entregar',
+      'Despachado',
+      'En camino',
+      'Entregado',
+      'Cancelado',
+    ];
+
+    it.each(NOT_CANCELLABLE_BY_CLIENT)(
+      'debe rechazar cancelar desde %s',
+      async (from) => {
+        const order = await makeOrder(from);
+
+        const response = await cancel(order.id);
+
+        expect(response.status).toBe(400);
+        expect(response.body.error.code).toBe('ORDER_NOT_CANCELLABLE');
+
+        // El pedido no cambia de estado.
+        const detail = await request(app)
+          .get(`/api/orders/${order.id}`)
+          .set('Cookie', adminCookie);
+        expect(detail.body.data.currentStatus).toBe(from);
+      },
+    );
+
+    it('debe rechazar cancelar un pedido de otro usuario', async () => {
+      const order = await makeOrder('Confirmado', otherUserId);
+
+      const response = await cancel(order.id);
+
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('debe permitir al dueno cancelar aunque exista otro usuario', async () => {
+      // Control del test anterior: con la cookie del dueno la operacion si procede.
+      const order = await makeOrder('Confirmado', otherUserId);
+
+      const response = await cancel(order.id, otherCookie);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.currentStatus).toBe('Cancelado');
+    });
+
+    it('debe devolver 401 sin sesion', async () => {
+      const order = await makeOrder('Confirmado');
+
+      const response = await request(app).patch(`/api/orders/${order.id}/cancel`);
+
+      expect(response.status).toBe(401);
+      expect(response.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('debe devolver 404 si el pedido no existe', async () => {
+      const response = await cancel('11111111-1111-1111-1111-111111111111');
+
+      expect(response.status).toBe(404);
+      expect(response.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('debe devolver 400 si el id no es un UUID', async () => {
+      const response = await cancel('abc');
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('debe rechazar una segunda cancelacion del mismo pedido', async () => {
+      const order = await makeOrder('Confirmado');
+
+      const first = await cancel(order.id);
+      const second = await cancel(order.id);
+
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(400);
+      expect(second.body.error.code).toBe('ORDER_NOT_CANCELLABLE');
+    });
+
+    it('debe restituir el stock exactamente una vez al cancelar', async () => {
+      const category = await Category.create({
+        name: 'Bebidas cancel',
+        imageUrl: 'http://test.com/cat.png',
+      });
+      const product = await Product.create({
+        name: 'Producto stock cancel',
+        description: 'Test',
+        price: 500,
+        imageUrl: 'http://test.com/p.png',
+        stock: 5,
+        isAvailable: true,
+        categoryId: category.id,
+      });
+
+      const created = await request(app)
+        .post('/api/orders')
+        .set('Cookie', userCookie)
+        .send({
+          branchId: testBranchId,
+          paymentMethod: 'Efectivo',
+          items: [{ productId: product.id, quantity: 2 }],
+        });
+      expect(created.status).toBe(201);
+
+      // La creacion reserva 2 unidades.
+      const afterCreate = await Product.findByPk(product.id, { attributes: ['stock'] });
+      expect(afterCreate?.stock).toBe(3);
+
+      const cancelled = await cancel(created.body.data.id);
+      expect(cancelled.status).toBe(200);
+
+      // La cancelacion devuelve las 2 unidades.
+      const afterCancel = await Product.findByPk(product.id, { attributes: ['stock'] });
+      expect(afterCancel?.stock).toBe(5);
+
+      // Una segunda cancelacion no debe volver a sumar stock.
+      const second = await cancel(created.body.data.id);
+      expect(second.status).toBe(400);
+
+      const afterSecond = await Product.findByPk(product.id, { attributes: ['stock'] });
+      expect(afterSecond?.stock).toBe(5);
     });
   });
 });
