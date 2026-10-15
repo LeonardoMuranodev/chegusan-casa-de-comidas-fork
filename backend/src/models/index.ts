@@ -14,6 +14,22 @@ import { Promotion } from './Promotion';
 import { PromotionProduct } from './PromotionProduct';
 import { Claim } from './Claim';
 import { Address } from './Address';
+import { OrderStatus } from './OrderStatus';
+import { OrderStatusTransition } from './OrderStatusTransition';
+
+OrderStatus.hasMany(OrderStatusTransition, {
+  foreignKey: 'fromStatusId',
+  as: 'outgoingTransitions',
+  onDelete: 'CASCADE',
+});
+OrderStatusTransition.belongsTo(OrderStatus, { foreignKey: 'fromStatusId', as: 'fromStatus' });
+
+OrderStatus.hasMany(OrderStatusTransition, {
+  foreignKey: 'toStatusId',
+  as: 'incomingTransitions',
+  onDelete: 'CASCADE',
+});
+OrderStatusTransition.belongsTo(OrderStatus, { foreignKey: 'toStatusId', as: 'toStatus' });
 
 Category.hasMany(Product, { foreignKey: 'categoryId', as: 'products' });
 Product.belongsTo(Category, { foreignKey: 'categoryId', as: 'category' });
@@ -83,4 +99,6 @@ export {
   PromotionProduct,
   Claim,
   Address,
+  OrderStatus,
+  OrderStatusTransition,
 };
