@@ -1,6 +1,7 @@
-import { Eye, Repeat } from "lucide-react";
+import { Eye, Repeat, XCircle } from "lucide-react";
 import type { Pedido } from "../../types/pedido";
 import type { OrderDto } from "../../services/orders";
+import { isClientCancellable } from "../../services/orders";
 import OrderBadge from "./OrderBadge";
 import RowActions from "../ui/RowActions";
 import { formatPrice } from "../../utils/format";
@@ -10,11 +11,17 @@ export default function OrderRow({
   pedido,
   order,
   onRepeat,
+  onCancel,
+  cancelling = false,
 }: {
   pedido: Pedido;
   order: OrderDto;
   onRepeat: (order: OrderDto) => void;
+  onCancel?: (order: OrderDto) => void;
+  cancelling?: boolean;
 }) {
+  const canCancel = Boolean(onCancel) && isClientCancellable(order.currentStatus);
+
   return (
     <div
       role="row"
@@ -62,6 +69,17 @@ export default function OrderRow({
               icon: <Repeat className="w-4 h-4" aria-hidden="true" />,
               onClick: () => onRepeat(order),
             },
+            ...(canCancel
+              ? [
+                  {
+                    label: cancelling ? "Cancelando…" : "Cancelar pedido",
+                    icon: <XCircle className="w-4 h-4" aria-hidden="true" />,
+                    danger: true,
+                    disabled: cancelling,
+                    onClick: () => onCancel?.(order),
+                  },
+                ]
+              : []),
           ]}
         />
       </div>

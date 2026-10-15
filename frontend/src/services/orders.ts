@@ -27,6 +27,19 @@ export const ORDER_STATUS_FLOW: PedidoEstado[] = [
 
 export const ORDER_STATUSES: PedidoEstado[] = [...ORDER_STATUS_FLOW, "Cancelado"];
 
+/**
+ * Estados en los que el cliente (dueño del pedido) puede cancelarlo.
+ * Espejo de CLIENT_CANCELLABLE_STATUSES del backend: a partir de
+ * "En preparación" la cancelación queda en manos del administrador.
+ */
+export const CLIENT_CANCELLABLE_STATUSES: PedidoEstado[] = [
+  "Pendiente",
+  "Confirmado",
+];
+
+export const isClientCancellable = (estado: PedidoEstado): boolean =>
+  CLIENT_CANCELLABLE_STATUSES.includes(estado);
+
 export const isPedidoEstado = (value: string): value is PedidoEstado =>
   (ORDER_STATUSES as string[]).includes(value);
 
@@ -272,6 +285,25 @@ export function useUpdateOrderStatus() {
       qc.invalidateQueries({ queryKey: ["adminOrders"] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["orderStats"] });
+    },
+  });
+}
+
+export function useCancelOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api
+        .patch<{ data: OrderDto }>(`/orders/${id}/cancel`)
+        .then((response) => response.data.data),
+    onSuccess: (order) => {
+      qc.invalidateQueries({ queryKey: ["order", order.id] });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: ["orderStats"] });
+      qc.invalidateQueries({ queryKey: ["adminOrders"] });
+      // La cancelación devuelve stock, así que el catálogo puede quedar desactualizado.
+      qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["product"] });
     },
   });
 }

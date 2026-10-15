@@ -1,4 +1,5 @@
-import { CheckCircle } from "lucide-react";
+import { useRef, useState } from "react";
+import { CheckCircle, XCircle } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import OrderStatusTimeline from "../components/seguimiento/OrderStatusTimeline";
 import OrderSummaryCard from "../components/seguimiento/OrderSummaryCard";
@@ -11,8 +12,9 @@ import Card from "../components/ui/Card";
 import SectionHeader from "../components/ui/SectionHeader";
 import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
+import { useModal } from "../context/ModalContext";
 import { ApiError, getErrorMessage } from "../services/api";
-import { useOrder } from "../services/orders";
+import { isClientCancellable, useCancelOrder, useOrder } from "../services/orders";
 import { formatBranchAddress } from "../utils/format";
 import { isUuid, isValidationIdError } from "../utils/uuid";
 import NotFoundPage from "./NotFoundPage";
@@ -28,6 +30,10 @@ export default function SeguimientoPage() {
     isError,
     error,
   } = useOrder(isInvalidId ? "" : (id ?? ""));
+  const cancelOrder = useCancelOrder();
+  const { confirm, alert } = useModal();
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   if (authLoading) {
     return <PageLoaderSkeleton className="rounded-28 h-100" />;
@@ -90,6 +96,38 @@ export default function SeguimientoPage() {
       </div>
     );
   }
+  const handleCancel = async () => {
+    if (!order) return;
+    // Guardia síncrona contra el doble envío (ver AdminOrderDetailPage).
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    const shortId = order.id.slice(0, 8).toUpperCase();
+    try {
+      const ok = await confirm({
+        title: "Cancelar pedido",
+        message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
+        confirmLabel: "Sí, cancelar",
+        cancelLabel: "Volver",
+      });
+      if (!ok) return;
+
+      await cancelOrder.mutateAsync(order.id);
+      await alert({
+        title: "Pedido cancelado",
+        message: `El pedido #${shortId} se canceló correctamente.`,
+      });
+    } catch (err) {
+      await alert({
+        title: "No se pudo cancelar el pedido",
+        message: getErrorMessage(err),
+      });
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
       <Breadcrumb
@@ -116,10 +154,21 @@ export default function SeguimientoPage() {
             currentStatus={order?.currentStatus}
             branchAddress={branchAddress !== "—" ? branchAddress : undefined}
           />
-          <div className="mt-6 flex">
+          <div className="mt-6 flex flex-wrap gap-2">
             <Button to="/pedidos" variant="secondary">
               Ver todos los pedidos
             </Button>
+            {order?.currentStatus &&
+              isClientCancellable(order.currentStatus) && (
+                <Button
+                  onClick={handleCancel}
+                  disabled={busy || cancelOrder.isPending}
+                  variant="primary"
+                >
+                  <XCircle className="w-4 h-4" aria-hidden="true" />
+                  Cancelar pedido
+                </Button>
+              )}
           </div>
         </Card>
 
