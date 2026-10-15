@@ -1,7 +1,20 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, type RenderResult } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AdminOrderFilters from "../components/admin/AdminOrderFilters";
+
+// El filtro arma sus opciones desde el catálogo de estados (react-query): con
+// el provider y el fallback se obtienen los 8 estados por defecto.
+function renderWithQuery(ui: ReactNode): RenderResult {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
 
 // El punto de color de cada estado debe coincidir con la variante que
 // OrderBadge aplica a ese mismo estado. Si divergen, el filtro y la tabla
@@ -45,7 +58,7 @@ describe("AdminOrderFilters", () => {
   it.each(EXPECTED_DOTS)(
     "muestra el punto %s con el color de su badge",
     async (label, dotClass) => {
-      render(<Filters />);
+      renderWithQuery(<Filters />);
       await openStatusDropdown();
 
       const option = screen.getByRole("option", { name: label });
@@ -57,7 +70,7 @@ describe("AdminOrderFilters", () => {
   );
 
   it("ofrece los 8 estados del catálogo más la opción de todos", async () => {
-    render(<Filters />);
+    renderWithQuery(<Filters />);
     await openStatusDropdown();
 
     for (const [label] of EXPECTED_DOTS) {
@@ -70,7 +83,7 @@ describe("AdminOrderFilters", () => {
 
   it("propaga el estado elegido al filtrar", async () => {
     const onStatusChange = vi.fn();
-    render(
+    renderWithQuery(
       <AdminOrderFilters
         status=""
         branchId=""
@@ -91,7 +104,7 @@ describe("AdminOrderFilters", () => {
   });
 
   it("muestra el punto también en el disparador con la opción elegida", async () => {
-    render(<Filters status="En camino" />);
+    renderWithQuery(<Filters status="En camino" />);
 
     const trigger = screen.getByRole("button", { name: "Filtrar por estado" });
     const dot = trigger.querySelector("span[aria-hidden]");

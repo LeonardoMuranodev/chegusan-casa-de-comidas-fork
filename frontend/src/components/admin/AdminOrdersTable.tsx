@@ -1,9 +1,9 @@
 import { ArrowRight, Eye } from "lucide-react";
 import {
-  getNextFlowState,
   useUpdateOrderStatus,
   type AdminOrderDto,
 } from "../../services/orders";
+import { useAdvanceTarget } from "../../services/orderStatuses";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import OrderBadge from "../pedidos/OrderBadge";
@@ -17,6 +17,7 @@ export default function AdminOrdersTable({
 }) {
   const { alert } = useModal();
   const updateStatus = useUpdateOrderStatus();
+  const advanceTarget = useAdvanceTarget();
   if (orders.length === 0) {
     return (
       <div
@@ -59,8 +60,8 @@ export default function AdminOrdersTable({
             ? `${order.user.first_name} ${order.user.last_name}`
             : "—";
           const sucursal = order.branch?.name ?? "—";
-          // Avance lineal (nunca Cancelado): null en Entregado/Cancelado.
-          const nextFlow = getNextFlowState(order.currentStatus);
+          // Avance lineal según el catálogo (nunca estados de cancelación).
+          const nextFlow = advanceTarget(order.currentStatus);
 
           const handleAdvance = async () => {
             if (!nextFlow || updateStatus.isPending) return;

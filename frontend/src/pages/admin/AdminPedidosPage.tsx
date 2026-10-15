@@ -6,15 +6,16 @@ import ErrorState from "../../components/ui/ErrorState";
 import Pagination from "../../components/ui/Pagination";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useBranches } from "../../services/branches";
-import { isPedidoEstado, useAdminOrders } from "../../services/orders";
+import { useAdminOrders } from "../../services/orders";
 
 export default function AdminPedidosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = 20;
-  const statusParam = searchParams.get("status") || "";
-  const status = isPedidoEstado(statusParam) ? statusParam : "";
+  // El catálogo de estados es configurable: cualquier string no vacío se
+  // pasa tal cual al backend, que valida contra los estados vigentes.
+  const status = searchParams.get("status") || "";
   const branchId = searchParams.get("branchId") || "";
   const search = searchParams.get("search") || "";
 

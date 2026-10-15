@@ -1,7 +1,21 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, type RenderResult } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import OrderStatusTimeline from "../components/seguimiento/OrderStatusTimeline";
 import type { PedidoEstado } from "../types/pedido";
+
+// El timeline consume el catálogo de estados via react-query: se lo envuelve en
+// un provider con el fallback (el request a /order-statuses se resuelve con la
+// lista por defecto igual que en producción cuando el backend no responde).
+function renderWithQuery(ui: ReactNode): RenderResult {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
 
 const FLOW: PedidoEstado[] = [
   "Pendiente",
@@ -49,7 +63,7 @@ const PAIRS_TO_DELIVERED: [PedidoEstado, string][] = [
 
 describe("OrderStatusTimeline", () => {
   it("muestra el flujo completo con los estados futuros atenuados", () => {
-    render(
+    renderWithQuery(
       <OrderStatusTimeline
         currentStatus="Despachado"
         statusHistories={history(PAIRS_TO_DISPATCHED)}
@@ -72,7 +86,7 @@ describe("OrderStatusTimeline", () => {
   });
 
   it("no deja pasos atenuados cuando el flujo esta completo", () => {
-    render(
+    renderWithQuery(
       <OrderStatusTimeline
         currentStatus="Entregado"
         statusHistories={history(PAIRS_TO_DELIVERED)}
@@ -90,7 +104,7 @@ describe("OrderStatusTimeline", () => {
   });
 
   it("en un pedido cancelado muestra solo los estados alcanzados y no los futuros", () => {
-    render(
+    renderWithQuery(
       <OrderStatusTimeline
         currentStatus="Cancelado"
         statusHistories={history([
@@ -122,7 +136,7 @@ describe("OrderStatusTimeline", () => {
   });
 
   it("no muestra el tiempo estimado inventado", () => {
-    render(
+    renderWithQuery(
       <OrderStatusTimeline
         currentStatus="En camino"
         statusHistories={history(PAIRS_TO_ON_THE_WAY)}
@@ -134,7 +148,7 @@ describe("OrderStatusTimeline", () => {
   });
 
   it("muestra la direccion de sucursal solo en el estado actual", () => {
-    render(
+    renderWithQuery(
       <OrderStatusTimeline
         currentStatus="En camino"
         branchAddress="Av. Corrientes 1234"
@@ -146,7 +160,7 @@ describe("OrderStatusTimeline", () => {
   });
 
   it("devuelve un estado de carga cuando no hay historial", () => {
-    render(<OrderStatusTimeline currentStatus="Confirmado" statusHistories={[]} />);
+    renderWithQuery(<OrderStatusTimeline currentStatus="Confirmado" statusHistories={[]} />);
 
     expect(screen.getByText("Cargando estados...")).toBeInTheDocument();
   });

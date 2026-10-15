@@ -1,11 +1,14 @@
 import { Eye, Repeat, XCircle } from "lucide-react";
 import type { Pedido } from "../../types/pedido";
 import type { OrderDto } from "../../services/orders";
-import { isClientCancellable } from "../../services/orders";
+import {
+  useClientCancellableEstados,
+  useTerminalEstados,
+} from "../../services/orderStatuses";
 import OrderBadge from "./OrderBadge";
 import RowActions from "../ui/RowActions";
 import { formatPrice } from "../../utils/format";
-import { formatEtaTime, isActiveOrder } from "../../utils/estimate";
+import { formatEtaTime } from "../../utils/estimate";
 
 export default function OrderRow({
   pedido,
@@ -20,7 +23,10 @@ export default function OrderRow({
   onCancel?: (order: OrderDto) => void;
   cancelling?: boolean;
 }) {
-  const canCancel = Boolean(onCancel) && isClientCancellable(order.currentStatus);
+  const isClientCancellableEstado = useClientCancellableEstados();
+  const isTerminal = useTerminalEstados();
+  const canCancel =
+    Boolean(onCancel) && isClientCancellableEstado(order.currentStatus);
 
   return (
     <div
@@ -49,7 +55,7 @@ export default function OrderRow({
       </div>
       <div role="cell" className="min-w-0">
         <OrderBadge estado={pedido.estado} />
-        {isActiveOrder(order.currentStatus) && order.estimatedDeliveryAt && (
+        {order.estimatedDeliveryAt && !isTerminal(order.currentStatus) && (
           <p className="mt-1 text-xs text-white/60 tabular-nums">
             Llega {formatEtaTime(order.estimatedDeliveryAt) ?? "—"}
           </p>

@@ -13,6 +13,8 @@ type BadgeProps = {
     | "emerald"
     | "rose";
   className?: string;
+  /** Permite pintar colores arbitrarios (p. ej. el color de un estado configurable). */
+  style?: React.CSSProperties;
 };
 
 const variantStyles: Record<NonNullable<BadgeProps["variant"]>, string> = {
@@ -31,9 +33,11 @@ export default function Badge({
   children,
   variant = "primary",
   className = "",
+  style,
 }: BadgeProps) {
   return (
       <span
+        style={style}
         className={twMerge(
           "font-bold rounded-full px-3 py-1 text-xs tabular-nums w-fit shrink-0 whitespace-nowrap",
           variantStyles[variant],

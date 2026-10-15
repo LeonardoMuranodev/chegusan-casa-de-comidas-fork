@@ -1,6 +1,11 @@
 import { Check, Flame, Package } from "lucide-react";
 import Badge from "../ui/Badge";
-import { ORDER_STATUS_FLOW } from "../../services/orders";
+import {
+  FALLBACK_ORDER_STATUSES,
+  getFlowEstados,
+  useCancellationEstados,
+  useOrderStatuses,
+} from "../../services/orderStatuses";
 import type { PedidoEstado } from "../../types/pedido";
 
 type EstadoItem = {
@@ -32,6 +37,10 @@ export default function OrderStatusTimeline({
   currentStatus,
   branchAddress,
 }: Props) {
+  const { data } = useOrderStatuses();
+  const statuses = data ?? FALLBACK_ORDER_STATUSES;
+  const isCancellation = useCancellationEstados();
+
   if (!statusHistories || statusHistories.length === 0) {
     return (
       <div
@@ -50,12 +59,16 @@ export default function OrderStatusTimeline({
     if (!reached.has(history.status)) reached.set(history.status, history.dateTime);
   }
 
-  const isCancelled = currentStatus === "Cancelado";
-  const flow: PedidoEstado[] = isCancelled
-    ? [...ORDER_STATUS_FLOW.filter((state) => reached.has(state)), "Cancelado"]
-    : ORDER_STATUS_FLOW;
+  // Flujo lineal = catálogo configurado sin la rama de cancelación.
+  const flow: PedidoEstado[] = getFlowEstados(statuses);
+  const isCancelled = currentStatus
+    ? isCancellation(currentStatus)
+    : false;
+  const timelineFlow: PedidoEstado[] = isCancelled
+    ? [...flow.filter((state) => reached.has(state)), currentStatus!]
+    : flow;
 
-  const timeline: EstadoItem[] = flow.map((state) => {
+  const timeline: EstadoItem[] = timelineFlow.map((state) => {
     const dateTime = reached.get(state) ?? null;
     const isActive = state === currentStatus;
 

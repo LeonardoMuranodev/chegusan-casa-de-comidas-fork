@@ -10,10 +10,13 @@ import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import { Printer } from "lucide-react";
 import {
-  ORDER_STATUS_TRANSITIONS,
   useOrder,
   useUpdateOrderStatus,
 } from "../../services/orders";
+import {
+  isCancellationEstado,
+  useTransitionsMap,
+} from "../../services/orderStatuses";
 import type { PedidoEstado } from "../../types/pedido";
 import { formatPrice } from "../../utils/format";
 
@@ -22,6 +25,7 @@ export default function AdminOrderDetailPage() {
   const { data: order, isLoading, error } = useOrder(id ?? "");
   const { confirm, alert } = useModal();
   const updateStatus = useUpdateOrderStatus();
+  const transitionsMap = useTransitionsMap();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
 
@@ -63,8 +67,7 @@ export default function AdminOrderDetailPage() {
     minute: "2-digit",
   });
 
-  const nextStates: PedidoEstado[] =
-    ORDER_STATUS_TRANSITIONS[order.currentStatus] ?? [];
+  const nextStates: PedidoEstado[] = transitionsMap.get(order.currentStatus) ?? [];
 
   const etaLabel = order.estimatedDeliveryAt
     ? new Date(order.estimatedDeliveryAt).toLocaleString("es-AR", {
@@ -88,7 +91,7 @@ export default function AdminOrderDetailPage() {
     inFlight.current = true;
     setBusy(true);
     try {
-      if (next === "Cancelado") {
+      if (isCancellationEstado(next)) {
         const ok = await confirm({
           title: "Cancelar pedido",
           message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
@@ -168,10 +171,12 @@ export default function AdminOrderDetailPage() {
                   key={next}
                   onClick={() => handleTransition(next)}
                   disabled={busy || updateStatus.isPending}
-                  variant={next === "Cancelado" ? "secondary" : "primary"}
+                  variant={isCancellationEstado(next) ? "secondary" : "primary"}
                   size="sm"
                 >
-                  {next === "Cancelado" ? "Cancelar pedido" : `Marcar ${next}`}
+                  {isCancellationEstado(next)
+                    ? "Cancelar pedido"
+                    : `Marcar ${next}`}
                 </Button>
               ))}
             </div>

@@ -14,7 +14,8 @@ import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { useModal } from "../context/ModalContext";
 import { ApiError, getErrorMessage } from "../services/api";
-import { isClientCancellable, useCancelOrder, useOrder } from "../services/orders";
+import { useCancelOrder, useOrder } from "../services/orders";
+import { useClientCancellableEstados } from "../services/orderStatuses";
 import { formatBranchAddress } from "../utils/format";
 import { isUuid, isValidationIdError } from "../utils/uuid";
 import NotFoundPage from "./NotFoundPage";
@@ -31,6 +32,7 @@ export default function SeguimientoPage() {
     error,
   } = useOrder(isInvalidId ? "" : (id ?? ""));
   const cancelOrder = useCancelOrder();
+  const isClientCancellableEstado = useClientCancellableEstados();
   const { confirm, alert } = useModal();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -159,7 +161,7 @@ export default function SeguimientoPage() {
               Ver todos los pedidos
             </Button>
             {order?.currentStatus &&
-              isClientCancellable(order.currentStatus) && (
+              isClientCancellableEstado(order.currentStatus) && (
                 <Button
                   onClick={handleCancel}
                   disabled={busy || cancelOrder.isPending}
