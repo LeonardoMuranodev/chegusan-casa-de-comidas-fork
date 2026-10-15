@@ -3,6 +3,7 @@ import {
   ClipboardList,
   LayoutDashboard,
   LayoutGrid,
+  ListChecks,
   MessageSquareWarning,
   Store,
   Tag,
@@ -20,6 +21,12 @@ export interface AdminSection {
 export const ADMIN_SECTIONS: AdminSection[] = [
   { to: "/admin", label: "Dashboard", end: true, icon: LayoutDashboard },
   { to: "/admin/pedidos", label: "Pedidos", end: false, icon: ClipboardList },
+  {
+    to: "/admin/estados-pedidos",
+    label: "Estados de pedido",
+    end: false,
+    icon: ListChecks,
+  },
   { to: "/admin/sucursales", label: "Sucursales", end: false, icon: Store },
   {
     to: "/admin/categorias",

@@ -56,6 +56,12 @@ const AdminCategoriasPage = lazy(
 const AdminCategoriaFormPage = lazy(
   () => import("./pages/admin/AdminCategoriaFormPage"),
 );
+const AdminEstadosPedidoPage = lazy(
+  () => import("./pages/admin/AdminEstadosPedidoPage"),
+);
+const AdminEstadoPedidoFormPage = lazy(
+  () => import("./pages/admin/AdminEstadoPedidoFormPage"),
+);
 const AdminProductosPage = lazy(
   () => import("./pages/admin/AdminProductosPage"),
 );
@@ -371,6 +377,30 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <AdminCategoriaFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="estados-pedidos"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminEstadosPedidoPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="estados-pedidos/nuevo"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminEstadoPedidoFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="estados-pedidos/:id/editar"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminEstadoPedidoFormPage />
               </Suspense>
             }
           />
