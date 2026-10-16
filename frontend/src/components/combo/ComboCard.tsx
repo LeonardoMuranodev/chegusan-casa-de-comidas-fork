@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
-import type { Product } from "../../types/product";
-import type { PublicPromotion, PublicPromotionProduct } from "../../types/promotion";
+import type { PublicPromotion } from "../../types/promotion";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
 import Badge from "../ui/Badge";
@@ -10,32 +9,7 @@ import Button from "../ui/Button";
 import Card from "../ui/Card";
 import { formatPrice } from "../../utils/format";
 import { effectivePercent } from "../../utils/promotion";
-
-/**
- * Los combos llegan como productos "livianos" dentro de la promo. Para poder
- * cargarlos al carrito (que espera un Product) los completamos y les adjuntamos
- * la propia promo, así el carrito detecta el combo y calcula su descuento.
- */
-function comboProductToProduct(
-  product: PublicPromotionProduct,
-  promotion: PublicPromotion,
-): Product {
-  return {
-    id: product.id,
-    categoryId: "",
-    name: product.name,
-    description: null,
-    price: product.price,
-    imageUrl: product.imageUrl ?? "",
-    stock: product.stock,
-    isAvailable: product.isAvailable,
-    isFeatured: false,
-    createdAt: "",
-    updatedAt: "",
-    hasOptions: product.hasOptions,
-    promotions: [promotion],
-  };
-}
+import { comboProductToCartProduct } from "../../utils/combo";
 
 export default function ComboCard({ promotion }: { promotion: PublicPromotion }) {
   const { addItem } = useCart();
@@ -64,7 +38,7 @@ export default function ComboCard({ promotion }: { promotion: PublicPromotion })
       navigate(`/producto/${withOptions.id}`);
       return;
     }
-    products.forEach((product) => addItem(comboProductToProduct(product, promotion)));
+    products.forEach((product) => addItem(comboProductToCartProduct(promotion, product)));
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1200);
   };

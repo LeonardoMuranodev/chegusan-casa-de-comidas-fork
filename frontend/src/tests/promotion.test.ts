@@ -87,6 +87,13 @@ describe('lineDiscount', () => {
   it('devuelve 0 sin promociones', () => {
     expect(lineDiscount(1800, 2, undefined, true)).toMatchObject({ amount: 0 });
   });
+
+  it('ignora las promos de tipo combo (se resuelven a nivel pedido)', () => {
+    const comboPromo = combo([promoProduct('burger', 1000), promoProduct('fries', 500)]);
+    expect(lineDiscount(1000, 1, [comboPromo], false).amount).toBe(0);
+    // Junto a una promo real, sólo aplica la real (2x1 = una unidad gratis).
+    expect(lineDiscount(1000, 2, [comboPromo, twoForOne], false).amount).toBe(1000);
+  });
 });
 
 describe('orderDiscount', () => {
@@ -153,7 +160,7 @@ describe('comboHints', () => {
     const promo = combo([promoProduct('burger', 1000), promoProduct('fries', 500)]);
     const hints = comboHints([cartItem('burger', 1000, 1, [promo])]);
     expect(hints).toHaveLength(1);
-    expect(hints[0].missing).toEqual([{ id: 'fries', name: 'fries' }]);
+    expect(hints[0].missing.map((p) => p.id)).toEqual(['fries']);
     expect(hints[0].readySets).toBe(0);
   });
 

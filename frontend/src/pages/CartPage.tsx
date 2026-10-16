@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import CardCart from "../components/carrito/CardCart";
 import EmptyCart from "../components/carrito/EmptyCart";
 import EstimatePreview from "../components/carrito/EstimatePreview";
+import ComboSuggestion from "../components/combo/ComboSuggestion";
 import AddressSearchBox from "../components/map/AddressSearchBox";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
@@ -205,14 +206,13 @@ function CartPage() {
           })}
 
           {pendingComboHints.map((hint) => (
-            <div
+            <ComboSuggestion
               key={hint.promotionId}
-              className="rounded-2xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-3 text-sm text-cream"
-            >
-              <span className="font-bold">Combo {hint.name}:</span> agregá{" "}
-              {hint.missing.map((p) => p.name).join(", ")} para acceder al{" "}
-              {hint.discountPercent}% de descuento.
-            </div>
+              promotion={hint.promotion}
+              products={hint.missing}
+              title={`Completá el combo ${hint.name}`}
+              addAllLabel="Agregar todo el combo"
+            />
           ))}
 
           <div className="flex gap-2">

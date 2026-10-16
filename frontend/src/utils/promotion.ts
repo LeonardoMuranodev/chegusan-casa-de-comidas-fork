@@ -1,4 +1,4 @@
-import { DAY_LABELS, PROMOTION_TYPE_LABELS, type PromotionType, type PublicPromotion } from "../types/promotion";
+import { DAY_LABELS, PROMOTION_TYPE_LABELS, type PromotionType, type PublicPromotion, type PublicPromotionProduct } from "../types/promotion";
 
 export const DRINK_CATEGORY_NAME = "Bebidas";
 
@@ -28,6 +28,9 @@ export function lineDiscount(
 ): LineDiscountInfo {
   let best: LineDiscountInfo = { amount: 0, label: null, discountPercent: 0 };
   for (const promo of promotions ?? []) {
+    // Los combos son a nivel pedido (requieren todos sus productos), nunca un
+    // descuento por línea. Se resuelven en `orderDiscount`.
+    if (promo.type === "combo") continue;
     if (promo.type === "happy_hour" && !isDrink) continue;
     if (promo.type === "two_for_one") {
       const amount = Math.floor(quantity / 2) * price;
@@ -171,8 +174,10 @@ export interface ComboHint {
   promotionId: string;
   name: string;
   discountPercent: number;
+  /** Promo completa, para reutilizarla al agregar los productos faltantes. */
+  promotion: PublicPromotion;
   /** Productos del combo que todavía no están en el carrito. */
-  missing: { id: string; name: string }[];
+  missing: PublicPromotionProduct[];
   /** Sets completos que se pueden aplicar con lo que hay en el carrito. */
   readySets: number;
 }
@@ -206,9 +211,8 @@ export function comboHints(items: PromotionCartItem[]): ComboHint[] {
       promotionId: promo.id,
       name: promo.name,
       discountPercent: effectivePercent(promo),
-      missing: products
-        .filter((product) => (quantityByProduct.get(product.id) ?? 0) === 0)
-        .map((product) => ({ id: product.id, name: product.name })),
+      promotion: promo,
+      missing: products.filter((product) => (quantityByProduct.get(product.id) ?? 0) === 0),
       readySets: Math.min(...products.map((product) => quantityByProduct.get(product.id) ?? 0)),
     });
   }
