@@ -47,6 +47,17 @@ export interface PromotionProductRef {
   isAvailable: boolean;
 }
 
+/** Producto que conforma un combo. Sólo lo expone el backend para type 'combo'. */
+export interface PublicPromotionProduct {
+  id: string;
+  name: string;
+  price: number;
+  imageUrl: string | null;
+  isAvailable: boolean;
+  stock: number;
+  hasOptions: boolean;
+}
+
 export interface PublicPromotion {
   id: string;
   name: string;
@@ -58,6 +69,8 @@ export interface PublicPromotion {
   endTime: string;
   imageUrl: string | null;
   isLive: boolean;
+  /** Presente sólo en promociones de tipo 'combo'. */
+  products?: PublicPromotionProduct[];
 }
 
 export interface Promotion {

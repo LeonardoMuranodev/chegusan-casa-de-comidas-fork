@@ -1,5 +1,6 @@
 import BranchesSection from "../components/home/BranchesSection";
 import CategoryGrid from "../components/home/CategoryGrid";
+import CombosShowcase from "../components/combo/CombosShowcase";
 import FaqSection from "../components/home/FaqSection";
 import FeaturedSection from "../components/home/FeaturedSection";
 import HeroVideo from "../components/home/HeroVideo";
@@ -11,6 +12,7 @@ function HomePage() {
     <>
       <HeroVideo />
       <PromotionsShowcase />
+      <CombosShowcase />
       <CategoryGrid />
       <FeaturedSection />
       <StepsSection />

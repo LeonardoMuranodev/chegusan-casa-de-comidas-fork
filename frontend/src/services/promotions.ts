@@ -13,7 +13,9 @@ export function usePublicPromotions() {
     queryKey: ["public-promotions"],
     queryFn: () =>
       api.get<{ data: PublicPromotion[] }>("/promotions").then((r) => r.data.data),
-    refetchInterval: 60_000,
+    // Las promos cambian de vigencia con el horario y sus productos con el stock:
+    // refrescamos seguido para no ofrecer combos sin disponibilidad.
+    refetchInterval: 15_000,
     staleTime: 0,
   });
 }

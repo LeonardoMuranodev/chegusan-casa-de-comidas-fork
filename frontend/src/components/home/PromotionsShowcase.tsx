@@ -7,7 +7,10 @@ import type { PublicPromotion } from "../../types/promotion";
 
 export default function PromotionsShowcase() {
   const { data, isLoading, isError, error, refetch } = usePublicPromotions();
-  const promotions: PublicPromotion[] = data ?? [];
+  // Los combos tienen su propia sección (CombosShowcase): no los repetimos acá.
+  const promotions: PublicPromotion[] = (data ?? []).filter(
+    (promotion) => promotion.type !== "combo",
+  );
 
   if (isLoading) {
     return (

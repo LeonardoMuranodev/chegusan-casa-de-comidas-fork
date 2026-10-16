@@ -7,6 +7,7 @@ import Breadcrumb from "../components/ui/Breadcrumb";
 import PromotionTag from "../components/PromotionTag";
 import RelatedProductCard from "../components/producto/RelatedProductCard";
 import ProductOptionsSelector from "../components/producto/ProductOptionsSelector";
+import ComboSuggestion from "../components/combo/ComboSuggestion";
 import ErrorState from "../components/ui/ErrorState";
 import { ProductDetailSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
@@ -16,6 +17,7 @@ import { isUuid, isValidationIdError } from "../utils/uuid";
 import { useProduct, useProducts } from "../services/products";
 import { formatPrice } from "../utils/format";
 import { lineDiscount } from "../utils/promotion";
+import { combosForProduct } from "../utils/combo";
 import NotFoundPage from "./NotFoundPage";
 
 export default function ProductoPage() {
@@ -97,6 +99,10 @@ export default function ProductoPage() {
   const discountedUnit = Math.max(0, unitPrice - promo.amount / qty);
   const theme =
     product?.category?.name === "Combos" ? "45 100% 50%" : "0 85% 55%";
+  const combo = combosForProduct(product?.promotions)[0];
+  const comboOthers = (combo?.products ?? []).filter(
+    (comboProduct) => comboProduct.id !== product?.id,
+  );
 
   const handleAdd = () => {
     if (!product) return;
@@ -285,6 +291,16 @@ export default function ProductoPage() {
               <p className="text-xs text-white/50 text-center">
                 Este producto no está disponible por el momento.
               </p>
+            )}
+
+            {combo && comboOthers.length > 0 && (
+              <ComboSuggestion
+                promotion={combo}
+                products={comboOthers}
+                addAllProducts={combo.products}
+                addAllLabel="Agregar combo completo"
+                title={`Completá el combo ${combo.name}`}
+              />
             )}
           </div>
         </div>
