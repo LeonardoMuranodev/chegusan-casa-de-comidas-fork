@@ -8,7 +8,7 @@ import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch, haversine } from '../utils/haversine';
 import { findNearestBranchWithDuration, getOsrmConfig, getRouteDurationSeconds } from '../utils/osrm';
 import { buildEstimatedDeliveryAt, haversineTripMinutes, maxPrepMinutes, secondsToMinutes } from '../utils/deliveryEstimate';
-import { buildProductPromotionsMap, computeBestLineDiscount, getDrinkProductIds } from './promotion.service';
+import { buildProductPromotionsMap, computeOrderDiscount, getDrinkProductIds } from './promotion.service';
 import { generateOrderPdf, TicketOrderData } from './ticket.service';
 import { sendOrderConfirmationEmail } from './mailer.service';
 import { logger } from '../utils/logger';
@@ -436,18 +436,17 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       getDrinkProductIds(),
       buildProductPromotionsMap(new Date()),
     ]);
-    const discount = input.items.reduce((sum, item) => {
-      const product = productMap.get(item.productId)!;
-      return (
-        sum +
-        computeBestLineDiscount(
-          Number(product.price),
-          item.quantity,
-          promotionsMap.get(item.productId) ?? [],
-          drinkIds.has(item.productId),
-        )
-      );
-    }, 0);
+    const productPrices = new Map(
+      input.items.map((item) => [item.productId, Number(productMap.get(item.productId)!.price)]),
+    );
+    // Los combos se resuelven a nivel pedido: requieren todos sus productos y no
+    // se apilan con las promos individuales (ver computeOrderDiscount).
+    const { total: discount } = computeOrderDiscount(
+      input.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
+      productPrices,
+      promotionsMap,
+      drinkIds,
+    );
 
     const resolved = await resolveOrderBranch(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
 

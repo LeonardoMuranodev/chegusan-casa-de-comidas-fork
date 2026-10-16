@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Category, Product, Promotion } from '../models';
+import { Category, Product, ProductOption, Promotion } from '../models';
 import {
   CreatePromotionInput,
   ListPromotionsQuery,
@@ -31,7 +31,7 @@ const PROMOTION_ATTRIBUTES = [
 const PRODUCTS_INCLUDE = {
   model: Product,
   as: 'products',
-  attributes: ['id', 'name', 'price', 'imageUrl', 'isAvailable'],
+  attributes: ['id', 'name', 'price', 'imageUrl', 'isAvailable', 'stock'],
   through: { attributes: [] },
 };
 
@@ -39,6 +39,21 @@ const LIVE_PRODUCTS_INCLUDE = {
   ...PRODUCTS_INCLUDE,
   where: { isAvailable: true },
 };
+
+/**
+ * Producto que conforma un combo. Solo se expone para promociones de tipo
+ * 'combo': el cliente necesita conocer el conjunto exacto (y su stock) para
+ * ofrecerlos juntos y descontar únicamente si están todos en el carrito.
+ */
+export interface PublicPromotionProduct {
+  id: string;
+  name: string;
+  price: number;
+  imageUrl: string | null;
+  isAvailable: boolean;
+  stock: number;
+  hasOptions: boolean;
+}
 
 export interface PublicPromotion {
   id: string;
@@ -51,6 +66,8 @@ export interface PublicPromotion {
   endTime: string;
   imageUrl: string | null;
   isLive: boolean;
+  /** Presente solo en promociones de tipo 'combo'. */
+  products?: PublicPromotionProduct[];
 }
 
 const normalizeTime = (time: string): string => String(time || '').slice(0, 5).padStart(5, '0');
@@ -67,18 +84,57 @@ export const isPromotionLive = (
   return current >= start && current < end;
 };
 
-const serializePublicPromotion = (promotion: Promotion, now: Date): PublicPromotion => ({
-  id: promotion.id,
-  name: promotion.name,
-  type: promotion.type as PromotionType,
-  description: promotion.description,
-  discountPercent: resolveDiscount(promotion.type as PromotionType, promotion.discountPercent),
-  validDays: promotion.validDays,
-  startTime: promotion.startTime,
-  endTime: promotion.endTime,
-  imageUrl: promotion.imageUrl,
-  isLive: isPromotionLive(promotion, now),
-});
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+const serializePublicPromotion = (
+  promotion: Promotion,
+  now: Date,
+  hasOptions: Set<string> = new Set(),
+): PublicPromotion => {
+  const serialized: PublicPromotion = {
+    id: promotion.id,
+    name: promotion.name,
+    type: promotion.type as PromotionType,
+    description: promotion.description,
+    discountPercent: resolveDiscount(promotion.type as PromotionType, promotion.discountPercent),
+    validDays: promotion.validDays,
+    startTime: promotion.startTime,
+    endTime: promotion.endTime,
+    imageUrl: promotion.imageUrl,
+    isLive: isPromotionLive(promotion, now),
+  };
+
+  if (serialized.type === 'combo') {
+    serialized.products = (promotion.products ?? []).map((product) => ({
+      id: product.id,
+      name: product.name,
+      price: Number(product.price),
+      imageUrl: product.imageUrl,
+      isAvailable: product.isAvailable,
+      stock: product.stock,
+      hasOptions: hasOptions.has(product.id),
+    }));
+  }
+
+  return serialized;
+};
+
+/** Productos de todas las promociones de tipo combo de la lista. */
+const collectComboProducts = (promotions: Promotion[]): Product[] =>
+  promotions
+    .filter((promotion) => promotion.type === 'combo')
+    .flatMap((promotion) => promotion.products ?? []);
+
+/** Ids de producto que tienen personalizaciones, para que el cliente no los agregue "a ciegas". */
+const resolveHasOptionsForProducts = async (products: Product[]): Promise<Set<string>> => {
+  const ids = [...new Set(products.map((product) => product.id))];
+  if (ids.length === 0) return new Set();
+  const options = await ProductOption.findAll({
+    where: { productId: { [Op.in]: ids } },
+    attributes: ['productId'],
+  });
+  return new Set(options.map((option) => option.productId));
+};
 
 const fetchLivePromotions = async (now: Date): Promise<Promotion[]> => {
   const promotions = await Promotion.findAll({
@@ -97,24 +153,29 @@ export const getActivePromotions = async (now: Date = new Date()): Promise<Publi
     include: [LIVE_PRODUCTS_INCLUDE],
     order: [['name', 'ASC']],
   });
+  const hasOptions = await resolveHasOptionsForProducts(collectComboProducts(promotions));
   return promotions
-    .map((promotion) => serializePublicPromotion(promotion, now))
+    .map((promotion) => serializePublicPromotion(promotion, now, hasOptions))
     .sort((a, b) => Number(b.isLive) - Number(a.isLive) || a.name.localeCompare(b.name));
 };
 
 export const getPublicPromotionById = async (id: string, now: Date = new Date()): Promise<PublicPromotion> => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
   const reloaded = await promotion.reload({ attributes: PROMOTION_ATTRIBUTES, include: [LIVE_PRODUCTS_INCLUDE] });
-  return serializePublicPromotion(reloaded, now);
+  const hasOptions = await resolveHasOptionsForProducts(
+    reloaded.type === 'combo' ? (reloaded.products ?? []) : [],
+  );
+  return serializePublicPromotion(reloaded, now, hasOptions);
 };
 
 export const buildProductPromotionsMap = async (
   now: Date = new Date(),
 ): Promise<Map<string, PublicPromotion[]>> => {
   const promotions = await fetchLivePromotions(now);
+  const hasOptions = await resolveHasOptionsForProducts(collectComboProducts(promotions));
   const map = new Map<string, PublicPromotion[]>();
   for (const promotion of promotions) {
-    const publicPromotion = serializePublicPromotion(promotion, now);
+    const publicPromotion = serializePublicPromotion(promotion, now, hasOptions);
     for (const product of promotion.products ?? []) {
       const list = map.get(product.id) ?? [];
       list.push(publicPromotion);
@@ -154,6 +215,121 @@ export const computeBestLineDiscount = (
   return Math.round(best * 100) / 100;
 };
 
+export interface ComboDiscountBreakdown {
+  promotionId: string;
+  name: string;
+  /** Cantidad de combos completos aplicados. */
+  sets: number;
+  amount: number;
+  /** Productos que conforman el combo (1 unidad de cada uno). */
+  productIds: string[];
+}
+
+export interface OrderDiscountResult {
+  total: number;
+  /** Combos efectivamente aplicados (vacío si convino aplicar solo promos de línea). */
+  combos: ComboDiscountBreakdown[];
+}
+
+/**
+ * Descuento total de un pedido resolviendo las promociones de tipo combo a
+ * nivel pedido: un combo solo aplica si están TODOS sus productos en el carrito
+ * y nunca se apila con las promociones individuales. Se evalúan dos estrategias
+ * y se toma la mejor para el cliente:
+ *   A) solo promociones de línea (2x1 / off_15 / happy_hour);
+ *   B) combos (greedy por mejor descuento por set) + promociones de línea sobre
+ *      las unidades que no consumió ningún combo.
+ */
+export const computeOrderDiscount = (
+  items: { productId: string; quantity: number }[],
+  productPrices: Map<string, number>,
+  promotionsMap: Map<string, PublicPromotion[]>,
+  drinkIds: Set<string>,
+): OrderDiscountResult => {
+  const quantityByProduct = new Map<string, number>();
+  for (const item of items) {
+    quantityByProduct.set(
+      item.productId,
+      (quantityByProduct.get(item.productId) ?? 0) + item.quantity,
+    );
+  }
+
+  const linePromotionsByProduct = new Map<string, PublicPromotion[]>();
+  const comboPromotions = new Map<string, PublicPromotion>();
+  for (const [productId, promotions] of promotionsMap) {
+    const line: PublicPromotion[] = [];
+    for (const promotion of promotions) {
+      if (promotion.type === 'combo') {
+        if ((promotion.products?.length ?? 0) >= 2) comboPromotions.set(promotion.id, promotion);
+      } else {
+        line.push(promotion);
+      }
+    }
+    linePromotionsByProduct.set(productId, line);
+  }
+
+  const lineDiscountsFor = (remaining: Map<string, number>): number => {
+    let total = 0;
+    for (const [productId, quantity] of remaining) {
+      if (quantity <= 0) continue;
+      total += computeBestLineDiscount(
+        productPrices.get(productId) ?? 0,
+        quantity,
+        linePromotionsByProduct.get(productId) ?? [],
+        drinkIds.has(productId),
+      );
+    }
+    return total;
+  };
+
+  // Estrategia A: sin combos.
+  const lineOnlyTotal = lineDiscountsFor(quantityByProduct);
+
+  // Estrategia B: combos primero (mejor descuento por set), luego líneas sobrantes.
+  const comboCandidates = [...comboPromotions.values()]
+    .map((promotion) => {
+      const productIds = [...new Set((promotion.products ?? []).map((product) => product.id))];
+      const perSetPrice = productIds.reduce(
+        (sum, id) => sum + (productPrices.get(id) ?? 0),
+        0,
+      );
+      const percent = promotion.discountPercent ?? PROMOTION_TYPE_DISCOUNT.combo ?? 0;
+      return {
+        promotionId: promotion.id,
+        name: promotion.name,
+        productIds,
+        perSetDiscount: round2((perSetPrice * percent) / 100),
+      };
+    })
+    .filter((candidate) => candidate.productIds.length >= 2 && candidate.perSetDiscount > 0)
+    .sort((a, b) => b.perSetDiscount - a.perSetDiscount || a.name.localeCompare(b.name));
+
+  const remaining = new Map(quantityByProduct);
+  const appliedCombos: ComboDiscountBreakdown[] = [];
+  for (const candidate of comboCandidates) {
+    const sets = Math.min(...candidate.productIds.map((id) => remaining.get(id) ?? 0));
+    if (sets <= 0) continue;
+    for (const id of candidate.productIds) {
+      remaining.set(id, (remaining.get(id) ?? 0) - sets);
+    }
+    appliedCombos.push({
+      promotionId: candidate.promotionId,
+      name: candidate.name,
+      sets,
+      amount: round2(sets * candidate.perSetDiscount),
+      productIds: candidate.productIds,
+    });
+  }
+  const withCombosTotal = round2(
+    appliedCombos.reduce((sum, combo) => sum + combo.amount, 0) + lineDiscountsFor(remaining),
+  );
+
+  if (withCombosTotal >= round2(lineOnlyTotal)) {
+    return { total: withCombosTotal, combos: appliedCombos };
+  }
+  return { total: round2(lineOnlyTotal), combos: [] };
+};
+
 const assertPromotionProducts = async (productIds: string[], type: string): Promise<void> => {
   const products = await Product.findAll({
     where: { id: { [Op.in]: productIds } },
@@ -161,6 +337,14 @@ const assertPromotionProducts = async (productIds: string[], type: string): Prom
   });
   if (products.length !== productIds.length) {
     throw new ApiError('PRODUCT_NOT_FOUND', 'Uno o más productos seleccionados no existen.', 400);
+  }
+
+  if (type === 'combo' && new Set(productIds).size < 2) {
+    throw new ApiError(
+      'COMBO_MIN_PRODUCTS',
+      'Un combo debe incluir al menos 2 productos distintos para poder agruparlos.',
+      400,
+    );
   }
 
   if (type === 'happy_hour') {
@@ -235,6 +419,10 @@ export const updatePromotion = async (id: string, input: UpdatePromotionInput) =
   if (productIds) {
     await assertPromotionProducts(productIds, fields.type ?? promotion.type);
     await promotion.setProducts(productIds);
+  } else if ((fields.type ?? promotion.type) === 'combo') {
+    // Cambiar a combo sin reenviar productos: validar los ya asociados.
+    const currentProducts = await promotion.getProducts({ attributes: ['id'] });
+    await assertPromotionProducts(currentProducts.map((product) => product.id), 'combo');
   }
 
   return getPromotionById(id);
