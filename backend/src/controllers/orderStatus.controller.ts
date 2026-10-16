@@ -4,24 +4,29 @@ import * as orderStatusService from '../services/orderStatus.service';
 /**
  * Catálogo de estados de pedido (público).
  *
- * Devuelve los estados activos ordenados con sus transiciones: lo consumen la
- * UI de seguimiento, los filtros del panel de pedidos y el detalle de pedido
- * para saber qué estados ofrecer.
+ * Devuelve todos los estados con sus transiciones: lo consumen la UI de
+ * seguimiento, los filtros del panel de pedidos y el detalle de pedido para
+ * saber qué estados ofrecer.
+ *
+ * Se incluyen los inactivos (con isActive: false) porque un pedido puede estar
+ * exactamente en uno de ellos: filtrarlos acá los borraba de la UI y el
+ * pedido quedaba sin transiciones posibles (trabado). Que un estado esté
+ * inactivo significa que no se ofrece en filtros ni como paso nuevo del
+ * flujo, no que los pedidos ahí no puedan avanzar.
  */
 export const listPublicOrderStatuses = async (_req: Request, res: Response) => {
   const config = await orderStatusService.getOrderStatusConfig();
-  const data = config.statuses
-    .filter((s) => s.isActive)
-    .map((s) => ({
-      id: s.id,
-      name: s.name,
-      color: s.color,
-      sortOrder: s.sortOrder,
-      isTerminal: s.isTerminal,
-      isCancellation: s.isCancellation,
-      clientCancellable: s.clientCancellable,
-      transitions: config.transitions.get(s.name) ?? [],
-    }));
+  const data = config.statuses.map((s) => ({
+    id: s.id,
+    name: s.name,
+    color: s.color,
+    sortOrder: s.sortOrder,
+    isTerminal: s.isTerminal,
+    isCancellation: s.isCancellation,
+    clientCancellable: s.clientCancellable,
+    isActive: s.isActive,
+    transitions: config.transitions.get(s.name) ?? [],
+  }));
   res.json({ data });
 };
 

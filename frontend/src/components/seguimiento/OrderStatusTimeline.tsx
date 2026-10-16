@@ -59,12 +59,17 @@ export default function OrderStatusTimeline({
     if (!reached.has(history.status)) reached.set(history.status, history.dateTime);
   }
 
-  // Flujo lineal = catálogo configurado sin la rama de cancelación.
+  // Flujo lineal = estados activos del catálogo sin la rama de cancelación.
   const flow: PedidoEstado[] = getFlowEstados(statuses);
   const isCancelled = currentStatus
     ? isCancellation(currentStatus)
     : false;
-  const timelineFlow: PedidoEstado[] = isCancelled
+  // Un pedido puede estar en un estado fuera del flujo: una cancelación, o un
+  // estado que se desactivó mientras el pedido lo tenía. En ambos casos se
+  // muestra igual al final, después de los pasos alcanzados.
+  const outsideFlow =
+    currentStatus !== undefined && !flow.includes(currentStatus);
+  const timelineFlow: PedidoEstado[] = isCancelled || outsideFlow
     ? [...flow.filter((state) => reached.has(state)), currentStatus!]
     : flow;
 

@@ -1,9 +1,20 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, type RenderResult } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import OrderStatusTimeline from "../components/seguimiento/OrderStatusTimeline";
+import { useOrderStatuses } from "../services/orderStatuses";
+import { FALLBACK_ORDER_STATUSES } from "../services/orderStatuses";
 import type { PedidoEstado } from "../types/pedido";
+
+vi.mock("../services/orderStatuses", async () => {
+  const actual = await vi.importActual<
+    typeof import("../services/orderStatuses")
+  >("../services/orderStatuses");
+  return { ...actual, useOrderStatuses: vi.fn() };
+});
+
+const mockedUseOrderStatuses = vi.mocked(useOrderStatuses);
 
 // El timeline consume el catálogo de estados via react-query: se lo envuelve en
 // un provider con el fallback (el request a /order-statuses se resuelve con la
@@ -62,6 +73,13 @@ const PAIRS_TO_DELIVERED: [PedidoEstado, string][] = [
 ];
 
 describe("OrderStatusTimeline", () => {
+  beforeEach(() => {
+    // Por defecto todos los tests corren con el catálogo histórico (fallback).
+    mockedUseOrderStatuses.mockReturnValue({
+      data: FALLBACK_ORDER_STATUSES,
+    } as never);
+  });
+
   it("muestra el flujo completo con los estados futuros atenuados", () => {
     renderWithQuery(
       <OrderStatusTimeline
@@ -163,5 +181,35 @@ describe("OrderStatusTimeline", () => {
     renderWithQuery(<OrderStatusTimeline currentStatus="Confirmado" statusHistories={[]} />);
 
     expect(screen.getByText("Cargando estados...")).toBeInTheDocument();
+  });
+
+  it("muestra el estado actual aunque esté desactivado en el catálogo", () => {
+    // "En preparación" se desactivó mientras el pedido lo tenía: no es un
+    // paso del flujo nuevo, pero el pedido sigue ahí y hay que verlo.
+    mockedUseOrderStatuses.mockReturnValue({
+      data: FALLBACK_ORDER_STATUSES.map((status) =>
+        status.name === "En preparación"
+          ? { ...status, isActive: false }
+          : status,
+      ),
+    } as never);
+
+    renderWithQuery(
+      <OrderStatusTimeline
+        currentStatus="En preparación"
+        statusHistories={history([
+          ["Pendiente", "2026-09-20T12:00:00.000Z"],
+          ["Confirmado", "2026-09-20T12:00:00.001Z"],
+          ["En preparación", "2026-09-20T12:05:00.000Z"],
+        ])}
+      />,
+    );
+
+    // El estado inactivado figura como actual...
+    expect(currentLabels()).toHaveLength(1);
+    expect(currentLabels()[0]).toContain("En preparación");
+    // ...pero no arrastra los pasos posteriores: sigue fuera del flujo.
+    expect(screen.queryByText("Listo para entregar")).not.toBeInTheDocument();
+    expect(screen.queryByText("Entregado")).not.toBeInTheDocument();
   });
 });

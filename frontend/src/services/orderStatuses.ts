@@ -10,6 +10,11 @@ import type { PedidoEstado } from "../types/pedido";
 /**
  * Estado de pedido expuesto por el catálogo configurable
  * (GET /api/order-statuses).
+ *
+ * El catálogo incluye los estados inactivos (isActive: false): un pedido
+ * puede estar en uno de ellos, y si se ocultaran del catálogo la UI no
+ * tendría sus transiciones y el pedido quedaría trabado. Lo que sí se
+ * filtra con isActive son los usos de "alta": filtros y pasos del flujo.
  */
 export interface OrderStatusDto {
   id: string;
@@ -19,6 +24,7 @@ export interface OrderStatusDto {
   isTerminal: boolean;
   isCancellation: boolean;
   clientCancellable: boolean;
+  isActive: boolean;
   /** Nombres de los estados alcanzables desde este. */
   transitions: string[];
 }
@@ -27,7 +33,6 @@ export interface OrderStatusDto {
 export interface AdminOrderStatusDto extends OrderStatusDto {
   countsAsSale: boolean;
   isSystem: boolean;
-  isActive: boolean;
 }
 
 /**
@@ -44,6 +49,7 @@ export const FALLBACK_ORDER_STATUSES: OrderStatusDto[] = ORDER_STATUSES.map(
     isTerminal: (ORDER_STATUS_TRANSITIONS[name] ?? []).length === 0,
     isCancellation: name === "Cancelado",
     clientCancellable: CLIENT_CANCELLABLE_STATUSES.includes(name),
+    isActive: true,
     transitions: ORDER_STATUS_TRANSITIONS[name] ?? [],
   }),
 );
@@ -56,6 +62,7 @@ const toDto = (raw: Record<string, unknown>): OrderStatusDto => ({
   isTerminal: Boolean(raw.isTerminal),
   isCancellation: Boolean(raw.isCancellation),
   clientCancellable: Boolean(raw.clientCancellable),
+  isActive: Boolean(raw.isActive),
   transitions: Array.isArray(raw.transitions)
     ? (raw.transitions as string[]).map(String)
     : [],
@@ -65,7 +72,6 @@ const toAdminDto = (raw: Record<string, unknown>): AdminOrderStatusDto => ({
   ...toDto(raw),
   countsAsSale: Boolean(raw.countsAsSale),
   isSystem: Boolean(raw.isSystem),
-  isActive: Boolean(raw.isActive),
 });
 
 /**
@@ -111,11 +117,17 @@ export const getTransitionsMap = (
   return map;
 };
 
+/**
+ * Flujo lineal del timeline: solo los estados activos que no son
+ * cancelación. Los inactivos quedan fuera porque son un paso que ya no se
+ * ofrece, aunque si un pedido está parado en uno, el componente lo muestra
+ * igual aparte (ver OrderStatusTimeline).
+ */
 export const getFlowEstados = (
   statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
 ): PedidoEstado[] =>
   statuses
-    .filter((s) => !s.isCancellation)
+    .filter((s) => s.isActive && !s.isCancellation)
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((s) => s.name);
 

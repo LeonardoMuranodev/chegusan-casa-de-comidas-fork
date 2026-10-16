@@ -16,6 +16,20 @@ vi.mock("../services/orders", async () => {
   );
   return { ...actual, useOrder: vi.fn(), useUpdateOrderStatus: vi.fn() };
 });
+vi.mock("../services/orderStatuses", async () => {
+  const actual = await vi.importActual<
+    typeof import("../services/orderStatuses")
+  >("../services/orderStatuses");
+  return { ...actual, useTransitionsMap: vi.fn() };
+});
+
+import {
+  FALLBACK_ORDER_STATUSES,
+  getTransitionsMap,
+  useTransitionsMap,
+} from "../services/orderStatuses";
+
+const mockedUseTransitionsMap = vi.mocked(useTransitionsMap);
 
 const mockedUseModal = vi.mocked(useModal);
 const mockedUseOrder = vi.mocked(useOrder);
@@ -79,6 +93,10 @@ function setup(currentStatus: string = "Confirmado") {
 beforeEach(() => {
   vi.clearAllMocks();
   confirmCall = deferred<boolean>();
+  // Por defecto todos los tests corren con el mapa del catálogo histórico.
+  mockedUseTransitionsMap.mockReturnValue(
+    getTransitionsMap(FALLBACK_ORDER_STATUSES),
+  );
 });
 
 describe("AdminOrderDetailPage transiciones", () => {
@@ -161,5 +179,18 @@ describe("AdminOrderDetailPage transiciones", () => {
     expect(
       screen.queryByRole("button", { name: /Marcar/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it("sigue ofreciendo transiciones si el estado actual está desactivado", () => {
+    // Un pedido puede estar en un estado que se desactivó después: el
+    // catálogo lo incluye con sus transiciones para no dejarlo trabado.
+    setup("En preparación");
+
+    expect(
+      screen.getByRole("button", { name: "Marcar Listo para entregar" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Cancelar pedido" }),
+    ).toBeInTheDocument();
   });
 });

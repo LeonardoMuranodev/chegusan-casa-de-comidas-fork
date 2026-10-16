@@ -47,7 +47,12 @@ export default function AdminOrderFilters({
   branches,
 }: AdminOrderFiltersProps) {
   const { data } = useOrderStatuses();
-  const statuses = data ?? FALLBACK_ORDER_STATUSES;
+  // El filtro es un uso de "alta": solo ofrece estados activos. Los
+  // inactivos siguen en el catálogo para que un pedido parado en uno
+  // pueda avanzar (ver AdminOrderDetailPage).
+  const statuses = (data ?? FALLBACK_ORDER_STATUSES).filter(
+    (s) => s.isActive,
+  );
 
   // Opciones del filtro construidas desde el catálogo configurado: la UI y la
   // tabla hablan el mismo catálogo.

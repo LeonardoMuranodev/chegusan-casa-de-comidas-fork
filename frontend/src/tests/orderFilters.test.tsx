@@ -1,9 +1,20 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, type RenderResult } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AdminOrderFilters from "../components/admin/AdminOrderFilters";
+import { useOrderStatuses } from "../services/orderStatuses";
+import { FALLBACK_ORDER_STATUSES } from "../services/orderStatuses";
+
+vi.mock("../services/orderStatuses", async () => {
+  const actual = await vi.importActual<
+    typeof import("../services/orderStatuses")
+  >("../services/orderStatuses");
+  return { ...actual, useOrderStatuses: vi.fn() };
+});
+
+const mockedUseOrderStatuses = vi.mocked(useOrderStatuses);
 
 // El filtro arma sus opciones desde el catálogo de estados (react-query): con
 // el provider y el fallback se obtienen los 8 estados por defecto.
@@ -55,6 +66,13 @@ function Filters({ status = "" }: { status?: string }) {
 }
 
 describe("AdminOrderFilters", () => {
+  beforeEach(() => {
+    // Por defecto todos los tests corren con el catálogo histórico (fallback).
+    mockedUseOrderStatuses.mockReturnValue({
+      data: FALLBACK_ORDER_STATUSES,
+    } as never);
+  });
+
   it.each(EXPECTED_DOTS)(
     "muestra el punto %s con el color de su badge",
     async (label, dotClass) => {
@@ -110,5 +128,25 @@ describe("AdminOrderFilters", () => {
     const dot = trigger.querySelector("span[aria-hidden]");
 
     expect(dot?.className).toContain("bg-indigo-500");
+  });
+
+  it("no ofrece estados desactivados en el filtro", async () => {
+    // Un estado desactivado no se ofrece como filtro nuevo, aunque siga en
+    // el catálogo para que los pedidos parados en él puedan avanzar.
+    mockedUseOrderStatuses.mockReturnValue({
+      data: FALLBACK_ORDER_STATUSES.map((status) =>
+        status.name === "En preparación"
+          ? { ...status, isActive: false }
+          : status,
+      ),
+    } as never);
+
+    renderWithQuery(<Filters />);
+    await openStatusDropdown();
+
+    expect(screen.queryByRole("option", { name: "En preparación" })).toBeNull();
+    expect(
+      screen.getByRole("option", { name: "Confirmado" }),
+    ).toBeInTheDocument();
   });
 });
