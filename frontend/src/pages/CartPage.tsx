@@ -35,6 +35,8 @@ function CartPage() {
     clearCart,
     getSubtotal,
     getDiscount,
+    getCombos,
+    getComboHints,
     getTotal,
     getTotalItems,
   } = useCart();
@@ -163,6 +165,11 @@ function CartPage() {
 
   const branches = branchesData?.data ?? [];
 
+  const combos = getCombos();
+  const combosApplied = combos.length > 0;
+  const combosTotal = combos.reduce((sum, combo) => sum + combo.amount, 0);
+  const pendingComboHints = getComboHints().filter((hint) => hint.missing.length > 0);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
       <SectionHeader
@@ -174,12 +181,12 @@ function CartPage() {
         <div className="space-y-4">
           {items.map(({ product, quantity, options, lineId }) => {
             const isDrink = product.category?.name === "Bebidas";
-            const promo = lineDiscount(
-              product.price,
-              quantity,
-              product.promotions,
-              isDrink,
-            );
+            // Si ganó un combo, las promos de línea no se aplican: mostramos el
+            // combo como badge y el descuento se desglosa en el resumen.
+            const linePromo = combosApplied
+              ? { amount: 0, label: null, discountPercent: 0 }
+              : lineDiscount(product.price, quantity, product.promotions, isDrink);
+            const inCombo = combosApplied && combos.some((c) => c.productIds.includes(product.id));
             const lineTotal = lineUnitPrice(product, options) * quantity;
             return (
               <CardCart
@@ -188,13 +195,25 @@ function CartPage() {
                 options={options}
                 lineId={lineId}
                 quantity={quantity}
-                promo={promo}
+                promo={linePromo}
+                badge={inCombo ? "En combo" : null}
                 lineTotal={lineTotal}
                 onRemove={removeItem}
                 onUpdateQuantity={updateQuantity}
               />
             );
           })}
+
+          {pendingComboHints.map((hint) => (
+            <div
+              key={hint.promotionId}
+              className="rounded-2xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-3 text-sm text-cream"
+            >
+              <span className="font-bold">Combo {hint.name}:</span> agregá{" "}
+              {hint.missing.map((p) => p.name).join(", ")} para acceder al{" "}
+              {hint.discountPercent}% de descuento.
+            </div>
+          ))}
 
           <div className="flex gap-2">
             <Button to="/catalogo" variant="secondary" size="sm">
@@ -220,13 +239,37 @@ function CartPage() {
                 AR$ {formatPrice(getSubtotal())}
               </span>
             </div>
-            {getDiscount() > 0 && (
-              <div className="flex justify-between">
-                <span className="text-white/60">Descuentos</span>
-                <span className="font-bold text-emerald-400">
-                  − AR$ {formatPrice(getDiscount())}
-                </span>
-              </div>
+            {combosApplied ? (
+              <>
+                {combos.map((combo) => (
+                  <div key={combo.promotionId} className="flex justify-between">
+                    <span className="text-white/60">
+                      Combo {combo.name}
+                      {combo.sets > 1 ? ` ×${combo.sets}` : ""}
+                    </span>
+                    <span className="font-bold text-emerald-400">
+                      − AR$ {formatPrice(combo.amount)}
+                    </span>
+                  </div>
+                ))}
+                {getDiscount() > combosTotal && (
+                  <div className="flex justify-between">
+                    <span className="text-white/60">Otras promos</span>
+                    <span className="font-bold text-emerald-400">
+                      − AR$ {formatPrice(getDiscount() - combosTotal)}
+                    </span>
+                  </div>
+                )}
+              </>
+            ) : (
+              getDiscount() > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-white/60">Descuentos</span>
+                  <span className="font-bold text-emerald-400">
+                    − AR$ {formatPrice(getDiscount())}
+                  </span>
+                </div>
+              )
             )}
             <div className="flex justify-between">
               <span className="text-white/60">Envío</span>

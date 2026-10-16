@@ -11,6 +11,8 @@ interface CardCartProps {
   lineId: string;
   quantity: number;
   promo: { amount: number; label?: string | null };
+  /** Etiqueta breve cuando la línea participa de un combo aplicado (ej. "En combo"). */
+  badge?: string | null;
   lineTotal: number;
   onRemove: (lineId: string) => void;
   onUpdateQuantity: (lineId: string, delta: 1 | -1) => void;
@@ -22,6 +24,7 @@ export default function CardCart({
   lineId,
   quantity,
   promo,
+  badge,
   lineTotal,
   onRemove,
   onUpdateQuantity,
@@ -56,6 +59,11 @@ export default function CardCart({
             >
               {product.name}
             </div>
+            {badge ? (
+              <span className="inline-flex items-center rounded-full border border-cyan-400/50 bg-cyan-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300 mt-1">
+                {badge}
+              </span>
+            ) : null}
             <div className="text-xs text-white/80">
               {product.description}
             </div>

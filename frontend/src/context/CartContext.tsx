@@ -9,7 +9,12 @@ import {
 } from "react";
 import type { Product, ProductOption } from "../types/product";
 import type { CartItem } from "../types/cart";
-import { DRINK_CATEGORY_NAME, lineDiscount } from "../utils/promotion";
+import {
+  comboHints,
+  orderDiscount,
+  type ComboDiscount,
+  type ComboHint,
+} from "../utils/promotion";
 import { cartLineId, lineUnitPrice } from "../utils/customization";
 
 interface CartContextValue {
@@ -20,6 +25,10 @@ interface CartContextValue {
   clearCart: () => void;
   getSubtotal: () => number;
   getDiscount: () => number;
+  /** Combos efectivamente aplicados al carrito (vacío si gana la promo de línea). */
+  getCombos: () => ComboDiscount[];
+  /** Combos que tocan el carrito y a los que les falta algún producto. */
+  getComboHints: () => ComboHint[];
   getTotal: () => number;
   getTotalItems: () => number;
 }
@@ -104,24 +113,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [items],
   );
 
-  const getDiscount = useCallback(
-    () =>
-      items.reduce((sum, item) => {
-        const isDrink = item.product.category?.name === DRINK_CATEGORY_NAME;
-        // Las promos se calculan sobre el precio base: el recargo por
-        // personalización no participa del descuento (igual que en el backend).
-        return (
-          sum +
-          lineDiscount(
-            item.product.price,
-            item.quantity,
-            item.product.promotions,
-            isDrink,
-          ).amount
-        );
-      }, 0),
-    [items],
-  );
+  // El descuento se resuelve a nivel pedido (igual que en el backend): los combos
+  // agrupan productos de distintas líneas y no se apilan con las promos de línea.
+  const discount = useMemo(() => orderDiscount(items), [items]);
+  const comboHintList = useMemo(() => comboHints(items), [items]);
+
+  const getDiscount = useCallback(() => discount.total, [discount]);
+  const getCombos = useCallback(() => discount.combos, [discount]);
+  const getComboHints = useCallback(() => comboHintList, [comboHintList]);
 
   const getTotal = useCallback(
     () => getSubtotal() - getDiscount(),
@@ -142,6 +141,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       clearCart,
       getSubtotal,
       getDiscount,
+      getCombos,
+      getComboHints,
       getTotal,
       getTotalItems,
     }),
@@ -153,6 +154,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       clearCart,
       getSubtotal,
       getDiscount,
+      getCombos,
+      getComboHints,
       getTotal,
       getTotalItems,
     ],
