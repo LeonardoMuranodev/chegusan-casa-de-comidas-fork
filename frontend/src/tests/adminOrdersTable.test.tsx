@@ -7,6 +7,11 @@ import AdminOrdersTable from "../components/admin/AdminOrdersTable";
 import { useModal } from "../context/ModalContext";
 import { useUpdateOrderStatus } from "../services/orders";
 import type { AdminOrderDto } from "../services/orders";
+import {
+  FALLBACK_ORDER_STATUSES,
+  getTransitionsMap,
+  useTransitionsMap,
+} from "../services/orderStatuses";
 
 vi.mock("../context/ModalContext", () => ({ useModal: vi.fn() }));
 vi.mock("../services/orders", async () => {
@@ -15,9 +20,16 @@ vi.mock("../services/orders", async () => {
   );
   return { ...actual, useUpdateOrderStatus: vi.fn() };
 });
+vi.mock("../services/orderStatuses", async () => {
+  const actual = await vi.importActual<
+    typeof import("../services/orderStatuses")
+  >("../services/orderStatuses");
+  return { ...actual, useTransitionsMap: vi.fn() };
+});
 
 const mockedUseModal = vi.mocked(useModal);
 const mockedUseUpdateOrderStatus = vi.mocked(useUpdateOrderStatus);
+const mockedUseTransitionsMap = vi.mocked(useTransitionsMap);
 
 const baseOrder = {
   creationDate: "2026-01-01T12:00:00.000Z",
@@ -31,9 +43,22 @@ const orders = [
   { ...baseOrder, id: "order-2", currentStatus: "Entregado" },
 ] as AdminOrderDto[];
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+let confirmCall: { promise: Promise<boolean>; resolve: (value: boolean) => void };
+
 function setup() {
   const alert = vi.fn().mockResolvedValue(undefined);
-  mockedUseModal.mockReturnValue({ confirm: vi.fn(), alert } as never);
+  mockedUseModal.mockReturnValue({
+    confirm: vi.fn(() => confirmCall.promise),
+    alert,
+  } as never);
 
   const mutateAsync = vi.fn().mockResolvedValue({} as never);
   mockedUseUpdateOrderStatus.mockReturnValue({
@@ -65,6 +90,11 @@ async function openMenu(shortId: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  confirmCall = deferred<boolean>();
+  // Por defecto todos los tests corren con el mapa del catálogo histórico.
+  mockedUseTransitionsMap.mockReturnValue(
+    getTransitionsMap(FALLBACK_ORDER_STATUSES),
+  );
 });
 
 describe("AdminOrdersTable avance de estado", () => {
@@ -79,7 +109,41 @@ describe("AdminOrdersTable avance de estado", () => {
     ]);
   });
 
-  it("avanza al siguiente estado al elegir la opción", async () => {
+  it("con varias opciones muestra el selector en vez de avanzar a ciegas", async () => {
+    const { mutateAsync } = setup();
+    const user = await openMenu("ORDER-1");
+
+    await user.click(
+      screen.getByRole("menuitem", { name: "Pasar de estado" }),
+    );
+
+    // Confirmado tiene dos destinos (En preparación y Cancelado): elige cuál.
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Marcar En preparación" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Cancelar pedido" }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Marcar En preparación" }),
+    );
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce());
+    expect(mutateAsync).toHaveBeenCalledWith({
+      id: "order-1",
+      status: "En preparación",
+    });
+  });
+
+  it("con un solo destino avanza directo sin preguntar", async () => {
+    mockedUseTransitionsMap.mockReturnValue(
+      new Map([
+        ["Confirmado", ["En preparación"]],
+        ["Entregado", []],
+      ]),
+    );
     const { mutateAsync } = setup();
     await openMenu("ORDER-1");
     const user = userEvent.setup();
@@ -92,6 +156,26 @@ describe("AdminOrdersTable avance de estado", () => {
     expect(mutateAsync).toHaveBeenCalledWith({
       id: "order-1",
       status: "En preparación",
+    });
+    expect(screen.queryByText("Pasar de estado")).not.toBeInTheDocument();
+  });
+
+  it("pide confirmación si la opción elegida es cancelación", async () => {
+    const { mutateAsync } = setup();
+    const user = await openMenu("ORDER-1");
+
+    await user.click(
+      screen.getByRole("menuitem", { name: "Pasar de estado" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Cancelar pedido" }));
+
+    expect(mutateAsync).not.toHaveBeenCalled();
+
+    confirmCall.resolve(true);
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce());
+    expect(mutateAsync).toHaveBeenCalledWith({
+      id: "order-1",
+      status: "Cancelado",
     });
   });
 

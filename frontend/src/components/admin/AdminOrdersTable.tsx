@@ -1,23 +1,73 @@
+import { useState } from "react";
 import { ArrowRight, Eye } from "lucide-react";
 import {
   useUpdateOrderStatus,
   type AdminOrderDto,
 } from "../../services/orders";
-import { useAdvanceTarget } from "../../services/orderStatuses";
+import {
+  useCancellationEstados,
+  useTransitionsMap,
+} from "../../services/orderStatuses";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import OrderBadge from "../pedidos/OrderBadge";
 import RowActions from "../ui/RowActions";
+import Modal from "../ui/Modal";
 import { formatPrice } from "../../utils/format";
+
+interface ChooserState {
+  orderId: string;
+  shortId: string;
+  targets: string[];
+}
 
 export default function AdminOrdersTable({
   orders,
 }: {
   orders: AdminOrderDto[];
 }) {
-  const { alert } = useModal();
+  const { confirm, alert } = useModal();
   const updateStatus = useUpdateOrderStatus();
-  const advanceTarget = useAdvanceTarget();
+  const transitionsMap = useTransitionsMap();
+  const isCancellation = useCancellationEstados();
+  const [chooser, setChooser] = useState<ChooserState | null>(null);
+
+  const advance = async (orderId: string, shortId: string, target: string) => {
+    if (updateStatus.isPending) return;
+    if (isCancellation(target)) {
+      const ok = await confirm({
+        title: "Cancelar pedido",
+        message: `¿Seguro que querés cancelar el pedido #${shortId}?`,
+        confirmLabel: "Cancelar pedido",
+      });
+      if (!ok) return;
+    }
+    try {
+      await updateStatus.mutateAsync({ id: orderId, status: target });
+      await alert({
+        title: "Estado actualizado",
+        message: `El pedido pasó a "${target}".`,
+      });
+    } catch (err) {
+      await alert({
+        title: "No se pudo actualizar el estado",
+        message: getErrorMessage(err),
+      });
+    }
+  };
+
+  const handlePick = (order: AdminOrderDto, shortId: string) => {
+    const targets = transitionsMap.get(order.currentStatus) ?? [];
+    if (targets.length === 0 || updateStatus.isPending) return;
+    // Un solo destino posible: avanza directo. Varias opciones (ramificación
+    // o cancelación): el admin elige cuál, en vez de avanzar a ciegas.
+    if (targets.length === 1) {
+      void advance(order.id, shortId, targets[0]);
+      return;
+    }
+    setChooser({ orderId: order.id, shortId, targets });
+  };
+
   if (orders.length === 0) {
     return (
       <div
@@ -60,24 +110,7 @@ export default function AdminOrdersTable({
             ? `${order.user.first_name} ${order.user.last_name}`
             : "—";
           const sucursal = order.branch?.name ?? "—";
-          // Avance lineal según el catálogo (nunca estados de cancelación).
-          const nextFlow = advanceTarget(order.currentStatus);
-
-          const handleAdvance = async () => {
-            if (!nextFlow || updateStatus.isPending) return;
-            try {
-              await updateStatus.mutateAsync({ id: order.id, status: nextFlow });
-              await alert({
-                title: "Estado actualizado",
-                message: `El pedido pasó a "${nextFlow}".`,
-              });
-            } catch (err) {
-              await alert({
-                title: "No se pudo actualizar el estado",
-                message: getErrorMessage(err),
-              });
-            }
-          };
+          const targets = transitionsMap.get(order.currentStatus) ?? [];
 
           return (
             <div
@@ -144,14 +177,14 @@ export default function AdminOrdersTable({
                       icon: <Eye className="w-4 h-4" aria-hidden="true" />,
                       to: `/admin/pedidos/${order.id}`,
                     },
-                    ...(nextFlow
+                    ...(targets.length
                       ? [
                           {
                             label: "Pasar de estado",
                             icon: (
                               <ArrowRight className="w-4 h-4" aria-hidden="true" />
                             ),
-                            onClick: handleAdvance,
+                            onClick: () => handlePick(order, shortId),
                             disabled: updateStatus.isPending,
                           },
                         ]
@@ -163,6 +196,33 @@ export default function AdminOrdersTable({
           );
         })}
       </div>
+      {chooser && (
+        <Modal
+          title="Pasar de estado"
+          message={`Elegí a qué estado pasar el pedido #${chooser.shortId}.`}
+          onClose={() => setChooser(null)}
+          actions={[
+            ...chooser.targets.map((target) => ({
+              label: isCancellation(target)
+                ? "Cancelar pedido"
+                : `Marcar ${target}`,
+              variant: isCancellation(target)
+                ? ("secondary" as const)
+                : ("primary" as const),
+              disabled: updateStatus.isPending,
+              onClick: () => {
+                setChooser(null);
+                void advance(chooser.orderId, chooser.shortId, target);
+              },
+            })),
+            {
+              label: "Cerrar",
+              variant: "secondary" as const,
+              onClick: () => setChooser(null),
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }
