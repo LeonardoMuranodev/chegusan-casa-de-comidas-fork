@@ -1,4 +1,9 @@
-import { BelongsToManySetAssociationsMixin, DataTypes, Model } from 'sequelize';
+import {
+  BelongsToManyGetAssociationsMixin,
+  BelongsToManySetAssociationsMixin,
+  DataTypes,
+  Model,
+} from 'sequelize';
 import { sequelize } from '../config/database';
 import { Product } from './Product';
 
@@ -14,6 +19,7 @@ export class Promotion extends Model {
   declare imageUrl: string | null;
   declare isActive: boolean;
   declare products?: Product[];
+  declare getProducts: BelongsToManyGetAssociationsMixin<Product>;
   declare setProducts: BelongsToManySetAssociationsMixin<Product, string>;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;

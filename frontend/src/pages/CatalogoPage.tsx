@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import CombosShowcase from "../components/combo/CombosShowcase";
 import ProductCard from "../components/ProductCard";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
@@ -115,6 +116,8 @@ function CatalogoPage() {
         title="Menú"
         subtitle="Explorá el menú y encontrá tu antojo."
       />
+
+      {!promoId && <CombosShowcase variant="embedded" />}
 
       {promoFilter && (
         <div className="mb-6 flex items-center gap-3 px-4 py-3 rounded-xl bg-brand/15 border border-brand/40 text-brand animate-slide-in">
