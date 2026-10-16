@@ -10,21 +10,7 @@ import {
   useAdminOrderStatuses,
   useDeleteOrderStatusConfig,
   useSetOrderStatusActive,
-  type AdminOrderStatusDto,
 } from "../../services/orderStatuses";
-
-// Señales de comportamiento que definen los flags del catálogo. Si un estado
-// no tiene ninguna, la celda muestra "—" (sigue siendo configurable después).
-const SIGNAL_BADGES: {
-  key: keyof AdminOrderStatusDto;
-  label: string;
-  variant: "blue" | "rose" | "violet" | "sun";
-}[] = [
-  { key: "isTerminal", label: "Terminal", variant: "blue" },
-  { key: "isCancellation", label: "Cancelación", variant: "rose" },
-  { key: "countsAsSale", label: "Es venta", variant: "violet" },
-  { key: "clientCancellable", label: "Cliente cancela", variant: "sun" },
-];
 
 export default function AdminEstadosPedidoPage() {
   const { confirm, alert } = useModal();
@@ -129,12 +115,11 @@ export default function AdminEstadosPedidoPage() {
           <div role="table" aria-label="Estados de pedido">
             <div
               role="row"
-              className="hidden md:grid grid-cols-[1.4fr_0.4fr_1.6fr_1.3fr_0.7fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              className="hidden md:grid grid-cols-[1.4fr_0.4fr_1.6fr_0.7fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
               <span role="columnheader">Estado</span>
               <span role="columnheader">Orden</span>
               <span role="columnheader">Transiciones hacia</span>
-              <span role="columnheader">Señales</span>
               <span role="columnheader">Estado</span>
               <span role="columnheader" className="text-right">
                 Acciones
@@ -142,14 +127,11 @@ export default function AdminEstadosPedidoPage() {
             </div>
             <div className="divide-y divide-white/10">
               {data.map((status) => {
-                const signals = SIGNAL_BADGES.filter((signal) =>
-                  status[signal.key],
-                );
                 return (
                   <div
                     key={status.id}
                     role="row"
-                    className="grid grid-cols-[auto_1fr] md:grid-cols-[1.4fr_0.4fr_1.6fr_1.3fr_0.7fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                    className="grid grid-cols-[auto_1fr] md:grid-cols-[1.4fr_0.4fr_1.6fr_0.7fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
                   >
                     <div
                       role="cell"
@@ -189,17 +171,6 @@ export default function AdminEstadosPedidoPage() {
                           ? status.transitions.join(", ")
                           : "—"}
                       </span>
-                    </div>
-                    <div role="cell" className="hidden md:flex flex-wrap gap-1">
-                      {signals.length ? (
-                        signals.map((signal) => (
-                          <Badge key={signal.key} variant={signal.variant}>
-                            {signal.label}
-                          </Badge>
-                        ))
-                      ) : (
-                        <span className="text-xs text-white/50">—</span>
-                      )}
                     </div>
                     <div role="cell" className="hidden md:block">
                       <Badge variant={status.isActive ? "primary" : "gray"}>
