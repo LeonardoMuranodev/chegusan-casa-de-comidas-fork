@@ -44,7 +44,7 @@ export default function ComboCard({ promotion }: { promotion: PublicPromotion })
   };
 
   const buttonLabel = outOfStock
-    ? "Sin stock"
+    ? "Combo temporalmente no disponible"
     : added
       ? "Agregado ✓"
       : needsCustomization
@@ -100,7 +100,7 @@ export default function ComboCard({ promotion }: { promotion: PublicPromotion })
             </div>
             <span className="min-w-0 flex-1 truncate text-sm">{product.name}</span>
             {!product.isAvailable || product.stock < 1 ? (
-              <span className="text-[11px] font-bold text-rose-300">Sin stock</span>
+              <span className="text-[11px] font-bold text-rose-300">Agotado</span>
             ) : (
               <span className="text-xs tabular-nums text-cream/50">
                 ${formatPrice(product.price)}

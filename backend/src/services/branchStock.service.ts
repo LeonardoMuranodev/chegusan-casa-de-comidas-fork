@@ -1,0 +1,213 @@
+import { Op } from 'sequelize';
+import { BranchProduct, Product, Category, Branch } from '../models';
+import { BranchStockQuery, UpdateBranchStockInput } from '../schemas/branchStock.schema';
+import { ApiError } from '../utils/ApiError';
+import { buildPaginatedResponse } from '../utils/pagination';
+
+const PRODUCT_INCLUDE = {
+  model: Product,
+  as: 'product',
+  attributes: ['id', 'name', 'imageUrl', 'isAvailable'],
+  include: [
+    {
+      model: Category,
+      as: 'category',
+      attributes: ['id', 'name'],
+    },
+  ],
+};
+
+/**
+ * Lista el stock de todos los productos de una sucursal con filtros y paginación.
+ */
+export const listBranchStock = async (branchId: string, query: BranchStockQuery) => {
+  const branch = await Branch.findByPk(branchId, { attributes: ['id'] });
+  if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404);
+
+  const { page, limit, categoryId, lowStock, outOfStock, search } = query;
+
+  const where: Record<string, unknown> = { branchId };
+  if (outOfStock === 'true') {
+    where.stock = 0;
+  } else if (lowStock === 'true') {
+    // stock > 0 AND stock <= minStockAlert
+    where.stock = { [Op.gt]: 0 };
+  }
+
+  const productWhere: Record<string, unknown> = {};
+  if (categoryId) productWhere.categoryId = categoryId;
+  if (search) productWhere.name = { [Op.iLike]: `%${search}%` };
+
+  const { rows, count } = await BranchProduct.findAndCountAll({
+    where,
+    include: [
+      {
+        ...PRODUCT_INCLUDE,
+        where: Object.keys(productWhere).length > 0 ? productWhere : undefined,
+        required: true,
+      },
+    ],
+    order: [
+      ['stock', 'ASC'],
+      [{ model: Product, as: 'product' }, 'name', 'ASC'],
+    ],
+    limit,
+    offset: (page - 1) * limit,
+    distinct: true,
+  });
+
+  const data = rows.map((bp) => {
+    const typed = bp as unknown as {
+      id: string; branchId: string; productId: string;
+      stock: number; minStockAlert: number; isAvailable: boolean;
+      product: { id: string; name: string; imageUrl: string; isAvailable: boolean; category: { id: string; name: string } };
+    };
+    const level =
+      typed.stock === 0 ? 'out_of_stock'
+      : typed.stock <= typed.minStockAlert ? 'low_stock'
+      : 'ok';
+
+    // Aplicar filtro post-query para low_stock (stock <= minStockAlert es relacional)
+    if (lowStock === 'true' && level !== 'low_stock') return null;
+
+    return {
+      id: typed.id,
+      branchId: typed.branchId,
+      productId: typed.productId,
+      stock: typed.stock,
+      minStockAlert: typed.minStockAlert,
+      isAvailable: typed.isAvailable,
+      stockLevel: level,
+      product: typed.product,
+    };
+  }).filter(Boolean);
+
+  return buildPaginatedResponse(data, count, page, limit);
+};
+
+/**
+ * Actualiza stock, umbral de alerta y/o disponibilidad de un producto en una sucursal.
+ * Crea la fila si no existe (upsert).
+ */
+export const updateBranchStock = async (
+  branchId: string,
+  productId: string,
+  input: UpdateBranchStockInput,
+) => {
+  const [branch, product] = await Promise.all([
+    Branch.findByPk(branchId, { attributes: ['id'] }),
+    Product.findByPk(productId, { attributes: ['id', 'name'] }),
+  ]);
+  if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404);
+  if (!product) throw new ApiError('PRODUCT_NOT_FOUND', 'Producto no encontrado.', 404);
+
+  const [bp] = await BranchProduct.findOrCreate({
+    where: { branchId, productId },
+    defaults: {
+      branchId,
+      productId,
+      stock: input.stock ?? 0,
+      minStockAlert: input.minStockAlert ?? 5,
+      isAvailable: input.isAvailable ?? true,
+    },
+  });
+
+  const updates: Record<string, unknown> = {};
+  if (input.stock !== undefined) updates.stock = input.stock;
+  if (input.minStockAlert !== undefined) updates.minStockAlert = input.minStockAlert;
+  if (input.isAvailable !== undefined) updates.isAvailable = input.isAvailable;
+
+  if (Object.keys(updates).length > 0) await bp.update(updates);
+
+  const level =
+    bp.stock === 0 ? 'out_of_stock'
+    : bp.stock <= bp.minStockAlert ? 'low_stock'
+    : 'ok';
+
+  return {
+    id: bp.id,
+    branchId: bp.branchId,
+    productId: bp.productId,
+    stock: bp.stock,
+    minStockAlert: bp.minStockAlert,
+    isAvailable: bp.isAvailable,
+    stockLevel: level,
+  };
+};
+
+/**
+ * Verifica si una sucursal tiene stock completo para los items del carrito.
+ * Retorna true si puede atender el pedido, false si le falta algún ítem.
+ */
+export const branchHasFullStock = async (
+  branchId: string,
+  items: { productId: string; quantity: number }[],
+): Promise<boolean> => {
+  if (!items || items.length === 0) return true;
+
+  const productIds = items.map((i) => i.productId);
+  const branchProducts = await BranchProduct.findAll({
+    where: { branchId, productId: productIds, isAvailable: true },
+    attributes: ['productId', 'stock'],
+  });
+
+  const bpMap = new Map(branchProducts.map((bp) => [bp.productId, bp.stock]));
+
+  for (const item of items) {
+    const stock = bpMap.get(item.productId) ?? 0;
+    if (stock < item.quantity) return false;
+  }
+  return true;
+};
+
+/**
+ * Calcula el stock máximo disponible de un producto en CUALQUIER sucursal activa.
+ * Se usa para el mensaje de error diferenciado (stock parcial vs agotado global).
+ */
+export const getGlobalMaxStock = async (productId: string): Promise<number> => {
+  const result = await BranchProduct.findOne({
+    where: { productId, isAvailable: true, stock: { [Op.gt]: 0 } },
+    include: [{ model: Branch, as: 'branch', attributes: [], where: { isActive: true } }],
+    order: [['stock', 'DESC']],
+    attributes: ['stock'],
+  });
+  return result?.stock ?? 0;
+};
+
+/**
+ * Retorna, para cada productId, el máximo stock disponible en cualquier sucursal activa.
+ * Mapa productId -> maxAvailableStock.
+ */
+export const getGlobalMaxStockMap = async (
+  productIds: string[],
+): Promise<Map<string, number>> => {
+  const rows = await BranchProduct.findAll({
+    where: { productId: productIds, isAvailable: true },
+    include: [{ model: Branch, as: 'branch', attributes: [], where: { isActive: true }, required: true }],
+    attributes: ['productId', 'stock'],
+    order: [['stock', 'DESC']],
+  });
+
+  const maxMap = new Map<string, number>();
+  for (const row of rows) {
+    const current = maxMap.get(row.productId) ?? 0;
+    if (row.stock > current) maxMap.set(row.productId, row.stock);
+  }
+  return maxMap;
+};
+
+/**
+ * Lista el stock global de todos los productos (máximo a través de sucursales).
+ * Usado por el catálogo para mostrar badge "Agotado" si stock === 0 en TODAS las sucursales.
+ */
+export const getProductsGlobalStockStatus = async (
+  productIds: string[],
+): Promise<Map<string, { maxStock: number; isGloballyAvailable: boolean }>> => {
+  const maxMap = await getGlobalMaxStockMap(productIds);
+  const result = new Map<string, { maxStock: number; isGloballyAvailable: boolean }>();
+  for (const productId of productIds) {
+    const maxStock = maxMap.get(productId) ?? 0;
+    result.set(productId, { maxStock, isGloballyAvailable: maxStock > 0 });
+  }
+  return result;
+};

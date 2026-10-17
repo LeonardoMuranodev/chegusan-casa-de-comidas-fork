@@ -9,6 +9,7 @@ import {
   Tag,
   Users,
   Utensils,
+  Boxes,
 } from "lucide-react";
 
 export interface AdminSection {
@@ -35,6 +36,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     icon: LayoutGrid,
   },
   { to: "/admin/productos", label: "Productos", end: false, icon: Utensils },
+  { to: "/admin/stock", label: "Control de Stock", end: false, icon: Boxes },
   {
     to: "/admin/promociones",
     label: "Promociones",

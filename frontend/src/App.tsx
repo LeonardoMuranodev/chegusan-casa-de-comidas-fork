@@ -68,6 +68,9 @@ const AdminProductosPage = lazy(
 const AdminProductoFormPage = lazy(
   () => import("./pages/admin/AdminProductoFormPage"),
 );
+const AdminStockPage = lazy(
+  () => import("./pages/admin/AdminStockPage"),
+);
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function PageLoader() {
@@ -425,6 +428,14 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <AdminProductoFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="stock"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminStockPage />
               </Suspense>
             }
           />

@@ -66,7 +66,8 @@ function ProductCard({ product }: { product: Product }) {
   const isOutOfStock = product.stock === 0;
 
   return (
-    <article className="group w-full h-full">
+    <article className={`group w-full h-full ${isOutOfStock ? "opacity-60 grayscale-[0.35] cursor-not-allowed" : ""}`}>
+
       <div className="relative block w-full h-full min-h-85 rounded-3xl overflow-hidden border-1.5 border-ink transition-colors duration-500 ease-in-out motion-reduce:transition-none">
         {product.imageUrl ? (
           <>
@@ -88,8 +89,8 @@ function ProductCard({ product }: { product: Product }) {
         <div className="absolute inset-x-0 bottom-0 h-[52%] bg-linear-to-t from-black/55 via-black/25 to-transparent pointer-events-none" />
         {isOutOfStock && (
           <div className="absolute top-4 right-4 z-10">
-            <Badge variant="primary" className="w-fit">
-              Sin stock
+            <Badge variant="rose" className="w-fit font-bold shadow-md">
+              Agotado
             </Badge>
           </div>
         )}
@@ -138,7 +139,7 @@ function ProductCard({ product }: { product: Product }) {
                 className="mt-2 w-full"
               >
                 {comboOutOfStock
-                  ? "Combo sin stock"
+                  ? "Combo temporalmente no disponible"
                   : addedCombo
                     ? "Combo agregado ✓"
                     : "Agregar combo completo"}
@@ -159,7 +160,7 @@ function ProductCard({ product }: { product: Product }) {
                   : added
                     ? "Agregado ✓"
                     : isOutOfStock
-                      ? "Sin stock"
+                      ? "Agotado"
                       : "Agregar"}
               </span>
               {!added && !isOutOfStock && !product.hasOptions && (

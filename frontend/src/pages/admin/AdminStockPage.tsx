@@ -1,0 +1,578 @@
+import { useEffect, useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  AlertTriangle,
+  Boxes,
+  CheckCircle2,
+  Minus,
+  Plus,
+  Power,
+  RotateCcw,
+  Store,
+  XCircle,
+} from "lucide-react";
+import Badge from "../../components/ui/Badge";
+import Button from "../../components/ui/Button";
+import ErrorState from "../../components/ui/ErrorState";
+import { InputSearch } from "../../components/ui/InputSearch";
+import { InputSelect } from "../../components/ui/InputSelect";
+import Pagination from "../../components/ui/Pagination";
+import SectionHeader from "../../components/ui/SectionHeader";
+import { useModal } from "../../context/ModalContext";
+import { useBranches } from "../../services/branches";
+import { useCategories } from "../../services/categories";
+import { useBranchStock, useUpdateBranchStock } from "../../services/branchStock";
+import { getErrorMessage } from "../../services/api";
+import type { BranchProductItem } from "../../types/branchStock";
+
+const ALERT_FILTERS = [
+  { value: "all", label: "Todos los niveles" },
+  { value: "low", label: "Stock bajo (Alerta)", dot: "bg-amber-400" },
+  { value: "out", label: "Agotados", dot: "bg-rose-500" },
+];
+
+export default function AdminStockPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { alert } = useModal();
+
+  const selectedBranchId = searchParams.get("branchId") || "";
+  const page = Number(searchParams.get("page")) || 1;
+  const limit = Number(searchParams.get("limit")) || 20;
+  const search = searchParams.get("search") || "";
+  const categoryId = searchParams.get("categoryId") || "";
+  const alertFilter = searchParams.get("alert") || "all";
+
+  const [searchInput, setSearchInput] = useState(search);
+  const [editingStockId, setEditingStockId] = useState<string | null>(null);
+  const [tempStockValue, setTempStockValue] = useState<number>(0);
+  const [editingAlertId, setEditingAlertId] = useState<string | null>(null);
+  const [tempAlertValue, setTempAlertValue] = useState<number>(5);
+
+  // Cargar sucursales
+  const { data: branchesData, isLoading: isLoadingBranches } = useBranches({ limit: 100, isActive: true });
+  const branches = branchesData?.data || [];
+
+  // Si no hay branchId en la URL, seleccionar la primera sucursal activa
+  useEffect(() => {
+    if (!selectedBranchId && branches.length > 0) {
+      const next = new URLSearchParams(searchParams);
+      next.set("branchId", branches[0].id);
+      setSearchParams(next, { replace: true });
+    }
+  }, [selectedBranchId, branches, searchParams, setSearchParams]);
+
+  // Debounce para búsqueda
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const cur = searchParams.get("search") || "";
+      if (searchInput.trim() !== cur) {
+        const next = new URLSearchParams(searchParams);
+        if (searchInput.trim()) next.set("search", searchInput.trim());
+        else next.delete("search");
+        next.set("page", "1");
+        setSearchParams(next);
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => setSearchInput(search), [search]);
+
+  // Query de stock para la sucursal seleccionada
+  const { data, isLoading, error, refetch, isFetching } = useBranchStock(selectedBranchId, {
+    page,
+    limit,
+    search: search || undefined,
+    categoryId: categoryId || undefined,
+    lowStock: alertFilter === "low",
+    outOfStock: alertFilter === "out",
+  });
+
+  const { data: categoriesData } = useCategories({ limit: 100 });
+  const updateStockMutation = useUpdateBranchStock(selectedBranchId);
+
+  const updateParam = (key: string, value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key !== "page") next.set("page", "1");
+    setSearchParams(next);
+  };
+
+  const hrefForPage = (p: number) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("page", String(p));
+    return `?${next.toString()}`;
+  };
+
+  // Sucursal actual
+  const currentBranch = useMemo(
+    () => branches.find((b) => b.id === selectedBranchId),
+    [branches, selectedBranchId],
+  );
+
+  // Manejo de cambio rápido de stock (+1 / -1)
+  const handleQuickStockChange = (item: BranchProductItem, delta: number) => {
+    const newStock = Math.max(0, item.stock + delta);
+    updateStockMutation.mutate(
+      { productId: item.productId, payload: { stock: newStock } },
+      {
+        onError: (err) => {
+          void alert({ title: "Error al actualizar stock", message: getErrorMessage(err) });
+        },
+      },
+    );
+  };
+
+  // Guardar edición manual de stock
+  const handleSaveStockInput = (item: BranchProductItem) => {
+    setEditingStockId(null);
+    if (tempStockValue === item.stock) return;
+    updateStockMutation.mutate(
+      { productId: item.productId, payload: { stock: Math.max(0, tempStockValue) } },
+      {
+        onError: (err) => {
+          void alert({ title: "Error", message: getErrorMessage(err) });
+        },
+      },
+    );
+  };
+
+  // Guardar edición de umbral de alerta
+  const handleSaveAlertThreshold = (item: BranchProductItem) => {
+    setEditingAlertId(null);
+    if (tempAlertValue === item.minStockAlert) return;
+    updateStockMutation.mutate(
+      { productId: item.productId, payload: { minStockAlert: Math.max(1, tempAlertValue) } },
+      {
+        onError: (err) => {
+          void alert({ title: "Error", message: getErrorMessage(err) });
+        },
+      },
+    );
+  };
+
+  // Toggle de disponibilidad en la sucursal
+  const handleToggleAvailability = (item: BranchProductItem) => {
+    updateStockMutation.mutate(
+      { productId: item.productId, payload: { isAvailable: !item.isAvailable } },
+      {
+        onError: (err) => {
+          void alert({ title: "Error al cambiar disponibilidad", message: getErrorMessage(err) });
+        },
+      },
+    );
+  };
+
+  // Métricas rápidas de los productos en vista
+  const stats = useMemo(() => {
+    const items = data?.data || [];
+    let ok = 0;
+    let low = 0;
+    let out = 0;
+    for (const item of items) {
+      if (item.stock === 0) out++;
+      else if (item.stock <= item.minStockAlert) low++;
+      else ok++;
+    }
+    return { ok, low, out, total: items.length };
+  }, [data]);
+
+  return (
+    <div className="space-y-8">
+      <SectionHeader
+        level="h1"
+        title="Control de Stock por Sucursal"
+        subtitle="Administrá existencias, umbrales de alerta y disponibilidad por cada punto de despacho."
+      />
+
+      {/* Selector de Sucursal y Tarjeta de Ubicación */}
+      <div className="bg-surface/60 backdrop-blur-xl border border-cream/13 rounded-28 p-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 shadow-[2px_4px_16px_rgba(0,0,0,0.3)]">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 flex items-center justify-center text-brand shrink-0">
+            <Store className="w-6 h-6" />
+          </div>
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-cream/50 block mb-1">
+              Sucursal Activa
+            </span>
+            <InputSelect
+              value={selectedBranchId}
+              onChange={(value) => updateParam("branchId", value)}
+              options={branches.map((b) => ({
+                value: b.id,
+                label: b.name,
+              }))}
+              placeholder={isLoadingBranches ? "Cargando sucursales..." : "Seleccioná una sucursal"}
+              size="md"
+              containerClassName="min-w-[260px]"
+            />
+          </div>
+        </div>
+
+        {currentBranch && (
+          <div className="flex flex-wrap items-center gap-4 text-xs text-cream/70 border-t md:border-t-0 md:border-l border-cream/10 pt-4 md:pt-0 md:pl-6">
+            <div>
+              <span className="text-cream/40 block">Dirección:</span>
+              <span className="font-semibold text-cream">
+                {currentBranch.street} {currentBranch.number}, {currentBranch.city}
+              </span>
+            </div>
+            {currentBranch.phone && (
+              <div>
+                <span className="text-cream/40 block">Teléfono:</span>
+                <span className="font-semibold text-cream">{currentBranch.phone}</span>
+              </div>
+            )}
+            <Badge variant="emerald" className="self-center">
+              Sucursal Operativa
+            </Badge>
+          </div>
+        )}
+      </div>
+
+      {/* Mini Dashboard de Métricas de Alerta */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <button
+          type="button"
+          onClick={() => updateParam("alert", "all")}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            alertFilter === "all"
+              ? "bg-cream/10 border-cream/30 shadow-md"
+              : "bg-surface/40 border-cream/8 hover:bg-cream/5"
+          }`}
+        >
+          <div className="flex items-center justify-between text-cream/60 mb-1">
+            <span className="text-xs font-bold uppercase tracking-wider">Total Productos</span>
+            <Boxes className="w-4 h-4" />
+          </div>
+          <div className="text-2xl font-black text-cream">{data?.pagination?.total ?? 0}</div>
+          <span className="text-[11px] text-cream/50">En catálogo de sucursal</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => updateParam("alert", "all")}
+          className="p-4 rounded-2xl border border-cream/8 bg-surface/40 text-left transition-all hover:bg-cream/5"
+        >
+          <div className="flex items-center justify-between text-emerald-400 mb-1">
+            <span className="text-xs font-bold uppercase tracking-wider">Stock Óptimo</span>
+            <CheckCircle2 className="w-4 h-4" />
+          </div>
+          <div className="text-2xl font-black text-emerald-400">{stats.ok}</div>
+          <span className="text-[11px] text-cream/50">Por encima de la alerta</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => updateParam("alert", alertFilter === "low" ? "all" : "low")}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            alertFilter === "low"
+              ? "bg-amber-500/15 border-amber-500/40 shadow-md ring-1 ring-amber-500/30"
+              : "bg-surface/40 border-cream/8 hover:bg-amber-500/10"
+          }`}
+        >
+          <div className="flex items-center justify-between text-amber-400 mb-1">
+            <span className="text-xs font-bold uppercase tracking-wider">Stock Bajo (Alerta)</span>
+            <AlertTriangle className="w-4 h-4" />
+          </div>
+          <div className="text-2xl font-black text-amber-400">{stats.low}</div>
+          <span className="text-[11px] text-amber-400/70 font-semibold">Requieren reposición</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => updateParam("alert", alertFilter === "out" ? "all" : "out")}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            alertFilter === "out"
+              ? "bg-rose-500/15 border-rose-500/40 shadow-md ring-1 ring-rose-500/30"
+              : "bg-surface/40 border-cream/8 hover:bg-rose-500/10"
+          }`}
+        >
+          <div className="flex items-center justify-between text-rose-400 mb-1">
+            <span className="text-xs font-bold uppercase tracking-wider">Agotados</span>
+            <XCircle className="w-4 h-4" />
+          </div>
+          <div className="text-2xl font-black text-rose-400">{stats.out}</div>
+          <span className="text-[11px] text-rose-400/70 font-semibold">0 unidades disponibles</span>
+        </button>
+      </div>
+
+      {/* Barra de Filtros */}
+      <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
+        <div className="flex-1 max-w-md">
+          <InputSearch
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Buscar por nombre de producto..."
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <InputSelect
+            value={categoryId}
+            onChange={(value) => updateParam("categoryId", value)}
+            options={[
+              { value: "", label: "Todas las categorías" },
+              ...(categoriesData?.data.map((category) => ({
+                value: category.id,
+                label: category.name,
+              })) || []),
+            ]}
+            placeholder="Todas las categorías"
+            size="sm"
+            containerClassName="w-full sm:w-auto sm:min-w-[190px]"
+          />
+
+          <InputSelect
+            value={alertFilter}
+            onChange={(value) => updateParam("alert", value)}
+            options={ALERT_FILTERS.map((f) => ({
+              value: f.value,
+              label: f.label,
+              dotClass: f.dot,
+            }))}
+            size="sm"
+            containerClassName="w-full sm:w-auto sm:min-w-[190px]"
+          />
+
+          {(search || categoryId || alertFilter !== "all") && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const next = new URLSearchParams();
+                if (selectedBranchId) next.set("branchId", selectedBranchId);
+                setSearchParams(next);
+                setSearchInput("");
+              }}
+              className="text-xs font-bold"
+            >
+              <RotateCcw className="w-3.5 h-3.5 mr-1" />
+              Limpiar filtros
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Tabla Interactiva de Stock */}
+      <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0 shadow-2xl">
+        {isLoading || isFetching ? (
+          <div className="p-12 text-center text-cream/40">
+            <div role="status" aria-label="Cargando stock..." className="animate-pulse space-y-4">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div key={index} className="h-14 bg-cream/5 rounded-2xl" />
+              ))}
+            </div>
+          </div>
+        ) : error ? (
+          <div className="p-8">
+            <ErrorState
+              title="Error al cargar el stock"
+              error={error}
+              onRetry={() => refetch()}
+            />
+          </div>
+        ) : !data?.data.length ? (
+          <div role="status" className="p-12 text-center text-cream/40 text-sm font-bold">
+            No se encontraron productos para los filtros seleccionados.
+          </div>
+        ) : (
+          <div role="table" aria-label="Control de Stock">
+            <div
+              role="row"
+              className="hidden md:grid grid-cols-[3.5rem_1.6fr_1fr_1.3fr_1.1fr_1fr_auto] gap-3 bg-white/10 backdrop-blur-sm px-6 py-4 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+            >
+              <span role="columnheader">Foto</span>
+              <span role="columnheader">Producto</span>
+              <span role="columnheader">Categoría</span>
+              <span role="columnheader" className="text-center">Stock Disponible</span>
+              <span role="columnheader" className="text-center">Alerta Mínima</span>
+              <span role="columnheader" className="text-center">Nivel</span>
+              <span role="columnheader" className="text-right">Sucursal</span>
+            </div>
+
+            <div className="divide-y divide-white/10">
+              {data.data.map((item) => {
+                const isOutOfStock = item.stock === 0;
+                const isLowStock = !isOutOfStock && item.stock <= item.minStockAlert;
+
+                return (
+                  <div
+                    key={item.id}
+                    role="row"
+                    className={`px-6 py-4 flex flex-col md:grid md:grid-cols-[3.5rem_1.6fr_1fr_1.3fr_1.1fr_1fr_auto] gap-3 items-start md:items-center transition-colors ${
+                      !item.isAvailable
+                        ? "opacity-60 bg-white/[0.02]"
+                        : isOutOfStock
+                          ? "bg-rose-500/[0.04] hover:bg-rose-500/[0.07]"
+                          : isLowStock
+                            ? "bg-amber-500/[0.04] hover:bg-amber-500/[0.07]"
+                            : "hover:bg-white/[0.03]"
+                    }`}
+                  >
+                    {/* Imagen */}
+                    <div className="shrink-0">
+                      {item.product?.imageUrl ? (
+                        <img
+                          src={item.product.imageUrl}
+                          alt={item.product.name}
+                          className="w-12 h-12 object-cover rounded-xl border border-white/15 shadow-sm"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-xl bg-cream/10 border border-white/10 flex items-center justify-center text-cream/40">
+                          <Boxes className="w-5 h-5" />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Nombre */}
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-sm text-cream truncate">
+                        {item.product?.name ?? "Producto desconocido"}
+                      </p>
+                      {!item.isAvailable && (
+                        <span className="text-[11px] font-semibold text-amber-300">
+                          Pausado en esta sucursal
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Categoría */}
+                    <div className="text-xs text-cream/70 font-semibold truncate">
+                      {item.product?.category?.name || "Sin categoría"}
+                    </div>
+
+                    {/* Control de Stock +/- y Click to edit */}
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleQuickStockChange(item, -1)}
+                        disabled={item.stock <= 0 || updateStockMutation.isPending}
+                        className="w-8 h-8 rounded-lg border border-cream/20 bg-cream/5 hover:bg-cream/15 text-cream flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        title="Restar 1 unidad"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+
+                      {editingStockId === item.id ? (
+                        <input
+                          type="number"
+                          autoFocus
+                          min="0"
+                          value={tempStockValue}
+                          onChange={(e) => setTempStockValue(Number(e.target.value))}
+                          onBlur={() => handleSaveStockInput(item)}
+                          onKeyDown={(e) => e.key === "Enter" && handleSaveStockInput(item)}
+                          className="w-16 h-8 text-center text-sm font-black bg-cream/15 border border-brand rounded-lg text-cream focus:outline-none"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingStockId(item.id);
+                            setTempStockValue(item.stock);
+                          }}
+                          className="w-16 h-8 rounded-lg bg-cream/8 hover:bg-cream/15 border border-cream/15 font-black text-sm flex items-center justify-center cursor-pointer transition-colors text-cream"
+                          title="Hacé clic para escribir cantidad exacta"
+                        >
+                          {item.stock}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleQuickStockChange(item, 1)}
+                        disabled={updateStockMutation.isPending}
+                        className="w-8 h-8 rounded-lg border border-cream/20 bg-cream/5 hover:bg-cream/15 text-cream flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        title="Sumar 1 unidad"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Umbral de Alerta */}
+                    <div className="flex items-center justify-center">
+                      {editingAlertId === item.id ? (
+                        <input
+                          type="number"
+                          autoFocus
+                          min="1"
+                          value={tempAlertValue}
+                          onChange={(e) => setTempAlertValue(Number(e.target.value))}
+                          onBlur={() => handleSaveAlertThreshold(item)}
+                          onKeyDown={(e) => e.key === "Enter" && handleSaveAlertThreshold(item)}
+                          className="w-16 h-8 text-center text-xs font-bold bg-cream/15 border border-amber-400 rounded-lg text-cream focus:outline-none"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingAlertId(item.id);
+                            setTempAlertValue(item.minStockAlert);
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-dashed border-cream/25 hover:border-amber-400 text-xs text-cream/70 hover:text-cream cursor-pointer transition-colors"
+                          title="Hacé clic para modificar umbral de alerta"
+                        >
+                          ≤ {item.minStockAlert} u.
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Badge de Nivel de Stock */}
+                    <div className="flex items-center justify-center">
+                      {!item.isAvailable ? (
+                        <Badge variant="gray">Pausado</Badge>
+                      ) : isOutOfStock ? (
+                        <Badge variant="rose" className="font-extrabold animate-pulse">
+                          Agotado
+                        </Badge>
+                      ) : isLowStock ? (
+                        <Badge variant="sun" className="font-bold">
+                          Stock Bajo
+                        </Badge>
+                      ) : (
+                        <Badge variant="emerald" className="font-bold">
+                          Normal
+                        </Badge>
+                      )}
+                    </div>
+
+                    {/* Toggle de Disponibilidad en Sucursal */}
+                    <div className="flex items-center justify-end w-full md:w-auto">
+                      <Button
+                        variant={item.isAvailable ? "secondary" : "primary"}
+                        size="sm"
+                        onClick={() => handleToggleAvailability(item)}
+                        disabled={updateStockMutation.isPending}
+                        className="text-xs font-bold"
+                        title={item.isAvailable ? "Pausar en esta sucursal" : "Habilitar en esta sucursal"}
+                      >
+                        <Power className="w-3.5 h-3.5 mr-1" />
+                        {item.isAvailable ? "Pausar" : "Activar"}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Paginación */}
+      {data?.pagination && data.pagination.totalPages > 1 && (
+        <div className="pt-2">
+          <Pagination
+            page={data.pagination.page}
+            totalPages={data.pagination.totalPages}
+            total={data.pagination.total}
+            shown={data.data.length}
+            entityLabel="productos"
+            hrefForPage={hrefForPage}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

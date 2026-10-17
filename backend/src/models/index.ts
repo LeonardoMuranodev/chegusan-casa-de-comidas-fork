@@ -1,5 +1,6 @@
 import { sequelize } from '../config/database';
 import { Branch } from './Branch';
+import { BranchProduct } from './BranchProduct';
 import { BranchSchedule } from './BranchSchedule';
 import { Category } from './Category';
 import { Product } from './Product';
@@ -82,9 +83,30 @@ Product.belongsToMany(Promotion, {
   as: 'promotions',
 });
 
+// BranchProduct: relación N:M entre Branch y Product con atributos extra
+Branch.hasMany(BranchProduct, { foreignKey: 'branchId', as: 'branchProducts', onDelete: 'CASCADE' });
+BranchProduct.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+Product.hasMany(BranchProduct, { foreignKey: 'productId', as: 'branchProducts', onDelete: 'CASCADE' });
+BranchProduct.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
+
+Branch.belongsToMany(Product, {
+  through: BranchProduct,
+  foreignKey: 'branchId',
+  otherKey: 'productId',
+  as: 'stockedProducts',
+});
+Product.belongsToMany(Branch, {
+  through: BranchProduct,
+  foreignKey: 'productId',
+  otherKey: 'branchId',
+  as: 'stockedBranches',
+});
+
 export {
   sequelize,
   Branch,
+  BranchProduct,
   BranchSchedule,
   Category,
   Product,

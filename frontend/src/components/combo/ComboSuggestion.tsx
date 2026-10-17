@@ -104,7 +104,7 @@ export default function ComboSuggestion({
                   {product.name}
                 </div>
                 <div className="text-xs tabular-nums text-cream/50">
-                  {out ? "Sin stock" : `$${formatPrice(product.price)}`}
+                  {out ? "Agotado" : `$${formatPrice(product.price)}`}
                 </div>
               </div>
               <Button
@@ -133,7 +133,7 @@ export default function ComboSuggestion({
           className="mt-3 w-full"
         >
           <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-          {addAllLabel}
+          {addAllBlocked ? "Combo temporalmente no disponible" : addAllLabel}
         </Button>
       )}
     </Card>
