@@ -217,7 +217,7 @@ export default function AdminProductosPage() {
               <span role="columnheader">Nombre</span>
               <span role="columnheader">Categoría</span>
               <span role="columnheader">Precio</span>
-              <span role="columnheader">Stock</span>
+              <span role="columnheader" title="Stock máximo disponible entre todas las sucursales">Stock (Sucursales)</span>
               <span role="columnheader">Estado</span>
               <span role="columnheader" className="text-right">
                 Acciones
@@ -279,17 +279,24 @@ export default function AdminProductosPage() {
                     <span className="md:hidden text-xs font-bold tracking-widest text-white/50 mr-2">
                       Stock
                     </span>
-                    <Badge
-                      variant={
-                        product.stock === 0
-                          ? "rose"
-                          : product.stock < 5
-                            ? "sun"
-                            : "gray"
-                      }
+                    <Button
+                      to={`/admin/stock?search=${encodeURIComponent(product.name)}`}
+                      variant="link"
+                      className="p-0 inline-flex items-center gap-1.5"
+                      title="Ver stock de este producto en cada sucursal"
                     >
-                      {product.stock}
-                    </Badge>
+                      <Badge
+                        variant={
+                          product.stock === 0
+                            ? "rose"
+                            : product.stock < 5
+                              ? "sun"
+                              : "emerald"
+                        }
+                      >
+                        {product.stock} u.
+                      </Badge>
+                    </Button>
                     <span className="sr-only">
                       {product.stock === 0
                         ? "Sin stock"

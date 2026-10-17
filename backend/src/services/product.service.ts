@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Category, Product, ProductOption, sequelize } from '../models';
+import { Category, Product, ProductOption, Branch, BranchProduct, sequelize } from '../models';
 import {
   CreateProductInput,
   ListProductsQuery,
@@ -139,6 +139,22 @@ export const getProductById = async (id: string) => {
 export const createProduct = async (input: CreateProductInput) => {
   await assertCategoryActive(input.categoryId);
   const product = await Product.create(input);
+
+  // Inicializar automáticamente en branch_products para todas las sucursales existentes
+  const branches = await Branch.findAll({ attributes: ['id'] });
+  if (branches.length > 0) {
+    await BranchProduct.bulkCreate(
+      branches.map((b) => ({
+        branchId: b.id,
+        productId: product.id,
+        stock: 0,
+        minStockAlert: 5,
+        isAvailable: true,
+      })),
+      { ignoreDuplicates: true },
+    );
+  }
+
   return getProductById(product.id);
 };
 

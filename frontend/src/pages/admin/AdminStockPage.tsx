@@ -48,18 +48,26 @@ export default function AdminStockPage() {
   const [editingAlertId, setEditingAlertId] = useState<string | null>(null);
   const [tempAlertValue, setTempAlertValue] = useState<number>(5);
 
-  // Cargar sucursales
+  // Cargar sucursales activas
   const { data: branchesData, isLoading: isLoadingBranches } = useBranches({ limit: 100, isActive: true });
   const branches = branchesData?.data || [];
 
-  // Si no hay branchId en la URL, seleccionar la primera sucursal activa
+  const isValidBranch = useMemo(
+    () => Boolean(selectedBranchId && branches.some((b) => b.id === selectedBranchId)),
+    [branches, selectedBranchId],
+  );
+
+  // Si la sucursal seleccionada no es válida o está inactiva, auto-seleccionar la primera activa
   useEffect(() => {
-    if (!selectedBranchId && branches.length > 0) {
-      const next = new URLSearchParams(searchParams);
-      next.set("branchId", branches[0].id);
-      setSearchParams(next, { replace: true });
+    if (!isLoadingBranches && branches.length > 0) {
+      if (!selectedBranchId || !isValidBranch) {
+        const next = new URLSearchParams(searchParams);
+        next.set("branchId", branches[0].id);
+        next.set("page", "1");
+        setSearchParams(next, { replace: true });
+      }
     }
-  }, [selectedBranchId, branches, searchParams, setSearchParams]);
+  }, [selectedBranchId, isValidBranch, branches, isLoadingBranches, searchParams, setSearchParams]);
 
   // Debounce para búsqueda
   useEffect(() => {
@@ -78,8 +86,9 @@ export default function AdminStockPage() {
 
   useEffect(() => setSearchInput(search), [search]);
 
-  // Query de stock para la sucursal seleccionada
-  const { data, isLoading, error, refetch, isFetching } = useBranchStock(selectedBranchId, {
+  // Query de stock para la sucursal activa
+  const effectiveBranchId = isValidBranch ? selectedBranchId : "";
+  const { data, isLoading, error, refetch, isFetching } = useBranchStock(effectiveBranchId, {
     page,
     limit,
     search: search || undefined,
@@ -88,8 +97,17 @@ export default function AdminStockPage() {
     outOfStock: alertFilter === "out",
   });
 
+  // Guard de paginación: si la página actual excede el total devuelto, corregir a la página 1
+  useEffect(() => {
+    if (data?.pagination && data.pagination.totalPages > 0 && page > data.pagination.totalPages) {
+      const next = new URLSearchParams(searchParams);
+      next.set("page", "1");
+      setSearchParams(next, { replace: true });
+    }
+  }, [data?.pagination?.totalPages, page, searchParams, setSearchParams]);
+
   const { data: categoriesData } = useCategories({ limit: 100 });
-  const updateStockMutation = useUpdateBranchStock(selectedBranchId);
+  const updateStockMutation = useUpdateBranchStock(effectiveBranchId);
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -101,7 +119,8 @@ export default function AdminStockPage() {
 
   const hrefForPage = (p: number) => {
     const next = new URLSearchParams(searchParams);
-    next.set("page", String(p));
+    if (p <= 1) next.delete("page");
+    else next.set("page", String(p));
     return `?${next.toString()}`;
   };
 
@@ -164,19 +183,38 @@ export default function AdminStockPage() {
     );
   };
 
-  // Métricas rápidas de los productos en vista
+  // Métricas globales del backend (no se descalabran al filtrar la tabla)
   const stats = useMemo(() => {
-    const items = data?.data || [];
-    let ok = 0;
-    let low = 0;
-    let out = 0;
-    for (const item of items) {
-      if (item.stock === 0) out++;
-      else if (item.stock <= item.minStockAlert) low++;
-      else ok++;
+    if (data?.summary) {
+      return data.summary;
     }
-    return { ok, low, out, total: items.length };
-  }, [data]);
+    return { total: 0, optimal: 0, lowStock: 0, outOfStock: 0 };
+  }, [data?.summary]);
+
+  // Si no hay sucursales activas en el sistema
+  if (!isLoadingBranches && branches.length === 0) {
+    return (
+      <div className="space-y-8">
+        <SectionHeader
+          level="h1"
+          title="Control de Stock por Sucursal"
+          subtitle="Administrá existencias, umbrales de alerta y disponibilidad por cada punto de despacho."
+        />
+        <div className="bg-surface/60 backdrop-blur-xl border border-cream/13 rounded-28 p-12 text-center shadow-xl space-y-4">
+          <Store className="w-12 h-12 text-cream/30 mx-auto" />
+          <h2 className="text-xl font-bold text-cream">No hay sucursales activas</h2>
+          <p className="text-sm text-cream/60 max-w-md mx-auto">
+            Para gestionar el stock de productos, primero debés tener al menos una sucursal activa en el sistema.
+          </p>
+          <div className="pt-2">
+            <Button to="/admin/sucursales" variant="primary">
+              Ir a Gestión de Sucursales
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -231,14 +269,14 @@ export default function AdminStockPage() {
         )}
       </div>
 
-      {/* Mini Dashboard de Métricas de Alerta */}
+      {/* Mini Dashboard de Métricas Globales de la Sucursal */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <button
           type="button"
           onClick={() => updateParam("alert", "all")}
           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
             alertFilter === "all"
-              ? "bg-cream/10 border-cream/30 shadow-md"
+              ? "bg-cream/10 border-cream/30 shadow-md ring-1 ring-cream/20"
               : "bg-surface/40 border-cream/8 hover:bg-cream/5"
           }`}
         >
@@ -246,20 +284,20 @@ export default function AdminStockPage() {
             <span className="text-xs font-bold uppercase tracking-wider">Total Productos</span>
             <Boxes className="w-4 h-4" />
           </div>
-          <div className="text-2xl font-black text-cream">{data?.pagination?.total ?? 0}</div>
+          <div className="text-2xl font-black text-cream">{stats.total}</div>
           <span className="text-[11px] text-cream/50">En catálogo de sucursal</span>
         </button>
 
         <button
           type="button"
           onClick={() => updateParam("alert", "all")}
-          className="p-4 rounded-2xl border border-cream/8 bg-surface/40 text-left transition-all hover:bg-cream/5"
+          className="p-4 rounded-2xl border border-cream/8 bg-surface/40 text-left transition-all hover:bg-cream/5 cursor-pointer"
         >
           <div className="flex items-center justify-between text-emerald-400 mb-1">
             <span className="text-xs font-bold uppercase tracking-wider">Stock Óptimo</span>
             <CheckCircle2 className="w-4 h-4" />
           </div>
-          <div className="text-2xl font-black text-emerald-400">{stats.ok}</div>
+          <div className="text-2xl font-black text-emerald-400">{stats.optimal}</div>
           <span className="text-[11px] text-cream/50">Por encima de la alerta</span>
         </button>
 
@@ -276,7 +314,7 @@ export default function AdminStockPage() {
             <span className="text-xs font-bold uppercase tracking-wider">Stock Bajo (Alerta)</span>
             <AlertTriangle className="w-4 h-4" />
           </div>
-          <div className="text-2xl font-black text-amber-400">{stats.low}</div>
+          <div className="text-2xl font-black text-amber-400">{stats.lowStock}</div>
           <span className="text-[11px] text-amber-400/70 font-semibold">Requieren reposición</span>
         </button>
 
@@ -293,7 +331,7 @@ export default function AdminStockPage() {
             <span className="text-xs font-bold uppercase tracking-wider">Agotados</span>
             <XCircle className="w-4 h-4" />
           </div>
-          <div className="text-2xl font-black text-rose-400">{stats.out}</div>
+          <div className="text-2xl font-black text-rose-400">{stats.outOfStock}</div>
           <span className="text-[11px] text-rose-400/70 font-semibold">0 unidades disponibles</span>
         </button>
       </div>
@@ -564,7 +602,7 @@ export default function AdminStockPage() {
       {data?.pagination && data.pagination.totalPages > 1 && (
         <div className="pt-2">
           <Pagination
-            page={data.pagination.page}
+            page={page}
             totalPages={data.pagination.totalPages}
             total={data.pagination.total}
             shown={data.data.length}

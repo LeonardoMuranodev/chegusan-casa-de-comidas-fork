@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Op, Sequelize } from 'sequelize';
 import { BranchProduct, Product, Category, Branch } from '../models';
 import { BranchStockQuery, UpdateBranchStockInput } from '../schemas/branchStock.schema';
 import { ApiError } from '../utils/ApiError';
@@ -19,6 +19,7 @@ const PRODUCT_INCLUDE = {
 
 /**
  * Lista el stock de todos los productos de una sucursal con filtros y paginación.
+ * Incluye un resumen consolidado (summary) de la sucursal para métricas globales.
  */
 export const listBranchStock = async (branchId: string, query: BranchStockQuery) => {
   const branch = await Branch.findByPk(branchId, { attributes: ['id'] });
@@ -30,31 +31,60 @@ export const listBranchStock = async (branchId: string, query: BranchStockQuery)
   if (outOfStock === 'true') {
     where.stock = 0;
   } else if (lowStock === 'true') {
-    // stock > 0 AND stock <= minStockAlert
-    where.stock = { [Op.gt]: 0 };
+    where[Op.and] = [
+      { stock: { [Op.gt]: 0 } },
+      Sequelize.where(
+        Sequelize.col('BranchProduct.stock'),
+        '<=',
+        Sequelize.col('BranchProduct.min_stock_alert'),
+      ),
+    ];
   }
 
   const productWhere: Record<string, unknown> = {};
   if (categoryId) productWhere.categoryId = categoryId;
   if (search) productWhere.name = { [Op.iLike]: `%${search}%` };
 
-  const { rows, count } = await BranchProduct.findAndCountAll({
-    where,
-    include: [
-      {
-        ...PRODUCT_INCLUDE,
-        where: Object.keys(productWhere).length > 0 ? productWhere : undefined,
-        required: true,
-      },
-    ],
-    order: [
-      ['stock', 'ASC'],
-      [{ model: Product, as: 'product' }, 'name', 'ASC'],
-    ],
-    limit,
-    offset: (page - 1) * limit,
-    distinct: true,
-  });
+  const [paginatedResult, summaryCounts] = await Promise.all([
+    BranchProduct.findAndCountAll({
+      where,
+      include: [
+        {
+          ...PRODUCT_INCLUDE,
+          where: Object.keys(productWhere).length > 0 ? productWhere : undefined,
+          required: true,
+        },
+      ],
+      order: [
+        ['stock', 'ASC'],
+        [{ model: Product, as: 'product' }, 'name', 'ASC'],
+      ],
+      limit,
+      offset: (page - 1) * limit,
+      distinct: true,
+    }),
+    BranchProduct.findAll({
+      where: { branchId },
+      attributes: [
+        [Sequelize.fn('COUNT', Sequelize.col('id')), 'total'],
+        [
+          Sequelize.literal('COUNT(CASE WHEN stock = 0 THEN 1 END)'),
+          'outOfStock',
+        ],
+        [
+          Sequelize.literal('COUNT(CASE WHEN stock > 0 AND stock <= min_stock_alert THEN 1 END)'),
+          'lowStock',
+        ],
+        [
+          Sequelize.literal('COUNT(CASE WHEN stock > min_stock_alert THEN 1 END)'),
+          'optimal',
+        ],
+      ],
+      raw: true,
+    }),
+  ]);
+
+  const { rows, count } = paginatedResult;
 
   const data = rows.map((bp) => {
     const typed = bp as unknown as {
@@ -67,9 +97,6 @@ export const listBranchStock = async (branchId: string, query: BranchStockQuery)
       : typed.stock <= typed.minStockAlert ? 'low_stock'
       : 'ok';
 
-    // Aplicar filtro post-query para low_stock (stock <= minStockAlert es relacional)
-    if (lowStock === 'true' && level !== 'low_stock') return null;
-
     return {
       id: typed.id,
       branchId: typed.branchId,
@@ -80,9 +107,19 @@ export const listBranchStock = async (branchId: string, query: BranchStockQuery)
       stockLevel: level,
       product: typed.product,
     };
-  }).filter(Boolean);
+  });
 
-  return buildPaginatedResponse(data, count, page, limit);
+  const rawSummary = (summaryCounts[0] as unknown as Record<string, string | number>) || {};
+
+  return {
+    ...buildPaginatedResponse(data, count, page, limit),
+    summary: {
+      total: Number(rawSummary.total || 0),
+      optimal: Number(rawSummary.optimal || 0),
+      lowStock: Number(rawSummary.lowStock || 0),
+      outOfStock: Number(rawSummary.outOfStock || 0),
+    },
+  };
 };
 
 /**

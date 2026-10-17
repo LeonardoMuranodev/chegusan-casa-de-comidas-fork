@@ -3,9 +3,9 @@ import { api } from "./api";
 import type {
   BranchProductItem,
   BranchStockQuery,
+  BranchStockResponse,
   UpdateBranchStockPayload,
 } from "../types/branchStock";
-import type { Paginated } from "../types/user";
 
 export function useBranchStock(branchId: string, query: BranchStockQuery = {}) {
   const { page = 1, limit = 20, categoryId, lowStock, outOfStock, search } = query;
@@ -14,7 +14,7 @@ export function useBranchStock(branchId: string, query: BranchStockQuery = {}) {
     queryKey: ["branch-stock", branchId, page, limit, categoryId, lowStock, outOfStock, search],
     queryFn: () =>
       api
-        .get<Paginated<BranchProductItem>>(`/admin/branches/${branchId}/stock`, {
+        .get<BranchStockResponse>(`/admin/branches/${branchId}/stock`, {
           params: {
             page,
             limit,

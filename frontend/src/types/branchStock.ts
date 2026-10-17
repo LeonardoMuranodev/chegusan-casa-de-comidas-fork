@@ -1,4 +1,6 @@
-export type StockLevel = 'ok' | 'low_stock' | 'out_of_stock';
+import type { Paginated } from "./user";
+
+export type StockLevel = "ok" | "low_stock" | "out_of_stock";
 
 export interface BranchProductItem {
   id: string;
@@ -18,6 +20,17 @@ export interface BranchProductItem {
       name: string;
     };
   };
+}
+
+export interface BranchStockSummary {
+  total: number;
+  optimal: number;
+  lowStock: number;
+  outOfStock: number;
+}
+
+export interface BranchStockResponse extends Paginated<BranchProductItem> {
+  summary: BranchStockSummary;
 }
 
 export interface BranchStockQuery {
