@@ -197,10 +197,11 @@ const resolveOrderBranch = async (
 
         // Intentar OSRM para el top-N, con fallback a Haversine
         let rankedIds: string[] = sorted.map((b) => (b as unknown as { id: string }).id);
+        let routedBranches: { id: string; b: BranchCoords; secs: number }[] | null = null;
         if (enabled && sorted.length > 1) {
           try {
             const top = sorted.slice(0, Math.max(2, Math.min(topCandidates, sorted.length)));
-            const routedBranches = await Promise.all(
+            routedBranches = await Promise.all(
               top.map(async (b) => {
                 try {
                   const secs = await getRouteDurationSeconds(
@@ -225,15 +226,18 @@ const resolveOrderBranch = async (
           const hasStock = await branchHasFullStock(candidateId, items);
           if (hasStock) {
             const branch = list.find((b) => (b as unknown as { id: string }).id === candidateId)!;
+            const routedMatch = routedBranches?.find((r) => r.id === candidateId);
             const tripMin =
-              branch.latitude != null && branch.longitude != null && haversineFallbackEnabled
-                ? haversineTripMinutes(
-                    coords.latitude, coords.longitude,
-                    Number(branch.latitude), Number(branch.longitude),
-                    fallbackSpeedKmh,
-                  )
-                : null;
-            logger.info({ branchId: candidateId }, 'Branch selected with full stock');
+              routedMatch && routedMatch.secs !== Infinity && routedMatch.secs > 0
+                ? secondsToMinutes(routedMatch.secs)
+                : branch.latitude != null && branch.longitude != null && haversineFallbackEnabled
+                  ? haversineTripMinutes(
+                      coords.latitude, coords.longitude,
+                      Number(branch.latitude), Number(branch.longitude),
+                      fallbackSpeedKmh,
+                    )
+                  : null;
+            logger.info({ branchId: candidateId, tripMin }, 'Branch selected with full stock');
             return { branchId: candidateId, tripMin };
           }
           logger.info({ branchId: candidateId }, 'Branch skipped: insufficient stock, trying next');
@@ -750,12 +754,19 @@ export const previewEstimate = async (input: EstimatePreviewInput, authUserId?: 
       return p.prepTimeMinutes ?? 10;
     }),
   );
-  const resolved = await resolveOrderBranch(input.branchId ?? null, authUserId, input.deliveryAddress ?? null);
+  const resolved = await resolveOrderBranch(
+    input.branchId ?? null,
+    authUserId,
+    input.deliveryAddress ?? null,
+    input.items,
+  );
+  const branchRow = await Branch.findByPk(resolved.branchId, { attributes: ['name'] });
   const hasAddress = (input.deliveryAddress?.trim() ?? '').length >= 5;
   const tripMinutes = hasAddress ? resolved.tripMin : null;
   const totalMinutes = prepMinutes + (tripMinutes ?? 0);
   return {
     branchId: resolved.branchId,
+    branchName: (branchRow as any)?.name ?? 'Sucursal',
     prepMinutes,
     tripMinutes,
     totalMinutes,

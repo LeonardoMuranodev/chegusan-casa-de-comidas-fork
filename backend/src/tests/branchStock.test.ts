@@ -355,5 +355,40 @@ describe('Branch Stock Management & Smart Routing Tests', () => {
       });
       expect(bpAfter?.stock).toBe(20);
     });
+
+    it('previewEstimate recalcula un tiempo de viaje mayor si salta a una sucursal más lejana por stock', async () => {
+      // Pedido con stock en la sucursal más cercana (Branch A): 1 pizza
+      const previewA = await request(app)
+        .post('/api/orders/estimate-preview')
+        .set('Cookie', clientCookie)
+        .send({
+          deliveryAddress: 'Av. Corrientes 1050, CABA',
+          items: [{ productId: pizzaId, quantity: 1 }],
+        });
+      expect(previewA.status).toBe(200);
+      expect(previewA.body.data.branchId).toBe(BRANCH_A_ID);
+      expect(previewA.body.data.branchName).toBe('Sucursal Centro');
+
+      // Pedido que a Branch A le falta stock (5 sodas): salta a Branch B
+      const previewB = await request(app)
+        .post('/api/orders/estimate-preview')
+        .set('Cookie', clientCookie)
+        .send({
+          deliveryAddress: 'Av. Corrientes 1050, CABA',
+          items: [
+            { productId: pizzaId, quantity: 1 },
+            { productId: sodaId, quantity: 5 },
+          ],
+        });
+      expect(previewB.status).toBe(200);
+      expect(previewB.body.data.branchId).toBe(BRANCH_B_ID);
+      expect(previewB.body.data.branchName).toBe('Sucursal Palermo');
+
+      // El tiempo de viaje desde Palermo (más lejos de Corrientes 1050) es mayor al del Centro
+      if (previewA.body.data.tripMinutes != null && previewB.body.data.tripMinutes != null) {
+        expect(previewB.body.data.tripMinutes).toBeGreaterThan(previewA.body.data.tripMinutes);
+        expect(previewB.body.data.totalMinutes).toBeGreaterThan(previewA.body.data.totalMinutes);
+      }
+    });
   });
 });
