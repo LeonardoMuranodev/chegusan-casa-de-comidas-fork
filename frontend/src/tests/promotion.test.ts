@@ -173,4 +173,22 @@ describe('comboHints', () => {
     expect(hints[0].missing).toHaveLength(0);
     expect(hints[0].readySets).toBe(1);
   });
+
+  it('no sugiere combos si algun producto faltante esta sin stock o no disponible', () => {
+    const outOfStockFries: PublicPromotionProduct = {
+      ...promoProduct('fries', 500),
+      stock: 0,
+    };
+    const promo = combo([promoProduct('burger', 1000), outOfStockFries]);
+    const hints = comboHints([cartItem('burger', 1000, 1, [promo])]);
+    expect(hints).toHaveLength(0);
+
+    const unavailableDrink: PublicPromotionProduct = {
+      ...promoProduct('drink', 300),
+      isAvailable: false,
+    };
+    const promoDrink = combo([promoProduct('burger', 1000), unavailableDrink]);
+    const hintsDrink = comboHints([cartItem('burger', 1000, 1, [promoDrink])]);
+    expect(hintsDrink).toHaveLength(0);
+  });
 });

@@ -228,6 +228,7 @@ export interface EstimatePreviewItem {
 
 export interface EstimatePreviewDto {
   branchId: string;
+  branchName?: string;
   prepMinutes: number;
   tripMinutes: number | null;
   totalMinutes: number;

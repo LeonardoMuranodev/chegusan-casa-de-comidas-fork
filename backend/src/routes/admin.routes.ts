@@ -65,6 +65,8 @@ import * as reportController from '../controllers/report.controller';
 import * as branchReportController from '../controllers/reports/branches.controller';
 import * as promotionReportController from '../controllers/reports/promotions.controller';
 import * as ordersReportController from '../controllers/reports/orders.controller';
+import * as branchStockController from '../controllers/branchStock.controller';
+import { branchStockQuerySchema, branchProductParamsSchema, updateBranchStockSchema } from '../schemas/branchStock.schema';
 
 const router = Router();
 
@@ -1802,6 +1804,19 @@ router.get(
   '/reports/orders/cancelled',
   validate(cancelledOrdersQuerySchema, 'query'),
   asyncHandler(ordersReportController.getCancelledOrdersController),
+);
+
+// ─── Stock por Sucursal ────────────────────────────────────────────────────
+router.get(
+  '/branches/:branchId/stock',
+  validate(branchStockQuerySchema, 'query'),
+  asyncHandler(branchStockController.listBranchStock),
+);
+
+router.put(
+  '/branches/:branchId/stock/:productId',
+  validate(updateBranchStockSchema),
+  asyncHandler(branchStockController.updateBranchStock),
 );
 
 export default router;

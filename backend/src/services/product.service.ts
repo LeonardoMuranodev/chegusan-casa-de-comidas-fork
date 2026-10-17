@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Category, Product, ProductOption, sequelize } from '../models';
+import { Category, Product, ProductOption, Branch, BranchProduct, sequelize } from '../models';
 import {
   CreateProductInput,
   ListProductsQuery,
@@ -10,6 +10,7 @@ import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { buildProductPromotionsMap, PublicPromotion } from './promotion.service';
+import { getGlobalMaxStock, getGlobalMaxStockMap } from './branchStock.service';
 
 const PRODUCT_ATTRIBUTES = [
   'id',
@@ -92,17 +93,22 @@ export const listProducts = async (query: ListProductsQuery) => {
     offset: (page - 1) * limit,
   });
 
-  const promotionsMap = await buildProductPromotionsMap();
-  // hasOptions es un flag liviano para el catálogo: si el producto tiene
-  // personalizaciones, el card no puede agregarlo directo (habría que elegir
-  // tamaño/sabor) y navega al detalle. El detalle trae las opciones completas.
-  const optionRows = await ProductOption.findAll({
-    where: { productId: rows.map((product) => product.id) },
-    attributes: ['productId'],
-  });
+  const productIds = rows.map((product) => product.id);
+  const [promotionsMap, optionRows, globalStockMap] = await Promise.all([
+    buildProductPromotionsMap(),
+    ProductOption.findAll({
+      where: { productId: productIds },
+      attributes: ['productId'],
+    }),
+    getGlobalMaxStockMap(productIds),
+  ]);
   const productsWithOptions = new Set(optionRows.map((option) => option.productId));
   const data = rows.map((product) => {
     const plain = product.get({ plain: true }) as Record<string, unknown>;
+    const branchStock = globalStockMap.get(plain.id as string);
+    if (branchStock !== undefined) {
+      plain.stock = branchStock;
+    }
     plain.promotions = promotionsMap.get(plain.id as string) ?? [];
     plain.hasOptions = productsWithOptions.has(plain.id as string);
     return plain;
@@ -118,8 +124,12 @@ export const getProductById = async (id: string) => {
     include: [CATEGORY_INCLUDE, PRODUCT_OPTION_INCLUDE],
   });
 
-  const promotionsMap = await buildProductPromotionsMap();
+  const [promotionsMap, maxBranchStock] = await Promise.all([
+    buildProductPromotionsMap(),
+    getGlobalMaxStock(id),
+  ]);
   const plain = product.get({ plain: true }) as Record<string, unknown>;
+  plain.stock = maxBranchStock;
   plain.promotions = promotionsMap.get(id) ?? [];
   plain.options = sortProductOptions(plain.options);
 
@@ -129,6 +139,22 @@ export const getProductById = async (id: string) => {
 export const createProduct = async (input: CreateProductInput) => {
   await assertCategoryActive(input.categoryId);
   const product = await Product.create(input);
+
+  // Inicializar automáticamente en branch_products para todas las sucursales existentes
+  const branches = await Branch.findAll({ attributes: ['id'] });
+  if (branches.length > 0) {
+    await BranchProduct.bulkCreate(
+      branches.map((b) => ({
+        branchId: b.id,
+        productId: product.id,
+        stock: 0,
+        minStockAlert: 5,
+        isAvailable: true,
+      })),
+      { ignoreDuplicates: true },
+    );
+  }
+
   return getProductById(product.id);
 };
 

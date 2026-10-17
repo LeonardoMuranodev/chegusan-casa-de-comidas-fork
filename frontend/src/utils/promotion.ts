@@ -207,12 +207,19 @@ export function comboHints(items: PromotionCartItem[]): ComboHint[] {
   const hints: ComboHint[] = [];
   for (const promo of comboPromos.values()) {
     const products = promo.products ?? [];
+    const missing = products.filter((product) => (quantityByProduct.get(product.id) ?? 0) === 0);
+    // Decisión 4: No sugerir completar el combo si algún producto faltante está agotado globalmente
+    const missingHasOutOfStock = missing.some(
+      (product) => product.isAvailable === false || (product.stock !== undefined && product.stock < 1),
+    );
+    if (missingHasOutOfStock) continue;
+
     hints.push({
       promotionId: promo.id,
       name: promo.name,
       discountPercent: effectivePercent(promo),
       promotion: promo,
-      missing: products.filter((product) => (quantityByProduct.get(product.id) ?? 0) === 0),
+      missing,
       readySets: Math.min(...products.map((product) => quantityByProduct.get(product.id) ?? 0)),
     });
   }

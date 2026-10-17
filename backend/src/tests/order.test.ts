@@ -40,6 +40,7 @@ describe('Order Controller Tests', () => {
       description: 'Test', 
       price: 1000, 
       imageUrl: 'http://test.com/image.png', 
+      stock: 100,
       isAvailable: true, 
       categoryId: category.id 
     });

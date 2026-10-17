@@ -1,4 +1,5 @@
-import { Branch, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
+import { Branch, BranchProduct, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
+import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
 import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus } from '../schemas/order.schema';
 import { getOrderStatusConfig, OrderStatusConfig } from './orderStatus.service';
 import { ZodError, ZodIssueCode } from 'zod';
@@ -71,6 +72,7 @@ const resolveOrderBranch = async (
   branchId?: string | null,
   authUserId?: string,
   deliveryAddress?: string | null,
+  items?: { productId: string; quantity: number }[],
 ): Promise<ResolvedBranch> => {
   const resolveAddress = async (addr: string | null | undefined) => {
     if (!addr || addr.trim().length < 5) return null;
@@ -163,8 +165,111 @@ const resolveOrderBranch = async (
   };
 
   if (deliveryAddress) {
-    const nearest = await tryGeocodeNearest(deliveryAddress);
-    if (nearest) return nearest;
+    // Si no hay items que verificar, usar el resultado directo (estimación de precio / previewEstimate)
+    if (!items || items.length === 0) {
+      const nearest = await tryGeocodeNearest(deliveryAddress);
+      if (nearest) return nearest;
+    } else {
+      // Algoritmo de asignación inteligente por stock:
+      // Obtener ranking de sucursales por cercanía y evaluar cada una en orden
+      const branches = await Branch.findAll({
+        where: { isActive: true },
+        attributes: ['id', 'latitude', 'longitude'],
+      });
+      const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
+      let coords: { latitude: number; longitude: number } | null = null;
+      try {
+        coords = await geocodeAddress(deliveryAddress.trim());
+      } catch {
+        // sin geocoding, usar fallback de sucursal del usuario / primera activa
+      }
+
+      if (coords) {
+        const list = branches as unknown as BranchCoords[];
+        // Ordenar por distancia Haversine (prefiltro rápido)
+        const sorted = [...list]
+          .filter((b) => b.latitude != null && b.longitude != null)
+          .sort(
+            (a, b) =>
+              haversine(coords!.latitude, coords!.longitude, Number(a.latitude), Number(a.longitude)) -
+              haversine(coords!.latitude, coords!.longitude, Number(b.latitude), Number(b.longitude)),
+          );
+
+        // Intentar OSRM para el top-N, con fallback a Haversine
+        let rankedIds: string[] = sorted.map((b) => (b as unknown as { id: string }).id);
+        let routedBranches: { id: string; b: BranchCoords; secs: number }[] | null = null;
+        if (enabled && sorted.length > 1) {
+          try {
+            const top = sorted.slice(0, Math.max(2, Math.min(topCandidates, sorted.length)));
+            routedBranches = await Promise.all(
+              top.map(async (b) => {
+                try {
+                  const secs = await getRouteDurationSeconds(
+                    coords!.latitude, coords!.longitude,
+                    Number(b.latitude), Number(b.longitude),
+                  );
+                  return { id: (b as unknown as { id: string }).id, b, secs: secs ?? Infinity };
+                } catch {
+                  return { id: (b as unknown as { id: string }).id, b, secs: Infinity };
+                }
+              }),
+            );
+            routedBranches.sort((a, b) => a.secs - b.secs);
+            rankedIds = routedBranches.map((r) => r.id);
+          } catch {
+            logger.warn('OSRM ranking failed in stock-aware routing, using Haversine order');
+          }
+        }
+
+        // Iterar en orden de cercanía hasta encontrar una sucursal con stock completo
+        for (const candidateId of rankedIds) {
+          const hasStock = await branchHasFullStock(candidateId, items);
+          if (hasStock) {
+            const branch = list.find((b) => (b as unknown as { id: string }).id === candidateId)!;
+            const routedMatch = routedBranches?.find((r) => r.id === candidateId);
+            const tripMin =
+              routedMatch && routedMatch.secs !== Infinity && routedMatch.secs > 0
+                ? secondsToMinutes(routedMatch.secs)
+                : branch.latitude != null && branch.longitude != null && haversineFallbackEnabled
+                  ? haversineTripMinutes(
+                      coords.latitude, coords.longitude,
+                      Number(branch.latitude), Number(branch.longitude),
+                      fallbackSpeedKmh,
+                    )
+                  : null;
+            logger.info({ branchId: candidateId, tripMin }, 'Branch selected with full stock');
+            return { branchId: candidateId, tripMin };
+          }
+          logger.info({ branchId: candidateId }, 'Branch skipped: insufficient stock, trying next');
+        }
+
+        // Ninguna sucursal tiene stock completo: identificar el producto problemático
+        const productIds = items.map((i) => i.productId);
+        const maxMap = await getGlobalMaxStockMap(productIds);
+        for (const item of items) {
+          const maxAvailable = maxMap.get(item.productId) ?? 0;
+          const productRow = await import('../models').then((m) =>
+            m.Product.findByPk(item.productId, { attributes: ['name'] }),
+          );
+          const productName = (productRow as any)?.name ?? item.productId;
+          if (maxAvailable === 0) {
+            throw new ApiError(
+              'PRODUCT_OUT_OF_STOCK',
+              `"${productName}" está agotado en todas las sucursales. Por favor quítalo del carrito para continuar.`,
+              400,
+            );
+          }
+          if (maxAvailable < item.quantity) {
+            throw new ApiError(
+              'PRODUCT_INSUFFICIENT_STOCK',
+              `"${productName}" solo cuenta con ${maxAvailable} unidades disponibles en tu zona. Por favor reduce la cantidad solicitada.`,
+              400,
+            );
+          }
+        }
+        throw new ApiError('NO_STOCK_IN_AREA', 'No hay sucursales disponibles con stock suficiente para tu pedido.', 400);
+      }
+    }
   }
   // 2b. Intentar con Address principal si no se envió deliveryAddress
   if (!deliveryAddress && authUserId) {
@@ -377,10 +482,20 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     const productIds = input.items.map((i) => i.productId);
     // lock UPDATE (SELECT ... FOR UPDATE) sobre los productos: evita que dos pedidos
     // concurrentes lean el mismo stock y ambos validen cantidad suficiente.
+    // ── Paso previo: resolver la sucursal ANTES de lockear branch_products.
+    // resolveOrderBranch valida stock por sucursal al elegir la más cercana.
+    // La usamos aquí sólo para obtener el branchId; el lock real va después.
+    const resolved = await resolveOrderBranch(
+      input.branchId ?? null,
+      authUserId,
+      (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null,
+      input.items,
+    );
+
+    // ── Leer productos para precios, tiempos de prep y disponibilidad global ──
     const products = await Product.findAll({
       where: { id: productIds },
       attributes: ['id', 'name', 'price', 'stock', 'isAvailable', 'prepTimeMinutes'],
-      lock: t.LOCK.UPDATE,
       transaction: t,
     });
 
@@ -394,13 +509,58 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       if (!product.isAvailable) {
         throw new ApiError('PRODUCT_UNAVAILABLE', `Producto ${product.id} no disponible.`, 400);
       }
-      if (product.stock < item.quantity) {
+    }
+
+    // ── Lock y validación de stock en branch_products (sucursal asignada) ──
+    // SELECT ... FOR UPDATE sobre las filas de la sucursal elegida para prevenir
+    // race conditions ante pedidos concurrentes de la misma sucursal.
+    const branchProducts = await BranchProduct.findAll({
+      where: { branchId: resolved.branchId, productId: productIds },
+      lock: t.LOCK.UPDATE,
+      transaction: t,
+    });
+
+    const bpMap = new Map(branchProducts.map((bp) => [bp.productId, bp]));
+    const lockedBpList: BranchProduct[] = [];
+
+    for (const item of input.items) {
+      const product = productMap.get(item.productId)!;
+      let bp = bpMap.get(item.productId);
+
+      // Si no existe fila en branch_products (ej: producto recién creado o test suite legacy),
+      // se inicializa automáticamente a partir del stock y disponibilidad del producto
+      if (!bp) {
+        const [createdBp] = await BranchProduct.findOrCreate({
+          where: { branchId: resolved.branchId, productId: item.productId },
+          defaults: {
+            branchId: resolved.branchId,
+            productId: item.productId,
+            stock: product.stock ?? 0,
+            minStockAlert: 5,
+            isAvailable: product.isAvailable,
+          },
+          lock: t.LOCK.UPDATE,
+          transaction: t,
+        });
+        bp = createdBp;
+        bpMap.set(item.productId, bp);
+      }
+
+      if (!bp.isAvailable) {
         throw new ApiError(
-          'PRODUCT_OUT_OF_STOCK',
-          `No hay stock suficiente para "${product.name}" (disponibles: ${product.stock}).`,
+          'PRODUCT_UNAVAILABLE_IN_BRANCH',
+          `"${product.name}" no está disponible en la sucursal asignada.`,
           400,
         );
       }
+      if (bp.stock < item.quantity) {
+        throw new ApiError(
+          'PRODUCT_OUT_OF_STOCK',
+          `No hay stock suficiente para "${product.name}" en la sucursal seleccionada (disponibles: ${bp.stock}).`,
+          400,
+        );
+      }
+      lockedBpList.push(bp);
     }
 
     // Personalizaciones: se leen las opciones del producto dentro de la
@@ -421,9 +581,11 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       return resolveItemCustomizations(item, product, optionsByProduct.get(item.productId) ?? []);
     });
 
-    // Reserva de stock: los productos están lockeados por el findAll anterior, así
-    // que el decremento es seguro ante pedidos concurrentes.
+    // Reserva de stock: los branch_products estǭn lockeados por el findAll anterior,
+    // el decremento es atómico y seguro ante pedidos concurrentes en la misma sucursal.
     for (const item of input.items) {
+      const bp = bpMap.get(item.productId)!;
+      await bp.decrement('stock', { by: item.quantity, transaction: t });
       const product = productMap.get(item.productId)!;
       await product.decrement('stock', { by: item.quantity, transaction: t });
     }
@@ -448,7 +610,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       drinkIds,
     );
 
-    const resolved = await resolveOrderBranch(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
+    // resolved ya fue calculado antes del lock de branch_products (ver arriba)
 
     const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
     let snapshotAddress: string | null = rawDelivery && rawDelivery.length >= 5 ? rawDelivery : null;
@@ -592,12 +754,19 @@ export const previewEstimate = async (input: EstimatePreviewInput, authUserId?: 
       return p.prepTimeMinutes ?? 10;
     }),
   );
-  const resolved = await resolveOrderBranch(input.branchId ?? null, authUserId, input.deliveryAddress ?? null);
+  const resolved = await resolveOrderBranch(
+    input.branchId ?? null,
+    authUserId,
+    input.deliveryAddress ?? null,
+    input.items,
+  );
+  const branchRow = await Branch.findByPk(resolved.branchId, { attributes: ['name'] });
   const hasAddress = (input.deliveryAddress?.trim() ?? '').length >= 5;
   const tripMinutes = hasAddress ? resolved.tripMin : null;
   const totalMinutes = prepMinutes + (tripMinutes ?? 0);
   return {
     branchId: resolved.branchId,
+    branchName: (branchRow as any)?.name ?? 'Sucursal',
     prepMinutes,
     tripMinutes,
     totalMinutes,
@@ -712,14 +881,21 @@ const applyStatusChange = async (
   }
 
   // Si el pedido pasa a un estado marcado como cancelación se libera el stock
-  // reservado al crearlo ('Cancelado' en el catálogo por defecto).
+  // en branch_products de la sucursal que despachó el pedido.
   if (statusDef?.isCancellation) {
     const details = await OrderDetail.findAll({
       where: { orderId: order.id },
       attributes: ['productId', 'quantity'],
       transaction: t,
     });
+    const orderBranchId = (order as unknown as { branchId: string }).branchId;
     for (const detail of details) {
+      // increment es atómico y no supera el stock original gracias al lock de createOrder
+      await BranchProduct.increment('stock', {
+        by: detail.quantity,
+        where: { branchId: orderBranchId, productId: detail.productId },
+        transaction: t,
+      });
       await Product.increment('stock', {
         by: detail.quantity,
         where: { id: detail.productId },
