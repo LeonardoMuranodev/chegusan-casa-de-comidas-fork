@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Eye, EyeOff, Pencil, Plus, Utensils } from "lucide-react";
+import { Boxes, Eye, EyeOff, Pencil, Plus, Utensils } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
@@ -211,13 +211,12 @@ export default function AdminProductosPage() {
           <div role="table" aria-label="Productos">
             <div
               role="row"
-              className="hidden md:grid grid-cols-[3rem_1.4fr_1fr_0.7fr_0.6fr_0.7fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              className="hidden md:grid grid-cols-[3rem_1.6fr_1.1fr_0.8fr_0.8fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
               <span role="columnheader">Imagen</span>
               <span role="columnheader">Nombre</span>
               <span role="columnheader">Categoría</span>
               <span role="columnheader">Precio</span>
-              <span role="columnheader" title="Stock máximo disponible entre todas las sucursales">Stock (Sucursales)</span>
               <span role="columnheader">Estado</span>
               <span role="columnheader" className="text-right">
                 Acciones
@@ -228,7 +227,7 @@ export default function AdminProductosPage() {
                 <div
                   key={product.id}
                   role="row"
-                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.4fr_1fr_0.7fr_0.6fr_0.7fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.6fr_1.1fr_0.8fr_0.8fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
                 >
                   <div role="cell" className="row-span-2 md:row-span-1">
                     {product.imageUrl ? (
@@ -275,34 +274,6 @@ export default function AdminProductosPage() {
                   >
                     {formatPrice(product.price)}
                   </div>
-                  <div role="cell" className="col-span-2 md:col-span-1">
-                    <span className="md:hidden text-xs font-bold tracking-widest text-white/50 mr-2">
-                      Stock
-                    </span>
-                    <Button
-                      to={`/admin/stock?search=${encodeURIComponent(product.name)}`}
-                      variant="link"
-                      className="p-0 inline-flex items-center gap-1.5"
-                      title="Ver stock de este producto en cada sucursal"
-                    >
-                      <Badge
-                        variant={
-                          product.stock === 0
-                            ? "rose"
-                            : product.stock < 5
-                              ? "sun"
-                              : "emerald"
-                        }
-                      >
-                        {product.stock} u.
-                      </Badge>
-                    </Button>
-                    <span className="sr-only">
-                      {product.stock === 0
-                        ? "Sin stock"
-                        : `${product.stock} unidades`}
-                    </span>
-                  </div>
                   <div role="cell" className="hidden md:block">
                     <Badge variant={getStatusVariant(product.isAvailable)}>
                       {getStatusLabel(product.isAvailable)}
@@ -310,8 +281,18 @@ export default function AdminProductosPage() {
                   </div>
                   <div
                     role="cell"
-                    className="col-span-2 md:col-span-1 flex items-center justify-end gap-1"
+                    className="col-span-2 md:col-span-1 flex items-center justify-end gap-2"
                   >
+                    <Button
+                      to={`/admin/stock?search=${encodeURIComponent(product.name)}`}
+                      variant="secondary"
+                      size="sm"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5"
+                      title="Control de stock de este producto"
+                    >
+                      <Boxes className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Stock</span>
+                    </Button>
                     <RowActions
                       label={`Acciones de ${product.name}`}
                       items={[
@@ -322,6 +303,7 @@ export default function AdminProductosPage() {
                           ),
                           to: `/admin/productos/${product.id}/editar`,
                         },
+
                         ...(product.isAvailable
                           ? [
                               {

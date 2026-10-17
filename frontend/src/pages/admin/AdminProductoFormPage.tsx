@@ -198,17 +198,6 @@ export default function AdminProductoFormPage() {
               error={errors.price?.message as string}
             />
 
-            <Input
-              label="Stock"
-              required
-              type="number"
-              step="1"
-              min="0"
-              inputMode="numeric"
-              placeholder="10"
-              {...register("stock")}
-              error={errors.stock?.message as string}
-            />
 
             <Input
               label="Preparación (min)"
