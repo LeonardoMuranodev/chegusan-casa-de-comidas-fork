@@ -8,14 +8,20 @@ import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
 import SectionHeader from "../components/ui/SectionHeader";
 import { useAuth } from "../context/AuthContext";
-import { ApiError, getErrorMessage } from "../services/api";
+import { ApiError, api, getErrorMessage } from "../services/api";
 import * as authService from "../services/auth";
 import { loginSchema, type LoginFormData } from "../schemas/signIn.schemas";
 
-export default function SignInPage() {
+interface SignInPageProps {
+  /** Portal de ingreso: cliente (/login) o administración (/admin/login). */
+  scope?: "customer" | "admin";
+}
+
+export default function SignInPage({ scope = "customer" }: SignInPageProps) {
   const [serverError, setServerError] = useState<string | null>(null);
   const navigate = useNavigate();
-  const { login: authenticateUser } = useAuth();
+  const { login: authenticateUser, logout } = useAuth();
+  const isAdminPortal = scope === "admin";
 
   const {
     register,
@@ -33,10 +39,24 @@ export default function SignInPage() {
         email: data.email,
         password: data.password,
       });
+
+      const isAdmin = responseData.rol === "administrador";
+
+      // Cada portal solo acepta su propio rol. El backend ya creó la sesión
+      // (cookies httpOnly), por eso la limpiamos antes de rechazar.
+      if (isAdmin !== isAdminPortal) {
+        try {
+          await api.post("/auth/logout");
+        } catch {
+          // Si falla, igual limpiamos el estado local.
+        }
+        logout();
+        setServerError("Credenciales inválidas");
+        return;
+      }
+
       authenticateUser(responseData);
-      navigate(responseData.rol === "administrador" ? "/admin" : "/", {
-        replace: true,
-      });
+      navigate(isAdmin ? "/admin" : "/", { replace: true });
     } catch (err: any) {
       if (err instanceof ApiError) {
         setServerError(err.message);
@@ -84,26 +104,30 @@ export default function SignInPage() {
             {...register("password")}
             error={errors.password?.message as string}
           />
-          <div className="flex justify-end">
-            <Button
-              to="/recuperar-contrasenia"
-              variant="link"
-              className="min-h-11 px-2"
-            >
-              ¿Olvidaste tu contraseña?
-            </Button>
-          </div>
+          {!isAdminPortal && (
+            <div className="flex justify-end">
+              <Button
+                to="/recuperar-contrasenia"
+                variant="link"
+                className="min-h-11 px-2"
+              >
+                ¿Olvidaste tu contraseña?
+              </Button>
+            </div>
+          )}
 
           <Button type="submit" variant="primary">
             Ingresar <LogIn className="w-4 h-4" aria-hidden="true" />
           </Button>
 
-          <div className="text-center text-xs font-bold mt-2">
-            ¿No tenés cuenta?{" "}
-            <Button to="/signup" variant="link" className="min-h-11 px-2">
-              Creá una acá
-            </Button>
-          </div>
+          {!isAdminPortal && (
+            <div className="text-center text-xs font-bold mt-2">
+              ¿No tenés cuenta?{" "}
+              <Button to="/signup" variant="link" className="min-h-11 px-2">
+                Creá una acá
+              </Button>
+            </div>
+          )}
         </form>
       </div>
     </div>
