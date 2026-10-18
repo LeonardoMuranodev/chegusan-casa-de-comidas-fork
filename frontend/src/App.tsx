@@ -7,6 +7,7 @@ import RequireCustomer from "./components/guards/RequireCustomer";
 import RequireGuest from "./components/guards/RequireGuest";
 import AdminLayout from "./components/admin/AdminLayout";
 import ScrollToTop from "./components/ScrollToTop";
+import NotificationToastContainer from "./components/notifications/NotificationToastContainer";
 import Button from "./components/ui/Button";
 import { ModalProvider } from "./context/ModalContext";
 import HomePage from "./pages/HomePage";
@@ -123,6 +124,7 @@ function App() {
     <BrowserRouter>
       <ModalProvider>
       <ScrollToTop />
+      <NotificationToastContainer />
       <Routes>
         {/* Rama tienda/cliente: Header cliente + Footer. Bloqueada para admin. */}
         <Route element={<Layout />}>

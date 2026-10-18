@@ -525,6 +525,14 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     const bpMap = new Map(branchProducts.map((bp) => [bp.productId, bp]));
     const lockedBpList: BranchProduct[] = [];
 
+    const itemQuantityMap = new Map<string, number>();
+    for (const item of input.items) {
+      itemQuantityMap.set(
+        item.productId,
+        (itemQuantityMap.get(item.productId) ?? 0) + item.quantity,
+      );
+    }
+
     for (const item of input.items) {
       const product = productMap.get(item.productId)!;
       let bp = bpMap.get(item.productId);
@@ -555,7 +563,8 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
           400,
         );
       }
-      if (bp.stock < item.quantity) {
+      const totalRequired = itemQuantityMap.get(item.productId) ?? item.quantity;
+      if (bp.stock < totalRequired) {
         throw new ApiError(
           'PRODUCT_OUT_OF_STOCK',
           `No hay stock suficiente para "${product.name}" en la sucursal seleccionada (disponibles: ${bp.stock}).`,
@@ -588,15 +597,24 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     for (const item of input.items) {
       const bp = bpMap.get(item.productId)!;
       await bp.decrement('stock', { by: item.quantity, transaction: t });
+      if (bp.stock < 0) {
+        await bp.update({ stock: 0 }, { transaction: t });
+      }
       const product = productMap.get(item.productId)!;
       await product.decrement('stock', { by: item.quantity, transaction: t });
-      const remainingStock = bp.stock - item.quantity;
+      if (product.stock < 0) {
+        await product.update({ stock: 0 }, { transaction: t });
+      }
+      // Sequelize decrement ya descuenta en memoria; Math.max asegura no reportar valores negativos
+      const remainingStock = Math.max(0, bp.stock);
       if (remainingStock <= bp.minStockAlert) {
-        lowStockAlerts.push({
-          productName: product.name,
-          remainingStock,
-          minStockAlert: bp.minStockAlert,
-        });
+        if (!lowStockAlerts.some((a) => a.productName === product.name)) {
+          lowStockAlerts.push({
+            productName: product.name,
+            remainingStock,
+            minStockAlert: bp.minStockAlert,
+          });
+        }
       }
     }
 
@@ -752,13 +770,23 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
   });
 
   for (const alert of lowStockAlerts) {
-    const isOut = alert.remainingStock === 0;
+    const isOut = alert.remainingStock <= 0;
     void notifyAdmin({
       title: isOut ? `Stock Agotado: ${alert.productName}` : `Stock Bajo: ${alert.productName}`,
       message: `${alert.productName} ${isOut ? 'se ha agotado' : `quedó con ${alert.remainingStock} u.`} en ${branchName} (alerta: ${alert.minStockAlert}).`,
       type: 'stock_alert',
       link: `/admin/stock?branchId=${order.branchId}&alert=${isOut ? 'out' : 'low'}`,
       metadata: { orderId: order.id, branchId: order.branchId, remainingStock: alert.remainingStock },
+    });
+  }
+
+  // Notificación de socket en tiempo real directa a dashboards de administradores
+  const io = (await import('../socket')).getIO();
+  if (io) {
+    io.to('admins').emit('order:created', {
+      orderId: order.id,
+      branchId: order.branchId,
+      total: order.total,
     });
   }
 
@@ -877,17 +905,46 @@ export const updateOrderStatus = async (id: string, nextStatus: string) => {
       transaction: t,
     });
 
-    if (updatedOrder && updatedOrder.userId) {
+    if (updatedOrder) {
       const isCancelled = config.byName.get(nextStatus)?.isCancellation;
-      void notifyUser(updatedOrder.userId, {
-        title: isCancelled ? `Pedido Cancelado #${updatedOrder.id.slice(0, 8).toUpperCase()}` : `Pedido #${updatedOrder.id.slice(0, 8).toUpperCase()}`,
-        message: isCancelled
-          ? `Tu pedido ha sido cancelado.`
-          : `Tu pedido cambió de estado a: "${nextStatus}".`,
-        type: isCancelled ? 'order_cancelled' : 'order_status',
-        link: `/seguimiento/${updatedOrder.id}`,
-        metadata: { orderId: updatedOrder.id, status: nextStatus },
-      });
+      if (updatedOrder.userId) {
+        void notifyUser(updatedOrder.userId, {
+          title: isCancelled ? `Pedido Cancelado #${updatedOrder.id.slice(0, 8).toUpperCase()}` : `Pedido #${updatedOrder.id.slice(0, 8).toUpperCase()}`,
+          message: isCancelled
+            ? `Tu pedido ha sido cancelado.`
+            : `Tu pedido cambió de estado a: "${nextStatus}".`,
+          type: isCancelled ? 'order_cancelled' : 'order_status',
+          link: `/seguimiento/${updatedOrder.id}`,
+          metadata: { orderId: updatedOrder.id, status: nextStatus },
+        });
+      }
+
+      const branchName = (updatedOrder as unknown as { branch?: { name: string } }).branch?.name || 'Sucursal';
+      if (isCancelled) {
+        void notifyAdmin({
+          title: `Pedido Cancelado #${updatedOrder.id.slice(0, 8).toUpperCase()}`,
+          message: `El pedido en ${branchName} fue cancelado (${nextStatus}).`,
+          type: 'order_cancelled',
+          link: '/admin/pedidos',
+          metadata: { orderId: updatedOrder.id, branchId: updatedOrder.branchId, status: nextStatus },
+        });
+      }
+
+      // Emisión reactiva en tiempo real a dashboards
+      const io = (await import('../socket')).getIO();
+      if (io) {
+        io.to('admins').emit('order:updated', {
+          orderId: updatedOrder.id,
+          status: nextStatus,
+          branchId: updatedOrder.branchId,
+        });
+        if (updatedOrder.userId) {
+          io.to(`user_${updatedOrder.userId}`).emit('order:updated', {
+            orderId: updatedOrder.id,
+            status: nextStatus,
+          });
+        }
+      }
     }
 
     return updatedOrder;
@@ -1018,6 +1075,15 @@ export const cancelOrderByClient = async (id: string, authUserId: string) => {
           type: 'order_cancelled',
           link: `/seguimiento/${cancelledOrder.id}`,
           metadata: { orderId: cancelledOrder.id },
+        });
+      }
+
+      const io = (await import('../socket')).getIO();
+      if (io) {
+        io.to('admins').emit('order:updated', {
+          orderId: cancelledOrder.id,
+          status: 'Cancelado',
+          branchId: cancelledOrder.branchId,
         });
       }
     }

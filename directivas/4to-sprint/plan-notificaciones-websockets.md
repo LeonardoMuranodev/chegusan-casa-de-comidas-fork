@@ -95,5 +95,19 @@ flowchart TD
 
 ---
 
-
-
+### 6. Restricciones, Casos Borde y Aprendizajes (Memoria Viva)
+- **Nota sobre cálculo de stock restante en Sequelize:**
+  * *No hacer:* `await bp.decrement('stock', { by: quantity }); const remaining = bp.stock - quantity;`
+  * *Porque causa el error:* En Sequelize, `instance.decrement()` resta atómicamente en base de datos y **también muta la propiedad en memoria** (`instance.stock -= quantity`). Si luego se resta manualmente `item.quantity` otra vez, se descuenta dos veces (por ejemplo, si el stock era 1 y se pide 1, el cálculo daba `0 - 1 = -1`).
+  * *En su lugar:* Usar `const remainingStock = Math.max(0, bp.stock);` inmediatamente después del decremento, asegurando además que `remainingStock <= 0` clasifique como "Stock Agotado" en lugar de "Stock Bajo".
+- **Nota sobre agregación de items en el carrito antes de validar stock:**
+  * *No hacer:* Validar `item.quantity` individualmente sin agrupar por `productId`.
+  * *Porque causa el error:* Si el usuario agrega dos líneas del mismo producto (ej: con distintas observaciones o extras), cada validación individual pasaría contra el stock total, pero la suma total excedería el stock real disponible.
+  * *En su lugar:* Consolidar previamente las cantidades requeridas por `productId` con un `Map<string, number>` y validar `totalRequired`.
+- **Nota sobre reactividad y percepción de tiempo real frente a Polling:**
+  * *No hacer:* Depender únicamente de `queryClient.invalidateQueries({ queryKey: ["notifications"] })` para mostrar avisos al usuario mientras el panel de pedidos realiza HTTP polling continuo cada 2 segundos.
+  * *Porque causa el error:* `invalidateQueries` agenda una petición HTTP asíncrona en segundo plano, por lo que el polling periódico de 2 segundos actualizaba la tabla antes de que el usuario notara la campana o terminara el fetch de notificaciones.
+  * *En su lugar:*
+    1. Inyectar directamente el nuevo ítem en la cache de React Query (`queryClient.setQueriesData`) para actualización inmediata (0 ms) del badge y dropdown.
+    2. Forzar un refetch activo instantáneo (`refetchQueries({ type: 'active' })`) en tablas de pedidos y stock al recibir el socket.
+    3. Renderizar Toasts flotantes automáticos con animación y aviso sonoro sutil (Web Audio API) para que el evento sea visible al instante en cualquier pantalla.

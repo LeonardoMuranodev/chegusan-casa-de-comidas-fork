@@ -422,7 +422,7 @@ export const createPromotion = async (input: CreatePromotionInput) => {
   const created = await getPromotionById(promotion.id);
   if (created && created.isActive) {
     void notifyClients({
-      title: `¡Nueva Promoción! ${created.title}`,
+      title: `¡Nueva Promoción! ${created.name}`,
       message: created.description || `Aprovechá un ${created.discountPercent}% de descuento en tus productos favoritos.`,
       type: 'promotion',
       link: '/promociones',
