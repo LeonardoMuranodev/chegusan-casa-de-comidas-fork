@@ -27,6 +27,7 @@ import type { BranchProductItem } from "../../types/branchStock";
 
 const ALERT_FILTERS = [
   { value: "all", label: "Todos los niveles" },
+  { value: "optimal", label: "Stock óptimo", dot: "bg-emerald-400" },
   { value: "low", label: "Stock bajo (Alerta)", dot: "bg-amber-400" },
   { value: "out", label: "Agotados", dot: "bg-rose-500" },
 ];
@@ -37,7 +38,7 @@ export default function AdminStockPage() {
 
   const selectedBranchId = searchParams.get("branchId") || "";
   const page = Number(searchParams.get("page")) || 1;
-  const limit = Number(searchParams.get("limit")) || 20;
+  const limit = Number(searchParams.get("limit")) || 10;
   const search = searchParams.get("search") || "";
   const categoryId = searchParams.get("categoryId") || "";
   const alertFilter = searchParams.get("alert") || "all";
@@ -95,6 +96,7 @@ export default function AdminStockPage() {
     categoryId: categoryId || undefined,
     lowStock: alertFilter === "low",
     outOfStock: alertFilter === "out",
+    optimalStock: alertFilter === "optimal",
   });
 
   // Guard de paginación: si la página actual excede el total devuelto, corregir a la página 1
@@ -290,8 +292,12 @@ export default function AdminStockPage() {
 
         <button
           type="button"
-          onClick={() => updateParam("alert", "all")}
-          className="p-4 rounded-2xl border border-cream/8 bg-surface/40 text-left transition-all hover:bg-cream/5 cursor-pointer"
+          onClick={() => updateParam("alert", alertFilter === "optimal" ? "all" : "optimal")}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            alertFilter === "optimal"
+              ? "bg-emerald-500/15 border-emerald-500/40 shadow-md ring-1 ring-emerald-500/30"
+              : "bg-surface/40 border-cream/8 hover:bg-emerald-500/10"
+          }`}
         >
           <div className="flex items-center justify-between text-emerald-400 mb-1">
             <span className="text-xs font-bold uppercase tracking-wider">Stock Óptimo</span>
@@ -599,7 +605,7 @@ export default function AdminStockPage() {
       </div>
 
       {/* Paginación */}
-      {data?.pagination && data.pagination.totalPages > 1 && (
+      {data && data.pagination.total > 0 && (
         <div className="pt-2">
           <Pagination
             page={page}

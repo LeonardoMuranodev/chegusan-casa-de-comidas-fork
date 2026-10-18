@@ -188,6 +188,30 @@ describe('Branch Stock Management & Smart Routing Tests', () => {
       expect(res.body.data[0].productId).toBe(sodaId);
     });
 
+    it('Filtro optimalStock=true devuelve solo productos con stock óptimo', async () => {
+      const res = await request(app)
+        .get(`/api/admin/branches/${BRANCH_A_ID}/stock?optimalStock=true`)
+        .set('Cookie', adminCookie);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toHaveLength(1);
+      expect(res.body.data[0].productId).toBe(pizzaId);
+      expect(res.body.data[0].stockLevel).toBe('ok');
+    });
+
+    it('Devuelve paginación con metadatos correctos (page, limit, total, totalPages)', async () => {
+      const res = await request(app)
+        .get(`/api/admin/branches/${BRANCH_A_ID}/stock?page=1&limit=10`)
+        .set('Cookie', adminCookie);
+
+      expect(res.status).toBe(200);
+      expect(res.body.pagination).toBeDefined();
+      expect(res.body.pagination.page).toBe(1);
+      expect(res.body.pagination.limit).toBe(10);
+      expect(res.body.pagination.total).toBe(2);
+      expect(res.body.pagination.totalPages).toBe(1);
+    });
+
     it('PUT /api/admin/branches/:branchId/stock/:productId actualiza el stock y umbral', async () => {
       const res = await request(app)
         .put(`/api/admin/branches/${BRANCH_A_ID}/stock/${sodaId}`)

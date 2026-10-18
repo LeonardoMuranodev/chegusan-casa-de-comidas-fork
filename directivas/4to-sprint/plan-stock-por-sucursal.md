@@ -127,3 +127,16 @@ Al momento de calcular el checkout o confirmar el pedido con la dirección de en
   * Badge "Agotado", opacidad reducida y botón bloqueado en catálogo si ninguna sucursal lo tiene.
   * Bloqueo de botón "Agregar todo el combo" en combos con componentes agotados.
   * Mensajes claros en carrito si se reasigna sucursal o si se debe reducir/quitar un ítem.
+
+---
+
+## 4. Restricciones, Casos Borde y Lecciones Aprendidas (Protocolo de Memoria)
+
+* **Firma estricta de `buildPaginatedResponse`:**
+  * En `backend/src/utils/pagination.ts`, la función espera: `buildPaginatedResponse(data, page, limit, total)`.
+  * *Advertencia:* Nunca pasar `(data, count, page, limit)`. Al ser todos parámetros numéricos en TypeScript, no arroja error de compilación pero invierte `page` con `total`, causando que la paginación muestre inconsistencias graves como "Página 12 de 4" en el cliente.
+* **Filtros de Nivel de Stock (Consistencia Frontend y Backend):**
+  * El filtro de niveles incluye **Stock Óptimo** (`optimalStock=true` en API, `alert=optimal` en query params de frontend).
+  * Backend evalúa `BranchProduct.stock > BranchProduct.min_stock_alert`.
+  * Al hacer clic en la tarjeta verde de métrica "Stock Óptimo", el frontend debe alternar entre `alert=optimal` y `alert=all` con su correspondiente estilo activo esmeralda (`border-emerald-500/40 bg-emerald-500/15`).
+  * En el selector de filtros (`ALERT_FILTERS`), la opción "Stock óptimo" debe estar presente junto a "Stock bajo" y "Agotados".

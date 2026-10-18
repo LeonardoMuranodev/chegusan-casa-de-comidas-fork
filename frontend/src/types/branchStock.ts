@@ -39,6 +39,7 @@ export interface BranchStockQuery {
   categoryId?: string;
   lowStock?: boolean;
   outOfStock?: boolean;
+  optimalStock?: boolean;
   search?: string;
 }
 
