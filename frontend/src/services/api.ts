@@ -47,8 +47,10 @@ api.interceptors.response.use(
         );
         return api(originalRequest);
       } catch (err) {
-        // Redirigir si caducó el refresh token
-        window.location.href = "/login";
+        // Redirigir si caducó el refresh token (al portal que corresponda)
+        window.location.href = window.location.pathname.startsWith("/admin")
+          ? "/admin/login"
+          : "/login";
         return Promise.reject(err);
       }
     }

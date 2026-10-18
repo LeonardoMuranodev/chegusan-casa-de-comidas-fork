@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import AdminRoute from "./components/AdminRoute";
 import RequireNoAdmin from "./components/guards/RequireNoAdmin";
 import RequireCustomer from "./components/guards/RequireCustomer";
+import RequireGuest from "./components/guards/RequireGuest";
 import AdminLayout from "./components/admin/AdminLayout";
 import ScrollToTop from "./components/ScrollToTop";
 import Button from "./components/ui/Button";
@@ -179,6 +180,16 @@ function App() {
               <StoreOnly>
                 <SignInPage />
               </StoreOnly>
+            }
+          />
+          <Route
+            path="/admin/login"
+            element={
+              <RequireGuest>
+                <Suspense fallback={<PageLoader />}>
+                  <SignInPage scope="admin" />
+                </Suspense>
+              </RequireGuest>
             }
           />
           <Route
