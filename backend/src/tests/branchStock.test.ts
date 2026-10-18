@@ -455,7 +455,7 @@ describe('Branch Stock Management & Smart Routing Tests', () => {
       });
       expect(notif).toBeDefined();
       expect(notif?.title).toBe('Stock Agotado: Pizza Especial');
-      expect(notif?.message).toContain('se ha agotado en Sucursal Centro');
+      expect(notif?.message).toBe('Pizza Especial se ha agotado en Sucursal Centro.');
       expect(notif?.message).not.toContain('-1');
       expect((notif?.metadata as any)?.remainingStock).toBe(0);
     });

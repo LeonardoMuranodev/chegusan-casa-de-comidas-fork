@@ -773,7 +773,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     const isOut = alert.remainingStock <= 0;
     void notifyAdmin({
       title: isOut ? `Stock Agotado: ${alert.productName}` : `Stock Bajo: ${alert.productName}`,
-      message: `${alert.productName} ${isOut ? 'se ha agotado' : `quedó con ${alert.remainingStock} u.`} en ${branchName} (alerta: ${alert.minStockAlert}).`,
+      message: isOut ? `${alert.productName} se ha agotado en ${branchName}.` : `${alert.productName} quedó con solo ${alert.remainingStock} u. en ${branchName}.`,
       type: 'stock_alert',
       link: `/admin/stock?branchId=${order.branchId}&alert=${isOut ? 'out' : 'low'}`,
       metadata: { orderId: order.id, branchId: order.branchId, remainingStock: alert.remainingStock },

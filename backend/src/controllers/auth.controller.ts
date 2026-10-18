@@ -9,14 +9,14 @@ function setAuthCookies(res: Response, accessToken: string, refreshToken: string
     res.cookie('accessToken', accessToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        sameSite: 'lax',
         maxAge: 15 * 60 * 1000
     });
 
     res.cookie('refreshToken', refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000
     });
 }
@@ -191,4 +191,13 @@ export const resetPassword = async (req: Request, res: Response) => {
     await authService.resetPasswordWithToken(token, password);
 
     return res.json({ message: 'Contraseña restablecida exitosamente. Ya puedes iniciar sesión.' });
+};
+
+export const getSocketToken = async (req: AuthRequest, res: Response) => {
+    const user = req.user;
+    if (!user) {
+        return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'No autenticado.' } });
+    }
+    const { accessToken } = generateTokens({ id: user.id, rol: user.rol });
+    return res.json({ token: accessToken, user });
 };

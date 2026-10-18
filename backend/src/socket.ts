@@ -20,26 +20,42 @@ export const initSocket = (server: http.Server): SocketIOServer => {
 
   io = new SocketIOServer(server, {
     cors: {
-      origin: [allowedOrigin, 'http://localhost:5173'],
+      origin: [allowedOrigin, 'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000'],
       credentials: true,
     },
     transports: ['websocket', 'polling'],
   });
 
-  // Middleware de autenticación segura por Cookie
+  // Middleware de autenticación: soporta token explícito en handshake.auth, cookie httpOnly o query
   io.use((socket: Socket, next) => {
     try {
-      const rawCookie = socket.handshake.headers.cookie;
-      if (rawCookie) {
-        const parsed = cookie.parse(rawCookie);
-        const token = parsed.accessToken;
-        if (token) {
-          const payload = verifyAccessToken(token);
-          socket.data.user = payload;
-        }
+      let token: string | undefined = undefined;
+
+      // 1. Token explícito en handshake auth (método estándar de Socket.IO, independiente de cookies)
+      if (socket.handshake.auth && socket.handshake.auth.token) {
+        token = socket.handshake.auth.token;
+      }
+
+      // 2. Token en cookie
+      if (!token && socket.handshake.headers.cookie) {
+        const parsed = cookie.parse(socket.handshake.headers.cookie);
+        token = parsed.accessToken;
+      }
+
+      // 3. Token en query params
+      if (!token && socket.handshake.query && socket.handshake.query.token) {
+        token = socket.handshake.query.token as string;
+      }
+
+      if (token) {
+        const payload = verifyAccessToken(token);
+        socket.data.user = payload;
+        logger.info({ userId: payload.id, rol: payload.rol }, '[Socket] Handshake autenticado correctamente');
+      } else {
+        logger.debug('[Socket] Conexión sin token en handshake, iniciando como invitado');
       }
     } catch (err) {
-      logger.debug('[Socket] Token inválido o ausente en handshake, continuando como invitado');
+      logger.debug('[Socket] Token inválido o expirado en handshake, continuando como invitado');
     }
     next();
   });
@@ -50,16 +66,37 @@ export const initSocket = (server: http.Server): SocketIOServer => {
     if (user) {
       if (user.rol === 'administrador') {
         socket.join('admins');
-        logger.info({ userId: user.id, socketId: socket.id }, '[Socket] Administrador conectado a sala "admins"');
+        logger.info({ userId: user.id, socketId: socket.id }, '[Socket] Administrador unido a sala "admins"');
       } else {
         socket.join(`user_${user.id}`);
         socket.join('clients');
-        logger.info({ userId: user.id, socketId: socket.id }, '[Socket] Cliente conectado a su sala personal');
+        logger.info({ userId: user.id, socketId: socket.id }, '[Socket] Cliente unido a su sala personal');
       }
     } else {
       socket.join('clients');
       logger.info({ socketId: socket.id }, '[Socket] Invitado conectado a sala "clients"');
     }
+
+    // Permite autenticación posterior si el cliente obtiene token tras conectar
+    socket.on('authenticate', (data: { token?: string }) => {
+      if (!data?.token) return;
+      try {
+        const payload = verifyAccessToken(data.token);
+        socket.data.user = payload;
+        if (payload.rol === 'administrador') {
+          socket.join('admins');
+          logger.info({ userId: payload.id, socketId: socket.id }, '[Socket] Autenticado dinámicamente en sala "admins"');
+          socket.emit('authenticated', { role: payload.rol, userId: payload.id });
+        } else {
+          socket.join(`user_${payload.id}`);
+          socket.join('clients');
+          logger.info({ userId: payload.id, socketId: socket.id }, '[Socket] Autenticado dinámicamente en sala personal');
+          socket.emit('authenticated', { role: payload.rol, userId: payload.id });
+        }
+      } catch (err) {
+        logger.warn({ err }, '[Socket] Error al procesar evento authenticate');
+      }
+    });
 
     socket.on('disconnect', () => {
       logger.debug({ socketId: socket.id }, '[Socket] Conexión cerrada');
@@ -90,6 +127,7 @@ export const notifyAdmin = async (payload: NotificationPayload) => {
 
     if (io) {
       io.to('admins').emit('notification:new', notification.toJSON());
+      logger.info({ id: notification.id, title: notification.title }, '[Socket] Notificación emitida a sala "admins"');
     }
 
     return notification;
@@ -116,6 +154,7 @@ export const notifyUser = async (userId: string, payload: NotificationPayload) =
 
     if (io) {
       io.to(`user_${userId}`).emit('notification:new', notification.toJSON());
+      logger.info({ id: notification.id, userId }, '[Socket] Notificación emitida a sala personal de usuario');
     }
 
     return notification;
@@ -143,6 +182,7 @@ export const notifyClients = async (payload: NotificationPayload) => {
 
     if (io) {
       io.to('clients').emit('notification:new', notification.toJSON());
+      logger.info({ id: notification.id }, '[Socket] Notificación emitida a sala "clients"');
     }
 
     return notification;

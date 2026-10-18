@@ -4,18 +4,27 @@ import {
   AlertTriangle,
   Bell,
   Clock,
-  Sparkles,
+  ShoppingBag,
   Tag,
   X,
   XCircle,
 } from "lucide-react";
 import { useSocket, ToastItem } from "../../context/SocketContext";
-import type { NotificationType } from "../../types/notification";
 
-function getToastIcon(type: NotificationType) {
-  switch (type) {
+function isStockOutToast(toast: ToastItem): boolean {
+  if (toast.type !== "stock_alert") return false;
+  if (toast.title && (toast.title.toLowerCase().includes("agotado") || toast.title.toLowerCase().includes("agotada"))) return true;
+  return false;
+}
+
+function getToastIcon(toast: ToastItem) {
+  if (isStockOutToast(toast)) {
+    return <XCircle className="w-4 h-4 text-rose-400" />;
+  }
+
+  switch (toast.type) {
     case "order_new":
-      return <Sparkles className="w-4 h-4 text-emerald-400" />;
+      return <ShoppingBag className="w-4 h-4 text-emerald-400" />;
     case "order_status":
       return <Clock className="w-4 h-4 text-sky-400" />;
     case "order_cancelled":
@@ -29,8 +38,12 @@ function getToastIcon(type: NotificationType) {
   }
 }
 
-function getToastBadgeColor(type: NotificationType) {
-  switch (type) {
+function getToastBadgeColor(toast: ToastItem) {
+  if (isStockOutToast(toast)) {
+    return "border-rose-500/40 bg-rose-500/10 text-rose-300";
+  }
+
+  switch (toast.type) {
     case "order_new":
       return "border-emerald-500/40 bg-emerald-500/10 text-emerald-300";
     case "order_status":
@@ -70,24 +83,19 @@ const ToastCard: React.FC<{
     <div
       onClick={handleClick}
       className={`pointer-events-auto w-84 sm:w-96 rounded-2xl p-4 shadow-[0_12px_40px_rgba(0,0,0,0.65)] backdrop-blur-2xl border transition-all duration-300 cursor-pointer hover:scale-[1.02] flex items-start gap-3.5 relative overflow-hidden bg-surface/95 ${getToastBadgeColor(
-        toast.type,
+        toast,
       )}`}
       style={{ animation: "slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1)" }}
       role="alert"
     >
       {/* Icono temático */}
       <div className="w-9 h-9 rounded-xl border border-cream/15 bg-black/30 flex items-center justify-center shrink-0 mt-0.5">
-        {getToastIcon(toast.type)}
+        {getToastIcon(toast)}
       </div>
 
       {/* Contenido */}
       <div className="flex-1 min-w-0 pr-4">
-        <div className="flex items-center gap-2 mb-0.5">
-          <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border border-current opacity-85">
-            Tiempo real
-          </span>
-          <h4 className="text-xs font-bold text-cream truncate">{toast.title}</h4>
-        </div>
+        <h4 className="text-xs font-bold text-cream truncate mb-0.5">{toast.title}</h4>
         <p className="text-xs text-cream/80 line-clamp-2 leading-relaxed">{toast.message}</p>
       </div>
 

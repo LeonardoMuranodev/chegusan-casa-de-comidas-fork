@@ -11,7 +11,7 @@ import {
   Tag,
 } from "lucide-react";
 import { useNotifications, useMarkNotificationAsRead, useMarkAllNotificationsAsRead } from "../../services/notifications";
-import type { NotificationItem, NotificationType } from "../../types/notification";
+import type { NotificationItem } from "../../types/notification";
 
 function formatRelativeTime(dateStr: string): string {
   try {
@@ -25,8 +25,19 @@ function formatRelativeTime(dateStr: string): string {
   }
 }
 
-function getNotificationIcon(type: NotificationType) {
-  switch (type) {
+function isStockOut(item: NotificationItem): boolean {
+  if (item.type !== "stock_alert") return false;
+  if (item.title && (item.title.toLowerCase().includes("agotado") || item.title.toLowerCase().includes("agotada"))) return true;
+  if (item.metadata && (item.metadata as any).remainingStock === 0) return true;
+  return false;
+}
+
+function getNotificationIcon(item: NotificationItem) {
+  if (isStockOut(item)) {
+    return <XCircle className="w-4 h-4 text-rose-400" />;
+  }
+
+  switch (item.type) {
     case "order_new":
       return <ShoppingBag className="w-4 h-4 text-emerald-400" />;
     case "order_status":
@@ -42,8 +53,12 @@ function getNotificationIcon(type: NotificationType) {
   }
 }
 
-function getNotificationBg(type: NotificationType) {
-  switch (type) {
+function getNotificationBg(item: NotificationItem) {
+  if (isStockOut(item)) {
+    return "bg-rose-500/15 border-rose-500/30";
+  }
+
+  switch (item.type) {
     case "order_new":
       return "bg-emerald-500/15 border-emerald-500/30";
     case "order_status":
@@ -200,10 +215,10 @@ export default function NotificationBell() {
                   {/* Ícono temático */}
                   <div
                     className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${getNotificationBg(
-                      item.type,
+                      item,
                     )}`}
                   >
-                    {getNotificationIcon(item.type)}
+                    {getNotificationIcon(item)}
                   </div>
 
                   {/* Contenido */}

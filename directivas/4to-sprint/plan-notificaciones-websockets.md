@@ -111,3 +111,14 @@ flowchart TD
     1. Inyectar directamente el nuevo ítem en la cache de React Query (`queryClient.setQueriesData`) para actualización inmediata (0 ms) del badge y dropdown.
     2. Forzar un refetch activo instantáneo (`refetchQueries({ type: 'active' })`) en tablas de pedidos y stock al recibir el socket.
     3. Renderizar Toasts flotantes automáticos con animación y aviso sonoro sutil (Web Audio API) para que el evento sea visible al instante en cualquier pantalla.
+- **Nota sobre autenticación de WebSockets entre orígenes/puertos distintos (5173 -> 3000):**
+  * *No hacer:* Depender exclusivamente de cookies HTTP con `SameSite=Strict` para la autenticación en el handshake de Socket.IO.
+  * *Porque causa el error:* En conexiones WebSocket entre puertos diferentes (`http://localhost:5173` hacia `ws://localhost:3000`), los navegadores omiten cookies con `SameSite=Strict` en el upgrade HTTP de WebSocket. El backend no recibía la cookie, clasificaba la conexión como "invitado" y la asignaba a la sala `clients` en lugar de `admins`. Como resultado, los eventos dirigidos a `admins` nunca llegaban al cliente en tiempo real y solo se veían tras recargar la página (vía HTTP GET).
+  * *En su lugar:*
+    1. Utilizar `SameSite=Lax` en las cookies de autenticación de desarrollo.
+    2. Proporcionar un endpoint autenticado `GET /api/auth/socket-token` para que el frontend envíe un token explícito en `auth: { token }` al conectar con `io()`.
+    3. Habilitar un listener `socket.on('authenticate', ...)` en el backend para permitir autenticación dinámica tras el inicio de sesión.
+- **Nota sobre iconografía y consistencia visual en alertas de stock:**
+  * *No hacer:* Utilizar el mismo icono de advertencia amarillo (`AlertTriangle`) para Stock Bajo y Stock Agotado.
+  * *Porque causa el error:* El usuario espera que Stock Agotado comparta la misma identidad visual que la tarjeta de control de stock (rojo con cruz / `XCircle`), reservando el amarillo exclusivamente para Stock Bajo.
+  * *En su lugar:* Discriminar en la UI: `isStockOut` -> rojo con `XCircle`; Stock Bajo -> amarillo con `AlertTriangle`. Evitar textos técnicos como `(alerta: 5)` en los mensajes al usuario.

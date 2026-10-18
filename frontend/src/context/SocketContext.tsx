@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { io, Socket } from "socket.io-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
+import { api } from "../services/api";
 import type { NotificationItem, NotificationType } from "../types/notification";
 
 export interface ToastItem {
@@ -57,7 +58,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isConnected, setIsConnected] = useState(false);
   const [lastNotification, setLastNotification] = useState<NotificationItem | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated, loading } = useAuth();
   const queryClient = useQueryClient();
 
   const removeToast = useCallback((id: string) => {
@@ -65,98 +66,143 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   useEffect(() => {
-    const backendUrl = import.meta.env.VITE_API_URL
-      ? new URL(import.meta.env.VITE_API_URL).origin
-      : "http://localhost:3000";
+    if (loading) return;
 
-    const s = io(backendUrl, {
-      withCredentials: true,
-      transports: ["websocket", "polling"],
-      autoConnect: true,
-      reconnectionAttempts: 10,
-      reconnectionDelay: 1000,
-    });
+    let socketInstance: Socket | null = null;
+    let isCancelled = false;
 
-    s.on("connect", () => {
-      setIsConnected(true);
-    });
+    const setupSocket = async () => {
+      // 1. Obtener socketToken si el usuario está autenticado
+      let socketToken: string | undefined = undefined;
+      if (isAuthenticated) {
+        try {
+          const res = await api.get<{ token: string }>("/auth/socket-token");
+          socketToken = res.data.token;
+        } catch (err) {
+          console.warn("[Socket] No se pudo obtener socket-token previo:", err);
+        }
+      }
 
-    s.on("disconnect", () => {
-      setIsConnected(false);
-    });
+      if (isCancelled) return;
 
-    // Escuchar nuevas notificaciones en tiempo real
-    s.on("notification:new", (notification: NotificationItem) => {
-      setLastNotification(notification);
+      const backendUrl = import.meta.env.VITE_API_URL
+        ? new URL(import.meta.env.VITE_API_URL).origin
+        : "http://localhost:3000";
 
-      // Reproducir sonido sutil de aviso
-      playNotificationChime();
-
-      // Agregar a toasts flotantes en pantalla
-      const newToast: ToastItem = {
-        id: notification.id || `${Date.now()}-${Math.random()}`,
-        title: notification.title,
-        message: notification.message,
-        type: notification.type,
-        link: notification.link,
-        createdAt: Date.now(),
-      };
-      setToasts((prev) => [newToast, ...prev.slice(0, 4)]);
-
-      // 1. Inyección INMEDIATA en cache de React Query (0 ms de delay para la campana)
-      queryClient.setQueriesData({ queryKey: ["notifications"] }, (old: any) => {
-        if (!old) return old;
-        const currentData = Array.isArray(old.data) ? old.data : [];
-        if (currentData.some((n: any) => n.id === notification.id)) return old;
-        return {
-          ...old,
-          unreadCount: (old.unreadCount || 0) + 1,
-          data: [notification, ...currentData],
-        };
+      const s = io(backendUrl, {
+        auth: socketToken ? { token: socketToken } : undefined,
+        withCredentials: true,
+        transports: ["websocket", "polling"],
+        autoConnect: true,
+        reconnectionAttempts: 15,
+        reconnectionDelay: 1000,
       });
 
-      // Refresco en background para asegurar sincronización con la BD
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      socketInstance = s;
 
-      // 2. Refresco INMEDIATO y forzado de queries activas de pedidos y stock
-      if (
-        notification.type === "order_new" ||
-        notification.type === "order_status" ||
-        notification.type === "order_cancelled"
-      ) {
+      s.on("connect", () => {
+        setIsConnected(true);
+        console.log("[Socket] Conectado exitosamente con ID:", s.id, "Usuario:", user?.email ?? "Invitado");
+
+        if (socketToken) {
+          s.emit("authenticate", { token: socketToken });
+        }
+      });
+
+      s.on("authenticated", (info) => {
+        console.log("[Socket] Confirmación de autenticación del backend recibida:", info);
+      });
+
+      s.on("disconnect", (reason) => {
+        setIsConnected(false);
+        console.warn("[Socket] Desconectado del servidor:", reason);
+      });
+
+      s.on("connect_error", (error) => {
+        console.error("[Socket] Error de conexión:", error.message);
+      });
+
+      // Escuchar nuevas notificaciones en tiempo real
+      s.on("notification:new", (notification: NotificationItem) => {
+        console.log("[Socket] NOTIFICACIÓN RECIBIDA EN TIEMPO REAL:", notification);
+        setLastNotification(notification);
+
+        // Reproducir sonido sutil de aviso
+        playNotificationChime();
+
+        // Agregar a toasts flotantes en pantalla
+        const newToast: ToastItem = {
+          id: notification.id || `${Date.now()}-${Math.random()}`,
+          title: notification.title,
+          message: notification.message,
+          type: notification.type,
+          link: notification.link,
+          createdAt: Date.now(),
+        };
+        setToasts((prev) => [newToast, ...prev.slice(0, 4)]);
+
+        // 1. Inyección INMEDIATA en cache de React Query (0 ms de delay para la campana)
+        queryClient.setQueriesData({ queryKey: ["notifications"] }, (old: any) => {
+          if (!old) return old;
+          const currentData = Array.isArray(old.data) ? old.data : [];
+          if (currentData.some((n: any) => n.id === notification.id)) return old;
+          return {
+            ...old,
+            unreadCount: (old.unreadCount || 0) + 1,
+            data: [notification, ...currentData],
+          };
+        });
+
+        // Refresco en background para asegurar sincronización con la BD
+        queryClient.invalidateQueries({ queryKey: ["notifications"] });
+
+        // 2. Refresco INMEDIATO y forzado de queries activas de pedidos y stock
+        if (
+          notification.type === "order_new" ||
+          notification.type === "order_status" ||
+          notification.type === "order_cancelled"
+        ) {
+          queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
+          queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
+          queryClient.refetchQueries({ queryKey: ["order"], type: "active" });
+        }
+
+        if (notification.type === "stock_alert") {
+          queryClient.refetchQueries({ queryKey: ["branch-stock"], type: "active" });
+        }
+
+        if (notification.type === "promotion") {
+          queryClient.refetchQueries({ queryKey: ["promotions"], type: "active" });
+          queryClient.refetchQueries({ queryKey: ["admin-promociones"], type: "active" });
+        }
+      });
+
+      // Eventos directos de actualización reactiva de pedidos
+      s.on("order:created", (data) => {
+        console.log("[Socket] Evento order:created recibido:", data);
+        queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
+        queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
+      });
+
+      s.on("order:updated", (data) => {
+        console.log("[Socket] Evento order:updated recibido:", data);
         queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["order"], type: "active" });
-      }
+      });
 
-      if (notification.type === "stock_alert") {
-        queryClient.refetchQueries({ queryKey: ["branch-stock"], type: "active" });
-      }
+      setSocket(s);
+    };
 
-      if (notification.type === "promotion") {
-        queryClient.refetchQueries({ queryKey: ["promotions"], type: "active" });
-        queryClient.refetchQueries({ queryKey: ["admin-promociones"], type: "active" });
-      }
-    });
-
-    // Eventos directos de actualización reactiva de pedidos
-    s.on("order:created", () => {
-      queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
-      queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
-    });
-
-    s.on("order:updated", () => {
-      queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
-      queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
-      queryClient.refetchQueries({ queryKey: ["order"], type: "active" });
-    });
-
-    setSocket(s);
+    setupSocket();
 
     return () => {
-      s.disconnect();
+      isCancelled = true;
+      if (socketInstance) {
+        socketInstance.disconnect();
+      }
     };
-  }, [isAuthenticated, queryClient]);
+  }, [isAuthenticated, user?.id, loading, queryClient]);
 
   return (
     <SocketContext.Provider value={{ socket, isConnected, lastNotification, toasts, removeToast }}>
