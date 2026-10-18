@@ -8,10 +8,10 @@ import type {
 } from "../types/branchStock";
 
 export function useBranchStock(branchId: string, query: BranchStockQuery = {}) {
-  const { page = 1, limit = 20, categoryId, lowStock, outOfStock, search } = query;
+  const { page = 1, limit = 20, categoryId, lowStock, outOfStock, optimalStock, search } = query;
 
   return useQuery({
-    queryKey: ["branch-stock", branchId, page, limit, categoryId, lowStock, outOfStock, search],
+    queryKey: ["branch-stock", branchId, page, limit, categoryId, lowStock, outOfStock, optimalStock, search],
     queryFn: () =>
       api
         .get<BranchStockResponse>(`/admin/branches/${branchId}/stock`, {
@@ -21,6 +21,7 @@ export function useBranchStock(branchId: string, query: BranchStockQuery = {}) {
             categoryId: categoryId || undefined,
             lowStock: lowStock ? "true" : undefined,
             outOfStock: outOfStock ? "true" : undefined,
+            optimalStock: optimalStock ? "true" : undefined,
             search: search || undefined,
           },
         })

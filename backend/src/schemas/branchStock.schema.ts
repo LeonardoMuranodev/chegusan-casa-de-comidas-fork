@@ -8,6 +8,8 @@ export const branchStockQuerySchema = z.object({
   lowStock: z.enum(['true', 'false']).optional(),
   /** Filtrar solo productos con stock === 0 */
   outOfStock: z.enum(['true', 'false']).optional(),
+  /** Filtrar solo productos con stock > min_stock_alert */
+  optimalStock: z.enum(['true', 'false']).optional(),
   search: z.string().trim().max(200).optional(),
 });
 

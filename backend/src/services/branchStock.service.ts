@@ -25,7 +25,7 @@ export const listBranchStock = async (branchId: string, query: BranchStockQuery)
   const branch = await Branch.findByPk(branchId, { attributes: ['id'] });
   if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404);
 
-  const { page, limit, categoryId, lowStock, outOfStock, search } = query;
+  const { page, limit, categoryId, lowStock, outOfStock, optimalStock, search } = query;
 
   const where: Record<string, unknown> = { branchId };
   if (outOfStock === 'true') {
@@ -36,6 +36,14 @@ export const listBranchStock = async (branchId: string, query: BranchStockQuery)
       Sequelize.where(
         Sequelize.col('BranchProduct.stock'),
         '<=',
+        Sequelize.col('BranchProduct.min_stock_alert'),
+      ),
+    ];
+  } else if (optimalStock === 'true') {
+    where[Op.and] = [
+      Sequelize.where(
+        Sequelize.col('BranchProduct.stock'),
+        '>',
         Sequelize.col('BranchProduct.min_stock_alert'),
       ),
     ];
@@ -112,7 +120,7 @@ export const listBranchStock = async (branchId: string, query: BranchStockQuery)
   const rawSummary = (summaryCounts[0] as unknown as Record<string, string | number>) || {};
 
   return {
-    ...buildPaginatedResponse(data, count, page, limit),
+    ...buildPaginatedResponse(data, page, limit, count),
     summary: {
       total: Number(rawSummary.total || 0),
       optimal: Number(rawSummary.optimal || 0),
