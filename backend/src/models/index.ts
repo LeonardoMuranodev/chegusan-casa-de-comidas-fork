@@ -1,3 +1,4 @@
+import { Notification } from './Notification';
 import { sequelize } from '../config/database';
 import { Branch } from './Branch';
 import { BranchProduct } from './BranchProduct';
@@ -106,7 +107,13 @@ Product.belongsToMany(Branch, {
   as: 'stockedBranches',
 });
 
+
+// Relaciones de Notificaciones
+User.hasMany(Notification, { foreignKey: 'userId', as: 'notifications', onDelete: 'CASCADE' });
+Notification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 export {
+  Notification,
   sequelize,
   Branch,
   BranchProduct,

@@ -1,3 +1,4 @@
+import { notifyAdmin, notifyUser } from '../socket';
 import { Branch, BranchProduct, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
 import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
 import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus } from '../schemas/order.schema';
@@ -478,6 +479,7 @@ const resolveItemCustomizations = (
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
+  const lowStockAlerts: { productName: string; remainingStock: number; minStockAlert: number }[] = [];
   const order = await sequelize.transaction(async (t) => {
     const productIds = input.items.map((i) => i.productId);
     // lock UPDATE (SELECT ... FOR UPDATE) sobre los productos: evita que dos pedidos
@@ -588,6 +590,14 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       await bp.decrement('stock', { by: item.quantity, transaction: t });
       const product = productMap.get(item.productId)!;
       await product.decrement('stock', { by: item.quantity, transaction: t });
+      const remainingStock = bp.stock - item.quantity;
+      if (remainingStock <= bp.minStockAlert) {
+        lowStockAlerts.push({
+          productName: product.name,
+          remainingStock,
+          minStockAlert: bp.minStockAlert,
+        });
+      }
     }
 
     const total = resolvedItems.reduce((sum, resolved) => {
@@ -731,6 +741,27 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
   // transacción, fire-and-forget: no bloquea la respuesta si el SMTP tarda/falla.
   void sendOrderTicketEmail(order);
 
+  // Notificaciones por WebSocket: Nuevo pedido y alertas de stock para administradores
+  const branchName = (order as unknown as { branch?: { name: string } }).branch?.name || 'Sucursal';
+  void notifyAdmin({
+    title: `Nuevo Pedido #${order.id.slice(0, 8).toUpperCase()}`,
+    message: `Ingresó un nuevo pedido por $${Number(order.total).toLocaleString('es-AR')} en ${branchName}.`,
+    type: 'order_new',
+    link: '/admin/pedidos',
+    metadata: { orderId: order.id, branchId: order.branchId },
+  });
+
+  for (const alert of lowStockAlerts) {
+    const isOut = alert.remainingStock === 0;
+    void notifyAdmin({
+      title: isOut ? `Stock Agotado: ${alert.productName}` : `Stock Bajo: ${alert.productName}`,
+      message: `${alert.productName} ${isOut ? 'se ha agotado' : `quedó con ${alert.remainingStock} u.`} en ${branchName} (alerta: ${alert.minStockAlert}).`,
+      type: 'stock_alert',
+      link: `/admin/stock?branchId=${order.branchId}&alert=${isOut ? 'out' : 'low'}`,
+      metadata: { orderId: order.id, branchId: order.branchId, remainingStock: alert.remainingStock },
+    });
+  }
+
   return order;
 };
 
@@ -840,11 +871,26 @@ export const updateOrderStatus = async (id: string, nextStatus: string) => {
 
     await applyStatusChange(order, nextStatus, t, config);
 
-    return Order.findByPk(order.id, {
+    const updatedOrder = await Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
       include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
       transaction: t,
     });
+
+    if (updatedOrder && updatedOrder.userId) {
+      const isCancelled = config.byName.get(nextStatus)?.isCancellation;
+      void notifyUser(updatedOrder.userId, {
+        title: isCancelled ? `Pedido Cancelado #${updatedOrder.id.slice(0, 8).toUpperCase()}` : `Pedido #${updatedOrder.id.slice(0, 8).toUpperCase()}`,
+        message: isCancelled
+          ? `Tu pedido ha sido cancelado.`
+          : `Tu pedido cambió de estado a: "${nextStatus}".`,
+        type: isCancelled ? 'order_cancelled' : 'order_status',
+        link: `/seguimiento/${updatedOrder.id}`,
+        metadata: { orderId: updatedOrder.id, status: nextStatus },
+      });
+    }
+
+    return updatedOrder;
   });
 };
 
@@ -950,11 +996,33 @@ export const cancelOrderByClient = async (id: string, authUserId: string) => {
       config.statuses.find((s) => s.isCancellation)?.name ?? 'Cancelado';
     await applyStatusChange(order, cancellationStatus, t, config);
 
-    return Order.findByPk(order.id, {
+    const cancelledOrder = await Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
       include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
       transaction: t,
     });
+
+    if (cancelledOrder) {
+      void notifyAdmin({
+        title: `Pedido Cancelado #${cancelledOrder.id.slice(0, 8).toUpperCase()}`,
+        message: `El cliente canceló el pedido por $${Number(cancelledOrder.total).toLocaleString('es-AR')}.`,
+        type: 'order_cancelled',
+        link: '/admin/pedidos',
+        metadata: { orderId: cancelledOrder.id, branchId: cancelledOrder.branchId },
+      });
+
+      if (cancelledOrder.userId) {
+        void notifyUser(cancelledOrder.userId, {
+          title: `Pedido Cancelado #${cancelledOrder.id.slice(0, 8).toUpperCase()}`,
+          message: 'Has cancelado tu pedido exitosamente.',
+          type: 'order_cancelled',
+          link: `/seguimiento/${cancelledOrder.id}`,
+          metadata: { orderId: cancelledOrder.id },
+        });
+      }
+    }
+
+    return cancelledOrder;
   });
 };
 
