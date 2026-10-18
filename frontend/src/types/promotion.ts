@@ -84,6 +84,9 @@ export interface Promotion {
   endTime: string;
   imageUrl: string | null;
   isActive: boolean;
+  /** Sucursal de la promoción. `null` = global (todas las sucursales). */
+  branchId: string | null;
+  branch?: { id: string; name: string } | null;
   products?: PromotionProductRef[];
   createdAt: string;
   updatedAt: string;
@@ -94,6 +97,7 @@ export interface PromotionsQuery {
   limit?: number;
   isActive?: boolean;
   search?: string;
+  branchId?: string;
 }
 
 export interface PromotionPayload {
@@ -106,6 +110,7 @@ export interface PromotionPayload {
   endTime: string;
   imageUrl?: string | null;
   isActive?: boolean;
+  branchId?: string | null;
   productIds: string[];
 }
 

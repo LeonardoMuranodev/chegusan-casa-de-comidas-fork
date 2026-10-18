@@ -428,6 +428,10 @@ router.delete(
  *       - in: query
  *         name: search
  *         schema: { type: string }
+ *       - in: query
+ *         name: branchId
+ *         schema: { type: string, format: uuid }
+ *         description: Filtrar por sucursal. Sin el, devuelve todas las promociones.
  *     responses:
  *       200:
  *         description: Lista de promociones (incluye productos asociados)
@@ -497,6 +501,7 @@ router.get(
  *               endTime: { type: string, example: "23:00" }
  *               imageUrl: { type: string, nullable: true }
  *               isActive: { type: boolean, default: true }
+ *               branchId: { type: string, format: uuid, nullable: true, description: 'Sucursal de la promoción (null = global)' }
  *               productIds:
  *                 type: array
  *                 items: { type: string, format: uuid }
@@ -541,6 +546,7 @@ router.post('/promotions', validate(createPromotionSchema), asyncHandler(promoti
  *               endTime: { type: string, example: "23:00" }
  *               imageUrl: { type: string, nullable: true }
  *               isActive: { type: boolean }
+ *               branchId: { type: string, format: uuid, nullable: true, description: 'Sucursal de la promoción (null = global)' }
  *               productIds:
  *                 type: array
  *                 items: { type: string, format: uuid }

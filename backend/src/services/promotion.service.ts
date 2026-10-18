@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Category, Product, ProductOption, Promotion } from '../models';
+import { Branch, Category, Product, ProductOption, Promotion } from '../models';
 import {
   CreatePromotionInput,
   ListPromotionsQuery,
@@ -24,6 +24,7 @@ const PROMOTION_ATTRIBUTES = [
   'endTime',
   'imageUrl',
   'isActive',
+  'branchId',
   'createdAt',
   'updatedAt',
 ];
@@ -33,6 +34,12 @@ const PRODUCTS_INCLUDE = {
   as: 'products',
   attributes: ['id', 'name', 'price', 'imageUrl', 'isAvailable', 'stock'],
   through: { attributes: [] },
+};
+
+const BRANCH_INCLUDE = {
+  model: Branch,
+  as: 'branch',
+  attributes: ['id', 'name'],
 };
 
 const LIVE_PRODUCTS_INCLUDE = {
@@ -360,21 +367,29 @@ const assertPromotionProducts = async (productIds: string[], type: string): Prom
   }
 };
 
+const assertBranchExists = async (branchId: string): Promise<void> => {
+  const branch = await Branch.findByPk(branchId, { attributes: ['id'] });
+  if (!branch) {
+    throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal seleccionada no existe.', 400);
+  }
+};
+
 const resolveDiscount = (type: PromotionType, discountPercent: number | null | undefined): number | null =>
   PROMOTION_TYPE_DISCOUNT[type] ?? discountPercent ?? null;
 
 export const listPromotions = async (query: ListPromotionsQuery) => {
-  const { page = 1, limit = 20, isActive, search } = query;
+  const { page = 1, limit = 20, isActive, search, branchId } = query;
 
   const where: Record<string, unknown> = {};
   if (isActive !== undefined) where.isActive = isActive === 'true';
   if (search) where.name = { [Op.iLike]: `%${search}%` };
+  if (branchId) where.branchId = branchId;
 
   const [rows, count] = await Promise.all([
     Promotion.findAll({
       where,
       attributes: PROMOTION_ATTRIBUTES,
-      include: [PRODUCTS_INCLUDE],
+      include: [PRODUCTS_INCLUDE, BRANCH_INCLUDE],
       order: [['name', 'ASC']],
       limit,
       offset: (page - 1) * limit,
@@ -387,12 +402,16 @@ export const listPromotions = async (query: ListPromotionsQuery) => {
 
 export const getPromotionById = async (id: string) => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
-  return promotion.reload({ attributes: PROMOTION_ATTRIBUTES, include: [PRODUCTS_INCLUDE] });
+  return promotion.reload({
+    attributes: PROMOTION_ATTRIBUTES,
+    include: [PRODUCTS_INCLUDE, BRANCH_INCLUDE],
+  });
 };
 
 export const createPromotion = async (input: CreatePromotionInput) => {
   const { productIds, ...fields } = input;
   await assertPromotionProducts(productIds, fields.type);
+  if (fields.branchId) await assertBranchExists(fields.branchId);
 
   const promotion = await Promotion.create({
     ...fields,
@@ -406,6 +425,7 @@ export const updatePromotion = async (id: string, input: UpdatePromotionInput) =
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
 
   const { productIds, ...fields } = input;
+  if (typeof fields.branchId === 'string') await assertBranchExists(fields.branchId);
   if (Object.keys(fields).length > 0) {
     const type = fields.type ?? (promotion.type as PromotionType);
     const discountPercent =

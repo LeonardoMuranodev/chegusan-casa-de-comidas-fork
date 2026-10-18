@@ -31,13 +31,13 @@ export function usePublicPromotion(id?: string) {
 }
 
 export function usePromotions(query: PromotionsQuery = {}) {
-  const { page = 1, limit = 20, isActive, search } = query;
+  const { page = 1, limit = 20, isActive, search, branchId } = query;
   return useQuery({
-    queryKey: ["promotions", page, limit, isActive, search],
+    queryKey: ["promotions", page, limit, isActive, search, branchId],
     queryFn: () =>
       api
         .get<Paginated<Promotion>>("/admin/promotions", {
-          params: { page, limit, isActive, search },
+          params: { page, limit, isActive, search, branchId },
         })
         .then((response) => response.data),
     staleTime: 0,
