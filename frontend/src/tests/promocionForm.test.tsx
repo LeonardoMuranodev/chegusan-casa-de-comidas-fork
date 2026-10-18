@@ -24,6 +24,10 @@ vi.mock("../services/promotions", () => ({
   useUpdatePromotion: vi.fn(),
 }));
 
+vi.mock("../services/branches", () => ({
+  useBranches: vi.fn(() => ({ data: { data: [] } })),
+}));
+
 const mockedUseProducts = vi.mocked(useProducts);
 const mockedUsePromotion = vi.mocked(usePromotion);
 const mockedUseCreatePromotion = vi.mocked(useCreatePromotion);
@@ -71,6 +75,7 @@ const existingOff15: Promotion = {
   endTime: "23:00:00",
   imageUrl: null,
   isActive: true,
+  branchId: null,
   products: [products[0]],
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",

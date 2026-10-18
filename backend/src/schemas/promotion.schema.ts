@@ -39,6 +39,11 @@ const promotionFields = {
   endTime: z.string().regex(TIME_REGEX, 'Formato de hora inválido (HH:mm).'),
   imageUrl: imageUrlValidation,
   isActive: z.boolean().optional().default(true),
+  branchId: z
+    .string()
+    .uuid('Debe ser un identificador (UUID) válido.')
+    .optional()
+    .nullable(),
 };
 
 export const createPromotionSchema = z
@@ -74,6 +79,7 @@ export const promotionQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   isActive: z.enum(['true', 'false']).optional(),
   search: z.string().trim().max(200).optional(),
+  branchId: z.string().uuid('Debe ser un identificador (UUID) válido.').optional(),
 });
 
 export type CreatePromotionInput = z.infer<typeof createPromotionSchema>;

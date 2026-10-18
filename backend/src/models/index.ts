@@ -83,6 +83,9 @@ Product.belongsToMany(Promotion, {
   as: 'promotions',
 });
 
+Branch.hasMany(Promotion, { foreignKey: 'branchId', as: 'promotions' });
+Promotion.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
 // BranchProduct: relación N:M entre Branch y Product con atributos extra
 Branch.hasMany(BranchProduct, { foreignKey: 'branchId', as: 'branchProducts', onDelete: 'CASCADE' });
 BranchProduct.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
