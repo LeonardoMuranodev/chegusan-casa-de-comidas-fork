@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { isWindowActive, showDesktopNotification } from "../utils/browserNotification";
 import { io, Socket } from "socket.io-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
@@ -130,16 +131,42 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         // Reproducir sonido sutil de aviso
         playNotificationChime();
 
-        // Agregar a toasts flotantes en pantalla
-        const newToast: ToastItem = {
-          id: notification.id || `${Date.now()}-${Math.random()}`,
-          title: notification.title,
-          message: notification.message,
-          type: notification.type,
-          link: notification.link,
-          createdAt: Date.now(),
-        };
-        setToasts((prev) => [newToast, ...prev.slice(0, 4)]);
+        // Si la pestana esta activa y con foco, mostramos Toast interno.
+        // Si esta en segundo plano o minimizada, emitimos notificacion de escritorio de Chrome.
+        const isAppFocused = isWindowActive();
+
+        if (isAppFocused) {
+          const newToast: ToastItem = {
+            id: notification.id || `${Date.now()}-${Math.random()}`,
+            title: notification.title,
+            message: notification.message,
+            type: notification.type,
+            link: notification.link,
+            createdAt: Date.now(),
+          };
+          setToasts((prev) => [newToast, ...prev.slice(0, 4)]);
+        } else {
+          const shown = showDesktopNotification({
+            id: notification.id,
+            title: notification.title,
+            message: notification.message,
+            link: notification.link,
+            type: notification.type,
+          });
+
+          // Si las notificaciones de escritorio no estan permitidas o habilitadas, caemos en Toast interno
+          if (!shown) {
+            const newToast: ToastItem = {
+              id: notification.id || `${Date.now()}-${Math.random()}`,
+              title: notification.title,
+              message: notification.message,
+              type: notification.type,
+              link: notification.link,
+              createdAt: Date.now(),
+            };
+            setToasts((prev) => [newToast, ...prev.slice(0, 4)]);
+          }
+        }
 
         // 1. Inyección INMEDIATA en cache de React Query (0 ms de delay para la campana)
         queryClient.setQueriesData({ queryKey: ["notifications"] }, (old: any) => {

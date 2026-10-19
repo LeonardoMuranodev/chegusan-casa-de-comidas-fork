@@ -127,6 +127,18 @@ const ToastCard: React.FC<{
 
 export default function NotificationToastContainer() {
   const { toasts, removeToast } = useSocket();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleAppNavigate = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      if (customEvent.detail) {
+        navigate(customEvent.detail);
+      }
+    };
+    window.addEventListener("app:navigate", handleAppNavigate);
+    return () => window.removeEventListener("app:navigate", handleAppNavigate);
+  }, [navigate]);
 
   if (toasts.length === 0) return null;
 
