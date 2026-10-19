@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
-import type { LatLngExpression } from "leaflet";
+import type { Map as LeafletMap, LatLngExpression } from "leaflet";
 import type { Branch } from "../../types/branch";
 import type { LatLng } from "../../services/geocode";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
-import { useRoutePreview, type RoutePoint } from "../../services/routes";
+import { useRoutePreview, type RoutePreview, type RoutePoint } from "../../services/routes";
+import { Maximize2 } from "lucide-react";
 import { fixLeafletIcons, branchIcon } from "./leafletIcons";
+import MapExpandOverlay from "./MapExpandOverlay";
 import { FOCUS_ZOOM, TILES_ATTRIBUTION, TILES_URL } from "./mapTiles";
 
 fixLeafletIcons();
@@ -24,6 +26,8 @@ interface DeliveryMapPickerProps {
   focusKey?: number | string;
   /** Pide la ruta de reparto y la dibuja como polyline sobre el mapa. */
   showRoute?: boolean;
+  /** Permite abrir el mapa en pantalla completa / panel grande. */
+  allowExpand?: boolean;
 }
 
 const ROUTE_COLOR = "#00e5cc";
@@ -93,6 +97,91 @@ function ClickHandler({
   return null;
 }
 
+interface MapSurfaceProps {
+  value?: LatLng | null;
+  onChange?: (coords: LatLng) => void;
+  branches?: Branch[];
+  height: number | string;
+  readOnly?: boolean;
+  focusKey?: number | string;
+  showRoute?: boolean;
+  routePreview?: RoutePreview | null;
+  mapRef?: MutableRefObject<LeafletMap | null>;
+  testId?: string;
+}
+
+/**
+ * Superficie del mapa. Se renderiza dos veces cuando el mapa se amplía
+ * (mini + panel grande)sharing estado controlado por el padre.
+ */
+function MapSurface({
+  value,
+  onChange,
+  branches = [],
+  height,
+  readOnly = false,
+  focusKey,
+  showRoute = false,
+  routePreview,
+  mapRef,
+  testId,
+}: MapSurfaceProps) {
+  const center: LatLngExpression = value
+    ? [value.latitude, value.longitude]
+    : [DEFAULT_CENTER.latitude, DEFAULT_CENTER.longitude];
+
+  return (
+    <div
+      className="relative z-0 overflow-hidden rounded-2xl border border-white/10"
+      style={{ height, width: "100%" }}
+      data-testid={testId}
+    >
+      <MapContainer
+        center={center}
+        zoom={value ? FOCUS_ZOOM : DEFAULT_ZOOM}
+        style={{ height: "100%", width: "100%" }}
+        ref={mapRef}
+      >
+        <TileLayer attribution={TILES_ATTRIBUTION} url={TILES_URL} />
+        <FocusHandler target={value ?? null} focusKey={focusKey} />
+        {showRoute && routePreview?.points?.length ? (
+          <RouteLayer points={routePreview.points} />
+        ) : null}
+        <ClickHandler
+          disabled={readOnly}
+          onPick={(coords) => onChange?.(coords)}
+        />
+        {branches
+          .filter((b) => b.latitude != null && b.longitude != null)
+          .map((b) => (
+            <Marker
+              key={b.id}
+              position={[Number(b.latitude), Number(b.longitude)]}
+              icon={branchIcon}
+              interactive={false}
+            >
+              <Tooltip>{b.name}</Tooltip>
+            </Marker>
+          ))}
+        {value && (
+          <Marker
+            position={[value.latitude, value.longitude]}
+            draggable={!readOnly}
+            eventHandlers={{
+              dragend: (e) => {
+                if (readOnly) return;
+                const marker = e.target;
+                const pos = marker.getLatLng();
+                onChange?.({ latitude: pos.lat, longitude: pos.lng });
+              },
+            }}
+          />
+        )}
+      </MapContainer>
+    </div>
+  );
+}
+
 export default function DeliveryMapPicker({
   value,
   onChange,
@@ -101,10 +190,13 @@ export default function DeliveryMapPicker({
   readOnly = false,
   focusKey,
   showRoute = false,
+  allowExpand = true,
 }: DeliveryMapPickerProps) {
   const [locateError, setLocateError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
-  const mapRef = useRef<L.Map | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const smallMapRef = useRef<LeafletMap | null>(null);
+  const largeMapRef = useRef<LeafletMap | null>(null);
 
   // La ruta se pide con delay para no pegarle un request a OSRM en cada
   // movimiento del pin.
@@ -114,10 +206,6 @@ export default function DeliveryMapPicker({
     showRoute ? routeTarget?.longitude : null,
   );
 
-  const center: LatLngExpression = value
-    ? [value.latitude, value.longitude]
-    : [DEFAULT_CENTER.latitude, DEFAULT_CENTER.longitude];
-
   const handleLocate = () => {
     if (!navigator.geolocation || readOnly) return;
     setLocating(true);
@@ -126,7 +214,8 @@ export default function DeliveryMapPicker({
       (pos) => {
         setLocating(false);
         const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-        mapRef.current?.flyTo([coords.latitude, coords.longitude], FOCUS_ZOOM, { duration: 0.8 });
+        const target = expanded ? largeMapRef.current : smallMapRef.current;
+        target?.flyTo([coords.latitude, coords.longitude], FOCUS_ZOOM, { duration: 0.8 });
         onChange?.(coords);
       },
       () => {
@@ -137,72 +226,73 @@ export default function DeliveryMapPicker({
     );
   };
 
+  const locateRow = !readOnly && (
+    <div className="flex items-center justify-between gap-2">
+      <p className="text-xs text-cream/50">
+        Tocá el mapa o arrastrá el pin para marcar tu entrega.
+      </p>
+      <button
+        type="button"
+        onClick={handleLocate}
+        disabled={locating}
+        className="shrink-0 text-xs font-bold text-cream/80 underline hover:text-white disabled:opacity-50"
+      >
+        {locating ? "Ubicando..." : "Usar mi ubicación"}
+      </button>
+    </div>
+  );
+
   return (
     <div className="grid gap-2">
-      <div
-        className="relative z-0 overflow-hidden rounded-2xl border border-white/10"
-        style={{ height }}
-        data-testid="delivery-map"
-      >
-        <MapContainer
-          center={center}
-          zoom={value ? FOCUS_ZOOM : DEFAULT_ZOOM}
-          style={{ height: "100%", width: "100%" }}
-          ref={mapRef}
-        >
-          <TileLayer attribution={TILES_ATTRIBUTION} url={TILES_URL} />
-          <FocusHandler target={value ?? null} focusKey={focusKey} />
-          {showRoute && routePreview?.points?.length ? (
-            <RouteLayer points={routePreview.points} />
-          ) : null}
-          <ClickHandler
-            disabled={readOnly}
-            onPick={(coords) => onChange?.(coords)}
-          />
-          {branches
-            .filter((b) => b.latitude != null && b.longitude != null)
-            .map((b) => (
-              <Marker
-                key={b.id}
-                position={[Number(b.latitude), Number(b.longitude)]}
-                icon={branchIcon}
-                interactive={false}
-              >
-                <Tooltip>{b.name}</Tooltip>
-              </Marker>
-            ))}
-          {value && (
-            <Marker
-              position={[value.latitude, value.longitude]}
-              draggable={!readOnly}
-              eventHandlers={{
-                dragend: (e) => {
-                  if (readOnly) return;
-                  const marker = e.target;
-                  const pos = marker.getLatLng();
-                  onChange?.({ latitude: pos.lat, longitude: pos.lng });
-                },
-              }}
-            />
-          )}
-        </MapContainer>
-      </div>
-      {!readOnly && (
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-cream/50">
-            Tocá el mapa o arrastrá el pin para marcar tu entrega.
-          </p>
+      <div className="relative">
+        <MapSurface
+          value={value}
+          onChange={onChange}
+          branches={branches}
+          height={height}
+          readOnly={readOnly}
+          focusKey={focusKey}
+          showRoute={showRoute}
+          routePreview={routePreview}
+          mapRef={smallMapRef}
+          testId="delivery-map"
+        />
+        {allowExpand && (
           <button
             type="button"
-            onClick={handleLocate}
-            disabled={locating}
-            className="shrink-0 text-xs font-bold text-cream/80 underline hover:text-white disabled:opacity-50"
+            onClick={() => setExpanded(true)}
+            aria-label="Ampliar el mapa"
+            title="Ampliar el mapa"
+            className="absolute right-2 top-2 z-[1001] grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-ink/80 text-cream transition-colors hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
           >
-            {locating ? "Ubicando..." : "Usar mi ubicación"}
+            <Maximize2 className="h-4 w-4" aria-hidden="true" />
           </button>
-        </div>
-      )}
+        )}
+      </div>
+      {locateRow}
       {locateError && <p className="text-xs text-red-400">{locateError}</p>}
+
+      {expanded && (
+        <MapExpandOverlay onClose={() => setExpanded(false)}>
+          <div className="flex h-full flex-col gap-2 p-3">
+            <div className="relative min-h-0 flex-1">
+              <MapSurface
+                value={value}
+                onChange={onChange}
+                branches={branches}
+                height="100%"
+                readOnly={readOnly}
+                focusKey={focusKey}
+                showRoute={showRoute}
+                routePreview={routePreview}
+                mapRef={largeMapRef}
+                testId="delivery-map-expanded"
+              />
+            </div>
+            {locateRow}
+          </div>
+        </MapExpandOverlay>
+      )}
     </div>
   );
 }
