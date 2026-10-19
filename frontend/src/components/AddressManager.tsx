@@ -5,6 +5,7 @@ import { MapPin, Plus, Trash2, Star } from "lucide-react";
 import Button from "./ui/Button";
 import * as addressService from "../services/address";
 import AddressFields from "./AddressFields";
+import AddressMapField from "./map/AddressMapField";
 import {
   addressSchema,
   type AddressFormData,
@@ -25,6 +26,8 @@ export default function AddressManager({ userId }: AddressManagerProps) {
     register,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<AddressFormData>({
     resolver: zodResolver(addressSchema),
@@ -182,6 +185,7 @@ export default function AddressManager({ userId }: AddressManagerProps) {
           <h4 className="text-white font-bold mb-4">Nueva Dirección</h4>
           <div className="grid gap-4">
             <AddressFields register={register} errors={errors} showApartmentAndInstructions={true} />
+            <AddressMapField setValue={setValue} watch={watch} height={220} />
             <div className="flex items-center justify-end gap-3 mt-2">
               <Button
                 variant="secondary"

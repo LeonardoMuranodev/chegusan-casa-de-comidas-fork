@@ -102,6 +102,8 @@ export const registerSchema = z.object({
     postalCode: postalCodeValidation,
     apartment: z.string().trim().max(50).optional(),
     instructions: z.string().trim().max(255).optional(),
+    latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
+    longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
     birth_date: birthDateValidation,
 });
 

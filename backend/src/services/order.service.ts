@@ -359,7 +359,7 @@ const resolveMainAddressCoords = async (authUserId: string) => {
   }
 };
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'estimatedPrepMin', 'estimatedTripMin', 'estimatedDeliveryAt', 'createdAt', 'updatedAt'];
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'deliveryLatitude', 'deliveryLongitude', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'estimatedPrepMin', 'estimatedTripMin', 'estimatedDeliveryAt', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
@@ -391,7 +391,7 @@ const USER_INCLUDE = {
 const BRANCH_INCLUDE = {
   model: Branch,
   as: 'branch',
-  attributes: ['id', 'name', 'street', 'number', 'city', 'postalCode', 'phone'],
+  attributes: ['id', 'name', 'street', 'number', 'city', 'postalCode', 'phone', 'latitude', 'longitude'],
 };
 
 type ResolvedCustomization = {

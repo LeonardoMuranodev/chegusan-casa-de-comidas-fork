@@ -48,6 +48,8 @@ export const registerSchema = z
       .max(20, { message: "Máximo 20 caracteres" }),
     apartment: z.string().trim().max(50, "Máximo 50 caracteres").optional(),
     instructions: z.string().trim().max(255, "Máximo 255 caracteres").optional(),
+    latitude: z.number().min(-90).max(90).optional().nullable(),
+    longitude: z.number().min(-180).max(180).optional().nullable(),
     birth_date: z
       .string({ required_error: "La fecha de nacimiento es obligatoria" })
       .min(1, { message: "La fecha de nacimiento es obligatoria" })

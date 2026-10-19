@@ -55,6 +55,64 @@ export function buildTableUrl(
 
 type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
+interface RouteGeometryResponse {
+  code: string;
+  routes?: {
+    distance?: number;
+    duration?: number;
+    geometry?: { type?: string; coordinates?: [number, number][] };
+  }[];
+}
+
+export interface RouteGeometry {
+  /** Puntos en orden {latitude, longitude} (OSRM devuelve lng,lat: se invierte acá). */
+  points: { latitude: number; longitude: number }[];
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+}
+
+// Geometría de la ruta (polyline) entre dos puntos, en formato GeoJSON.
+// A diferencia de getRouteDurationSeconds (que usa overview=false y no trae
+// geometría), esta pide overview=full para poder dibujar el recorrido.
+export async function getRouteGeometry(
+  fromLat: number,
+  fromLon: number,
+  toLat: number,
+  toLon: number,
+  fetchFn: FetchFn = fetch,
+  config?: OsrmConfig,
+): Promise<RouteGeometry> {
+  const cfg = config ?? getOsrmConfig();
+  // OSRM espera coordenadas como lng,lat (no lat,lng).
+  const url =
+    `${cfg.baseUrl}/route/v1/${cfg.profile}/` +
+    `${fromLon},${fromLat};${toLon},${toLat}?overview=full&geometries=geojson`;
+  let res: Response;
+  try {
+    res = await fetchFn(url, { signal: AbortSignal.timeout(cfg.timeoutMs) });
+  } catch (error) {
+    logger.warn({ error }, 'OSRM route geometry request failed');
+    throw error;
+  }
+  if (!res.ok) {
+    throw new Error(`OSRM route request failed with status ${res.status}`);
+  }
+  const data = (await res.json()) as RouteGeometryResponse;
+  if (data.code !== 'Ok') {
+    throw new Error(`OSRM route returned code ${data.code}`);
+  }
+  const route = data.routes?.[0];
+  const coordinates = route?.geometry?.coordinates ?? [];
+  const points = coordinates
+    .filter((c) => Array.isArray(c) && c.length >= 2)
+    .map(([lon, lat]) => ({ latitude: Number(lat), longitude: Number(lon) }));
+  return {
+    points,
+    distanceMeters: typeof route?.distance === 'number' ? route.distance : null,
+    durationSeconds: typeof route?.duration === 'number' ? route.duration : null,
+  };
+}
+
 // Duración OSRM en segundos para un par cliente -> sucursal (route/v1).
 // Retorna null si no hay ruta. Lanza error ante fallas de red/protocolo.
 export async function getRouteDurationSeconds(

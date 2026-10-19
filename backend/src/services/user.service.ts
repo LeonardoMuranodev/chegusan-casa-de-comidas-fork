@@ -117,6 +117,8 @@ export const getUserById = async (id: string) => {
         userData.postalCode = mainAddress.postalCode;
         userData.apartment = mainAddress.apartment;
         userData.instructions = mainAddress.instructions;
+        userData.latitude = mainAddress.latitude;
+        userData.longitude = mainAddress.longitude;
     }
 
     return userData;
@@ -128,18 +130,32 @@ export const createUser = async (input: CreateUserInput) => {
 
     const password = await hashPassword(input.password);
     const branchId = await resolveBranchId(input.branchId ?? null);
-    const user = await User.create({ ...input, branchId, password });
+    // Los datos de dirección no son columnas de usuarios: viven en addresses.
+    const {
+        street,
+        number,
+        city,
+        postalCode,
+        apartment,
+        instructions,
+        latitude,
+        longitude,
+        ...userProfile
+    } = input;
+    const user = await User.create({ ...userProfile, branchId, password });
 
-    if (input.street && input.number && input.city && input.postalCode) {
+    if (street && number && city && postalCode) {
         const { Address } = await import('../models/Address');
         await Address.create({
             userId: user.id,
-            street: input.street,
-            number: input.number,
-            city: input.city,
-            postalCode: input.postalCode,
-            apartment: input.apartment || null,
-            instructions: input.instructions || null,
+            street,
+            number,
+            city,
+            postalCode,
+            apartment: apartment || null,
+            instructions: instructions || null,
+            latitude: latitude ?? null,
+            longitude: longitude ?? null,
             isMain: true,
         });
     }
@@ -173,6 +189,8 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
     delete data.postalCode;
     delete data.apartment;
     delete data.instructions;
+    delete data.latitude;
+    delete data.longitude;
 
     await user.update(data);
 
@@ -187,6 +205,8 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
                 postalCode: input.postalCode,
                 apartment: input.apartment || null,
                 instructions: input.instructions || null,
+                latitude: input.latitude ?? null,
+                longitude: input.longitude ?? null,
             });
         } else {
             await Address.create({
@@ -197,6 +217,8 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
                 postalCode: input.postalCode,
                 apartment: input.apartment || null,
                 instructions: input.instructions || null,
+                latitude: input.latitude ?? null,
+                longitude: input.longitude ?? null,
                 isMain: true,
             });
         }

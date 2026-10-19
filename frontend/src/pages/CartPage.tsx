@@ -315,6 +315,7 @@ function CartPage() {
                   branches={branches}
                   height={240}
                   focusKey={focusKey}
+                  showRoute
                 />
               </Suspense>
               <p className="text-xs text-cream/50">

@@ -22,9 +22,9 @@ function setAuthCookies(res: Response, accessToken: string, refreshToken: string
 }
 
 export const register = async (req: Request, res: Response) => {
-    const { first_name, last_name, phone, email, password, street, number, city, postalCode, apartment, instructions, birth_date } = req.body;
+    const { first_name, last_name, phone, email, password, street, number, city, postalCode, apartment, instructions, latitude, longitude, birth_date } = req.body;
 
-    const newUser = await authService.createUser({ first_name, last_name, phone, email, password, street, number, city, postalCode, apartment, instructions, birth_date });
+    const newUser = await authService.createUser({ first_name, last_name, phone, email, password, street, number, city, postalCode, apartment, instructions, latitude, longitude, birth_date });
 
     const { accessToken, refreshToken } = generateTokens({ id: newUser.id, rol: newUser.role?.name ?? 'usuario' });
 

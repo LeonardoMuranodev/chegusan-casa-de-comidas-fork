@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate, useParams } from "react-router-dom";
@@ -13,9 +13,12 @@ import { InputTime } from "../../components/ui/InputTime";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import AddressFields from "../../components/AddressFields";
+import AddressMapField from "../../components/map/AddressMapField";
+import { branchIconActive } from "../../components/map/leafletIcons";
 import { ApiError, getErrorMessage } from "../../services/api";
 import {
   useBranch,
+  useBranches,
   useCreateBranch,
   useUpdateBranch,
 } from "../../services/branches";
@@ -39,6 +42,8 @@ export default function AdminSucursalFormPage() {
   } = useBranch(id || "");
   const createBranch = useCreateBranch();
   const updateBranch = useUpdateBranch();
+  // Sucursales de contexto para el mapa (la que se edita se dibuja en rojo).
+  const { data: branchesData } = useBranches({ limit: 50 });
 
   const [selectedDays, setSelectedDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [openingTime, setOpeningTime] = useState("10:00");
@@ -76,6 +81,13 @@ export default function AdminSucursalFormPage() {
 
   const watched = watch();
 
+  // La sucursal en edición se dibuja en rojo (pin arrastrable), el resto
+  // aparecen como contexto en el pin oscuro.
+  const otherBranches = useMemo(
+    () => (branchesData?.data ?? []).filter((branch) => branch.id !== id),
+    [branchesData, id],
+  );
+
   useEffect(() => {
     if (isEditing && existing) {
       reset({
@@ -86,6 +98,8 @@ export default function AdminSucursalFormPage() {
         postalCode: existing.postalCode || "",
         phone: existing.phone ?? "",
         imageUrl: existing.imageUrl ?? "",
+        latitude: existing.latitude ?? null,
+        longitude: existing.longitude ?? null,
         isActive: existing.isActive,
         schedules: existing.schedules ?? [],
       });
@@ -120,6 +134,8 @@ export default function AdminSucursalFormPage() {
         postalCode: data.postalCode,
         phone: data.phone,
         imageUrl: data.imageUrl,
+        latitude: data.latitude ?? null,
+        longitude: data.longitude ?? null,
         isActive: data.isActive,
         schedules: data.schedules,
       };
@@ -177,7 +193,7 @@ export default function AdminSucursalFormPage() {
         <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
           <SectionHeader
             title={isEditing ? "Editar sucursal" : "Nueva sucursal"}
-            subtitle="La ubicación se calcula automáticamente desde la dirección."
+            subtitle="Ubicá la sucursal en el mapa o dejá que se calcule desde la dirección."
           />
         </div>
 
@@ -214,6 +230,14 @@ export default function AdminSucursalFormPage() {
           </div>
 
           <AddressFields register={register} errors={errors} showApartmentAndInstructions={false} />
+
+          <AddressMapField
+            setValue={setValue}
+            watch={watch}
+            branches={otherBranches}
+            valueIcon={branchIconActive}
+            height={280}
+          />
 
           <div className="grid gap-3">
             <label
