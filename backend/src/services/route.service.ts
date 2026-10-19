@@ -70,13 +70,16 @@ const selectPreviewBranch = async (
 };
 
 // Vista previa de la ruta de reparto: polyline desde la sucursal más cercana
-// hasta el punto de entrega. Si OSRM falla, devuelve la lista de puntos vacía
-// para que la UI no dibuje nada (nunca una línea recta inventada).
+// hasta el punto de entrega. Si se indica branchId, la ruta sale de esa
+// sucursal (seguimiento de un pedido ya asignado). Si OSRM falla, devuelve la
+// lista de puntos vacía para que la UI no dibuje nada (nunca una línea recta
+// inventada).
 export const getRoutePreview = async (
   latitude: number,
   longitude: number,
+  branchId?: string,
 ): Promise<RoutePreview> => {
-  const key = `${latitude.toFixed(4)},${longitude.toFixed(4)}`;
+  const key = `${latitude.toFixed(4)},${longitude.toFixed(4)}|${branchId ?? 'nearest'}`;
   const cached = getCached(key);
   if (cached) return cached;
 
@@ -93,7 +96,11 @@ export const getRoutePreview = async (
   );
   if (withCoords.length === 0) return EMPTY_PREVIEW;
 
-  const branch = await selectPreviewBranch(latitude, longitude, withCoords);
+  // Sucursal indicada (pedido ya asignado) o la más cercana por tiempo de viaje.
+  const assigned = branchId
+    ? withCoords.find((b) => b.id === branchId) ?? null
+    : null;
+  const branch = assigned ?? (await selectPreviewBranch(latitude, longitude, withCoords));
   if (!branch || branch.latitude == null || branch.longitude == null) {
     return EMPTY_PREVIEW;
   }

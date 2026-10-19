@@ -32,6 +32,8 @@ export const branchFormSchema = z.object({
     .string()
     .trim()
     .regex(/^[0-9+\s-]{6,30}$/, "Teléfono 6-30 (números, +, -, espacio)"),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
   imageUrl: z.string().trim().url("URL inválida").max(500, "Máximo 500"),
   isActive: z.boolean(),
   schedules: z

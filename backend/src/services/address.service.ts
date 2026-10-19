@@ -1,6 +1,8 @@
 import { Address } from '../models/Address';
 import { ApiError } from '../utils/ApiError';
 import { findOrThrow } from '../utils/findOrThrow';
+import { geocodeAddress } from '../utils/geocode';
+import { logger } from '../utils/logger';
 
 export const listUserAddresses = async (userId: string) => {
   return await Address.findAll({
@@ -10,6 +12,32 @@ export const listUserAddresses = async (userId: string) => {
       ['createdAt', 'ASC'],
     ],
   });
+};
+
+/**
+ * Resuelve las coordenadas de una dirección: usa las que venga el cliente y,
+ * si no hay, geocodifica el texto (best effort: si falla, la dirección se
+ * guarda igual sin coordenadas).
+ */
+const resolveCoordinates = async (
+  latitude: number | null | undefined,
+  longitude: number | null | undefined,
+  street: string | undefined,
+  number: string | undefined,
+  city: string | undefined,
+): Promise<{ latitude: number | null; longitude: number | null }> => {
+  if (latitude != null && longitude != null) {
+    return { latitude: Number(latitude), longitude: Number(longitude) };
+  }
+  if (street && number && city) {
+    try {
+      const coords = await geocodeAddress(`${street} ${number}, ${city}`);
+      return coords;
+    } catch (error) {
+      logger.warn({ error }, 'No se pudo geocodificar la dirección');
+    }
+  }
+  return { latitude: latitude ?? null, longitude: longitude ?? null };
 };
 
 export const createAddress = async (userId: string, input: any) => {
@@ -31,6 +59,14 @@ export const createAddress = async (userId: string, input: any) => {
     throw new ApiError('DUPLICATE_ADDRESS', 'Esta dirección ya existe en tu libreta con los mismos datos.', 400);
   }
 
+  const coords = await resolveCoordinates(
+    input.latitude,
+    input.longitude,
+    input.street,
+    input.number,
+    input.city,
+  );
+
   const address = await Address.create({
     userId,
     street: input.street,
@@ -39,8 +75,8 @@ export const createAddress = async (userId: string, input: any) => {
     postalCode: input.postalCode,
     apartment: input.apartment || null,
     instructions: input.instructions || null,
-    latitude: input.latitude ?? null,
-    longitude: input.longitude ?? null,
+    latitude: coords.latitude,
+    longitude: coords.longitude,
     isMain: existingCount === 0, // First address is always main
   });
 
@@ -51,7 +87,14 @@ export const updateAddress = async (userId: string, addressId: string, input: an
   const address = await findOrThrow(Address, addressId, 'NOT_FOUND', 'Dirección no encontrada');
   if (address.userId !== userId) throw new ApiError('FORBIDDEN', 'No puedes editar esta dirección', 403);
 
-  await address.update(input);
+  // Solo se tocan las coordenadas si vienen en el payload: si no, se conserva
+  // la posición ya guardada.
+  const hasCoords = input.latitude != null && input.longitude != null;
+  const coords = hasCoords
+    ? { latitude: Number(input.latitude), longitude: Number(input.longitude) }
+    : { latitude: address.latitude, longitude: address.longitude };
+
+  await address.update({ ...input, ...coords });
   return address;
 };
 

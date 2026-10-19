@@ -23,6 +23,8 @@ export const addressSchema = z.object({
     .max(20, "Máximo 20 caracteres"),
   apartment: z.string().trim().max(50, "Máximo 50 caracteres").optional(),
   instructions: z.string().trim().max(255, "Máximo 255 caracteres").optional(),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
 });
 
 export type AddressFormData = z.infer<typeof addressSchema>;

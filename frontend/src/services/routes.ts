@@ -17,13 +17,15 @@ export interface RoutePreview {
 export function useRoutePreview(
   latitude?: number | null,
   longitude?: number | null,
+  /** Sucursal de la que sale la ruta. Si no, se usa la más cercana. */
+  branchId?: string | null,
 ) {
   return useQuery({
-    queryKey: ["routePreview", latitude, longitude],
+    queryKey: ["routePreview", latitude, longitude, branchId ?? null],
     queryFn: () =>
       api
         .get<{ data: RoutePreview }>("/routes/preview", {
-          params: { lat: latitude, lon: longitude },
+          params: { lat: latitude, lon: longitude, branchId: branchId ?? undefined },
         })
         .then((response) => response.data.data),
     enabled: latitude != null && longitude != null,

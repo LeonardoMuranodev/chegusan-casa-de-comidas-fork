@@ -29,7 +29,20 @@ export const createUser = async (userData: any) => {
     const hashedPassword = await hashPassword(userData.password);
     const usuarioRole = await Role.findOne({ where: { name: 'usuario' } });
 
-    let branchId = userData.branchId ?? null;
+    // Los datos de dirección no son columnas de usuarios: viven en addresses.
+    const {
+        street,
+        number,
+        city,
+        postalCode,
+        apartment,
+        instructions,
+        latitude,
+        longitude,
+        ...userProfile
+    } = userData;
+
+    let branchId = userProfile.branchId ?? null;
     if (!branchId) {
         const fallback = await Branch.findOne({ where: { isActive: true }, order: [['createdAt', 'ASC']], attributes: ['id'] });
         if (!fallback) throw new ApiError('NO_ACTIVE_BRANCH', 'No hay sucursales activas disponibles.', 400);
@@ -41,22 +54,24 @@ export const createUser = async (userData: any) => {
     }
 
     const user = await User.create({
-        ...userData,
+        ...userProfile,
         branchId,
         password: hashedPassword,
         roleId: usuarioRole ? usuarioRole.id : null,
     });
 
-    if (userData.street && userData.number && userData.city && userData.postalCode) {
+    if (street && number && city && postalCode) {
         const { Address } = await import('../models/Address');
         await Address.create({
             userId: user.id,
-            street: userData.street,
-            number: userData.number,
-            city: userData.city,
-            postalCode: userData.postalCode,
-            apartment: userData.apartment || null,
-            instructions: userData.instructions || null,
+            street,
+            number,
+            city,
+            postalCode,
+            apartment: apartment || null,
+            instructions: instructions || null,
+            latitude: latitude ?? null,
+            longitude: longitude ?? null,
             isMain: true,
         });
     }

@@ -179,6 +179,8 @@ export default function SeguimientoPage() {
           <OrderSummaryCard order={order} />
           <DeliveryInfo
             deliveryAddress={order?.deliveryAddress ?? order?.user?.address}
+            deliveryLatitude={order?.deliveryLatitude}
+            deliveryLongitude={order?.deliveryLongitude}
             branch={order?.branch}
             userName={
               order?.user

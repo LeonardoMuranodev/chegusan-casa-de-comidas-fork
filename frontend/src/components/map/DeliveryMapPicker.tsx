@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
-import type { Map as LeafletMap, LatLngExpression } from "leaflet";
-import type { Branch } from "../../types/branch";
+import type {
+  Map as LeafletMap,
+  LatLngExpression,
+} from "leaflet";
 import type { LatLng } from "../../services/geocode";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useRoutePreview, type RoutePreview, type RoutePoint } from "../../services/routes";
 import { Maximize2 } from "lucide-react";
-import { fixLeafletIcons, branchIcon } from "./leafletIcons";
+import { fixLeafletIcons, branchIcon, type MarkerIcon } from "./leafletIcons";
 import MapExpandOverlay from "./MapExpandOverlay";
 import { FOCUS_ZOOM, TILES_ATTRIBUTION, TILES_URL } from "./mapTiles";
 
@@ -16,18 +18,30 @@ fixLeafletIcons();
 export const DEFAULT_CENTER: LatLng = { latitude: -34.6037, longitude: -58.3816 };
 export const DEFAULT_ZOOM = 13;
 
+/** Datos mínimos de una sucursal para poder dibujarla en el mapa. */
+export interface MapBranch {
+  id: string;
+  name: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
 interface DeliveryMapPickerProps {
   value?: LatLng | null;
   onChange?: (coords: LatLng) => void;
-  branches?: Branch[];
+  branches?: MapBranch[];
   height?: number;
   readOnly?: boolean;
   /** Cambiarlo fuerza un flyTo hacia `value` (selección desde texto/guardadas). */
   focusKey?: number | string;
   /** Pide la ruta de reparto y la dibuja como polyline sobre el mapa. */
   showRoute?: boolean;
+  /** Sucursal de la que sale la ruta (seguimiento). Si no, la más cercana. */
+  routeBranchId?: string | null;
   /** Permite abrir el mapa en pantalla completa / panel grande. */
   allowExpand?: boolean;
+  /** Icono del marcador arrastrable (por defecto, el de Leaflet). */
+  valueIcon?: MarkerIcon;
 }
 
 const ROUTE_COLOR = "#00e5cc";
@@ -100,13 +114,14 @@ function ClickHandler({
 interface MapSurfaceProps {
   value?: LatLng | null;
   onChange?: (coords: LatLng) => void;
-  branches?: Branch[];
+  branches?: MapBranch[];
   height: number | string;
   readOnly?: boolean;
   focusKey?: number | string;
   showRoute?: boolean;
   routePreview?: RoutePreview | null;
   mapRef?: MutableRefObject<LeafletMap | null>;
+  valueIcon?: MarkerIcon;
   testId?: string;
 }
 
@@ -124,6 +139,7 @@ function MapSurface({
   showRoute = false,
   routePreview,
   mapRef,
+  valueIcon,
   testId,
 }: MapSurfaceProps) {
   const center: LatLngExpression = value
@@ -166,6 +182,9 @@ function MapSurface({
         {value && (
           <Marker
             position={[value.latitude, value.longitude]}
+            // Sólo se pasa el icono si hay uno: si llega `undefined`, Leaflet
+            // pisa su Icon.Default y el marker explota al agregarse al mapa.
+            {...(valueIcon ? { icon: valueIcon } : {})}
             draggable={!readOnly}
             eventHandlers={{
               dragend: (e) => {
@@ -190,7 +209,9 @@ export default function DeliveryMapPicker({
   readOnly = false,
   focusKey,
   showRoute = false,
+  routeBranchId = null,
   allowExpand = true,
+  valueIcon,
 }: DeliveryMapPickerProps) {
   const [locateError, setLocateError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
@@ -204,6 +225,7 @@ export default function DeliveryMapPicker({
   const { data: routePreview } = useRoutePreview(
     showRoute ? routeTarget?.latitude : null,
     showRoute ? routeTarget?.longitude : null,
+    showRoute ? routeBranchId : null,
   );
 
   const handleLocate = () => {
@@ -255,6 +277,7 @@ export default function DeliveryMapPicker({
           showRoute={showRoute}
           routePreview={routePreview}
           mapRef={smallMapRef}
+          valueIcon={valueIcon}
           testId="delivery-map"
         />
         {allowExpand && (
@@ -286,6 +309,7 @@ export default function DeliveryMapPicker({
                 showRoute={showRoute}
                 routePreview={routePreview}
                 mapRef={largeMapRef}
+                valueIcon={valueIcon}
                 testId="delivery-map-expanded"
               />
             </div>

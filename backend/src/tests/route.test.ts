@@ -145,4 +145,35 @@ describe('getRoutePreview', () => {
 
     expect(fetchStub.mock.calls.length).toBe(callsAfterFirst);
   });
+
+  it('traza la ruta desde la sucursal indicada, no desde la más cercana', async () => {
+    const other = await Branch.create({
+      name: 'Sucursal Lejana',
+      street: 'Av. Otra',
+      number: '2000',
+      city: 'CABA',
+      phone: '1140000000',
+      imageUrl: 'http://test.com/otra.png',
+      latitude: -34.65,
+      longitude: -58.45,
+      isActive: true,
+    });
+
+    const fetchStub = vi.fn(async (url: string) => {
+      if (url.includes('/table/')) return tableResponse();
+      return geometryResponse();
+    });
+    vi.stubGlobal('fetch', fetchStub);
+
+    const preview = await getRoutePreview(-34.61, -58.39, other.id);
+
+    expect(preview.branch?.id).toBe(other.id);
+    // La ruta se pide a OSRM desde la sucursal indicada (lng,lat).
+    const routeCall = fetchStub.mock.calls
+      .map((call) => String(call[0]))
+      .find((url) => url.includes('/route/v1/'));
+    expect(routeCall).toBeDefined();
+    expect(routeCall).toContain('-58.45,-34.65');
+    expect(routeCall).toContain('-58.39,-34.61');
+  });
 });
