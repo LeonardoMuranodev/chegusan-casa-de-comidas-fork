@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { MapContainer, Marker, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import type { LatLngExpression } from "leaflet";
 import type { Branch } from "../../types/branch";
 import type { LatLng } from "../../services/geocode";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { useRoutePreview, type RoutePoint } from "../../services/routes";
 import { fixLeafletIcons, branchIcon } from "./leafletIcons";
 import { FOCUS_ZOOM, TILES_ATTRIBUTION, TILES_URL } from "./mapTiles";
 
@@ -20,6 +22,34 @@ interface DeliveryMapPickerProps {
   readOnly?: boolean;
   /** Cambiarlo fuerza un flyTo hacia `value` (selección desde texto/guardadas). */
   focusKey?: number | string;
+  /** Pide la ruta de reparto y la dibuja como polyline sobre el mapa. */
+  showRoute?: boolean;
+}
+
+const ROUTE_COLOR = "#00e5cc";
+
+/** Polyline de la ruta. Sin puntos suficientes no dibuja nada. */
+function RouteLayer({ points }: { points: RoutePoint[] }) {
+  const map = useMap();
+  const positions = useMemo(
+    () => points.map((p) => [p.latitude, p.longitude] as [number, number]),
+    [points],
+  );
+
+  useEffect(() => {
+    if (positions.length < 2) return;
+    // Encuadra el recorrido completo (sucursal -> entrega) sin alejarse más
+    // que el zoom de foco cuando la ruta es muy corta.
+    map.fitBounds(positions, { padding: [30, 30], maxZoom: FOCUS_ZOOM });
+  }, [map, positions]);
+
+  if (positions.length < 2) return null;
+  return (
+    <Polyline
+      positions={positions}
+      pathOptions={{ color: ROUTE_COLOR, weight: 4, opacity: 0.9 }}
+    />
+  );
 }
 
 function FocusHandler({ target, focusKey }: { target: LatLng | null; focusKey?: number | string }) {
@@ -70,10 +100,19 @@ export default function DeliveryMapPicker({
   height = 280,
   readOnly = false,
   focusKey,
+  showRoute = false,
 }: DeliveryMapPickerProps) {
   const [locateError, setLocateError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const mapRef = useRef<L.Map | null>(null);
+
+  // La ruta se pide con delay para no pegarle un request a OSRM en cada
+  // movimiento del pin.
+  const routeTarget = useDebouncedValue(value, 600);
+  const { data: routePreview } = useRoutePreview(
+    showRoute ? routeTarget?.latitude : null,
+    showRoute ? routeTarget?.longitude : null,
+  );
 
   const center: LatLngExpression = value
     ? [value.latitude, value.longitude]
@@ -113,6 +152,9 @@ export default function DeliveryMapPicker({
         >
           <TileLayer attribution={TILES_ATTRIBUTION} url={TILES_URL} />
           <FocusHandler target={value ?? null} focusKey={focusKey} />
+          {showRoute && routePreview?.points?.length ? (
+            <RouteLayer points={routePreview.points} />
+          ) : null}
           <ClickHandler
             disabled={readOnly}
             onPick={(coords) => onChange?.(coords)}
