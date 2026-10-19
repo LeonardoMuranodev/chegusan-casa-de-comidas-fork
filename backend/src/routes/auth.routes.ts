@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { login, logout, me, refresh, register, forgotPassword, resetPassword } from '../controllers/auth.controller';
+import { login, logout, me, refresh, register, forgotPassword, resetPassword, getSocketToken } from '../controllers/auth.controller';
 import { requireAuth, checkDuplicateEmail, verifyLoginCredentials, requireRefreshToken, checkUserExistsById } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate';
 import { loginSchema, registerSchema, updateProfileSchema, changePasswordSchema } from '../schemas/auth.schema';
@@ -101,6 +101,8 @@ router.post('/refresh', asyncHandler(requireRefreshToken), asyncHandler(refresh)
  *         description: Usuario no encontrado
  */
 router.get('/me', requireAuth, asyncHandler(checkUserExistsById), asyncHandler(me));
+
+router.get('/socket-token', requireAuth, asyncHandler(getSocketToken));
 
 /**
  * @swagger

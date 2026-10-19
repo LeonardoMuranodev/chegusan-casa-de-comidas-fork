@@ -16,6 +16,9 @@ import claimRoutes from './routes/claim.routes';
 import addressRoutes from './routes/address.routes';
 import geocodeRoutes from './routes/geocode.routes';
 import orderStatusRoutes from './routes/orderStatus.routes';
+import notificationRoutes from './routes/notification.routes';
+import http from 'http';
+import { initSocket } from './socket';
 import cookieParser from 'cookie-parser';
 import { loggerMiddleware, attachReqId } from './middlewares/logger.middleware';
 import { logger } from './utils/logger';
@@ -51,12 +54,16 @@ app.use('/api/addresses', addressRoutes);
 app.use('/api/geocode', geocodeRoutes);
 app.use('/api/order-statuses', orderStatusRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Ruta no encontrada.' } });
 });
 
 app.use(errorHandler);
+
+const server = http.createServer(app);
+initSocket(server);
 
 const start = async (): Promise<void> => {
   try {
@@ -65,7 +72,7 @@ const start = async (): Promise<void> => {
   } catch (err) {
     logger.error({ err }, '[server]: No se pudo conectar a la base de datos.');
   }
-  app.listen(port, () => {
+  server.listen(port, () => {
     logger.info(`[server]: Servidor inicializado y corriendo en http://localhost:${port}`);
   });
 };
@@ -74,4 +81,4 @@ if (process.env.NODE_ENV !== 'test') {
   start();
 }
 
-export { app };
+export { app, server };

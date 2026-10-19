@@ -1,3 +1,4 @@
+import { notifyClients } from '../socket';
 import { Op } from 'sequelize';
 import { Branch, Category, Product, ProductOption, Promotion } from '../models';
 import {
@@ -418,7 +419,17 @@ export const createPromotion = async (input: CreatePromotionInput) => {
     discountPercent: resolveDiscount(fields.type, fields.discountPercent),
   });
   await promotion.setProducts(productIds);
-  return getPromotionById(promotion.id);
+  const created = await getPromotionById(promotion.id);
+  if (created && created.isActive) {
+    void notifyClients({
+      title: `¡Nueva Promoción! ${created.name}`,
+      message: created.description || `Aprovechá un ${created.discountPercent}% de descuento en tus productos favoritos.`,
+      type: 'promotion',
+      link: '/promociones',
+      metadata: { promotionId: created.id },
+    });
+  }
+  return created;
 };
 
 export const updatePromotion = async (id: string, input: UpdatePromotionInput) => {

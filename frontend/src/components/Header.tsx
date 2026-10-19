@@ -1,3 +1,4 @@
+import NotificationBell from "./notifications/NotificationBell";
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useCart } from "../context/CartContext";
@@ -88,6 +89,7 @@ function Header() {
                 <span>Ingresar</span>
               </Button>
             )}
+            {isAuthenticated && <NotificationBell />}
             {isAuthenticated && (
               <Button
                 to="/carrito"

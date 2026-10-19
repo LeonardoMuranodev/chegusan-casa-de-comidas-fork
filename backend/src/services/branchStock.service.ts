@@ -27,7 +27,7 @@ export const listBranchStock = async (branchId: string, query: BranchStockQuery)
 
   const { page, limit, categoryId, lowStock, outOfStock, optimalStock, search } = query;
 
-  const where: Record<string, unknown> = { branchId };
+  const where: Record<string | symbol, unknown> = { branchId };
   if (outOfStock === 'true') {
     where.stock = 0;
   } else if (lowStock === 'true') {

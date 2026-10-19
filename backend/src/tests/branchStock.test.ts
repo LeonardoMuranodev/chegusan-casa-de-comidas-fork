@@ -414,5 +414,50 @@ describe('Branch Stock Management & Smart Routing Tests', () => {
         expect(previewB.body.data.totalMinutes).toBeGreaterThan(previewA.body.data.totalMinutes);
       }
     });
+
+    it('Al consumir un producto con stock 1, queda en 0 (nunca -1) y genera alerta Stock Agotado', async () => {
+      // 1. Establecer stock en 1 para pizzaId en Branch A
+      await BranchProduct.update(
+        { stock: 1, minStockAlert: 5 },
+        { where: { branchId: BRANCH_A_ID, productId: pizzaId } },
+      );
+
+      // Limpiar notificaciones previas para aislar el test
+      const { Notification } = await import('../models/index');
+      await Notification.destroy({ where: {} });
+
+      // 2. Pedir 1 pizza a Branch A
+      const res = await request(app)
+        .post('/api/orders')
+        .set('Cookie', clientCookie)
+        .send({
+          branchId: BRANCH_A_ID,
+          deliveryAddress: 'Av. Corrientes 1050, CABA',
+          paymentMethod: 'Efectivo',
+          items: [{ productId: pizzaId, quantity: 1 }],
+        });
+
+      expect(res.status).toBe(201);
+
+      // 3. Verificar que el stock en branch_products quedó EXACTAMENTE en 0 (no -1)
+      const bpPizza = await BranchProduct.findOne({
+        where: { branchId: BRANCH_A_ID, productId: pizzaId },
+      });
+      expect(bpPizza?.stock).toBe(0);
+
+      // 4. Esperar micro-tick para que notifyAdmin complete su inserción asíncrona
+      await new Promise((r) => setTimeout(r, 150));
+
+      // Verificar que se emitió la alerta con título "Stock Agotado: Pizza Especial" y remainingStock: 0
+      const notif = await Notification.findOne({
+        where: { type: 'stock_alert' },
+        order: [['createdAt', 'DESC']],
+      });
+      expect(notif).toBeDefined();
+      expect(notif?.title).toBe('Stock Agotado: Pizza Especial');
+      expect(notif?.message).toBe('Pizza Especial se ha agotado en Sucursal Centro.');
+      expect(notif?.message).not.toContain('-1');
+      expect((notif?.metadata as any)?.remainingStock).toBe(0);
+    });
   });
 });
