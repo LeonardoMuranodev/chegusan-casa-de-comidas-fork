@@ -401,7 +401,12 @@ export default function AdminStockPage() {
 
       {/* Tabla Interactiva de Stock */}
       <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0 shadow-2xl">
-        {isLoading || isFetching ? (
+        {isFetching && !isLoading && (
+          <p role="status" className="sr-only">
+            Actualizando stock…
+          </p>
+        )}
+        {isLoading ? (
           <div className="p-12 text-center text-cream/40">
             <div role="status" aria-label="Cargando stock..." className="animate-pulse space-y-4">
               {Array.from({ length: 6 }).map((_, index) => (

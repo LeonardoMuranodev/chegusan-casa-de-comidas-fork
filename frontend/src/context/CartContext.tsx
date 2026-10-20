@@ -23,6 +23,8 @@ interface CartContextValue {
   updateQuantity: (lineId: string, delta: number) => void;
   removeItem: (lineId: string) => void;
   clearCart: () => void;
+  /** Cantidad total del producto en el carrito (sumando todas sus líneas). */
+  getProductQuantity: (productId: string) => number;
   getSubtotal: () => number;
   getDiscount: () => number;
   /** Combos efectivamente aplicados al carrito (vacío si gana la promo de línea). */
@@ -72,15 +74,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
     (product: Product, quantity = 1, options: ProductOption[] = []) => {
       const lineId = cartLineId(product.id, options);
       setItems((prev) => {
+        // El stock del catálogo es el máximo entre sucursales: lo usamos como
+        // tope superior para no permitir acumular cantidades imposibles.
+        const stock = Number.isFinite(product.stock) ? product.stock : Infinity;
+        const inCart = prev
+          .filter((item) => item.product.id === product.id)
+          .reduce((sum, item) => sum + item.quantity, 0);
+        const remaining = Math.max(0, stock - inCart);
+        const toAdd = Math.min(quantity, remaining);
+        if (toAdd <= 0) return prev;
+
         const existing = prev.find((item) => item.lineId === lineId);
         if (existing) {
           return prev.map((item) =>
             item.lineId === lineId
-              ? { ...item, quantity: item.quantity + quantity }
+              ? { ...item, quantity: item.quantity + toAdd }
               : item,
           );
         }
-        return [...prev, { product, quantity, options, lineId }];
+        return [...prev, { product, quantity: toAdd, options, lineId }];
       });
     },
     [],
@@ -91,10 +103,38 @@ export function CartProvider({ children }: { children: ReactNode }) {
       prev.map((item) => {
         if (item.lineId !== lineId) return item;
         const quantity = item.quantity + delta;
-        return quantity < 1 ? item : { ...item, quantity };
+        if (quantity < 1) return item;
+
+        if (delta > 0) {
+          // El tope es por producto, contando las demás líneas (otras
+          // personalizaciones) que apuntan al mismo producto.
+          const stock = Number.isFinite(item.product.stock)
+            ? item.product.stock
+            : Infinity;
+          const otherLines = prev
+            .filter(
+              (other) =>
+                other.lineId !== lineId &&
+                other.product.id === item.product.id,
+            )
+            .reduce((sum, other) => sum + other.quantity, 0);
+          const maxForLine = Math.max(1, stock - otherLines);
+          if (item.quantity >= maxForLine) return item;
+          return { ...item, quantity: Math.min(quantity, maxForLine) };
+        }
+
+        return { ...item, quantity };
       }),
     );
   }, []);
+
+  const getProductQuantity = useCallback(
+    (productId: string) =>
+      items
+        .filter((item) => item.product.id === productId)
+        .reduce((sum, item) => sum + item.quantity, 0),
+    [items],
+  );
 
   const removeItem = useCallback((lineId: string) => {
     setItems((prev) => prev.filter((item) => item.lineId !== lineId));
@@ -139,6 +179,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       updateQuantity,
       removeItem,
       clearCart,
+      getProductQuantity,
       getSubtotal,
       getDiscount,
       getCombos,
@@ -152,6 +193,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       updateQuantity,
       removeItem,
       clearCart,
+      getProductQuantity,
       getSubtotal,
       getDiscount,
       getCombos,

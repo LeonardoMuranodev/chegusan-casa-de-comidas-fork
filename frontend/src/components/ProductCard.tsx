@@ -12,18 +12,21 @@ import { effectivePercent, lineDiscount } from "../utils/promotion";
 import { combosForProduct, comboProductToCartProduct } from "../utils/combo";
 
 function ProductCard({ product }: { product: Product }) {
-  const { addItem } = useCart();
+  const { addItem, getProductQuantity } = useCart();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [added, setAdded] = useState(false);
   const [addedCombo, setAddedCombo] = useState(false);
+
+  const inCart = getProductQuantity(product.id);
+  const remaining = Math.max(0, product.stock - inCart);
 
   const handleAdd = () => {
     if (!isAuthenticated) {
       navigate("/login");
       return;
     }
-    if (product.stock === 0) return;
+    if (remaining <= 0) return;
     // Con personalizaciones hay que elegir tamaño/sabor/extras: vamos al detalle.
     if (product.hasOptions) {
       navigate(`/producto/${product.id}`);
@@ -36,9 +39,10 @@ function ProductCard({ product }: { product: Product }) {
 
   const combo = combosForProduct(product.promotions)[0];
   const comboProducts = combo?.products ?? [];
-  const comboOutOfStock = comboProducts.some(
-    (comboProduct) => !comboProduct.isAvailable || comboProduct.stock < 1,
-  );
+  const comboOutOfStock = comboProducts.some((comboProduct) => {
+    const available = comboProduct.stock - getProductQuantity(comboProduct.id);
+    return !comboProduct.isAvailable || available < 1;
+  });
 
   const handleAddCombo = () => {
     if (!combo || comboOutOfStock) return;
@@ -149,7 +153,7 @@ function ProductCard({ product }: { product: Product }) {
           <div className="mt-4 flex items-center gap-2">
             <Button
               onClick={handleAdd}
-              disabled={added || isOutOfStock}
+              disabled={added || isOutOfStock || remaining <= 0}
               variant="primary"
               size="md"
               className="flex-1 bg-[hsl(0_85%_55%/0.18)] border-[hsl(0_85%_55%/0.28)] backdrop-blur-md hover:bg-[hsl(0_85%_55%/0.32)] text-white justify-between"
@@ -161,9 +165,11 @@ function ProductCard({ product }: { product: Product }) {
                     ? "Agregado ✓"
                     : isOutOfStock
                       ? "Agotado"
-                      : "Agregar"}
+                      : remaining <= 0
+                        ? "Máximo en carrito"
+                        : "Agregar"}
               </span>
-              {!added && !isOutOfStock && !product.hasOptions && (
+              {!added && !isOutOfStock && remaining > 0 && !product.hasOptions && (
                 <Plus className="h-4 w-4" aria-hidden="true" />
               )}
             </Button>

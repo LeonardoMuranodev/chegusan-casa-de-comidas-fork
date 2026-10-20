@@ -34,6 +34,7 @@ function CartPage() {
     updateQuantity,
     removeItem,
     clearCart,
+    getProductQuantity,
     getSubtotal,
     getDiscount,
     getCombos,
@@ -199,6 +200,7 @@ function CartPage() {
                 promo={linePromo}
                 badge={inCombo ? "En combo" : null}
                 lineTotal={lineTotal}
+                canIncrease={getProductQuantity(product.id) < product.stock}
                 onRemove={removeItem}
                 onUpdateQuantity={updateQuantity}
               />

@@ -14,6 +14,8 @@ interface CardCartProps {
   /** Etiqueta breve cuando la línea participa de un combo aplicado (ej. "En combo"). */
   badge?: string | null;
   lineTotal: number;
+  /** false cuando el producto ya alcanzó el stock disponible en el carrito. */
+  canIncrease?: boolean;
   onRemove: (lineId: string) => void;
   onUpdateQuantity: (lineId: string, delta: 1 | -1) => void;
 }
@@ -26,6 +28,7 @@ export default function CardCart({
   promo,
   badge,
   lineTotal,
+  canIncrease = true,
   onRemove,
   onUpdateQuantity,
 }: CardCartProps) {
@@ -119,9 +122,11 @@ export default function CardCart({
             </span>
             <Button
               onClick={() => onUpdateQuantity(lineId, 1)}
+              disabled={!canIncrease}
               variant="secondary"
               size="iconSm"
               aria-label={`Aumentar cantidad de ${product.name}`}
+              title={canIncrease ? undefined : "Alcanzaste el stock disponible"}
             >
               <Plus className="w-5 h-5" aria-hidden="true" />
             </Button>

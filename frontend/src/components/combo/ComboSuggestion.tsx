@@ -31,14 +31,17 @@ export default function ComboSuggestion({
   addAllLabel = "Agregar todo el combo",
   title,
 }: ComboSuggestionProps) {
-  const { addItem } = useCart();
+  const { addItem, getProductQuantity } = useCart();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const percent = effectivePercent(promotion);
   const toAddAll = addAllProducts ?? products;
+  const remainingFor = (productId: string, stock: number) =>
+    stock - getProductQuantity(productId);
   const addAllBlocked = toAddAll.some(
-    (product) => !product.isAvailable || product.stock < 1,
+    (product) =>
+      !product.isAvailable || remainingFor(product.id, product.stock) < 1,
   );
 
   const addOne = (product: PublicPromotionProduct) => {
@@ -50,7 +53,11 @@ export default function ComboSuggestion({
       navigate(`/producto/${product.id}`);
       return;
     }
-    if (!product.isAvailable || product.stock < 1) return;
+    if (
+      !product.isAvailable ||
+      remainingFor(product.id, product.stock) < 1
+    )
+      return;
     addItem(comboProductToCartProduct(promotion, product));
   };
 
@@ -81,7 +88,9 @@ export default function ComboSuggestion({
 
       <ul className="mt-3 grid gap-2">
         {products.map((product) => {
-          const out = !product.isAvailable || product.stock < 1;
+          const out =
+            !product.isAvailable ||
+            remainingFor(product.id, product.stock) < 1;
           return (
             <li key={product.id} className="flex items-center gap-3">
               <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-zinc-900">
@@ -104,7 +113,11 @@ export default function ComboSuggestion({
                   {product.name}
                 </div>
                 <div className="text-xs tabular-nums text-cream/50">
-                  {out ? "Agotado" : `$${formatPrice(product.price)}`}
+                  {!product.isAvailable || product.stock < 1
+                    ? "Agotado"
+                    : out
+                      ? "Máximo en carrito"
+                      : `$${formatPrice(product.price)}`}
                 </div>
               </div>
               <Button

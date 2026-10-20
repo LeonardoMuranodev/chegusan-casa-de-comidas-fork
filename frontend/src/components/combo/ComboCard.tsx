@@ -12,7 +12,7 @@ import { effectivePercent } from "../../utils/promotion";
 import { comboProductToCartProduct } from "../../utils/combo";
 
 export default function ComboCard({ promotion }: { promotion: PublicPromotion }) {
-  const { addItem } = useCart();
+  const { addItem, getProductQuantity } = useCart();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [added, setAdded] = useState(false);
@@ -21,8 +21,10 @@ export default function ComboCard({ promotion }: { promotion: PublicPromotion })
   const percent = effectivePercent(promotion);
   const subtotal = products.reduce((sum, product) => sum + product.price, 0);
   const totalPrice = Math.round(subtotal * (100 - percent)) / 100;
+  const remainingFor = (productId: string, stock: number) =>
+    stock - getProductQuantity(productId);
   const outOfStock = products.some(
-    (product) => !product.isAvailable || product.stock < 1,
+    (product) => !product.isAvailable || remainingFor(product.id, product.stock) < 1,
   );
   const needsCustomization = products.some((product) => product.hasOptions);
 
@@ -99,8 +101,12 @@ export default function ComboCard({ promotion }: { promotion: PublicPromotion })
               )}
             </div>
             <span className="min-w-0 flex-1 truncate text-sm">{product.name}</span>
-            {!product.isAvailable || product.stock < 1 ? (
-              <span className="text-[11px] font-bold text-rose-300">Agotado</span>
+            {!product.isAvailable || remainingFor(product.id, product.stock) < 1 ? (
+              <span className="text-[11px] font-bold text-rose-300">
+                {product.isAvailable && product.stock > 0
+                  ? "Máximo en carrito"
+                  : "Agotado"}
+              </span>
             ) : (
               <span className="text-xs tabular-nums text-cream/50">
                 ${formatPrice(product.price)}

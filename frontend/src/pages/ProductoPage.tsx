@@ -23,7 +23,7 @@ import NotFoundPage from "./NotFoundPage";
 export default function ProductoPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { addItem } = useCart();
+  const { addItem, getProductQuantity } = useCart();
   const { isAuthenticated } = useAuth();
   const isInvalidId = Boolean(id && !isUuid(id));
   const {
@@ -91,6 +91,8 @@ export default function ProductoPage() {
   const unitPrice = basePrice + optionsDelta;
   const total = unitPrice * qty;
   const isOutOfStock = product?.stock === 0;
+  const inCart = product ? getProductQuantity(product.id) : 0;
+  const remaining = product ? Math.max(0, product.stock - inCart) : 0;
   const isDrink = product?.category?.name === "Bebidas";
   // La promo se calcula sobre el precio base: el recargo por personalización
   // no participa del descuento (igual que en el backend).
@@ -104,6 +106,12 @@ export default function ProductoPage() {
     (comboProduct) => comboProduct.id !== product?.id,
   );
 
+  // Si el stock disponible (o lo que ya hay en el carrito) baja, ajustamos la
+  // cantidad seleccionada para no ofrecer más de lo posible.
+  useEffect(() => {
+    setQty((current) => Math.min(current, Math.max(1, remaining)));
+  }, [remaining]);
+
   const handleAdd = () => {
     if (!product) return;
     if (!isAuthenticated) {
@@ -111,6 +119,7 @@ export default function ProductoPage() {
       return;
     }
     if (needsSelection) return;
+    if (remaining <= 0 || qty > remaining) return;
     addItem(product, qty, selectedOptions);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1400);
@@ -261,7 +270,10 @@ export default function ProductoPage() {
                 </span>
                 <Button
                   type="button"
-                  onClick={() => setQty((quantity) => quantity + 1)}
+                  onClick={() =>
+                    setQty((quantity) => Math.min(Math.max(1, remaining), quantity + 1))
+                  }
+                  disabled={qty >= remaining}
                   variant="primary"
                   size="icon"
                   aria-label="Aumentar cantidad"
@@ -272,12 +284,22 @@ export default function ProductoPage() {
 
               <Button
                 onClick={handleAdd}
-                disabled={!product.isAvailable || isOutOfStock || needsSelection}
+                disabled={
+                  !product.isAvailable ||
+                  isOutOfStock ||
+                  needsSelection ||
+                  remaining <= 0
+                }
                 variant="primary"
                 size="lg"
               >
                 <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                {added ? "Agregado ✓" : "Agregar"} · AR${" "}
+                {added
+                  ? "Agregado ✓"
+                  : remaining <= 0
+                    ? "Máximo en carrito"
+                    : "Agregar"}{" "}
+                · AR${" "}
                 {formatPrice(discountedTotal)}
               </Button>
             </div>
@@ -290,6 +312,11 @@ export default function ProductoPage() {
             {!product.isAvailable && !isOutOfStock && (
               <p className="text-xs text-white/50 text-center">
                 Este producto no está disponible por el momento.
+              </p>
+            )}
+            {!isOutOfStock && product.isAvailable && remaining <= 0 && (
+              <p className="text-xs text-white/50 text-center">
+                Ya tenés en el carrito el máximo disponible de este producto.
               </p>
             )}
 
