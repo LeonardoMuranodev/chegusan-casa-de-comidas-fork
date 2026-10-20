@@ -165,10 +165,16 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
           queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
           queryClient.refetchQueries({ queryKey: ["order"], type: "active" });
+          // Cada pedido descuenta stock (y una cancelación lo restituye): el panel
+          // de stock por sucursal y los widgets del dashboard deben reflejarlo
+          // sin que el administrador recargue la página.
+          queryClient.refetchQueries({ queryKey: ["branch-stock"], type: "active" });
+          queryClient.refetchQueries({ queryKey: ["admin-products"], type: "active" });
         }
 
         if (notification.type === "stock_alert") {
           queryClient.refetchQueries({ queryKey: ["branch-stock"], type: "active" });
+          queryClient.refetchQueries({ queryKey: ["admin-products"], type: "active" });
         }
 
         if (notification.type === "promotion") {
@@ -182,6 +188,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         console.log("[Socket] Evento order:created recibido:", data);
         queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
+        // El pedido ya reservó stock: refrescamos la vista de stock de inmediato.
+        queryClient.refetchQueries({ queryKey: ["branch-stock"], type: "active" });
+        queryClient.refetchQueries({ queryKey: ["admin-products"], type: "active" });
       });
 
       s.on("order:updated", (data) => {
@@ -189,6 +198,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["order"], type: "active" });
+        // Una cancelación restituye stock: el panel debe reflejarlo al instante.
+        queryClient.refetchQueries({ queryKey: ["branch-stock"], type: "active" });
+        queryClient.refetchQueries({ queryKey: ["admin-products"], type: "active" });
       });
 
       setSocket(s);
