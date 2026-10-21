@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ToggleLeft, ToggleRight, UserPlus } from "lucide-react";
+import { Pencil, ToggleLeft, ToggleRight, UserPlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
 import Badge from "../../components/ui/Badge";
@@ -272,7 +272,18 @@ export default function AdminUsuariosPage() {
                       label={`Acciones de ${user.first_name} ${user.last_name}`}
                       items={
                         user.id === currentUser?.id
-                          ? []
+                          ? [
+                              {
+                                label: "Editar",
+                                icon: (
+                                  <Pencil
+                                    className="w-4 h-4"
+                                    aria-hidden="true"
+                                  />
+                                ),
+                                to: "/admin/profile",
+                              },
+                            ]
                           : [
                               ...(user.isActive
                                 ? [

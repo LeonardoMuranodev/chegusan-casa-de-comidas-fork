@@ -31,6 +31,7 @@ const AdminUsuariosPage = lazy(() => import("./pages/admin/AdminUsuariosPage"));
 const AdminUsuarioFormPage = lazy(
   () => import("./pages/admin/AdminUsuarioFormPage"),
 );
+const AdminProfilePage = lazy(() => import("./pages/admin/AdminProfilePage"));
 const AdminReclamosPage = lazy(() => import("./pages/admin/AdminReclamosPage"));
 const AdminReclamoDetailPage = lazy(
   () => import("./pages/admin/AdminReclamoDetailPage"),
@@ -281,6 +282,14 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <AdminUsuarioFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="profile"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminProfilePage />
               </Suspense>
             }
           />
