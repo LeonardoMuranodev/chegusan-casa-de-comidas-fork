@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Op, Sequelize } from 'sequelize';
 import { Category, Product, ProductOption, Branch, BranchProduct, sequelize } from '../models';
 import {
   CreateProductInput,
@@ -39,6 +39,23 @@ const PRODUCT_OPTION_INCLUDE = {
   attributes: ['id', 'productId', 'type', 'name', 'priceDelta', 'isAvailable', 'sortOrder'],
 };
 
+/**
+ * Stock efectivo de un producto para listados y reportes: el máximo entre las
+ * sucursales activas (misma regla que `getGlobalMaxStockMap`). Si el producto
+ * todavía no tiene filas en `branch_products`, cae al stock legacy de products
+ * para no romper datos viejos. Se usa en el WHERE/ORDER para que los filtros de
+ * stock y el valor mostrado salgan de la misma fuente.
+ */
+const EFFECTIVE_STOCK_EXPR = `COALESCE((
+  SELECT MAX(bp.stock)
+  FROM branch_products AS bp
+  INNER JOIN branches AS b ON b.id = bp.branch_id
+  WHERE bp.product_id = "Product"."id"
+    AND bp.is_available = true
+    AND b.is_active = true
+    AND b.deleted_at IS NULL
+), "Product"."stock")`;
+
 // El include no ordena filas anidadas, así que el orden de presentación
 // (sortOrder, desempate por nombre) se resuelve acá, igual que en el editor admin.
 const sortProductOptions = (raw: unknown): unknown => {
@@ -76,19 +93,34 @@ export const listProducts = async (query: ListProductsQuery) => {
     order = 'asc',
   } = query;
 
-  const where: Record<string, unknown> = {};
+  const where: Record<string | symbol, unknown> = {};
   if (categoryId) where.categoryId = categoryId;
   if (isAvailable !== undefined) where.isAvailable = isAvailable === 'true';
   if (isFeatured !== undefined) where.isFeatured = isFeatured === 'true';
   if (search) where.name = { [Op.iLike]: `%${search}%` };
-  if (outOfStock !== undefined && outOfStock === 'true') where.stock = 0;
-  if (stockMax !== undefined) where.stock = { [Op.lt]: stockMax };
+
+  // Los filtros de stock miran el stock real por sucursal, no la columna legacy.
+  const stockFilters: unknown[] = [];
+  if (outOfStock !== undefined && outOfStock === 'true') {
+    stockFilters.push(Sequelize.where(Sequelize.literal(EFFECTIVE_STOCK_EXPR), 0));
+  }
+  if (stockMax !== undefined) {
+    stockFilters.push(
+      Sequelize.where(Sequelize.literal(EFFECTIVE_STOCK_EXPR), { [Op.lt]: stockMax }),
+    );
+  }
+  if (stockFilters.length > 0) where[Op.and] = stockFilters;
+
+  const orderClause =
+    sort === 'stock'
+      ? [[Sequelize.literal(EFFECTIVE_STOCK_EXPR), order]]
+      : [[sort, order]];
 
   const { rows, count } = await Product.findAndCountAll({
     where,
     attributes: PRODUCT_ATTRIBUTES,
     include: [CATEGORY_INCLUDE],
-    order: [[sort, order]],
+    order: orderClause as never,
     limit,
     offset: (page - 1) * limit,
   });
