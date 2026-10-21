@@ -10,7 +10,9 @@ type Props = {
 
 export default function CombosShowcase({ variant = "section" }: Props) {
   const { data, isLoading, isError, error, refetch } = usePublicPromotions();
-  const combos = (data ?? []).filter((promotion) => promotion.type === "combo");
+  const combos = (data ?? []).filter(
+    (promotion) => promotion.type === "combo" && promotion.isLive,
+  );
 
   if (isLoading) {
     if (variant === "embedded") return null;

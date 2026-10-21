@@ -1,4 +1,4 @@
-import { notifyClients } from '../socket';
+import { broadcastPromotionChange, notifyClients } from '../socket';
 import { Op } from 'sequelize';
 import { Branch, Category, Product, ProductOption, Promotion } from '../models';
 import {
@@ -425,9 +425,10 @@ export const createPromotion = async (input: CreatePromotionInput) => {
       title: `¡Nueva Promoción! ${created.name}`,
       message: created.description || `Aprovechá un ${created.discountPercent}% de descuento en tus productos favoritos.`,
       type: 'promotion',
-      link: '/promociones',
+      link: `/catalogo?promo=${created.id}`,
       metadata: { promotionId: created.id },
     });
+    broadcastPromotionChange(created.id, 'created');
   }
   return created;
 };
@@ -456,10 +457,13 @@ export const updatePromotion = async (id: string, input: UpdatePromotionInput) =
     await assertPromotionProducts(currentProducts.map((product) => product.id), 'combo');
   }
 
-  return getPromotionById(id);
+  const updated = await getPromotionById(id);
+  broadcastPromotionChange(id, 'updated');
+  return updated;
 };
 
 export const removePromotion = async (id: string): Promise<void> => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
   await promotion.destroy();
+  broadcastPromotionChange(id, 'deleted');
 };

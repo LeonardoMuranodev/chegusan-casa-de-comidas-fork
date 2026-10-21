@@ -4,6 +4,7 @@ import { io, Socket } from "socket.io-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
 import { api } from "../services/api";
+import { invalidatePromotionQueries } from "../services/promotions";
 import type { NotificationItem, NotificationType } from "../types/notification";
 
 export interface ToastItem {
@@ -95,7 +96,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         withCredentials: true,
         transports: ["websocket", "polling"],
         autoConnect: true,
-        reconnectionAttempts: 15,
+        reconnectionAttempts: Infinity,
         reconnectionDelay: 1000,
       });
 
@@ -112,6 +113,13 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       s.on("authenticated", (info) => {
         console.log("[Socket] Confirmación de autenticación del backend recibida:", info);
+      });
+
+      // Si se perdió la conexión (por ejemplo, al reiniciar el backend),
+      // resincronizamos promociones y productos al reconectar.
+      s.io.on("reconnect", (attempt) => {
+        console.log(`[Socket] Reconectado tras ${attempt} intento(s); resincronizando datos.`);
+        invalidatePromotionQueries(queryClient);
       });
 
       s.on("disconnect", (reason) => {
@@ -205,9 +213,15 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
 
         if (notification.type === "promotion") {
-          queryClient.refetchQueries({ queryKey: ["promotions"], type: "active" });
-          queryClient.refetchQueries({ queryKey: ["admin-promociones"], type: "active" });
+          invalidatePromotionQueries(queryClient);
         }
+      });
+
+      // Cambios de promociones desde el panel: refresca Home, Catálogo y
+      // tarjetas de producto sin esperar al polling ni recargar la página.
+      s.on("promotion:changed", (data) => {
+        console.log("[Socket] Evento promotion:changed recibido:", data);
+        invalidatePromotionQueries(queryClient);
       });
 
       // Eventos directos de actualización reactiva de pedidos
