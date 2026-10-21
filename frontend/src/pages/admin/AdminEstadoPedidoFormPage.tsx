@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
+import Checkbox from "../../components/ui/Checkbox";
 import ErrorState from "../../components/ui/ErrorState";
 import { Input } from "../../components/ui/Input";
 import InputToggle from "../../components/ui/InputToggle";
@@ -332,31 +333,31 @@ export default function AdminEstadoPedidoFormPage() {
               <p className="text-xs text-white/50">Cargando estados…</p>
             ) : (
               candidates.map((status) => (
-                <label
+                <Checkbox
                   key={status.id}
-                  className="flex items-center gap-3 bg-black border-1.5 border-white/20 rounded-full px-4 py-2.5 cursor-pointer hover:border-white/35 transition-colors"
-                >
-                  <input
-                    type="checkbox"
-                    className="accent-brand w-4 h-4 shrink-0"
-                    aria-label={`Transición hacia ${status.name}`}
-                    checked={(watched.transitions ?? []).includes(status.name)}
-                    onChange={() => toggleTransition(status.name)}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="w-3 h-3 rounded-full shrink-0 border border-white/25"
-                    style={
-                      status.color
-                        ? { backgroundColor: status.color }
-                        : undefined
-                    }
-                  />
-                  <span className="text-sm font-semibold text-white">
-                    {status.name}
-                  </span>
-                  {!status.isActive && <Badge variant="gray">Inactivo</Badge>}
-                </label>
+                  checked={(watched.transitions ?? []).includes(status.name)}
+                  onChange={() => toggleTransition(status.name)}
+                  aria-label={`Transición hacia ${status.name}`}
+                  label={
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="w-3 h-3 rounded-full shrink-0 border border-white/25"
+                        style={
+                          status.color
+                            ? { backgroundColor: status.color }
+                            : undefined
+                        }
+                      />
+                      {status.name}
+                    </span>
+                  }
+                  trailing={
+                    !status.isActive ? (
+                      <Badge variant="gray">Inactivo</Badge>
+                    ) : undefined
+                  }
+                />
               ))
             )}
             {errors.transitions && (
