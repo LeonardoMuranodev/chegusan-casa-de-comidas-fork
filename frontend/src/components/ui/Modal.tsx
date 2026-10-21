@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { X } from "lucide-react";
 import Button from "./Button";
 
 export interface ModalAction {
@@ -11,9 +12,12 @@ export interface ModalAction {
 interface ModalProps {
   title: string;
   message: string;
-  actions: ModalAction[];
+  /** Contenido libre debajo del mensaje (listas, formularios, etc.). */
+  children?: ReactNode;
+  /** Acciones del pie. Si se omite, el modal funciona como alert. */
+  actions?: ModalAction[];
   danger?: boolean;
-  onClose?: () => void;
+  onClose: () => void;
 }
 
 function getFocusable(root: HTMLElement): HTMLElement[] {
@@ -27,6 +31,7 @@ function getFocusable(root: HTMLElement): HTMLElement[] {
 export default function Modal({
   title,
   message,
+  children,
   actions,
   danger = false,
   onClose,
@@ -41,7 +46,7 @@ export default function Modal({
     const prevFocus = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
 
-    // Foco inicial en la primera acción disponible.
+    // Foco inicial en el primer control disponible (la X de cierre).
     const firstFocusable = getFocusable(panel!)[0];
     if (firstFocusable) firstFocusable.focus();
     else panel?.focus();
@@ -49,7 +54,7 @@ export default function Modal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onCloseRef.current?.();
+        onCloseRef.current();
         return;
       }
       if (e.key !== "Tab" || !panel) return;
@@ -77,7 +82,7 @@ export default function Modal({
     <div
       className="fixed inset-0 z-200 flex items-center justify-center p-4 bg-surface/80 backdrop-blur-md"
       onClick={(event) => {
-        if (event.target === event.currentTarget) onCloseRef.current?.();
+        if (event.target === event.currentTarget) onCloseRef.current();
       }}
     >
       <div
@@ -87,13 +92,23 @@ export default function Modal({
         aria-labelledby={titleId}
         aria-describedby={messageId}
         tabIndex={-1}
-        className={`bg-cream/5 backdrop-blur-xl border p-6 rounded-28 max-w-sm w-full max-h-[92dvh] overflow-y-auto overscroll-contain text-center text-cream shadow-2xl outline-none ${
+        className={`relative bg-cream/5 backdrop-blur-xl border p-6 rounded-28 max-w-sm w-full max-h-[92dvh] overflow-y-auto overscroll-contain text-center text-cream shadow-2xl outline-none ${
           danger ? "border-red-500/30" : "border-cream/13"
         }`}
       >
+        <button
+          type="button"
+          onClick={() => onCloseRef.current()}
+          aria-label="Cerrar"
+          title="Cerrar"
+          className="absolute top-3 right-3 w-9 h-9 grid place-items-center rounded-full text-cream/60 hover:text-cream hover:bg-cream/10 transition-colors motion-reduce:transition-none cursor-pointer"
+        >
+          <X className="w-5 h-5" aria-hidden="true" />
+        </button>
+
         <h2
           id={titleId}
-          className={`font-display text-2xl font-bold uppercase mb-2 text-balance ${
+          className={`font-display text-2xl font-bold uppercase mb-2 text-balance pr-10 ${
             danger ? "text-red-500" : ""
           }`}
         >
@@ -102,19 +117,24 @@ export default function Modal({
         <p id={messageId} className="text-sm text-cream/80 mb-6 font-bold">
           {message}
         </p>
-        <div className="flex flex-col sm:flex-row justify-center gap-3">
-          {actions.map((action, i) => (
-            <Button
-              key={`${action.label}-${i}`}
-              onClick={action.onClick}
-              disabled={action.disabled}
-              variant={action.variant ?? "primary"}
-              className="flex-1"
-            >
-              {action.label}
-            </Button>
-          ))}
-        </div>
+
+        {children && <div className="mb-6 text-left">{children}</div>}
+
+        {actions && actions.length > 0 && (
+          <div className="flex flex-col sm:flex-row justify-center gap-3">
+            {actions.map((action, i) => (
+              <Button
+                key={`${action.label}-${i}`}
+                onClick={action.onClick}
+                disabled={action.disabled}
+                variant={action.variant ?? "primary"}
+                className="flex-1"
+              >
+                {action.label}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
