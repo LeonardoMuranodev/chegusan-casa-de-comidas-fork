@@ -90,6 +90,10 @@ export default function RowActions({ label, items }: RowActionsProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open ]);
 
+  // Sin acciones no hay menú: evita el trigger "vacío" que abre una caja sin
+  // items (p. ej. la fila del propio usuario administrador).
+  if (items.length === 0) return null;
+
   const menu =
     open && coords
       ? createPortal(
