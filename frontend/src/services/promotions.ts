@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type {
   Paginated,
@@ -55,14 +55,24 @@ export function usePromotion(id: string) {
   });
 }
 
+export function invalidatePromotionQueries(qc: QueryClient) {
+  qc.invalidateQueries({ queryKey: ["promotions"] });
+  qc.invalidateQueries({ queryKey: ["promotion"] });
+  qc.invalidateQueries({ queryKey: ["public-promotions"] });
+  qc.invalidateQueries({ queryKey: ["public-promotion"] });
+  // Los productos exponen promociones vigentes en sus tarjetas: al cambiar
+  // una promo también cambian los precios/etiquetas que se muestran.
+  qc.invalidateQueries({ queryKey: ["products"] });
+  qc.invalidateQueries({ queryKey: ["product"] });
+}
+
 export function useCreatePromotion() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: PromotionPayload) =>
       api.post<{ data: Promotion }>("/admin/promotions", payload).then((response) => response.data.data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["promotions"] });
-      qc.invalidateQueries({ queryKey: ["public-promotions"] });
+      invalidatePromotionQueries(qc);
     },
   });
 }
@@ -73,9 +83,7 @@ export function useUpdatePromotion() {
     mutationFn: ({ id, ...payload }: { id: string } & Partial<PromotionPayload>) =>
       api.patch<{ data: Promotion }>(`/admin/promotions/${id}`, payload).then((response) => response.data.data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["promotions"] });
-      qc.invalidateQueries({ queryKey: ["promotion"] });
-      qc.invalidateQueries({ queryKey: ["public-promotions"] });
+      invalidatePromotionQueries(qc);
     },
   });
 }
@@ -86,8 +94,7 @@ export function useDeletePromotion() {
     mutationFn: (id: string) =>
       api.delete(`/admin/promotions/${id}`).then(() => undefined),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["promotions"] });
-      qc.invalidateQueries({ queryKey: ["public-promotions"] });
+      invalidatePromotionQueries(qc);
     },
   });
 }

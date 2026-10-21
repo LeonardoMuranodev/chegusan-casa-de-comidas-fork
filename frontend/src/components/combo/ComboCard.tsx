@@ -26,10 +26,12 @@ export default function ComboCard({ promotion }: { promotion: PublicPromotion })
   const outOfStock = products.some(
     (product) => !product.isAvailable || remainingFor(product.id, product.stock) < 1,
   );
+  const isLive = promotion.isLive;
+  const unavailable = outOfStock || !isLive;
   const needsCustomization = products.some((product) => product.hasOptions);
 
   const handleAdd = () => {
-    if (outOfStock) return;
+    if (unavailable) return;
     if (!isAuthenticated) {
       navigate("/login");
       return;
@@ -45,13 +47,15 @@ export default function ComboCard({ promotion }: { promotion: PublicPromotion })
     window.setTimeout(() => setAdded(false), 1200);
   };
 
-  const buttonLabel = outOfStock
-    ? "Combo temporalmente no disponible"
-    : added
-      ? "Agregado ✓"
-      : needsCustomization
-        ? "Armar combo"
-        : "Agregar combo";
+  const buttonLabel = !isLive
+    ? "Fuera de horario"
+    : outOfStock
+      ? "Combo temporalmente no disponible"
+      : added
+        ? "Agregado ✓"
+        : needsCustomization
+          ? "Armar combo"
+          : "Agregar combo";
 
   return (
     <Card className="flex flex-col h-full gap-4">
@@ -132,13 +136,13 @@ export default function ComboCard({ promotion }: { promotion: PublicPromotion })
         </div>
         <Button
           onClick={handleAdd}
-          disabled={outOfStock || added}
+          disabled={unavailable || added}
           variant="primary"
           size="md"
           aria-label={`Agregar combo ${promotion.name} al carrito`}
         >
           {buttonLabel}
-          {!outOfStock && !added && !needsCustomization ? (
+          {!unavailable && !added && !needsCustomization ? (
             <Plus className="h-4 w-4" aria-hidden="true" />
           ) : null}
         </Button>

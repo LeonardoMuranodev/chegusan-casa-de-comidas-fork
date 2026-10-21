@@ -15,6 +15,13 @@ export interface NotificationPayload {
   metadata?: Record<string, unknown> | null;
 }
 
+export type PromotionChangeAction = 'created' | 'updated' | 'deleted';
+
+export interface PromotionChangedPayload {
+  action: PromotionChangeAction;
+  promotionId: string;
+}
+
 export const initSocket = (server: http.Server): SocketIOServer => {
   const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:5173';
 
@@ -189,5 +196,24 @@ export const notifyClients = async (payload: NotificationPayload) => {
   } catch (err) {
     logger.error({ err }, '[Socket] Error al emitir/guardar notificación para clientes');
     return null;
+  }
+};
+
+/**
+ * Avisa a clientes y administradores que una promoción cambió para que
+ * invaliden sus cachés. No persiste notificación: es sólo sincronización.
+ */
+export const broadcastPromotionChange = (
+  promotionId: string,
+  action: PromotionChangeAction,
+): void => {
+  if (!io) return;
+
+  try {
+    const payload: PromotionChangedPayload = { promotionId, action };
+    io.to('clients').to('admins').emit('promotion:changed', payload);
+    logger.info({ promotionId, action }, '[Socket] Evento promotion:changed emitido');
+  } catch (err) {
+    logger.error({ err, promotionId, action }, '[Socket] Error al emitir promotion:changed');
   }
 };

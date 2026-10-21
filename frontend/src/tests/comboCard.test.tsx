@@ -126,4 +126,23 @@ describe('ComboCard', () => {
     await userEvent.click(screen.getByRole('button', { name: /agregar combo/i }));
     expect(screen.getByText('detalle producto')).toBeInTheDocument();
   });
+
+  it('no permite agregar un combo fuera de su día u horario', async () => {
+    renderCard({
+      ...baseCombo([
+        promoProduct('burger', 'Hamburguesa', 1000),
+        promoProduct('fries', 'Papas', 500),
+      ]),
+      isLive: false,
+    });
+
+    const button = screen.getByRole('button', { name: /agregar combo/i });
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent('Fuera de horario');
+
+    await userEvent.click(button);
+
+    const stored = JSON.parse(localStorage.getItem('chegusan_cart') ?? '[]');
+    expect(stored).toHaveLength(0);
+  });
 });
