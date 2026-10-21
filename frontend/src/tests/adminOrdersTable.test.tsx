@@ -9,7 +9,9 @@ import { useUpdateOrderStatus } from "../services/orders";
 import type { AdminOrderDto } from "../services/orders";
 import {
   FALLBACK_ORDER_STATUSES,
+  getAdvanceTargetEstado,
   getTransitionsMap,
+  useAdvanceTarget,
   useTransitionsMap,
 } from "../services/orderStatuses";
 
@@ -24,12 +26,17 @@ vi.mock("../services/orderStatuses", async () => {
   const actual = await vi.importActual<
     typeof import("../services/orderStatuses")
   >("../services/orderStatuses");
-  return { ...actual, useTransitionsMap: vi.fn() };
+  return {
+    ...actual,
+    useTransitionsMap: vi.fn(),
+    useAdvanceTarget: vi.fn(),
+  };
 });
 
 const mockedUseModal = vi.mocked(useModal);
 const mockedUseUpdateOrderStatus = vi.mocked(useUpdateOrderStatus);
 const mockedUseTransitionsMap = vi.mocked(useTransitionsMap);
+const mockedUseAdvanceTarget = vi.mocked(useAdvanceTarget);
 
 const baseOrder = {
   creationDate: "2026-01-01T12:00:00.000Z",
@@ -39,26 +46,22 @@ const baseOrder = {
 } as unknown as AdminOrderDto;
 
 const orders = [
-  { ...baseOrder, id: "order-1", currentStatus: "Confirmado" },
+  {
+    ...baseOrder,
+    id: "order-1",
+    currentStatus: "Confirmado",
+    statusHistories: [
+      { id: "h1", status: "Pendiente", dateTime: "2026-01-01T12:00:00.000Z" },
+      { id: "h2", status: "Confirmado", dateTime: "2026-01-01T12:05:00.000Z" },
+    ],
+  },
   { ...baseOrder, id: "order-2", currentStatus: "Entregado" },
 ] as AdminOrderDto[];
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
-
-let confirmCall: { promise: Promise<boolean>; resolve: (value: boolean) => void };
-
 function setup() {
   const alert = vi.fn().mockResolvedValue(undefined);
-  mockedUseModal.mockReturnValue({
-    confirm: vi.fn(() => confirmCall.promise),
-    alert,
-  } as never);
+  const confirm = vi.fn().mockResolvedValue(true);
+  mockedUseModal.mockReturnValue({ confirm, alert } as never);
 
   const mutateAsync = vi.fn().mockResolvedValue({} as never);
   mockedUseUpdateOrderStatus.mockReturnValue({
@@ -77,7 +80,7 @@ function setup() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { alert, mutateAsync };
+  return { alert, confirm, mutateAsync };
 }
 
 async function openMenu(shortId: string) {
@@ -88,17 +91,25 @@ async function openMenu(shortId: string) {
   return user;
 }
 
+async function openChooser(shortId: string) {
+  const user = await openMenu(shortId);
+  await user.click(screen.getByRole("menuitem", { name: "Marcar estados" }));
+  return user;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  confirmCall = deferred<boolean>();
-  // Por defecto todos los tests corren con el mapa del catálogo histórico.
+  // Por defecto todos los tests corren con el catálogo histórico.
   mockedUseTransitionsMap.mockReturnValue(
     getTransitionsMap(FALLBACK_ORDER_STATUSES),
+  );
+  mockedUseAdvanceTarget.mockReturnValue((name: string) =>
+    getAdvanceTargetEstado(name, FALLBACK_ORDER_STATUSES),
   );
 });
 
 describe("AdminOrdersTable avance de estado", () => {
-  it("ofrece Pasar de estado segundo, después de Ver detalle", async () => {
+  it("ofrece Ver detalle, Pasar de estado y Marcar estados", async () => {
     setup();
     await openMenu("ORDER-1");
 
@@ -106,29 +117,17 @@ describe("AdminOrdersTable avance de estado", () => {
     expect(items.map((item) => item.textContent)).toEqual([
       "Ver detalle",
       "Pasar de estado",
+      "Marcar estados",
     ]);
   });
 
-  it("con varias opciones muestra el selector en vez de avanzar a ciegas", async () => {
+  it("Pasar de estado avanza directo al primer destino no-cancelación", async () => {
     const { mutateAsync } = setup();
     const user = await openMenu("ORDER-1");
 
-    await user.click(
-      screen.getByRole("menuitem", { name: "Pasar de estado" }),
-    );
-
-    // Confirmado tiene dos destinos (En preparación y Cancelado): elige cuál.
-    expect(mutateAsync).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("button", { name: "Marcar En preparación" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Cancelar pedido" }),
-    ).toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole("button", { name: "Marcar En preparación" }),
-    );
+    // Confirmado tiene dos destinos (En preparación y Cancelado), pero el
+    // avance lineal ignora la cancelación y va directo a En preparación.
+    await user.click(screen.getByRole("menuitem", { name: "Pasar de estado" }));
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce());
     expect(mutateAsync).toHaveBeenCalledWith({
@@ -137,55 +136,113 @@ describe("AdminOrdersTable avance de estado", () => {
     });
   });
 
-  it("con un solo destino avanza directo sin preguntar", async () => {
-    mockedUseTransitionsMap.mockReturnValue(
-      new Map([
-        ["Confirmado", ["En preparación"]],
-        ["Entregado", []],
-      ]),
-    );
-    const { mutateAsync } = setup();
-    await openMenu("ORDER-1");
-    const user = userEvent.setup();
+  it("muestra marcados y fijos todos los estados por los que ya pasó", async () => {
+    setup();
+    await openChooser("ORDER-1");
 
-    await user.click(
-      screen.getByRole("menuitem", { name: "Pasar de estado" }),
-    );
+    expect(screen.getByRole("checkbox", { name: "Pendiente" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Pendiente" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Confirmado" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Confirmado" })).toBeDisabled();
+    expect(
+      screen.getByRole("checkbox", { name: "En preparación" }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole("checkbox", { name: "En preparación" }),
+    ).toBeEnabled();
+  });
+
+  it("Confirmar avanza por el estado nuevo marcado", async () => {
+    const { alert, mutateAsync } = setup();
+    const user = await openChooser("ORDER-1");
+
+    await user.click(screen.getByRole("checkbox", { name: "En preparación" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce());
     expect(mutateAsync).toHaveBeenCalledWith({
       id: "order-1",
       status: "En preparación",
     });
-    expect(screen.queryByText("Pasar de estado")).not.toBeInTheDocument();
+    expect(alert).toHaveBeenCalledWith({
+      title: "Estado actualizado",
+      message: 'El pedido pasó a "En preparación".',
+    });
   });
 
-  it("pide confirmación si la opción elegida es cancelación", async () => {
+  it("aplica en orden todos los estados nuevos marcados", async () => {
     const { mutateAsync } = setup();
-    const user = await openMenu("ORDER-1");
+    const user = await openChooser("ORDER-1");
+
+    await user.click(screen.getByRole("checkbox", { name: "En preparación" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "Listo para entregar" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
+    expect(mutateAsync.mock.calls[0][0]).toEqual({
+      id: "order-1",
+      status: "En preparación",
+    });
+    expect(mutateAsync.mock.calls[1][0]).toEqual({
+      id: "order-1",
+      status: "Listo para entregar",
+    });
+  });
+
+  it("Cancelar es excluyente y se confirma desde el modal", async () => {
+    const { confirm, mutateAsync } = setup();
+    const user = await openChooser("ORDER-1");
 
     await user.click(
-      screen.getByRole("menuitem", { name: "Pasar de estado" }),
+      screen.getByRole("checkbox", { name: "Listo para entregar" }),
     );
-    await user.click(screen.getByRole("button", { name: "Cancelar pedido" }));
+    await user.click(screen.getByRole("checkbox", { name: "Cancelado" }));
 
-    expect(mutateAsync).not.toHaveBeenCalled();
+    // Marcar Cancelado desmarca cualquier avance pendiente.
+    expect(
+      screen.getByRole("checkbox", { name: "Listo para entregar" }),
+    ).not.toBeChecked();
 
-    confirmCall.resolve(true);
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce());
     expect(mutateAsync).toHaveBeenCalledWith({
       id: "order-1",
       status: "Cancelado",
     });
+    // El modal ya es la confirmación: no hay doble pregunta.
+    expect(confirm).not.toHaveBeenCalled();
   });
 
-  it("oculta Pasar de estado en el menú de un pedido Entregado", async () => {
+  it("no aplica nada si la selección salta un estado intermedio", async () => {
+    const { alert, mutateAsync } = setup();
+    const user = await openChooser("ORDER-1");
+
+    await user.click(screen.getByRole("checkbox", { name: "Despachado" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith({
+        title: "No se pudo actualizar el estado",
+        message:
+          'No se puede pasar de "Confirmado" a "Despachado". Marcá también los estados intermedios.',
+      }),
+    );
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("oculta Pasar de estado y Marcar estados en un pedido Entregado", async () => {
     setup();
     await openMenu("ORDER-2");
 
     const menu = screen.getByRole("menu");
     expect(
       within(menu).queryByRole("menuitem", { name: "Pasar de estado" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(menu).queryByRole("menuitem", { name: "Marcar estados" }),
     ).not.toBeInTheDocument();
     expect(
       within(menu).getByRole("menuitem", { name: "Ver detalle" }),
