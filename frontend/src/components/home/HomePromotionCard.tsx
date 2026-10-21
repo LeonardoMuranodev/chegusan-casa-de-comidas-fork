@@ -102,7 +102,7 @@ export default function HomePromotionCard({ promotion }: { promotion: PublicProm
           )}
         </div>
 
-        <div className="flex flex-col gap-3 pt-4 border-t border-cream/10 min-w-0 max-w-full">
+        <div className="flex flex-col gap-3 pt-4 min-w-0 max-w-full">
           <div className="flex flex-wrap items-center gap-2 text-xs text-cream/60 min-w-0">
             <span className="flex items-center gap-1 min-w-0">
               <Sun className="w-3.5 h-3.5 shrink-0 text-sun" aria-hidden="true" />
