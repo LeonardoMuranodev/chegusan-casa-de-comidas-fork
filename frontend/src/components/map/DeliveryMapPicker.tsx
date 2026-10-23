@@ -5,10 +5,11 @@ import type {
   LatLngExpression,
 } from "leaflet";
 import type { LatLng } from "../../services/geocode";
+import L from "leaflet";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useRoutePreview, type RoutePreview, type RoutePoint } from "../../services/routes";
 import { Maximize2 } from "lucide-react";
-import { fixLeafletIcons, branchIcon, type MarkerIcon } from "./leafletIcons";
+import { fixLeafletIcons, branchIcon, branchIconActive, type MarkerIcon } from "./leafletIcons";
 import MapExpandOverlay from "./MapExpandOverlay";
 import { FOCUS_ZOOM, TILES_ATTRIBUTION, TILES_URL } from "./mapTiles";
 
@@ -46,6 +47,8 @@ interface DeliveryMapPickerProps {
   valueIcon?: MarkerIcon;
   /** Si es true, también dibuja sucursales inactivas/deshabilitadas. Por defecto false (cliente). */
   showInactiveBranches?: boolean;
+  /** Id de la sucursal cuyo pin se resalta (como en el mapa de edición admin). */
+  highlightedBranchId?: string | null;
 }
 
 const ROUTE_COLOR = "#00e5cc";
@@ -72,6 +75,33 @@ function RouteLayer({ points }: { points: RoutePoint[] }) {
       pathOptions={{ color: ROUTE_COLOR, weight: 4, opacity: 0.9 }}
     />
   );
+}
+
+function BranchBoundsHandler({
+  branches,
+  enabled,
+  showInactiveBranches,
+}: {
+  branches: MapBranch[];
+  enabled: boolean;
+  showInactiveBranches: boolean;
+}) {
+  const map = useMap();
+  useEffect(() => {
+    if (!enabled) return;
+    const coords = branches.filter(
+      (b) =>
+        b.latitude != null &&
+        b.longitude != null &&
+        (showInactiveBranches || b.isActive !== false),
+    );
+    if (coords.length === 0) return;
+    const bounds = L.latLngBounds(
+      coords.map((b) => [Number(b.latitude), Number(b.longitude)] as [number, number]),
+    );
+    map.fitBounds(bounds, { padding: [30, 30] });
+  }, [map, branches, enabled, showInactiveBranches]);
+  return null;
 }
 
 function FocusHandler({ target, focusKey }: { target: LatLng | null; focusKey?: number | string }) {
@@ -128,6 +158,7 @@ interface MapSurfaceProps {
   valueIcon?: MarkerIcon;
   testId?: string;
   showInactiveBranches?: boolean;
+  highlightedBranchId?: string | null;
 }
 
 /**
@@ -147,6 +178,7 @@ function MapSurface({
   valueIcon,
   testId,
   showInactiveBranches = false,
+  highlightedBranchId = null,
 }: MapSurfaceProps) {
   const center: LatLngExpression = value
     ? [value.latitude, value.longitude]
@@ -165,6 +197,11 @@ function MapSurface({
         ref={mapRef}
       >
         <TileLayer attribution={TILES_ATTRIBUTION} url={TILES_URL} />
+        <BranchBoundsHandler
+          branches={branches}
+          enabled={!value}
+          showInactiveBranches={showInactiveBranches}
+        />
         <FocusHandler target={value ?? null} focusKey={focusKey} />
         {showRoute && routePreview?.points?.length ? (
           <RouteLayer points={routePreview.points} />
@@ -184,7 +221,7 @@ function MapSurface({
             <Marker
               key={b.id}
               position={[Number(b.latitude), Number(b.longitude)]}
-              icon={branchIcon}
+              icon={b.id === highlightedBranchId ? branchIconActive : branchIcon}
               interactive={false}
             >
               <Tooltip>{b.name}</Tooltip>
@@ -224,6 +261,7 @@ export default function DeliveryMapPicker({
   allowExpand = true,
   valueIcon,
   showInactiveBranches = false,
+  highlightedBranchId = null,
 }: DeliveryMapPickerProps) {
   const [locateError, setLocateError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
@@ -292,6 +330,7 @@ export default function DeliveryMapPicker({
           valueIcon={valueIcon}
           testId="delivery-map"
           showInactiveBranches={showInactiveBranches}
+          highlightedBranchId={highlightedBranchId}
         />
         {allowExpand && (
           <button
@@ -325,6 +364,7 @@ export default function DeliveryMapPicker({
                 valueIcon={valueIcon}
                 testId="delivery-map-expanded"
                 showInactiveBranches={showInactiveBranches}
+                highlightedBranchId={highlightedBranchId}
               />
             </div>
             {locateRow}
