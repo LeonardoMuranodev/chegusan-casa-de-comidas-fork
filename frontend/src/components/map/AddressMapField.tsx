@@ -18,6 +18,8 @@ interface AddressMapFieldProps {
   geocodeFromText?: boolean;
   /** Rellena los campos de texto al mover el pin. */
   fillTextFromMap?: boolean;
+  /** Si es true, también dibuja sucursales inactivas/deshabilitadas. */
+  showInactiveBranches?: boolean;
 }
 
 /**
@@ -32,6 +34,7 @@ export default function AddressMapField({
   height = 240,
   geocodeFromText = true,
   fillTextFromMap = true,
+  showInactiveBranches = false,
 }: AddressMapFieldProps) {
   const { coords, onMapChange, focusKey, resolving } = useAddressMapSync({
     setValue,
@@ -50,6 +53,7 @@ export default function AddressMapField({
           height={height}
           focusKey={focusKey}
           valueIcon={valueIcon}
+          showInactiveBranches={showInactiveBranches}
         />
       </Suspense>
       <p className="text-xs text-cream/50">

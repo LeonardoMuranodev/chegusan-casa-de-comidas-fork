@@ -97,6 +97,11 @@ export const getRoutePreview = async (
   if (withCoords.length === 0) return EMPTY_PREVIEW;
 
   // Sucursal indicada (pedido ya asignado) o la más cercana por tiempo de viaje.
+  // Si se pidió una sucursal concreta pero no está activa/disponible, no se
+  // dibuja una ruta alternativa: se devuelve vacío para no inducir a error.
+  if (branchId && !withCoords.some((b) => b.id === branchId)) {
+    return EMPTY_PREVIEW;
+  }
   const assigned = branchId
     ? withCoords.find((b) => b.id === branchId) ?? null
     : null;

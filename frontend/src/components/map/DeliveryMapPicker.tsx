@@ -24,6 +24,8 @@ export interface MapBranch {
   name: string;
   latitude: number | null;
   longitude: number | null;
+  /** Sucursales inactivas/deshabilitadas no se dibujan por defecto. */
+  isActive?: boolean;
 }
 
 interface DeliveryMapPickerProps {
@@ -42,6 +44,8 @@ interface DeliveryMapPickerProps {
   allowExpand?: boolean;
   /** Icono del marcador arrastrable (por defecto, el de Leaflet). */
   valueIcon?: MarkerIcon;
+  /** Si es true, también dibuja sucursales inactivas/deshabilitadas. Por defecto false (cliente). */
+  showInactiveBranches?: boolean;
 }
 
 const ROUTE_COLOR = "#00e5cc";
@@ -123,6 +127,7 @@ interface MapSurfaceProps {
   mapRef?: MutableRefObject<LeafletMap | null>;
   valueIcon?: MarkerIcon;
   testId?: string;
+  showInactiveBranches?: boolean;
 }
 
 /**
@@ -141,6 +146,7 @@ function MapSurface({
   mapRef,
   valueIcon,
   testId,
+  showInactiveBranches = false,
 }: MapSurfaceProps) {
   const center: LatLngExpression = value
     ? [value.latitude, value.longitude]
@@ -168,7 +174,12 @@ function MapSurface({
           onPick={(coords) => onChange?.(coords)}
         />
         {branches
-          .filter((b) => b.latitude != null && b.longitude != null)
+          .filter(
+            (b) =>
+              b.latitude != null &&
+              b.longitude != null &&
+              (showInactiveBranches || b.isActive !== false),
+          )
           .map((b) => (
             <Marker
               key={b.id}
@@ -212,6 +223,7 @@ export default function DeliveryMapPicker({
   routeBranchId = null,
   allowExpand = true,
   valueIcon,
+  showInactiveBranches = false,
 }: DeliveryMapPickerProps) {
   const [locateError, setLocateError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
@@ -279,6 +291,7 @@ export default function DeliveryMapPicker({
           mapRef={smallMapRef}
           valueIcon={valueIcon}
           testId="delivery-map"
+          showInactiveBranches={showInactiveBranches}
         />
         {allowExpand && (
           <button
@@ -311,6 +324,7 @@ export default function DeliveryMapPicker({
                 mapRef={largeMapRef}
                 valueIcon={valueIcon}
                 testId="delivery-map-expanded"
+                showInactiveBranches={showInactiveBranches}
               />
             </div>
             {locateRow}

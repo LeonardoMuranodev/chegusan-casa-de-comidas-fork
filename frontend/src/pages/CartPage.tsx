@@ -45,7 +45,7 @@ function CartPage() {
   const { isAuthenticated, loading, user } = useAuth();
   const navigate = useNavigate();
   const { mutate: createOrder, isPending, error } = useCreateOrder();
-  const { data: branchesData } = usePublicBranches({ limit: 20 });
+  const { data: branchesData } = usePublicBranches({ limit: 20, isActive: true });
 
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [coords, setCoords] = useState<LatLng | null>(null);
@@ -318,6 +318,7 @@ function CartPage() {
                   height={240}
                   focusKey={focusKey}
                   showRoute
+                  routeBranchId={estimate?.branchId ?? null}
                 />
               </Suspense>
               <p className="text-xs text-cream/50">
