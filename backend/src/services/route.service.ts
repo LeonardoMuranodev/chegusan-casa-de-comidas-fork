@@ -1,6 +1,6 @@
 import { Branch } from '../models';
 import { findNearestBranch } from '../utils/haversine';
-import { findNearestBranchWithDuration, getOsrmConfig, getRouteGeometry } from '../utils/osrm';
+import { findNearestBranchWithDuration, getOsrmConfig, getNearestRoad, getRouteGeometry } from '../utils/osrm';
 import { logger } from '../utils/logger';
 
 export interface RoutePoint {
@@ -97,6 +97,11 @@ export const getRoutePreview = async (
   if (withCoords.length === 0) return EMPTY_PREVIEW;
 
   // Sucursal indicada (pedido ya asignado) o la más cercana por tiempo de viaje.
+  // Si se pidió una sucursal concreta pero no está activa/disponible, no se
+  // dibuja una ruta alternativa: se devuelve vacío para no inducir a error.
+  if (branchId && !withCoords.some((b) => b.id === branchId)) {
+    return EMPTY_PREVIEW;
+  }
   const assigned = branchId
     ? withCoords.find((b) => b.id === branchId) ?? null
     : null;
@@ -105,24 +110,43 @@ export const getRoutePreview = async (
     return EMPTY_PREVIEW;
   }
 
+  // Intento principal: ruta directa sucursal -> dirección del usuario.
+  // Si OSRM no encuentra ruta (p.ej. el pin cae fuera de la red vial), se
+  // ajusta el destino a la vía más cercana (10-50 m) y se reintenta, sin
+  // cambiar la sucursal seleccionada.
+  let geometry;
   try {
-    const geometry = await getRouteGeometry(
+    geometry = await getRouteGeometry(
       Number(branch.latitude),
       Number(branch.longitude),
       latitude,
       longitude,
     );
-    const value: RoutePreview = {
-      branch: { id: branch.id, name: branch.name },
-      points: geometry.points,
-      distanceMeters: geometry.distanceMeters,
-      durationSeconds: geometry.durationSeconds,
-    };
-    setCached(key, value);
-    return value;
-  } catch (error) {
-    // Sin geometría no hay ruta que dibujar: se devuelve vacío a propósito.
-    logger.warn({ error }, 'OSRM route geometry unavailable for route preview');
-    return EMPTY_PREVIEW;
+  } catch (primaryError) {
+    const snapped = await getNearestRoad(latitude, longitude);
+    if (!snapped) {
+      logger.warn({ error: primaryError }, 'OSRM route geometry unavailable for route preview');
+      return EMPTY_PREVIEW;
+    }
+    try {
+      geometry = await getRouteGeometry(
+        Number(branch.latitude),
+        Number(branch.longitude),
+        snapped.latitude,
+        snapped.longitude,
+      );
+    } catch (secondaryError) {
+      logger.warn({ error: secondaryError }, 'OSRM route geometry unavailable for route preview after snapping destination');
+      return EMPTY_PREVIEW;
+    }
   }
+
+  const value: RoutePreview = {
+    branch: { id: branch.id, name: branch.name },
+    points: geometry.points,
+    distanceMeters: geometry.distanceMeters,
+    durationSeconds: geometry.durationSeconds,
+  };
+  setCached(key, value);
+  return value;
 };
