@@ -135,6 +135,7 @@ export function useCreateOrder() {
       }[];
       paymentMethod?: string | null;
       branchId?: string | null;
+      expectedBranchId?: string | null;
       addressId?: string | null;
       deliveryAddress?: string | null;
       latitude?: number | null;

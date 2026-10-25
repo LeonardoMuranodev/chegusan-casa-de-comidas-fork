@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { app } from '../index';
 import { Branch, BranchProduct, BranchSchedule, Category, Product, Role, User, sequelize } from '../models';
 
@@ -136,5 +136,24 @@ describe('Order Routing with Branch Schedules (Pre-filtro temporal)', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('BRANCH_CLOSED');
+  });
+
+  it('rechaza con BRANCH_REASSIGNED si la sucursal prevista cerró en el medio pero otra abierta puede tomarlo', async () => {
+    // El cliente vio en el estimate que lo tomaría Palermo (branchClosedId),
+    // pero al comprar, Palermo está cerrada y Caballito (branchOpenId) tomaría el pedido.
+    const res = await request(app)
+      .post('/api/orders')
+      .set('Cookie', userToken)
+      .send({
+        expectedBranchId: branchClosedId,
+        deliveryAddress: 'Av Santa Fe 3100, Palermo',
+        items: [{ productId, quantity: 1 }],
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('BRANCH_REASSIGNED');
+    expect(res.body.error.message).toContain('Sucursal Abierta');
+    expect(res.body.error.details.newBranchId).toBe(branchOpenId);
+    expect(res.body.error.details.newBranchName).toBe('Sucursal Abierta');
   });
 });

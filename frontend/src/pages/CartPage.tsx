@@ -54,10 +54,22 @@ function CartPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
   const [resolving, setResolving] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
+  const [isNavigatingToTracking, setIsNavigatingToTracking] = useState(false);
   const [closedBranchModal, setClosedBranchModal] = useState<{
     isOpen: boolean;
     message: string;
   }>({ isOpen: false, message: "" });
+  const [reassignedModal, setReassignedModal] = useState<{
+    isOpen: boolean;
+    newBranchId: string;
+    newBranchName: string;
+    message: string;
+  }>({
+    isOpen: false,
+    newBranchId: "",
+    newBranchName: "",
+    message: "",
+  });
 
   const debouncedAddress = useDebouncedValue(deliveryAddress);
   const previewItems = items.map(({ product, quantity }) => ({
@@ -139,7 +151,7 @@ function CartPage() {
     return <Navigate to="/login" replace />;
   }
 
-  const handleConfirm = () => {
+  const handleConfirm = (overrideBranchId?: string) => {
     if (!isAuthenticated) {
       navigate("/login");
       return;
@@ -157,21 +169,35 @@ function CartPage() {
         addressId: selectedAddressId || undefined,
         latitude: coords?.latitude ?? undefined,
         longitude: coords?.longitude ?? undefined,
+        branchId: overrideBranchId || undefined,
+        expectedBranchId: overrideBranchId || estimate?.branchId || undefined,
       },
       {
         onSuccess: (order) => {
+          setIsNavigatingToTracking(true);
           clearCart();
           navigate(`/seguimiento/${order.id}`);
         },
         onError: (err) => {
-          if (
-            err instanceof ApiError &&
-            (err.code === "BRANCH_CLOSED" || err.code === "BRANCHES_CLOSED")
-          ) {
-            setClosedBranchModal({
-              isOpen: true,
-              message: err.message,
-            });
+          if (err instanceof ApiError) {
+            if (err.code === "BRANCH_REASSIGNED") {
+              const details = err.details as
+                | { newBranchId?: string; newBranchName?: string }
+                | undefined;
+              setReassignedModal({
+                isOpen: true,
+                newBranchId: details?.newBranchId ?? "",
+                newBranchName: details?.newBranchName ?? "otra sucursal",
+                message: err.message,
+              });
+              return;
+            }
+            if (err.code === "BRANCH_CLOSED" || err.code === "BRANCHES_CLOSED") {
+              setClosedBranchModal({
+                isOpen: true,
+                message: err.message,
+              });
+            }
           }
         },
       },
@@ -179,6 +205,9 @@ function CartPage() {
   };
 
   if (items.length === 0) {
+    if (isNavigatingToTracking) {
+      return <PageLoaderSkeleton />;
+    }
     return <EmptyCart />;
   }
 
@@ -406,7 +435,7 @@ function CartPage() {
               </span>
             </div>
             <Button
-              onClick={handleConfirm}
+              onClick={() => handleConfirm()}
               disabled={isOrderDisabled}
               variant="primary"
               size="md"
@@ -454,6 +483,62 @@ function CartPage() {
             </p>
             <p className="text-cream/60">
               Tu pedido <strong>no ha sido procesado ni cobrado</strong>. Podrás volver a intentar tu compra cuando la sucursal vuelva a estar operativa.
+            </p>
+          </div>
+        </Modal>
+      )}
+
+      {reassignedModal.isOpen && (
+        <Modal
+          title="Cambio de sucursal"
+          message="La sucursal prevista originalmente cerró o cambió de turno."
+          onClose={() =>
+            setReassignedModal({
+              isOpen: false,
+              newBranchId: "",
+              newBranchName: "",
+              message: "",
+            })
+          }
+          actions={[
+            {
+              label: `Confirmar con ${reassignedModal.newBranchName}`,
+              variant: "primary",
+              onClick: () => {
+                const targetBranchId = reassignedModal.newBranchId;
+                setReassignedModal({
+                  isOpen: false,
+                  newBranchId: "",
+                  newBranchName: "",
+                  message: "",
+                });
+                handleConfirm(targetBranchId);
+              },
+            },
+            {
+              label: "Revisar carrito",
+              variant: "secondary",
+              onClick: () =>
+                setReassignedModal({
+                  isOpen: false,
+                  newBranchId: "",
+                  newBranchName: "",
+                  message: "",
+                }),
+            },
+          ]}
+        >
+          <div className="space-y-3 text-xs text-cream/80 text-center">
+            <div className="bg-cyan-500/10 border border-cyan-500/30 p-3.5 rounded-2xl text-cyan-200 space-y-1.5">
+              <p className="font-bold text-sm text-white">
+                Este pedido será tomado por {reassignedModal.newBranchName}
+              </p>
+              <p className="text-cyan-200/80 leading-relaxed">
+                {reassignedModal.message}
+              </p>
+            </div>
+            <p className="text-cream/60">
+              Para tu tranquilidad, el pedido <strong>no ha sido cobrado</strong> hasta que aceptes la nueva sucursal asignada.
             </p>
           </div>
         </Modal>

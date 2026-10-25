@@ -170,3 +170,10 @@ Para la documentación formal del proyecto y defensa académica, se consolidan l
 ### 6. UX Administrativa: Editor Semanal por Días (Pills) con Copiado Inteligente
 - **Decisión:** Se descartó el modelo de formulario en pasos (Wizard) y se optó por un bloque integrado dentro de la ficha de la sucursal, con selector horizontal de días (Pills con indicador de actividad `●`), adición dinámica de turnos cronológicos sin solapamiento, y una herramienta modal de "Copiar horario a otros días" (Lunes a Viernes, Fin de semana o selección personalizada).
 - **Razón de Negocio:** Permite configurar esquemas complejos con turnos partidos en menos de 15 segundos sin duplicar esfuerzos ni obligar al administrador a navegar por wizards extensos cuando solo desea actualizar un dato de contacto.
+
+### 7. Reasignación Dinámica de Sucursal en Checkout (`BRANCH_REASSIGNED`) y Consentimiento Explícito
+- **Decisión:** Si el cliente analizó su pedido visualizando una sucursal prevista (ej. Palermo) y en el intermedio dicha sucursal cierra pero otra sucursal alternativa (ej. Casa Central) abre o cuenta con stock suficiente:
+  - El sistema **NUNCA crea ni cobra el pedido silenciosamente** asignándolo a la otra sucursal a espaldas del cliente.
+  - La API rechaza la creación inicial con código de conflicto `BRANCH_REASSIGNED` (HTTP 409) e incluye los datos de la nueva sucursal candidata (`newBranchId`, `newBranchName`).
+  - El frontend despliega un **Modal Informativo de Reasignación** que notifica expresamente: *"Este pedido será tomado por Casa Central"*, garantizando que el pedido no fue cobrado y solicitando el consentimiento explícito del cliente mediante el botón *"Confirmar con Casa Central"* o permitiéndole revisar su carrito.
+  - Se eliminó el parpadeo visual del carrito vacío (`EmptyCart`) durante el éxito de la compra mediante la sincronización del estado de transición (`isNavigatingToTracking`).

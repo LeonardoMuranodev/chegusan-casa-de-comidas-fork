@@ -481,6 +481,23 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       input.items,
     );
 
+    // Si el cliente vio una sucursal prevista en el preview (expectedBranchId) y la sucursal
+    // elegida ahora es diferente (por ejemplo, porque la anterior cerró en el intermedio y otra
+    // sucursal puede tomar el pedido), se rechaza con error tipificado para que el cliente lo confirme explícitamente en un modal.
+    if (input.expectedBranchId && resolved.branchId !== input.expectedBranchId) {
+      const newBranch = await Branch.findByPk(resolved.branchId, { attributes: ['id', 'name'] });
+      const newBranchName = (newBranch as any)?.name ?? 'otra sucursal';
+      throw new ApiError(
+        'BRANCH_REASSIGNED',
+        `La sucursal prevista originalmente cerró o no puede tomar el pedido. Este pedido será tomado por ${newBranchName}.`,
+        409,
+        {
+          newBranchId: resolved.branchId,
+          newBranchName,
+        },
+      );
+    }
+
     // ── Leer productos para precios, tiempos de prep y disponibilidad global ──
     const products = await Product.findAll({
       where: { id: productIds },
