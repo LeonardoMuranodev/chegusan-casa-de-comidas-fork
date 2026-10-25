@@ -15,13 +15,21 @@ export class ApiError extends Error {
   code: string;
   status?: number;
   issues?: any[];
+  details?: Record<string, any>;
 
-  constructor(code: string, message: string, status?: number, issues?: any[]) {
+  constructor(
+    code: string,
+    message: string,
+    status?: number,
+    issues?: any[],
+    details?: Record<string, any>,
+  ) {
     super(message);
     this.name = "ApiError";
     this.code = code;
     this.status = status;
     this.issues = issues;
+    this.details = details;
   }
 }
 
@@ -61,7 +69,8 @@ api.interceptors.response.use(
     const message = payload?.message ?? "Ocurrió un error inesperado.";
     const code = payload?.code ?? "UNKNOWN_ERROR";
     const issues = (payload as any)?.issues;
-    return Promise.reject(new ApiError(code, message, status, issues));
+    const details = (payload as any)?.details;
+    return Promise.reject(new ApiError(code, message, status, issues, details));
   },
 );
 

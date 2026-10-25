@@ -50,6 +50,6 @@ BranchSchedule.init(
     tableName: 'branch_schedules',
     underscored: true,
     timestamps: true,
-    indexes: [{ unique: true, fields: ['branch_id', 'day_of_week'] }],
+    indexes: [{ fields: ['branch_id', 'day_of_week'] }],
   },
 );

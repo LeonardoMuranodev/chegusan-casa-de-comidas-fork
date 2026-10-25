@@ -1,5 +1,6 @@
+import { isBranchOpenNow } from '../utils/schedule';
 import { Op, Sequelize } from 'sequelize';
-import { BranchProduct, Product, Category, Branch } from '../models';
+import { BranchProduct, Product, Category, Branch, BranchSchedule } from '../models';
 import { BranchStockQuery, UpdateBranchStockInput } from '../schemas/branchStock.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
@@ -209,32 +210,54 @@ export const branchHasFullStock = async (
  * Calcula el stock máximo disponible de un producto en CUALQUIER sucursal activa.
  * Se usa para el mensaje de error diferenciado (stock parcial vs agotado global).
  */
-export const getGlobalMaxStock = async (productId: string): Promise<number> => {
-  const result = await BranchProduct.findOne({
-    where: { productId, isAvailable: true, stock: { [Op.gt]: 0 } },
-    include: [{ model: Branch, as: 'branch', attributes: [], where: { isActive: true } }],
-    order: [['stock', 'DESC']],
-    attributes: ['stock'],
-  });
-  return result?.stock ?? 0;
+export const getGlobalMaxStock = async (
+  productId: string,
+  onlyOpen = true,
+): Promise<number> => {
+  const map = await getGlobalMaxStockMap([productId], onlyOpen);
+  return map.get(productId) ?? 0;
 };
 
 /**
  * Retorna, para cada productId, el máximo stock disponible en cualquier sucursal activa.
+ * Si onlyOpen = true, filtra únicamente las sucursales que están abiertas en este instante.
  * Mapa productId -> maxAvailableStock.
  */
 export const getGlobalMaxStockMap = async (
   productIds: string[],
+  onlyOpen = true,
 ): Promise<Map<string, number>> => {
   const rows = await BranchProduct.findAll({
     where: { productId: productIds, isAvailable: true },
-    include: [{ model: Branch, as: 'branch', attributes: [], where: { isActive: true }, required: true }],
+    include: [
+      {
+        model: Branch,
+        as: 'branch',
+        attributes: ['id', 'isActive'],
+        where: { isActive: true },
+        required: true,
+        include: [
+          {
+            model: BranchSchedule,
+            as: 'schedules',
+            attributes: ['dayOfWeek', 'openingTime', 'closingTime'],
+          },
+        ],
+      },
+    ],
     attributes: ['productId', 'stock'],
     order: [['stock', 'DESC']],
   });
 
   const maxMap = new Map<string, number>();
+  for (const id of productIds) {
+    maxMap.set(id, 0);
+  }
   for (const row of rows) {
+    const branch = (row as any).branch;
+    if (onlyOpen && !isBranchOpenNow(branch?.schedules)) {
+      continue;
+    }
     const current = maxMap.get(row.productId) ?? 0;
     if (row.stock > current) maxMap.set(row.productId, row.stock);
   }
@@ -242,13 +265,14 @@ export const getGlobalMaxStockMap = async (
 };
 
 /**
- * Lista el stock global de todos los productos (máximo a través de sucursales).
- * Usado por el catálogo para mostrar badge "Agotado" si stock === 0 en TODAS las sucursales.
+ * Lista el stock global de todos los productos (máximo a través de sucursales abiertas).
+ * Usado por el catálogo para mostrar badge "Agotado" si stock === 0 en TODAS las sucursales abiertas.
  */
 export const getProductsGlobalStockStatus = async (
   productIds: string[],
+  onlyOpen = true,
 ): Promise<Map<string, { maxStock: number; isGloballyAvailable: boolean }>> => {
-  const maxMap = await getGlobalMaxStockMap(productIds);
+  const maxMap = await getGlobalMaxStockMap(productIds, onlyOpen);
   const result = new Map<string, { maxStock: number; isGloballyAvailable: boolean }>();
   for (const productId of productIds) {
     const maxStock = maxMap.get(productId) ?? 0;

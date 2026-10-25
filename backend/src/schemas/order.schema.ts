@@ -78,6 +78,7 @@ export const createOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1).max(50),
   paymentMethod: z.string().min(1).max(100).optional().nullable(),
   branchId: z.string().uuid().optional().nullable(),
+  expectedBranchId: z.string().uuid().optional().nullable(),
   addressId: z.string().uuid().optional().nullable(),
   deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
