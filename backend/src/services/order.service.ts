@@ -1,5 +1,6 @@
+import { isBranchOpenNow } from '../utils/schedule';
 import { notifyAdmin, notifyUser } from '../socket';
-import { Branch, BranchProduct, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
+import { Branch, BranchSchedule, BranchProduct, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
 import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
 import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus } from '../schemas/order.schema';
 import { getOrderStatusConfig, OrderStatusConfig } from './orderStatus.service';
@@ -88,28 +89,58 @@ const resolveOrderBranch = async (
     (await resolveAddress(deliveryAddress)) ??
     (authUserId && !deliveryAddress ? await resolveMainAddressCoords(authUserId) : null);
 
-  // 1. Si el cliente elige sucursal explícita
+  // Helper para consultar sucursales activas y filtrar PREVIAMENTE sólo las abiertas AHORA
+  const getOpenActiveBranches = async () => {
+    const branches = await Branch.findAll({
+      where: { isActive: true },
+      attributes: ['id', 'latitude', 'longitude'],
+      include: [
+        {
+          model: BranchSchedule,
+          as: 'schedules',
+          attributes: ['dayOfWeek', 'openingTime', 'closingTime'],
+        },
+      ],
+    });
+    // Pre-filtro: sólo sucursales que estén abiertas en este momento
+    const openBranches = branches.filter((b) => isBranchOpenNow((b as any).schedules));
+    return openBranches;
+  };
+
+  // 1. Si el cliente o llamador especifica sucursal explícita
   if (branchId) {
-    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive', 'latitude', 'longitude'] });
+    const branch = await Branch.findByPk(branchId, {
+      attributes: ['id', 'isActive', 'latitude', 'longitude'],
+      include: [
+        {
+          model: BranchSchedule,
+          as: 'schedules',
+          attributes: ['dayOfWeek', 'openingTime', 'closingTime'],
+        },
+      ],
+    });
     if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal especificada no existe.', 400);
     if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
+    if (!isBranchOpenNow((branch as any).schedules)) {
+      throw new ApiError(
+        'BRANCH_CLOSED',
+        'La sucursal seleccionada se encuentra cerrada o en receso en este momento.',
+        400,
+      );
+    }
     const typed = branch as unknown as BranchCoords;
     const tripMin = clientCoords ? await tripToBranch(clientCoords, typed) : null;
     return { branchId, tripMin };
   }
+
   // 2. Automático: más cercana por tiempo de viaje (OSRM) con fallback a Haversine
-  const tryGeocodeNearest = async (addr: string): Promise<ResolvedBranch | null> => {
+  const tryGeocodeNearest = async (addr: string, list: BranchCoords[]): Promise<ResolvedBranch | null> => {
     let coords: { latitude: number; longitude: number };
     try {
       coords = await geocodeAddress(addr);
     } catch {
       return null;
     }
-    const branches = await Branch.findAll({
-      where: { isActive: true },
-      attributes: ['id', 'latitude', 'longitude'],
-    });
-    const list = branches as unknown as BranchCoords[];
     const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
     // Prefiltro Haversine al top-N para no pedir matrices gigantes al servidor
     // público y después refina con una sola llamada a OSRM table (1 x N).
@@ -165,30 +196,35 @@ const resolveOrderBranch = async (
     return null;
   };
 
+  // PRE-FILTRO TEMPORAL ESTRICTO: Sólo sucursales activas y abiertas en este instante
+  const openBranches = await getOpenActiveBranches();
+  if (openBranches.length === 0) {
+    throw new ApiError(
+      'BRANCHES_CLOSED',
+      'En este momento todas nuestras sucursales se encuentran cerradas o en horario de receso. Por favor realiza tu pedido en nuestros horarios de atención.',
+      400,
+    );
+  }
+  const openList = openBranches as unknown as BranchCoords[];
+
   if (deliveryAddress) {
     // Si no hay items que verificar, usar el resultado directo (estimación de precio / previewEstimate)
     if (!items || items.length === 0) {
-      const nearest = await tryGeocodeNearest(deliveryAddress);
+      const nearest = await tryGeocodeNearest(deliveryAddress, openList);
       if (nearest) return nearest;
     } else {
-      // Algoritmo de asignación inteligente por stock:
-      // Obtener ranking de sucursales por cercanía y evaluar cada una en orden
-      const branches = await Branch.findAll({
-        where: { isActive: true },
-        attributes: ['id', 'latitude', 'longitude'],
-      });
+      // Algoritmo de asignación inteligente por stock (SÓLO ENTRE LAS ABIERTAS):
       const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
       let coords: { latitude: number; longitude: number } | null = null;
       try {
         coords = await geocodeAddress(deliveryAddress.trim());
       } catch {
-        // sin geocoding, usar fallback de sucursal del usuario / primera activa
+        // sin geocoding, usar fallback
       }
 
       if (coords) {
-        const list = branches as unknown as BranchCoords[];
-        // Ordenar por distancia Haversine (prefiltro rápido)
-        const sorted = [...list]
+        // Ordenar por distancia Haversine (prefiltro rápido) entre las abiertas
+        const sorted = [...openList]
           .filter((b) => b.latitude != null && b.longitude != null)
           .sort(
             (a, b) =>
@@ -222,11 +258,11 @@ const resolveOrderBranch = async (
           }
         }
 
-        // Iterar en orden de cercanía hasta encontrar una sucursal con stock completo
+        // Iterar en orden de cercanía hasta encontrar una sucursal abierta con stock completo
         for (const candidateId of rankedIds) {
           const hasStock = await branchHasFullStock(candidateId, items);
           if (hasStock) {
-            const branch = list.find((b) => (b as unknown as { id: string }).id === candidateId)!;
+            const branch = openList.find((b) => (b as unknown as { id: string }).id === candidateId)!;
             const routedMatch = routedBranches?.find((r) => r.id === candidateId);
             const tripMin =
               routedMatch && routedMatch.secs !== Infinity && routedMatch.secs > 0
@@ -238,13 +274,13 @@ const resolveOrderBranch = async (
                       fallbackSpeedKmh,
                     )
                   : null;
-            logger.info({ branchId: candidateId, tripMin }, 'Branch selected with full stock');
+            logger.info({ branchId: candidateId, tripMin }, 'Branch selected with full stock (and currently open)');
             return { branchId: candidateId, tripMin };
           }
           logger.info({ branchId: candidateId }, 'Branch skipped: insufficient stock, trying next');
         }
 
-        // Ninguna sucursal tiene stock completo: identificar el producto problemático
+        // Ninguna sucursal abierta tiene stock completo: identificar el producto problemático
         const productIds = items.map((i) => i.productId);
         const maxMap = await getGlobalMaxStockMap(productIds);
         for (const item of items) {
@@ -272,76 +308,27 @@ const resolveOrderBranch = async (
       }
     }
   }
+
   // 2b. Intentar con Address principal si no se envió deliveryAddress
   if (!deliveryAddress && authUserId) {
     const mainCoords = await resolveMainAddressCoords(authUserId);
     if (mainCoords) {
-      const branches = await Branch.findAll({
-        where: { isActive: true },
-        attributes: ['id', 'latitude', 'longitude'],
-      });
-      const list = branches as unknown as BranchCoords[];
-      const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
-      if (enabled && list.length > 1) {
-        try {
-          const ranked = [...list]
-            .filter((b) => b.latitude != null && b.longitude != null)
-            .sort(
-              (a, b) =>
-                haversine(mainCoords.latitude, mainCoords.longitude, Number(a.latitude), Number(a.longitude)) -
-                haversine(mainCoords.latitude, mainCoords.longitude, Number(b.latitude), Number(b.longitude)),
-            )
-            .slice(0, Math.max(2, Math.min(topCandidates, list.length)));
-          if (ranked.length > 1) {
-            const routed = await findNearestBranchWithDuration(mainCoords.latitude, mainCoords.longitude, ranked);
-            if (routed) {
-              const tripMin =
-                routed.durationSeconds != null
-                  ? secondsToMinutes(routed.durationSeconds)
-                  : haversineFallbackEnabled
-                    ? haversineTripMinutes(
-                        mainCoords.latitude,
-                        mainCoords.longitude,
-                        Number((routed.branch as BranchCoords).latitude),
-                        Number((routed.branch as BranchCoords).longitude),
-                        fallbackSpeedKmh,
-                      )
-                    : null;
-              return { branchId: (routed.branch as unknown as { id: string }).id, tripMin };
-            }
-          }
-        } catch (error) {
-          logger.warn({ error }, 'OSRM routing failed, falling back to Haversine');
-        }
-      }
-      const nearest = findNearestBranch(mainCoords.latitude, mainCoords.longitude, list);
-      if (nearest) {
-        const n = nearest as unknown as BranchCoords;
-        const tripMin =
-          n.latitude != null && n.longitude != null && haversineFallbackEnabled
-            ? haversineTripMinutes(
-                mainCoords.latitude,
-                mainCoords.longitude,
-                Number(n.latitude),
-                Number(n.longitude),
-                fallbackSpeedKmh,
-              )
-            : null;
-        return { branchId: (nearest as unknown as { id: string }).id, tripMin };
-      }
+      const nearest = await tryGeocodeNearest(`${mainCoords.latitude},${mainCoords.longitude}`, openList);
+      if (nearest) return nearest;
     }
   }
-  // 3. Fallback: sucursal del usuario (sin viaje conocido)
+
+  // 3. Fallback: sucursal del usuario (si está dentro de las abiertas)
   if (authUserId) {
     const user = (await sequelize.models.User.findByPk(authUserId, { attributes: ['branchId'] })) as unknown as { branchId: string | null } | null;
     if (user?.branchId) {
-      const branch = await Branch.findByPk(user.branchId, { attributes: ['id', 'isActive'] });
-      if (branch?.isActive) return { branchId: user.branchId, tripMin: null };
+      const isOpenAndActive = openList.some((b) => b.id === user.branchId);
+      if (isOpenAndActive) return { branchId: user.branchId, tripMin: null };
     }
   }
-  // 4. Fallback final: primera activa (sin viaje conocido)
-  const fallback = await Branch.findOne({ where: { isActive: true }, order: [['createdAt', 'ASC']], attributes: ['id'] });
-  if (!fallback) throw new ApiError('NO_ACTIVE_BRANCH', 'No hay sucursales activas disponibles.', 400);
+
+  // 4. Fallback final: primera sucursal abierta
+  const fallback = openList[0];
   return { branchId: fallback.id, tripMin: null };
 };
 
