@@ -8,12 +8,13 @@ import ComboSuggestion from "../components/combo/ComboSuggestion";
 import AddressSearchBox from "../components/map/AddressSearchBox";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
+import Modal from "../components/ui/Modal";
 import SectionHeader from "../components/ui/SectionHeader";
 import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import * as addressService from "../services/address";
-import { getErrorMessage } from "../services/api";
+import { ApiError, getErrorMessage } from "../services/api";
 import { reversePlace, type GeocodedPlace, type LatLng } from "../services/geocode";
 import { useCreateOrder, useEstimatePreview } from "../services/orders";
 import { formatPrice } from "../utils/format";
@@ -53,16 +54,21 @@ function CartPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
   const [resolving, setResolving] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
+  const [closedBranchModal, setClosedBranchModal] = useState<{
+    isOpen: boolean;
+    message: string;
+  }>({ isOpen: false, message: "" });
+
   const debouncedAddress = useDebouncedValue(deliveryAddress);
   const previewItems = items.map(({ product, quantity }) => ({
     productId: product.id,
     quantity,
   }));
-  const { data: estimate, isLoading: estimateLoading } = useEstimatePreview(
-    previewItems,
-    debouncedAddress,
-    items.length > 0,
-  );
+  const {
+    data: estimate,
+    isLoading: estimateLoading,
+    error: estimateError,
+  } = useEstimatePreview(previewItems, debouncedAddress, items.length > 0);
 
   useEffect(() => {
     if (user?.address) setDeliveryAddress(user.address);
@@ -157,6 +163,17 @@ function CartPage() {
           clearCart();
           navigate(`/seguimiento/${order.id}`);
         },
+        onError: (err) => {
+          if (
+            err instanceof ApiError &&
+            (err.code === "BRANCH_CLOSED" || err.code === "BRANCHES_CLOSED")
+          ) {
+            setClosedBranchModal({
+              isOpen: true,
+              message: err.message,
+            });
+          }
+        },
       },
     );
   };
@@ -172,6 +189,33 @@ function CartPage() {
   const combosTotal = combos.reduce((sum, combo) => sum + combo.amount, 0);
   const pendingComboHints = getComboHints().filter((hint) => hint.missing.length > 0);
 
+  const isEstimateClosed =
+    estimateError instanceof ApiError &&
+    (estimateError.code === "BRANCHES_CLOSED" || estimateError.code === "BRANCH_CLOSED");
+  const isEstimateNoStock =
+    estimateError instanceof ApiError &&
+    (estimateError.code === "NO_STOCK_IN_AREA" ||
+      estimateError.code === "PRODUCT_OUT_OF_STOCK" ||
+      estimateError.code === "PRODUCT_INSUFFICIENT_STOCK");
+
+  const isOrderDisabled =
+    isPending ||
+    items.length === 0 ||
+    estimateLoading ||
+    Boolean(estimateError);
+
+  const buttonText = isPending
+    ? "Confirmando..."
+    : estimateLoading
+    ? "Verificando sucursal..."
+    : isEstimateClosed
+    ? "Sucursales cerradas"
+    : isEstimateNoStock
+    ? "Sin stock en sucursales abiertas"
+    : estimateError
+    ? "No se puede confirmar"
+    : "Confirmar pedido";
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
       <SectionHeader
@@ -179,8 +223,9 @@ function CartPage() {
         title="Tu carrito"
         subtitle="Revisá tu pedido antes de confirmarlo."
       />
-      <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
-        <div className="space-y-4">
+
+      <div className="grid lg:grid-cols-[1fr_380px] gap-8 items-start">
+        <div className="grid gap-4">
           {items.map(({ product, quantity, options, lineId }) => {
             const isDrink = product.category?.name === "Bebidas";
             // Si ganó un combo, las promos de línea no se aplican: mostramos el
@@ -277,7 +322,11 @@ function CartPage() {
               <span className="text-white/60">Envío</span>
               <span className="font-bold text-emerald-400">Gratis</span>
             </div>
-            <EstimatePreview isLoading={estimateLoading} estimate={estimate} />
+            <EstimatePreview
+              isLoading={estimateLoading}
+              estimate={estimate}
+              error={estimateError}
+            />
             <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-2">
               <label
                 htmlFor="deliveryAddress"
@@ -358,17 +407,17 @@ function CartPage() {
             </div>
             <Button
               onClick={handleConfirm}
-              disabled={isPending || items.length === 0}
+              disabled={isOrderDisabled}
               variant="primary"
               size="md"
               className="w-full py-3"
             >
-              {isPending ? "Confirmando..." : "Confirmar pedido"}
-              {!isPending && (
+              {buttonText}
+              {!isOrderDisabled && !isPending && (
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               )}
             </Button>
-            {error && (
+            {error && !closedBranchModal.isOpen && (
               <p role="alert" className="text-xs text-red-400 text-center">
                 {getErrorMessage(error)}
               </p>
@@ -376,6 +425,39 @@ function CartPage() {
           </div>
         </aside>
       </div>
+
+      {closedBranchModal.isOpen && (
+        <Modal
+          title="Sucursal no disponible"
+          message="La sucursal asignada acaba de cerrar o entrar en horario de descanso."
+          danger
+          onClose={() => setClosedBranchModal({ isOpen: false, message: "" })}
+          actions={[
+            {
+              label: "Ver horarios y sucursales",
+              variant: "secondary",
+              onClick: () => {
+                setClosedBranchModal({ isOpen: false, message: "" });
+                navigate("/nosotros");
+              },
+            },
+            {
+              label: "Entendido",
+              variant: "primary",
+              onClick: () => setClosedBranchModal({ isOpen: false, message: "" }),
+            },
+          ]}
+        >
+          <div className="space-y-3 text-xs text-cream/80 text-center">
+            <p className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl text-amber-200">
+              {closedBranchModal.message}
+            </p>
+            <p className="text-cream/60">
+              Tu pedido <strong>no ha sido procesado ni cobrado</strong>. Podrás volver a intentar tu compra cuando la sucursal vuelva a estar operativa.
+            </p>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
