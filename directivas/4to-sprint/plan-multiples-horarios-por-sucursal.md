@@ -130,3 +130,43 @@ Descartamos un formulario de 2 pasos (Wizard) y pestañas separadas por los sigu
 
 > [!IMPORTANT]
 > **Regla de Ejecución:** No se realizan pushes a repositorios remotos. Todo el desarrollo se valida localmente.
+
+
+---
+
+## 7. Registro de Decisiones de Negocio Tomadas (Documentación Oficial)
+
+Para la documentación formal del proyecto y defensa académica, se consolidan las siguientes **decisiones de negocio arquitectónicas y de experiencia de usuario (UX)**:
+
+### 1. Modelo Operacional de Delivery Puro (Sin Retiro en Local / Take Away)
+- **Decisión:** La plataforma opera 100% bajo la modalidad de entrega a domicilio (*delivery*).
+- **Razón de Negocio:** El cliente no elige manualmente qué sucursal cocina su pizza. La asignación es responsabilidad del sistema, garantizando cumplimiento de stock y optimización del tiempo de viaje.
+
+### 2. Pre-Filtro Temporal Estricto e Innegociable (Apertura en Tiempo Real)
+- **Decisión:** Antes de evaluar qué sucursal posee stock de los productos solicitados o cuál está geográficamente más próxima, el sistema descarta de forma inmediata cualquier sucursal que:
+  - Esté marcada como inactiva por administración (`isActive: false`).
+  - Se encuentre fuera de su horario de atención para el día corriente.
+  - Se encuentre en su ventana de receso/descanso intermedio (ejemplo: siesta de 13:00 a 14:00 hs).
+- **Razón de Negocio:** Una sucursal cerrada no tiene personal en cocina. Asignarle un pedido generaría demoras indefinidas, alimentos fríos o cancelaciones forzadas.
+
+### 3. Sincronización del Catálogo y Stock Público con Sucursales Abiertas
+- **Decisión:** El catálogo público (`GET /products` y `getGlobalMaxStockMap`) calcula el stock máximo disponible considerando **únicamente las sucursales que están abiertas en ese momento**.
+- **Razón de Negocio:** Si un producto exclusivo sólo tiene inventario en la "Casa Central" y dicha sucursal se encuentra cerrada o en receso, el producto se visualiza como `Agotado` en el catálogo. De este modo, se evita la frustración del cliente de agregar al carrito un artículo que ninguna sucursal abierta puede despachar.
+
+### 4. Intercepción Temprana y Feedback Transparente en el Carrito (`EstimatePreview`)
+- **Decisión:** El carrito no espera a que el usuario presione el botón final "Confirmar pedido" para notificar problemas operativos. A través del hook `useEstimatePreview`, se evalúa continuamente la factibilidad:
+  - **Todas cerradas:** Muestra un banner ámbar explicativo: *"Sucursales no disponibles: En este momento todas nuestras sucursales se encuentran cerradas o en horario de receso."* y deshabilita el botón de compra con el texto *"Sucursales cerradas"*.
+  - **Falta de stock en sucursales abiertas:** Muestra banner de advertencia con el producto exacto afectado y deshabilita la compra (*"Sin stock en sucursales abiertas"*).
+  - **Operación exitosa:** Muestra de forma destacada la sucursal asignada: *"Tu pedido será despachado desde [Nombre de Sucursal] para garantizar todos tus productos seleccionados."* junto al desglose de minutos de preparación y viaje.
+
+### 5. Manejo del Cierre Imprevisto Durante el Checkout (Modal Bloqueante)
+- **Decisión:** Si el cliente tiene el carrito armado mientras una sucursal estaba abierta, pero durante los minutos de revisión la sucursal cierra (por horario programado o por baja administrativa), al presionar confirmar:
+  - El backend rechaza la transacción con código `BRANCH_CLOSED` o `BRANCHES_CLOSED`.
+  - El frontend intercepta el error y levanta un **Modal informativo y de advertencia**:
+    - **Título:** *"Sucursal no disponible"*
+    - **Mensaje claro:** Informa que la sucursal acaba de entrar en descanso o cerrar, y enfatiza que **el pedido no ha sido cobrado ni procesado**.
+    - **Acciones:** Brinda un botón directo para consultar los horarios de las sucursales (`/nosotros`) y un botón para cerrar el modal.
+
+### 6. UX Administrativa: Editor Semanal por Días (Pills) con Copiado Inteligente
+- **Decisión:** Se descartó el modelo de formulario en pasos (Wizard) y se optó por un bloque integrado dentro de la ficha de la sucursal, con selector horizontal de días (Pills con indicador de actividad `●`), adición dinámica de turnos cronológicos sin solapamiento, y una herramienta modal de "Copiar horario a otros días" (Lunes a Viernes, Fin de semana o selección personalizada).
+- **Razón de Negocio:** Permite configurar esquemas complejos con turnos partidos en menos de 15 segundos sin duplicar esfuerzos ni obligar al administrador a navegar por wizards extensos cuando solo desea actualizar un dato de contacto.
