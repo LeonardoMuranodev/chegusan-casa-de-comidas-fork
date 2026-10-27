@@ -9,6 +9,7 @@ import { ProductOption } from './ProductOption';
 import { Order } from './Order';
 import { OrderDetail } from './OrderDetail';
 import { OrderDetailCustomization } from './OrderDetailCustomization';
+import { OrderPromotion } from './OrderPromotion';
 import { StatusHistory } from './StatusHistory';
 import { Role } from './Role';
 import { User } from './User';
@@ -50,6 +51,11 @@ OrderDetailCustomization.belongsTo(OrderDetail, { foreignKey: 'orderDetailId', a
 
 Order.hasMany(StatusHistory, { foreignKey: 'orderId', as: 'statusHistories' });
 StatusHistory.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
+
+Order.hasMany(OrderPromotion, { foreignKey: 'orderId', as: 'appliedPromotions', onDelete: 'CASCADE' });
+OrderPromotion.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
+OrderPromotion.belongsTo(Promotion, { foreignKey: 'promotionId', as: 'promotion' });
+Promotion.hasMany(OrderPromotion, { foreignKey: 'promotionId', as: 'orderPromotions' });
 
 Branch.hasMany(BranchSchedule, { foreignKey: 'branchId', as: 'schedules', onDelete: 'CASCADE' });
 BranchSchedule.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
@@ -124,6 +130,7 @@ export {
   Order,
   OrderDetail,
   OrderDetailCustomization,
+  OrderPromotion,
   StatusHistory,
   Role,
   User,
