@@ -22,6 +22,7 @@ let productInAId: string;
 let productInBId: string;
 let productOutOfStockId: string;
 let productInactiveBranchId: string;
+let productInactiveCategoryId: string;
 
 const promotionPayload = (productIds: string[], branchId?: string) => ({
   name: `Promo ${Math.random()}`,
@@ -115,6 +116,22 @@ describe('Stock de productos en promociones', () => {
     productOutOfStockId = await createProduct('Producto sin stock');
     productInactiveBranchId = await createProduct('Producto solo en sucursal inactiva');
 
+    const inactiveCategory = await Category.create({
+      name: 'Categoría inactiva promos',
+      imageUrl: 'http://test.com/cat-inactiva.png',
+      isActive: false,
+    });
+    const inactiveCategoryProduct = await Product.create({
+      name: 'Producto de categoría inactiva',
+      description: null,
+      price: 1500,
+      imageUrl: 'http://test.com/producto-inactivo.png',
+      stock: 0,
+      isAvailable: true,
+      categoryId: inactiveCategory.id,
+    });
+    productInactiveCategoryId = inactiveCategoryProduct.id;
+
     await BranchProduct.bulkCreate([
       { branchId: BRANCH_A_ID, productId: productInAId, stock: 5, minStockAlert: 1, isAvailable: true },
       { branchId: BRANCH_B_ID, productId: productInAId, stock: 0, minStockAlert: 1, isAvailable: true },
@@ -126,6 +143,13 @@ describe('Stock de productos en promociones', () => {
         branchId: BRANCH_INACTIVE_ID,
         productId: productInactiveBranchId,
         stock: 9,
+        minStockAlert: 1,
+        isAvailable: true,
+      },
+      {
+        branchId: BRANCH_A_ID,
+        productId: productInactiveCategoryId,
+        stock: 8,
         minStockAlert: 1,
         isAvailable: true,
       },
@@ -272,5 +296,31 @@ describe('Stock de productos en promociones', () => {
     expect(globalProducts.get(productInBId)).toBe(7);
     expect(globalProducts.get(productOutOfStockId)).toBe(0);
     expect(globalProducts.get(productInactiveBranchId)).toBe(0);
+  });
+
+  it('excluye productos de categorías inactivas del selector de promociones', async () => {
+    const branchRes = await request(app)
+      .get(`/api/admin/promotions/product-options?branchId=${BRANCH_A_ID}&limit=100`)
+      .set('Cookie', adminCookie);
+
+    expect(branchRes.status).toBe(200);
+    expect(
+      branchRes.body.data.some(
+        (product: { id: string }) => product.id === productInactiveCategoryId,
+      ),
+    ).toBe(false);
+    expect(branchRes.body.pagination.total).toBe(4);
+
+    const globalRes = await request(app)
+      .get('/api/admin/promotions/product-options?limit=100')
+      .set('Cookie', adminCookie);
+
+    expect(globalRes.status).toBe(200);
+    expect(
+      globalRes.body.data.some(
+        (product: { id: string }) => product.id === productInactiveCategoryId,
+      ),
+    ).toBe(false);
+    expect(globalRes.body.pagination.total).toBe(4);
   });
 });

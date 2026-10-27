@@ -119,7 +119,7 @@ export const listProducts = async (query: ListProductsQuery) => {
   const { rows, count } = await Product.findAndCountAll({
     where,
     attributes: PRODUCT_ATTRIBUTES,
-    include: [CATEGORY_INCLUDE],
+    include: [{ ...CATEGORY_INCLUDE, where: { isActive: true }, required: true }],
     order: orderClause as never,
     limit,
     offset: (page - 1) * limit,

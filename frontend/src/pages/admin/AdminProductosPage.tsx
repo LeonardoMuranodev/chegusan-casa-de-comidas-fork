@@ -73,8 +73,19 @@ export default function AdminProductosPage() {
     isAvailable: statusFilter === "true",
   });
 
-  const { data: categoriesData } = useCategories({ limit: 100 });
+  const { data: categoriesData } = useCategories({ limit: 100, isActive: true });
   const setProductAvailability = useSetProductAvailability();
+
+  // Si la categoría del filtro quedó inactiva, limpiar el parámetro.
+  useEffect(() => {
+    if (!categoriesData || !categoryId) return;
+    if (categoriesData.data.some((category) => category.id === categoryId)) return;
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("categoryId");
+    next.set("page", "1");
+    setSearchParams(next, { replace: true });
+  }, [categoriesData, categoryId, searchParams, setSearchParams]);
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);

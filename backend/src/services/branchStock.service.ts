@@ -14,6 +14,8 @@ const PRODUCT_INCLUDE = {
       model: Category,
       as: 'category',
       attributes: ['id', 'name'],
+      where: { isActive: true },
+      required: true,
     },
   ],
 };
@@ -75,19 +77,40 @@ export const listBranchStock = async (branchId: string, query: BranchStockQuery)
     BranchProduct.findAll({
       where: { branchId },
       attributes: [
-        [Sequelize.fn('COUNT', Sequelize.col('id')), 'total'],
+        [Sequelize.fn('COUNT', Sequelize.col('BranchProduct.id')), 'total'],
         [
-          Sequelize.literal('COUNT(CASE WHEN stock = 0 THEN 1 END)'),
+          Sequelize.literal('COUNT(CASE WHEN "BranchProduct"."stock" = 0 THEN 1 END)'),
           'outOfStock',
         ],
         [
-          Sequelize.literal('COUNT(CASE WHEN stock > 0 AND stock <= min_stock_alert THEN 1 END)'),
+          Sequelize.literal(
+            'COUNT(CASE WHEN "BranchProduct"."stock" > 0 AND "BranchProduct"."stock" <= "BranchProduct"."min_stock_alert" THEN 1 END)',
+          ),
           'lowStock',
         ],
         [
-          Sequelize.literal('COUNT(CASE WHEN stock > min_stock_alert THEN 1 END)'),
+          Sequelize.literal(
+            'COUNT(CASE WHEN "BranchProduct"."stock" > "BranchProduct"."min_stock_alert" THEN 1 END)',
+          ),
           'optimal',
         ],
+      ],
+      include: [
+        {
+          model: Product,
+          as: 'product',
+          attributes: [],
+          required: true,
+          include: [
+            {
+              model: Category,
+              as: 'category',
+              attributes: [],
+              where: { isActive: true },
+              required: true,
+            },
+          ],
+        },
       ],
       raw: true,
     }),

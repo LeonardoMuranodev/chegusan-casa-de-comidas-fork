@@ -39,6 +39,19 @@ const PRODUCTS_INCLUDE = {
   through: { attributes: [] },
 };
 
+const ACTIVE_PRODUCTS_INCLUDE = {
+  ...PRODUCTS_INCLUDE,
+  include: [
+    {
+      model: Category,
+      as: 'category',
+      attributes: [],
+      where: { isActive: true },
+      required: true,
+    },
+  ],
+};
+
 const BRANCH_INCLUDE = {
   model: Branch,
   as: 'branch',
@@ -46,7 +59,7 @@ const BRANCH_INCLUDE = {
 };
 
 const LIVE_PRODUCTS_INCLUDE = {
-  ...PRODUCTS_INCLUDE,
+  ...ACTIVE_PRODUCTS_INCLUDE,
   where: { isAvailable: true },
 };
 
@@ -449,6 +462,8 @@ export const listPromotionProductOptions = async (query: PromotionProductOptions
         model: Category,
         as: 'category',
         attributes: ['id', 'name'],
+        where: { isActive: true },
+        required: true,
       },
     ],
     order: [['name', 'ASC']],
@@ -470,7 +485,7 @@ export const getPromotionById = async (id: string) => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
   return promotion.reload({
     attributes: PROMOTION_ATTRIBUTES,
-    include: [PRODUCTS_INCLUDE, BRANCH_INCLUDE],
+    include: [ACTIVE_PRODUCTS_INCLUDE, BRANCH_INCLUDE],
   });
 };
 

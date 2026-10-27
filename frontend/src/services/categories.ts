@@ -52,6 +52,10 @@ export function useUpdateCategory() {
       qc.invalidateQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["category"] });
       qc.invalidateQueries({ queryKey: ["public-categories"] });
+      qc.invalidateQueries({ queryKey: ["branch-stock"] });
+      qc.invalidateQueries({ queryKey: ["promotion-product-options"] });
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
     },
   });
 }
@@ -66,6 +70,10 @@ export function useSetCategoryActive() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["public-categories"] });
+      qc.invalidateQueries({ queryKey: ["branch-stock"] });
+      qc.invalidateQueries({ queryKey: ["promotion-product-options"] });
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
     },
   });
 }
