@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import type { Product } from "../types/product";
 import type {
   Paginated,
   Promotion,
@@ -27,6 +28,33 @@ export function usePublicPromotion(id?: string) {
       api.get<{ data: PublicPromotion }>(`/promotions/${id}`).then((r) => r.data.data),
     enabled: Boolean(id),
     retry: false,
+  });
+}
+
+const PROMOTION_PRODUCT_OPTIONS_REFETCH_MS = 10_000;
+
+export function usePromotionProductOptions(
+  filters: { branchId?: string; search?: string } = {},
+  limit = 100,
+) {
+  const branchId = filters.branchId || undefined;
+  const search = filters.search || undefined;
+
+  return useInfiniteQuery<Paginated<Product>>({
+    queryKey: ["promotion-product-options", branchId ?? null, search ?? "", limit],
+    queryFn: ({ pageParam }) =>
+      api
+        .get<Paginated<Product>>("/admin/promotions/product-options", {
+          params: { branchId, search, page: pageParam, limit },
+        })
+        .then((response) => response.data),
+    getNextPageParam: (lastPage) => {
+      const { page, totalPages } = lastPage.pagination;
+      return page < totalPages ? page + 1 : undefined;
+    },
+    initialPageParam: 1,
+    refetchInterval: PROMOTION_PRODUCT_OPTIONS_REFETCH_MS,
+    refetchIntervalInBackground: false,
   });
 }
 

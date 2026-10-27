@@ -219,6 +219,76 @@ export const getGlobalMaxStock = async (
 };
 
 /**
+ * Stock de productos para el alcance de una promoción.
+ * - Con branchId: stock de esa sucursal.
+ * - Sin branchId: máximo entre sucursales activas, sin importar horarios.
+ * Se ignora `products.is_available` (no es la fuente de stock). Sólo se
+ * respeta `branch_products.is_available` para no contar stock pausado.
+ * Si el producto no tiene ninguna fila en branch_products, se usa el stock
+ * legacy de products para no romper datos viejos.
+ */
+export const getPromotionStockMap = async (
+  productIds: string[],
+  branchId?: string | null,
+): Promise<Map<string, number>> => {
+  const stockMap = new Map<string, number>();
+  for (const id of productIds) stockMap.set(id, 0);
+  if (productIds.length === 0) return stockMap;
+
+  const rows = await BranchProduct.findAll({
+    where: {
+      productId: productIds,
+      isAvailable: true,
+      ...(branchId ? { branchId } : {}),
+    },
+    include: branchId
+      ? []
+      : [
+          {
+            model: Branch,
+            as: 'branch',
+            attributes: ['id', 'isActive'],
+            where: { isActive: true },
+            required: true,
+          },
+        ],
+    attributes: ['productId', 'stock'],
+  });
+
+  const withBranchRows = new Set<string>();
+  for (const row of rows) {
+    withBranchRows.add(row.productId);
+    const current = stockMap.get(row.productId) ?? 0;
+    if (row.stock > current) stockMap.set(row.productId, row.stock);
+  }
+
+  // Fallback legacy únicamente para productos que nunca fueron inicializados
+  // en branch_products. Si ya tiene filas pero ninguna aplica al alcance, el
+  // stock real es 0.
+  const withoutMatchingRows = productIds.filter((id) => !withBranchRows.has(id));
+  if (withoutMatchingRows.length === 0) return stockMap;
+
+  const anyRows = await BranchProduct.findAll({
+    where: { productId: withoutMatchingRows },
+    attributes: ['productId'],
+    group: ['productId'],
+  });
+  const initialized = new Set(anyRows.map((row) => row.productId));
+  const legacyIds = withoutMatchingRows.filter((id) => !initialized.has(id));
+  if (legacyIds.length === 0) return stockMap;
+
+  const legacyProducts = await Product.findAll({
+    where: { id: legacyIds },
+    attributes: ['id', 'stock'],
+  });
+  for (const product of legacyProducts) {
+    stockMap.set(product.id, product.stock ?? 0);
+  }
+
+  return stockMap;
+};
+
+/**
  * Retorna, para cada productId, el máximo stock disponible en cualquier sucursal activa.
  * Si onlyOpen = true, filtra únicamente las sucursales que están abiertas en este instante.
  * Mapa productId -> maxAvailableStock.

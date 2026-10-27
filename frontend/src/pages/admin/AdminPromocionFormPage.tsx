@@ -265,9 +265,12 @@ export default function AdminPromocionFormPage() {
               <InputSelect
                 label="Sucursal"
                 value={watched.branchId ?? ""}
-                onChange={(value) =>
-                  setValue("branchId", value, { shouldValidate: true })
-                }
+                onChange={(value) => {
+                  if ((watched.branchId ?? "") !== value) {
+                    setValue("productIds", [], { shouldValidate: false });
+                  }
+                  setValue("branchId", value, { shouldValidate: true });
+                }}
                 options={[
                   { value: "", label: "Todas las sucursales (global)" },
                   ...(branchesData?.data.map((branch) => ({
@@ -303,6 +306,7 @@ export default function AdminPromocionFormPage() {
                     : "Productos incluidos"
                 }
                 filter={isHappyHour ? drinkFilter : undefined}
+                branchId={watched.branchId || undefined}
               />
               <FieldError
                 message={errors.productIds?.message}

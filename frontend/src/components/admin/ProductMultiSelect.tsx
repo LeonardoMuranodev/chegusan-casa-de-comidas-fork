@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, PackageSearch } from "lucide-react";
 import { InputSearch } from "../ui/InputSearch";
-import { useProducts } from "../../services/products";
+import { usePromotionProductOptions } from "../../services/promotions";
 import { getErrorMessage } from "../../services/api";
 import { formatPrice } from "../../utils/format";
 import type { Product } from "../../types/product";
@@ -12,6 +12,7 @@ interface ProductMultiSelectProps {
   onChange: (ids: string[]) => void;
   label?: string;
   filter?: (product: Product) => boolean;
+  branchId?: string;
 }
 
 export default function ProductMultiSelect({
@@ -19,6 +20,7 @@ export default function ProductMultiSelect({
   onChange,
   label = "Productos incluidos",
   filter,
+  branchId,
 }: ProductMultiSelectProps) {
   const [search, setSearch] = useState("");
   const {
@@ -29,25 +31,30 @@ export default function ProductMultiSelect({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useProducts(search.trim() ? { search: search.trim() } : {}, 100);
+  } = usePromotionProductOptions(
+    { branchId, search: search.trim() || undefined },
+    100,
+  );
 
   const filtered = (data?.pages.flatMap((page) => page.data) ?? []).filter(
     (product) => (filter ? filter(product) : true),
   );
 
   useEffect(() => {
-    if (!filter) return;
     const loaded = data?.pages.flatMap((page) => page.data) ?? [];
     const kept = value.filter((id) => {
       const product = loaded.find((p) => p.id === id);
-      return !product || filter(product);
+      if (!product) return true;
+      if (filter && !filter(product)) return false;
+      return product.stock > 0;
     });
     if (kept.length !== value.length) {
       onChange(kept);
     }
-  }, [filter, data, value]);
+  }, [filter, data, value, onChange]);
 
-  const toggle = (id: string) => {
+  const toggle = (id: string, disabled: boolean) => {
+    if (disabled) return;
     onChange(
       value.includes(id)
         ? value.filter((selectedId) => selectedId !== id)
@@ -110,25 +117,30 @@ export default function ProductMultiSelect({
           <>
             {filtered.map((product) => {
               const selected = value.includes(product.id);
+              const disabled = product.stock <= 0;
               return (
                 <div
                   key={product.id}
                   role="checkbox"
                   aria-checked={selected}
-                  tabIndex={0}
+                  aria-disabled={disabled}
+                  tabIndex={disabled ? -1 : 0}
                   onMouseDown={(e) => {
-                    if (e.button === 0) e.preventDefault();
+                    if (!disabled && e.button === 0) e.preventDefault();
                   }}
-                  onClick={() => toggle(product.id)}
+                  onClick={() => toggle(product.id, disabled)}
                   onKeyDown={(e) => {
+                    if (disabled) return;
                     if (e.key === " " || e.key === "Enter") {
                       e.preventDefault();
-                      toggle(product.id);
+                      toggle(product.id, disabled);
                     }
                   }}
-                  className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors border-b border-cream/5 last:border-b-0 select-none ${
-                    selected ? "bg-brand/10" : "hover:bg-cream/5"
-                  }`}
+                  className={`flex items-center gap-3 px-3 py-2.5 transition-colors border-b border-cream/5 last:border-b-0 select-none ${
+                    disabled
+                      ? "opacity-50 cursor-not-allowed"
+                      : "cursor-pointer hover:bg-cream/5"
+                  } ${selected ? "bg-brand/10" : ""}`}
                 >
                   <span
                     className={`w-5 h-5 rounded-md border grid place-items-center shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-cyan peer-focus-visible:outline-none ${
@@ -152,9 +164,15 @@ export default function ProductMultiSelect({
                       {product.category?.name ?? "Producto"}
                     </span>
                   </span>
-                  <span className="text-sm font-bold text-white tabular-nums">
-                    ${formatPrice(product.price)}
-                  </span>
+                  {disabled ? (
+                    <span className="text-xs font-bold text-rose-300">
+                      Sin stock
+                    </span>
+                  ) : (
+                    <span className="text-sm font-bold text-white tabular-nums">
+                      ${formatPrice(product.price)}
+                    </span>
+                  )}
                 </div>
               );
             })}

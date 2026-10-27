@@ -82,7 +82,15 @@ export const promotionQuerySchema = z.object({
   branchId: z.string().uuid('Debe ser un identificador (UUID) válido.').optional(),
 });
 
+export const promotionProductOptionsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(100),
+  search: z.string().trim().max(200).optional(),
+  branchId: z.string().uuid('Debe ser un identificador (UUID) válido.').optional(),
+});
+
 export type CreatePromotionInput = z.infer<typeof createPromotionSchema>;
 export type UpdatePromotionInput = z.infer<typeof updatePromotionSchema>;
 export type PromotionParamsInput = z.infer<typeof promotionParamsSchema>;
 export type ListPromotionsQuery = z.infer<typeof promotionQuerySchema>;
+export type PromotionProductOptionsQuery = z.infer<typeof promotionProductOptionsQuerySchema>;

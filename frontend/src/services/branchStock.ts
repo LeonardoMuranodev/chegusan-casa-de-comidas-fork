@@ -49,6 +49,7 @@ export function useUpdateBranchStock(branchId: string) {
       qc.invalidateQueries({ queryKey: ["branch-stock", branchId] });
       qc.invalidateQueries({ queryKey: ["products"] });
       qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["promotion-product-options"] });
     },
   });
 }

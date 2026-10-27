@@ -2,15 +2,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ProductMultiSelect from "../components/admin/ProductMultiSelect";
-import { useProducts } from "../services/products";
+import { usePromotionProductOptions } from "../services/promotions";
 import type { Product } from "../types/product";
 import { DRINK_CATEGORY_NAME } from "../utils/promotion";
 
-vi.mock("../services/products", () => ({
-  useProducts: vi.fn(),
+vi.mock("../services/promotions", () => ({
+  usePromotionProductOptions: vi.fn(),
 }));
 
-const mockedUseProducts = vi.mocked(useProducts);
+const mockedUsePromotionProductOptions = vi.mocked(usePromotionProductOptions);
 
 const products: Product[] = [
   {
@@ -44,7 +44,7 @@ const products: Product[] = [
 ];
 
 function mockPages(pageProducts: Product[]) {
-  mockedUseProducts.mockReturnValue({
+  mockedUsePromotionProductOptions.mockReturnValue({
     data: {
       pages: [
         {
@@ -77,8 +77,6 @@ beforeEach(() => {
 describe("ProductMultiSelect", () => {
   it("no descarta productos seleccionados que aún no se cargaron en el listado", () => {
     const onChange = vi.fn();
-    // El listado solo cargó página 1 (pizza). El usuario tiene seleccionado
-    // un producto de otra página: no lo podemos juzgar → se conserva.
     mockPages([products[0]]);
     const value = ["22222222-2222-4222-8222-222222222222"];
     render(
@@ -119,5 +117,77 @@ describe("ProductMultiSelect", () => {
     expect(onChange).toHaveBeenCalledWith([
       "11111111-1111-4111-8111-111111111111",
     ]);
+  });
+
+  it("no permite seleccionar un producto sin stock", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    mockPages([{ ...products[0], stock: 0 }]);
+
+    render(<ProductMultiSelect value={[]} onChange={onChange} />);
+
+    const checkbox = await screen.findByRole("checkbox", {
+      name: /Pizza Muzzarella/i,
+    });
+    expect(checkbox).toHaveAttribute("aria-disabled", "true");
+
+    await user.click(checkbox);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("vuelve a habilitar el producto cuando recupera stock", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    mockPages([{ ...products[0], stock: 0 }]);
+
+    const { rerender } = render(
+      <ProductMultiSelect value={[]} onChange={onChange} />,
+    );
+    const disabled = await screen.findByRole("checkbox", {
+      name: /Pizza Muzzarella/i,
+    });
+    expect(disabled).toHaveAttribute("aria-disabled", "true");
+
+    mockPages([{ ...products[0], stock: 4 }]);
+    rerender(<ProductMultiSelect value={[]} onChange={onChange} />);
+
+    const enabled = screen.getByRole("checkbox", {
+      name: /Pizza Muzzarella/i,
+    });
+    expect(enabled).toHaveAttribute("aria-disabled", "false");
+
+    await user.click(enabled);
+    expect(onChange).toHaveBeenCalledWith([
+      "11111111-1111-4111-8111-111111111111",
+    ]);
+  });
+
+  it("poda productos seleccionados que se quedaron sin stock", () => {
+    const onChange = vi.fn();
+    mockPages([{ ...products[0], stock: 0 }]);
+
+    render(
+      <ProductMultiSelect
+        value={["11111111-1111-4111-8111-111111111111"]}
+        onChange={onChange}
+      />,
+    );
+
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
+
+  it("pasa el alcance de sucursal al hook de productos", () => {
+    render(
+      <ProductMultiSelect
+        value={[]}
+        onChange={vi.fn()}
+        branchId="branch-a"
+      />,
+    );
+
+    expect(mockedUsePromotionProductOptions).toHaveBeenCalledWith(
+      { branchId: "branch-a", search: undefined },
+      100,
+    );
   });
 });

@@ -5,12 +5,14 @@ import {
   CreatePromotionInput,
   ListPromotionsQuery,
   PROMOTION_TYPE_DISCOUNT,
+  PromotionProductOptionsQuery,
   PromotionType,
   UpdatePromotionInput,
 } from '../schemas/promotion.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
+import { getPromotionStockMap } from './branchStock.service';
 
 export const DRINK_CATEGORY_NAME = 'Bebidas';
 
@@ -338,13 +340,29 @@ export const computeOrderDiscount = (
   return { total: round2(lineOnlyTotal), combos: [] };
 };
 
-const assertPromotionProducts = async (productIds: string[], type: string): Promise<void> => {
+const assertPromotionProducts = async (
+  productIds: string[],
+  type: string,
+  branchId?: string | null,
+): Promise<void> => {
   const products = await Product.findAll({
     where: { id: { [Op.in]: productIds } },
-    attributes: ['id'],
+    attributes: ['id', 'name'],
   });
   if (products.length !== productIds.length) {
     throw new ApiError('PRODUCT_NOT_FOUND', 'Uno o más productos seleccionados no existen.', 400);
+  }
+
+  const stockMap = await getPromotionStockMap(productIds, branchId);
+  const outOfStock = products.filter((product) => (stockMap.get(product.id) ?? 0) <= 0);
+  if (outOfStock.length > 0) {
+    const names = outOfStock.map((product) => `"${product.name}"`).join(', ');
+    throw new ApiError(
+      'PRODUCT_OUT_OF_STOCK',
+      `Los siguientes productos no tienen stock en el alcance de la promoción: ${names}.`,
+      400,
+      { productIds: outOfStock.map((product) => product.id) },
+    );
   }
 
   if (type === 'combo' && new Set(productIds).size < 2) {
@@ -401,6 +419,53 @@ export const listPromotions = async (query: ListPromotionsQuery) => {
   return buildPaginatedResponse(rows, page, limit, count);
 };
 
+const PROMOTION_PRODUCT_OPTION_ATTRIBUTES = [
+  'id',
+  'categoryId',
+  'name',
+  'price',
+  'imageUrl',
+  'stock',
+  'isAvailable',
+];
+
+/**
+ * Productos disponibles para asociar a una promoción, con el stock calculado
+ * para su alcance (sucursal o máximo global). Incluye productos sin stock para
+ * que el admin vea por qué no puede seleccionarlos.
+ */
+export const listPromotionProductOptions = async (query: PromotionProductOptionsQuery) => {
+  const { page = 1, limit = 100, search, branchId } = query;
+  if (branchId) await assertBranchExists(branchId);
+
+  const where: Record<string, unknown> = {};
+  if (search) where.name = { [Op.iLike]: `%${search}%` };
+
+  const { rows, count } = await Product.findAndCountAll({
+    where,
+    attributes: PROMOTION_PRODUCT_OPTION_ATTRIBUTES,
+    include: [
+      {
+        model: Category,
+        as: 'category',
+        attributes: ['id', 'name'],
+      },
+    ],
+    order: [['name', 'ASC']],
+    limit,
+    offset: (page - 1) * limit,
+    distinct: true,
+  });
+
+  const stockMap = await getPromotionStockMap(rows.map((product) => product.id), branchId);
+  const data = rows.map((product) => ({
+    ...product.get({ plain: true }),
+    stock: stockMap.get(product.id) ?? 0,
+  }));
+
+  return buildPaginatedResponse(data, page, limit, count);
+};
+
 export const getPromotionById = async (id: string) => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
   return promotion.reload({
@@ -411,8 +476,8 @@ export const getPromotionById = async (id: string) => {
 
 export const createPromotion = async (input: CreatePromotionInput) => {
   const { productIds, ...fields } = input;
-  await assertPromotionProducts(productIds, fields.type);
   if (fields.branchId) await assertBranchExists(fields.branchId);
+  await assertPromotionProducts(productIds, fields.type, fields.branchId);
 
   const promotion = await Promotion.create({
     ...fields,
@@ -438,23 +503,29 @@ export const updatePromotion = async (id: string, input: UpdatePromotionInput) =
 
   const { productIds, ...fields } = input;
   if (typeof fields.branchId === 'string') await assertBranchExists(fields.branchId);
+
+  const nextType = fields.type ?? (promotion.type as PromotionType);
+  const nextBranchId = fields.branchId !== undefined ? fields.branchId : promotion.branchId;
+
+  // Validar antes de persistir: si cambia la sucursal, los productos ya
+  // asociados también deben tener stock en el nuevo alcance.
+  if (productIds || nextType === 'combo' || nextBranchId !== promotion.branchId) {
+    const idsToValidate = productIds
+      ?? (await promotion.getProducts({ attributes: ['id'] })).map((product) => product.id);
+    await assertPromotionProducts(idsToValidate, nextType, nextBranchId);
+  }
+
   if (Object.keys(fields).length > 0) {
-    const type = fields.type ?? (promotion.type as PromotionType);
     const discountPercent =
       fields.discountPercent !== undefined ? fields.discountPercent : promotion.discountPercent;
     await promotion.update({
       ...fields,
-      discountPercent: resolveDiscount(type, discountPercent),
+      discountPercent: resolveDiscount(nextType, discountPercent),
     });
   }
 
   if (productIds) {
-    await assertPromotionProducts(productIds, fields.type ?? promotion.type);
     await promotion.setProducts(productIds);
-  } else if ((fields.type ?? promotion.type) === 'combo') {
-    // Cambiar a combo sin reenviar productos: validar los ya asociados.
-    const currentProducts = await promotion.getProducts({ attributes: ['id'] });
-    await assertPromotionProducts(currentProducts.map((product) => product.id), 'combo');
   }
 
   const updated = await getPromotionById(id);
