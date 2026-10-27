@@ -212,6 +212,47 @@ describe('Branch Stock Management & Smart Routing Tests', () => {
       expect(res.body.pagination.totalPages).toBe(1);
     });
 
+    it('Oculta productos de categorías inactivas y no los cuenta en el resumen', async () => {
+      const inactiveCategory = await Category.create({
+        name: 'Categoría inactiva stock',
+        imageUrl: 'http://test.com/inactiva.png',
+        isActive: false,
+      });
+      const hiddenProduct = await Product.create({
+        name: 'Producto de categoría inactiva',
+        description: null,
+        price: 1000,
+        imageUrl: 'http://test.com/oculto.png',
+        stock: 100,
+        isAvailable: true,
+        categoryId: inactiveCategory.id,
+      });
+      await BranchProduct.create({
+        branchId: BRANCH_A_ID,
+        productId: hiddenProduct.id,
+        stock: 99,
+        minStockAlert: 5,
+        isAvailable: true,
+      });
+
+      const res = await request(app)
+        .get(`/api/admin/branches/${BRANCH_A_ID}/stock?limit=100`)
+        .set('Cookie', adminCookie);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toHaveLength(2);
+      expect(
+        res.body.data.some((item: { productId: string }) => item.productId === hiddenProduct.id),
+      ).toBe(false);
+      expect(res.body.pagination.total).toBe(2);
+      expect(res.body.summary).toMatchObject({
+        total: 2,
+        optimal: 1,
+        lowStock: 1,
+        outOfStock: 0,
+      });
+    });
+
     it('PUT /api/admin/branches/:branchId/stock/:productId actualiza el stock y umbral', async () => {
       const res = await request(app)
         .put(`/api/admin/branches/${BRANCH_A_ID}/stock/${sodaId}`)
