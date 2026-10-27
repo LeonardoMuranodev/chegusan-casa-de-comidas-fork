@@ -17,6 +17,7 @@ import * as branchController from '../controllers/branch.controller';
 import {
   createPromotionSchema,
   promotionParamsSchema,
+  promotionProductOptionsQuerySchema,
   promotionQuerySchema,
   updatePromotionSchema,
 } from '../schemas/promotion.schema';
@@ -444,6 +445,38 @@ router.get(
   '/promotions',
   validate(promotionQuerySchema, 'query'),
   asyncHandler(promotionController.listPromotions),
+);
+
+/**
+ * @swagger
+ * /admin/promotions/product-options:
+ *   get:
+ *     tags: [Promotions]
+ *     summary: Listar productos candidatos con stock segun el alcance de la promocion
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: branchId
+ *         schema: { type: string, format: uuid }
+ *         description: Sucursal de la promocion. Sin el, el stock es el maximo global.
+ *       - in: query
+ *         name: search
+ *         schema: { type: string }
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+ *     responses:
+ *       200: { description: Productos con stock calculado para el alcance }
+ *       403: { description: Accion solo para administradores }
+ */
+router.get(
+  '/promotions/product-options',
+  validate(promotionProductOptionsQuerySchema, 'query'),
+  asyncHandler(promotionController.listPromotionProductOptions),
 );
 
 /**
