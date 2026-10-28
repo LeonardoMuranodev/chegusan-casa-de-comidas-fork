@@ -60,6 +60,8 @@ import {
 } from '../schemas/reports/orders.schema';
 import {
   promotionsMoreUsedQuerySchema,
+  promotionsLeastUsedQuerySchema,
+  promotionsTopRevenueQuerySchema,
   promotionSalesImpactQuerySchema,
 } from '../schemas/reports/promotions.schema';
 import * as reportController from '../controllers/report.controller';
@@ -1518,6 +1520,100 @@ router.get(
   '/reports/promotions/more-used',
   validate(promotionsMoreUsedQuerySchema, 'query'),
   asyncHandler(promotionReportController.getMoreUsedPromotions),
+);
+
+/**
+ * @swagger
+ * /admin/reports/promotions/least-used:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Promociones menos elegidas (ranking ascendente por cantidad de pedidos)
+ *     description: >
+ *       Ranking de promociones ordenadas ascendentemente por cantidad de pedidos válidos
+ *       a los que se aplicó la promoción. Incluye promociones activas con 0 usos.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: branchId
+ *         schema: { type: string, format: uuid }
+ *         description: UUID de la sucursal para filtrar pedidos (opcional)
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [day, week, month] }
+ *       - in: query
+ *         name: month
+ *         schema: { type: string, example: "2026-10" }
+ *       - in: query
+ *         name: week
+ *         schema: { type: integer, minimum: 1, maximum: 5 }
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+ *     responses:
+ *       200:
+ *         description: Ranking paginado de promociones menos usadas
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/promotions/least-used',
+  validate(promotionsLeastUsedQuerySchema, 'query'),
+  asyncHandler(promotionReportController.getLeastUsedPromotions),
+);
+
+/**
+ * @swagger
+ * /admin/reports/promotions/top-revenue:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Promociones de mayor ingreso (facturación generada)
+ *     description: >
+ *       Ranking de promociones ordenadas descendentemente por la facturación generada
+ *       en pedidos donde se aplicó cada promoción (bruta, neta y descuentos).
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: branchId
+ *         schema: { type: string, format: uuid }
+ *         description: UUID de la sucursal para filtrar pedidos (opcional)
+ *       - in: query
+ *         name: period
+ *         schema: { type: string, enum: [day, week, month] }
+ *       - in: query
+ *         name: month
+ *         schema: { type: string, example: "2026-10" }
+ *       - in: query
+ *         name: week
+ *         schema: { type: integer, minimum: 1, maximum: 5 }
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+ *     responses:
+ *       200:
+ *         description: Ranking paginado de promociones por facturación
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/promotions/top-revenue',
+  validate(promotionsTopRevenueQuerySchema, 'query'),
+  asyncHandler(promotionReportController.getTopRevenuePromotions),
 );
 
 /**

@@ -15,7 +15,9 @@ export const BRANCH_DASHBOARD_TABS: TabOption[] = [
 ];
 
 export const PROMOTIONS_DASHBOARD_TABS: TabOption[] = [
-  { id: "promociones-mas-utilizadas", label: "Más utilizadas" },
+  { id: "promociones-mas-utilizadas", label: "Más populares" },
+  { id: "promociones-mayor-ingreso", label: "Mayor ingreso" },
+  { id: "promociones-menos-elegidas", label: "Menos elegidas" },
   { id: "promociones-impacto-ventas", label: "Impacto en ventas" },
 ];
 

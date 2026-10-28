@@ -167,6 +167,7 @@ describe('Reportes admin de productos por unidades', () => {
   };
 
   type PromotionOrderOptions = {
+    branchId?: string;
     productId?: string;
     quantity?: number;
     unitPrice?: number;
@@ -182,6 +183,7 @@ describe('Reportes admin de productos por unidades', () => {
    * compra. Permite aislar el reporte de la logica que decide que promo gana.
    */
   const createOrderForPromotionReport = async ({
+    branchId,
     productId,
     quantity = 1,
     unitPrice = 1000,
@@ -193,7 +195,7 @@ describe('Reportes admin de productos por unidades', () => {
   }: PromotionOrderOptions = {}) => {
     const order = await Order.create({
       userId: null,
-      branchId: BRANCH_ID,
+      branchId: branchId ?? BRANCH_ID,
       deliveryAddress: 'Test Address 123',
       currentStatus: status,
       total: total ?? quantity * unitPrice - discount,
@@ -445,6 +447,110 @@ describe('Reportes admin de productos por unidades', () => {
       expect(response.status).toBe(200);
       expect(response.body.data[0]).toMatchObject({ ordersCount: 1, unitsUsed: 1 });
     });
+
+    it('filtra por sucursal del pedido', async () => {
+      const OTHER_BRANCH_ID = '22222222-2222-2222-2222-222222222222';
+      await Branch.findOrCreate({
+        where: { id: OTHER_BRANCH_ID },
+        defaults: {
+          id: OTHER_BRANCH_ID,
+          name: 'Otra Sucursal',
+          street: 'San Martin',
+          number: '456',
+          city: 'Mendoza',
+          phone: '1111111111',
+          imageUrl: 'http://test.com/img.png',
+          isActive: true,
+        },
+      });
+
+      const promo = await createPromotion('Promo sucursal test');
+      await createOrderForPromotionReport({
+        branchId: BRANCH_ID,
+        promotions: [{ promotion: promo, discountAmount: 100, units: 1 }],
+      });
+      await createOrderForPromotionReport({
+        branchId: OTHER_BRANCH_ID,
+        promotions: [{ promotion: promo, discountAmount: 100, units: 1 }],
+      });
+
+      const response = await request(app)
+        .get(`/api/admin/reports/promotions/more-used?branchId=${BRANCH_ID}`)
+        .set('Cookie', adminCookie);
+
+      expect(response.status).toBe(200);
+      const row = response.body.data.find((p: { promotionId: string }) => p.promotionId === promo.id);
+      expect(row).toBeDefined();
+      expect(row.ordersCount).toBe(1);
+    });
+  });
+
+  describe('GET /api/admin/reports/promotions/least-used', () => {
+    it('ordena por cantidad de pedidos ascendente e incluye promociones con 0 usos', async () => {
+      const promoSinUso = await createPromotion('Promo 0 usos');
+      const promoConUso = await createPromotion('Promo 2 usos');
+
+      await createOrderForPromotionReport({
+        promotions: [{ promotion: promoConUso, discountAmount: 200, units: 2 }],
+      });
+      await createOrderForPromotionReport({
+        promotions: [{ promotion: promoConUso, discountAmount: 100, units: 1 }],
+      });
+
+      const response = await request(app)
+        .get('/api/admin/reports/promotions/least-used')
+        .set('Cookie', adminCookie);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.length).toBeGreaterThanOrEqual(2);
+      const sinUso = response.body.data.find((p: { promotionId: string }) => p.promotionId === promoSinUso.id);
+      expect(sinUso).toBeDefined();
+      expect(sinUso.ordersCount).toBe(0);
+      expect(sinUso.unitsUsed).toBe(0);
+    });
+  });
+
+  describe('GET /api/admin/reports/promotions/top-revenue', () => {
+    it('ordena por facturacion bruta generada y desglosa neto y descuento', async () => {
+      const promoA = await createPromotion('Promo Facturacion A');
+      const promoB = await createPromotion('Promo Facturacion B');
+
+      // Pedido con promo A: total neto 8000, descuento 2000 -> bruto 10000
+      await createOrderForPromotionReport({
+        total: 8000,
+        discount: 2000,
+        promotions: [{ promotion: promoA, discountAmount: 2000, units: 2 }],
+      });
+
+      // Pedido con promo B: total neto 3000, descuento 500 -> bruto 3500
+      await createOrderForPromotionReport({
+        total: 3000,
+        discount: 500,
+        promotions: [{ promotion: promoB, discountAmount: 500, units: 1 }],
+      });
+
+      const response = await request(app)
+        .get('/api/admin/reports/promotions/top-revenue')
+        .set('Cookie', adminCookie);
+
+      expect(response.status).toBe(200);
+      const rowA = response.body.data.find((p: { promotionId: string }) => p.promotionId === promoA.id);
+      const rowB = response.body.data.find((p: { promotionId: string }) => p.promotionId === promoB.id);
+
+      expect(rowA).toMatchObject({
+        ordersCount: 1,
+        grossRevenue: 10000,
+        discountTotal: 2000,
+        netRevenue: 8000,
+      });
+
+      expect(rowB).toMatchObject({
+        ordersCount: 1,
+        grossRevenue: 3500,
+        discountTotal: 500,
+        netRevenue: 3000,
+      });
+    });
   });
 
   describe('GET /api/admin/reports/promotions/sales-impact', () => {
@@ -516,6 +622,49 @@ describe('Reportes admin de productos por unidades', () => {
         netTotal: 850,
         grossTotal: 1000,
         impactPercent: 15,
+      });
+    });
+
+    it('filtra impacto por sucursal del pedido', async () => {
+      const OTHER_BRANCH = '33333333-3333-3333-3333-333333333333';
+      await Branch.findOrCreate({
+        where: { id: OTHER_BRANCH },
+        defaults: {
+          id: OTHER_BRANCH,
+          name: 'Sucursal Impacto 3',
+          street: 'San Martin',
+          number: '789',
+          city: 'Mendoza',
+          phone: '3333333333',
+          imageUrl: 'http://test.com/img3.png',
+          isActive: true,
+        },
+      });
+
+      const promo = await createPromotion('Promo branch impact');
+      await createOrderForPromotionReport({
+        branchId: BRANCH_ID,
+        total: 900,
+        discount: 100,
+        promotions: [{ promotion: promo, discountAmount: 100, units: 1 }],
+      });
+      await createOrderForPromotionReport({
+        branchId: OTHER_BRANCH,
+        total: 450,
+        discount: 50,
+        promotions: [{ promotion: promo, discountAmount: 50, units: 1 }],
+      });
+
+      const response = await request(app)
+        .get(`/api/admin/reports/promotions/sales-impact?branchId=${BRANCH_ID}&promotionId=${promo.id}`)
+        .set('Cookie', adminCookie);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        ordersCount: 1,
+        discountTotal: 100,
+        netTotal: 900,
+        grossTotal: 1000,
       });
     });
   });
