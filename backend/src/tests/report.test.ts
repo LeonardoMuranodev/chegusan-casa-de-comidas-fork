@@ -8,7 +8,10 @@ import {
   Category,
   Order,
   OrderDetail,
+  OrderPromotion,
   Product,
+  Promotion,
+  PromotionProduct,
   Role,
   User,
 } from '../models/index';
@@ -114,8 +117,11 @@ describe('Reportes admin de productos por unidades', () => {
   });
 
   beforeEach(async () => {
+    await OrderPromotion.destroy({ where: {}, force: true });
     await OrderDetail.destroy({ where: {}, force: true });
     await Order.destroy({ where: {}, force: true });
+    await PromotionProduct.destroy({ where: {}, force: true });
+    await Promotion.destroy({ where: {}, force: true });
     await Product.destroy({ where: {}, force: true });
   });
 
@@ -131,6 +137,98 @@ describe('Reportes admin de productos por unidades', () => {
       categoryId,
       ...overrides,
     } as never);
+
+  const createPromotion = async (
+    name: string,
+    type: Promotion['type'] = 'off_15',
+    products: Product[] = [],
+  ) => {
+    const promotion = await Promotion.create({
+      name,
+      type,
+      description: null,
+      discountPercent: type === 'two_for_one' ? null : 15,
+      validDays: [0, 1, 2, 3, 4, 5, 6],
+      startTime: '00:00',
+      endTime: '23:59',
+      imageUrl: null,
+      isActive: true,
+      branchId: null,
+    });
+    if (products.length > 0) await promotion.setProducts(products);
+    return promotion;
+  };
+
+  type AppliedPromotionFixture = {
+    promotion: Promotion;
+    discountAmount: number;
+    units: number;
+    source?: 'line' | 'combo';
+  };
+
+  type PromotionOrderOptions = {
+    productId?: string;
+    quantity?: number;
+    unitPrice?: number;
+    status?: string;
+    total?: number;
+    discount?: number;
+    creationDate?: Date;
+    promotions?: AppliedPromotionFixture[];
+  };
+
+  /**
+   * Crea un pedido con sus filas de `order_promotions` sin pasar por el flujo de
+   * compra. Permite aislar el reporte de la logica que decide que promo gana.
+   */
+  const createOrderForPromotionReport = async ({
+    productId,
+    quantity = 1,
+    unitPrice = 1000,
+    status = 'Entregado',
+    total,
+    discount = 0,
+    creationDate,
+    promotions = [],
+  }: PromotionOrderOptions = {}) => {
+    const order = await Order.create({
+      userId: null,
+      branchId: BRANCH_ID,
+      deliveryAddress: 'Test Address 123',
+      currentStatus: status,
+      total: total ?? quantity * unitPrice - discount,
+      discount,
+      paymentMethod: 'Efectivo',
+      ...(creationDate ? { creationDate } : {}),
+    });
+
+    if (productId) {
+      await OrderDetail.create({
+        orderId: order.id,
+        productId,
+        quantity,
+        unitPrice,
+        observations: null,
+      });
+    }
+
+    if (promotions.length > 0) {
+      await OrderPromotion.bulkCreate(
+        promotions.map(({ promotion, discountAmount, units, source = 'line' }) => ({
+          orderId: order.id,
+          promotionId: promotion.id,
+          promotionName: promotion.name,
+          promotionType: promotion.type,
+          discountPercent: promotion.discountPercent,
+          discountAmount,
+          source,
+          units,
+        })),
+      );
+    }
+
+    return order;
+  };
 
   describe('GET /api/admin/reports/products-by-units/best-selling', () => {
     it('ordena por unidades vendidas y no por facturacion', async () => {
@@ -261,6 +359,164 @@ describe('Reportes admin de productos por unidades', () => {
 
       expect(names(best.body)).toEqual(['C', 'A', 'B']);
       expect(names(least.body)).toEqual(['B', 'A', 'C']);
+    });
+  });
+
+  describe('GET /api/admin/reports/promotions/more-used', () => {
+    it('cuenta solo promociones aplicadas y no productos que pertenecen a la promo', async () => {
+      const producto = await createProduct('Producto de promo');
+      const promo = await createPromotion('Promo aplicada', 'off_15', [producto]);
+
+      // Pedido con un producto de la promo, pero sin fila en order_promotions:
+      // es el caso historico o el de una promo que no gano el descuento.
+      await createOrderForPromotionReport({ productId: producto.id, quantity: 5 });
+      await createOrderForPromotionReport({
+        productId: producto.id,
+        quantity: 2,
+        total: 1800,
+        discount: 200,
+        promotions: [{ promotion: promo, discountAmount: 200, units: 2 }],
+      });
+
+      const response = await request(app)
+        .get('/api/admin/reports/promotions/more-used')
+        .set('Cookie', adminCookie);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data).toEqual([
+        {
+          promotionId: promo.id,
+          name: 'Promo aplicada',
+          type: 'off_15',
+          ordersCount: 1,
+          unitsUsed: 2,
+        },
+      ]);
+      expect(response.body.pagination.total).toBe(1);
+    });
+
+    it('suma pedidos y unidades de order_promotions y excluye cancelados', async () => {
+      const promo = await createPromotion('Promo acumulable');
+
+      await createOrderForPromotionReport({
+        promotions: [{ promotion: promo, discountAmount: 200, units: 2 }],
+      });
+      await createOrderForPromotionReport({
+        promotions: [{ promotion: promo, discountAmount: 300, units: 3 }],
+      });
+      await createOrderForPromotionReport({
+        status: 'Cancelado',
+        promotions: [{ promotion: promo, discountAmount: 9900, units: 99 }],
+      });
+
+      const response = await request(app)
+        .get('/api/admin/reports/promotions/more-used')
+        .set('Cookie', adminCookie);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data).toEqual([
+        expect.objectContaining({
+          promotionId: promo.id,
+          ordersCount: 2,
+          unitsUsed: 5,
+        }),
+      ]);
+      expect(response.body.pagination.total).toBe(1);
+    });
+
+    it('filtra por periodo usando la fecha del pedido', async () => {
+      const promo = await createPromotion('Promo por periodo');
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15, 12);
+
+      await createOrderForPromotionReport({
+        creationDate: previousMonth,
+        promotions: [{ promotion: promo, discountAmount: 900, units: 9 }],
+      });
+      await createOrderForPromotionReport({
+        promotions: [{ promotion: promo, discountAmount: 100, units: 1 }],
+      });
+
+      const response = await request(app)
+        .get(`/api/admin/reports/promotions/more-used?period=month&month=${currentMonth}`)
+        .set('Cookie', adminCookie);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data[0]).toMatchObject({ ordersCount: 1, unitsUsed: 1 });
+    });
+  });
+
+  describe('GET /api/admin/reports/promotions/sales-impact', () => {
+    it('usa el descuento de la promo y no infiere por productos del pedido', async () => {
+      const producto = await createProduct('Producto impacto');
+      const promoA = await createPromotion('Promo impacto A', 'off_15', [producto]);
+      const promoB = await createPromotion('Promo impacto B', 'two_for_one');
+
+      // Pedido con un producto de la promo A, pero sin promo aplicada.
+      await createOrderForPromotionReport({
+        productId: producto.id,
+        quantity: 5,
+        total: 5000,
+      });
+      await createOrderForPromotionReport({
+        status: 'Cancelado',
+        promotions: [{ promotion: promoA, discountAmount: 999, units: 99 }],
+      });
+      await createOrderForPromotionReport({
+        productId: producto.id,
+        total: 850,
+        discount: 150,
+        promotions: [
+          { promotion: promoA, discountAmount: 100, units: 2 },
+          { promotion: promoB, discountAmount: 50, units: 1 },
+        ],
+      });
+
+      const response = await request(app)
+        .get(`/api/admin/reports/promotions/sales-impact?promotionId=${promoA.id}`)
+        .set('Cookie', adminCookie);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        promotionId: promoA.id,
+        promotionName: 'Promo impacto A',
+        ordersCount: 1,
+        discountTotal: 100,
+        netTotal: 850,
+        grossTotal: 950,
+        impactPercent: 10.5,
+      });
+    });
+
+    it('agrega todas las promos sin duplicar pedidos con varias filas', async () => {
+      const promoA = await createPromotion('Promo todas A');
+      const promoB = await createPromotion('Promo todas B');
+
+      await createOrderForPromotionReport({
+        total: 850,
+        discount: 150,
+        promotions: [
+          { promotion: promoA, discountAmount: 100, units: 2 },
+          { promotion: promoB, discountAmount: 50, units: 1 },
+        ],
+      });
+      await createOrderForPromotionReport({ total: 500 });
+
+      const response = await request(app)
+        .get('/api/admin/reports/promotions/sales-impact')
+        .set('Cookie', adminCookie);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        promotionId: null,
+        promotionName: null,
+        ordersCount: 1,
+        discountTotal: 150,
+        netTotal: 850,
+        grossTotal: 1000,
+        impactPercent: 15,
+      });
     });
   });
 
