@@ -19,7 +19,7 @@ import { reversePlace, type GeocodedPlace, type LatLng } from "../services/geoco
 import { useCreateOrder, useEstimatePreview } from "../services/orders";
 import { formatPrice } from "../utils/format";
 import { useDebouncedValue } from "../utils/estimate";
-import { lineDiscount } from "../utils/promotion";
+import { lineDiscount, twoForOneHint } from "../utils/promotion";
 import { lineUnitPrice } from "../utils/customization";
 import { usePublicBranches } from "../services/branches";
 
@@ -264,6 +264,12 @@ function CartPage() {
               : lineDiscount(product.price, quantity, product.promotions, isDrink);
             const inCombo = combosApplied && combos.some((c) => c.productIds.includes(product.id));
             const lineTotal = lineUnitPrice(product, options) * quantity;
+            const productQuantity = getProductQuantity(product.id);
+            const canIncrease = productQuantity < product.stock;
+            const promoHint =
+              !combosApplied && !inCombo && productQuantity === 1 && canIncrease
+                ? twoForOneHint(product.price, productQuantity, product.promotions, isDrink)
+                : null;
             return (
               <CardCart
                 key={lineId}
@@ -272,9 +278,10 @@ function CartPage() {
                 lineId={lineId}
                 quantity={quantity}
                 promo={linePromo}
+                promoHint={promoHint}
                 badge={inCombo ? "En combo" : null}
                 lineTotal={lineTotal}
-                canIncrease={getProductQuantity(product.id) < product.stock}
+                canIncrease={canIncrease}
                 onRemove={removeItem}
                 onUpdateQuantity={updateQuantity}
               />
