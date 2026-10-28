@@ -218,25 +218,62 @@ export const getDrinkProductIds = async (): Promise<Set<string>> => {
   return new Set(products.map((product) => product.id));
 };
 
+export interface AppliedLinePromotion {
+  promotionId: string;
+  name: string;
+  type: PromotionType;
+  discountPercent: number | null;
+  amount: number;
+  units: number;
+  source: 'line';
+}
+
+export interface AppliedComboPromotion {
+  promotionId: string;
+  name: string;
+  type: 'combo';
+  discountPercent: number | null;
+  amount: number;
+  units: number;
+  source: 'combo';
+  sets: number;
+  productIds: string[];
+}
+
+export type AppliedPromotion = AppliedLinePromotion | AppliedComboPromotion;
+
+interface BestLinePromotion {
+  promotion: PublicPromotion;
+  amount: number;
+}
+
+export const computeBestLinePromotion = (
+  price: number,
+  quantity: number,
+  promotions: PublicPromotion[],
+  isDrink: boolean,
+): BestLinePromotion | null => {
+  let best: BestLinePromotion | null = null;
+  for (const promotion of promotions) {
+    if (promotion.type === 'happy_hour' && !isDrink) continue;
+    const amount =
+      promotion.type === 'two_for_one'
+        ? Math.floor(quantity / 2) * price
+        : (price * quantity * (promotion.discountPercent ?? PROMOTION_TYPE_DISCOUNT[promotion.type] ?? 0)) / 100;
+    const rounded = Math.round(amount * 100) / 100;
+    if (rounded > 0 && (!best || rounded > best.amount)) {
+      best = { promotion, amount: rounded };
+    }
+  }
+  return best;
+};
+
 export const computeBestLineDiscount = (
   price: number,
   quantity: number,
   promotions: PublicPromotion[],
   isDrink: boolean,
-): number => {
-  let best = 0;
-  for (const promotion of promotions) {
-    if (promotion.type === 'happy_hour' && !isDrink) continue;
-    if (promotion.type === 'two_for_one') {
-      const freeUnits = Math.floor(quantity / 2);
-      best = Math.max(best, freeUnits * price);
-    } else {
-      const percent = promotion.discountPercent ?? PROMOTION_TYPE_DISCOUNT[promotion.type] ?? 0;
-      best = Math.max(best, (price * quantity * percent) / 100);
-    }
-  }
-  return Math.round(best * 100) / 100;
-};
+): number => computeBestLinePromotion(price, quantity, promotions, isDrink)?.amount ?? 0;
 
 export interface ComboDiscountBreakdown {
   promotionId: string;
@@ -246,12 +283,14 @@ export interface ComboDiscountBreakdown {
   amount: number;
   /** Productos que conforman el combo (1 unidad de cada uno). */
   productIds: string[];
+  discountPercent: number | null;
 }
 
 export interface OrderDiscountResult {
   total: number;
   /** Combos efectivamente aplicados (vacío si convino aplicar solo promos de línea). */
   combos: ComboDiscountBreakdown[];
+  appliedPromotions: AppliedPromotion[];
 }
 
 /**
@@ -291,22 +330,43 @@ export const computeOrderDiscount = (
     linePromotionsByProduct.set(productId, line);
   }
 
-  const lineDiscountsFor = (remaining: Map<string, number>): number => {
+  const lineDiscountsFor = (
+    remaining: Map<string, number>,
+  ): { total: number; applied: AppliedLinePromotion[] } => {
     let total = 0;
+    const appliedByPromotion = new Map<string, AppliedLinePromotion>();
     for (const [productId, quantity] of remaining) {
       if (quantity <= 0) continue;
-      total += computeBestLineDiscount(
+      const best = computeBestLinePromotion(
         productPrices.get(productId) ?? 0,
         quantity,
         linePromotionsByProduct.get(productId) ?? [],
         drinkIds.has(productId),
       );
+      if (!best) continue;
+      total += best.amount;
+      const existing = appliedByPromotion.get(best.promotion.id);
+      if (existing) {
+        existing.amount = round2(existing.amount + best.amount);
+        existing.units += quantity;
+      } else {
+        appliedByPromotion.set(best.promotion.id, {
+          promotionId: best.promotion.id,
+          name: best.promotion.name,
+          type: best.promotion.type,
+          discountPercent: best.promotion.discountPercent,
+          amount: best.amount,
+          units: quantity,
+          source: 'line',
+        });
+      }
     }
-    return total;
+    return { total: round2(total), applied: [...appliedByPromotion.values()] };
   };
 
   // Estrategia A: sin combos.
-  const lineOnlyTotal = lineDiscountsFor(quantityByProduct);
+  const lineOnly = lineDiscountsFor(quantityByProduct);
+  const lineOnlyTotal = lineOnly.total;
 
   // Estrategia B: combos primero (mejor descuento por set), luego líneas sobrantes.
   const comboCandidates = [...comboPromotions.values()]
@@ -321,6 +381,7 @@ export const computeOrderDiscount = (
         promotionId: promotion.id,
         name: promotion.name,
         productIds,
+        discountPercent: promotion.discountPercent,
         perSetDiscount: round2((perSetPrice * percent) / 100),
       };
     })
@@ -341,16 +402,37 @@ export const computeOrderDiscount = (
       sets,
       amount: round2(sets * candidate.perSetDiscount),
       productIds: candidate.productIds,
+      discountPercent: candidate.discountPercent,
     });
   }
+  const leftoverLines = lineDiscountsFor(remaining);
   const withCombosTotal = round2(
-    appliedCombos.reduce((sum, combo) => sum + combo.amount, 0) + lineDiscountsFor(remaining),
+    appliedCombos.reduce((sum, combo) => sum + combo.amount, 0) + leftoverLines.total,
   );
 
   if (withCombosTotal >= round2(lineOnlyTotal)) {
-    return { total: withCombosTotal, combos: appliedCombos };
+    const comboPromotions: AppliedComboPromotion[] = appliedCombos.map((combo) => ({
+      promotionId: combo.promotionId,
+      name: combo.name,
+      type: 'combo',
+      discountPercent: combo.discountPercent,
+      amount: combo.amount,
+      units: combo.sets * combo.productIds.length,
+      source: 'combo',
+      sets: combo.sets,
+      productIds: combo.productIds,
+    }));
+    return {
+      total: withCombosTotal,
+      combos: appliedCombos,
+      appliedPromotions: [...comboPromotions, ...leftoverLines.applied],
+    };
   }
-  return { total: round2(lineOnlyTotal), combos: [] };
+  return {
+    total: round2(lineOnlyTotal),
+    combos: [],
+    appliedPromotions: lineOnly.applied,
+  };
 };
 
 const assertPromotionProducts = async (

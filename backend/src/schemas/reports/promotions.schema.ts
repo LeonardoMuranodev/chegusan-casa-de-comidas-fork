@@ -3,7 +3,8 @@ import { periodQueryFragment } from './period.schema';
 
 /**
  * GET /admin/reports/promotions/more-used — ranking de promociones por uso.
- * Ordena por cantidad de pedidos que incluyen productos de la promoción.
+ * Ordena por cantidad de pedidos a los que se aplicó efectivamente la promoción
+ * (filas de `order_promotions`).
  */
 export const promotionsMoreUsedQuerySchema = z.object({
   ...periodQueryFragment,

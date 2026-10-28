@@ -53,6 +53,17 @@ export function getNextFlowState(status: PedidoEstado): PedidoEstado | null {
   return ORDER_STATUS_FLOW[index + 1];
 }
 
+export interface AppliedPromotionDto {
+  id: string;
+  promotionId: string | null;
+  promotionName: string;
+  promotionType: string;
+  discountPercent: number | null;
+  discountAmount: number;
+  source: "line" | "combo";
+  units: number;
+}
+
 export interface OrderDto {
   id: string;
   total: number;
@@ -97,6 +108,7 @@ export interface OrderDto {
       priceDelta: number;
     }[];
   }[];
+  appliedPromotions?: AppliedPromotionDto[];
   statusHistories?: { id: string; status: PedidoEstado; dateTime: string }[];
 }
 

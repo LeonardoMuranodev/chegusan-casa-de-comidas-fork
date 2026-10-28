@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import OrderBadge from "../../components/pedidos/OrderBadge";
+import AppliedPromotionsList from "../../components/pedidos/AppliedPromotionsList";
 import CustomizationList from "../../components/pedidos/CustomizationList";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import Button from "../../components/ui/Button";
@@ -303,11 +304,17 @@ export default function AdminOrderDetailPage() {
           ))}
         </ul>
         {Number(order.discount) > 0 && (
-          <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center text-sm">
-            <span className="text-cream/60">Descuentos</span>
-            <span className="font-bold text-emerald-400">
-              − AR$ {formatPrice(Number(order.discount))}
-            </span>
+          <div className="border-t border-cream/10 mt-3 pt-3 grid gap-1.5 text-sm">
+            <div className="flex justify-between items-center">
+              <span className="text-cream/60">Descuentos</span>
+              <span className="font-bold text-emerald-400">
+                − AR$ {formatPrice(Number(order.discount))}
+              </span>
+            </div>
+            <AppliedPromotionsList
+              promotions={order.appliedPromotions}
+              className="pl-2 border-l border-emerald-400/20"
+            />
           </div>
         )}
         <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center">

@@ -1,8 +1,10 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
+import TwoForOneHint from "../TwoForOneHint";
 import { formatPrice } from "../../utils/format";
 import type { Product, ProductOption } from "../../types/product";
+import type { TwoForOneHintInfo } from "../../utils/promotion";
 import { customizationLabel, lineUnitPrice, sortCustomizations } from "../../utils/customization";
 
 interface CardCartProps {
@@ -11,6 +13,8 @@ interface CardCartProps {
   lineId: string;
   quantity: number;
   promo: { amount: number; label?: string | null };
+  /** Aviso cuando falta una unidad para desbloquear el 2x1. */
+  promoHint?: TwoForOneHintInfo | null;
   /** Etiqueta breve cuando la línea participa de un combo aplicado (ej. "En combo"). */
   badge?: string | null;
   lineTotal: number;
@@ -26,6 +30,7 @@ export default function CardCart({
   lineId,
   quantity,
   promo,
+  promoHint,
   badge,
   lineTotal,
   canIncrease = true,
@@ -147,6 +152,7 @@ export default function CardCart({
             </span>
           </div>
         </div>
+        {promoHint && <TwoForOneHint hint={promoHint} className="mt-3" />}
       </div>
     </Card>
   );

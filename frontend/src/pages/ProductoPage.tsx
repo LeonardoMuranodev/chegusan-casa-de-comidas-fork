@@ -5,6 +5,7 @@ import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
 import Breadcrumb from "../components/ui/Breadcrumb";
 import PromotionTag from "../components/PromotionTag";
+import TwoForOneHint from "../components/TwoForOneHint";
 import RelatedProductCard from "../components/producto/RelatedProductCard";
 import ProductOptionsSelector from "../components/producto/ProductOptionsSelector";
 import ComboSuggestion from "../components/combo/ComboSuggestion";
@@ -16,7 +17,7 @@ import { ApiError } from "../services/api";
 import { isUuid, isValidationIdError } from "../utils/uuid";
 import { useProduct, useProducts } from "../services/products";
 import { formatPrice } from "../utils/format";
-import { lineDiscount } from "../utils/promotion";
+import { lineDiscount, twoForOneHint } from "../utils/promotion";
 import { combosForProduct } from "../utils/combo";
 import NotFoundPage from "./NotFoundPage";
 
@@ -97,6 +98,7 @@ export default function ProductoPage() {
   // La promo se calcula sobre el precio base: el recargo por personalización
   // no participa del descuento (igual que en el backend).
   const promo = lineDiscount(basePrice, qty, product?.promotions, isDrink);
+  const twoForOne = twoForOneHint(basePrice, qty, product?.promotions, isDrink);
   const discountedTotal = Math.max(0, total - promo.amount);
   const discountedUnit = Math.max(0, unitPrice - promo.amount / qty);
   const theme =
@@ -235,6 +237,10 @@ export default function ProductoPage() {
                 <Badge variant="emerald">{promo.label}</Badge>
               )}
             </div>
+
+            {twoForOne && qty < remaining && (
+              <TwoForOneHint hint={twoForOne} className="mt-3" />
+            )}
 
             {availableOptions.length > 0 && (
               <ProductOptionsSelector

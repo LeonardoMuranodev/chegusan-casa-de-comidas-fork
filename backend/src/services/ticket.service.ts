@@ -56,6 +56,33 @@ export const sortCustomizations = <T extends { type: string }>(customizations: T
       (CUSTOMIZATION_TYPE_PRIORITY[a.type] ?? 5) - (CUSTOMIZATION_TYPE_PRIORITY[b.type] ?? 5),
   );
 
+export interface TicketAppliedPromotion {
+  promotionName: string;
+  promotionType: string;
+  discountPercent?: number | null;
+  discountAmount: number | string;
+  units: number;
+  source?: string | null;
+}
+
+const PROMOTION_TYPE_LABELS: Record<string, string> = {
+  off_15: '15% off',
+  two_for_one: '2x1',
+  happy_hour: 'Happy Hour',
+  combo: 'Combo',
+};
+
+export const promotionTypeLabel = (type: string): string =>
+  PROMOTION_TYPE_LABELS[type] ?? type;
+
+export const appliedPromotionLabel = (promotion: TicketAppliedPromotion): string => {
+  const units = Number(promotion.units);
+  const unitsLabel = Number.isFinite(units) && units > 0 ? `${units} u.` : '';
+  return [promotion.promotionName, promotionTypeLabel(promotion.promotionType), unitsLabel]
+    .filter(Boolean)
+    .join(' · ');
+};
+
 export interface TicketBranch {
   name?: string | null;
   street?: string | null;
@@ -80,6 +107,7 @@ export interface TicketOrderData {
   user?: TicketOrderUser | null;
   deliveryAddress?: string | null;
   orderDetails?: TicketOrderDetail[];
+  appliedPromotions?: TicketAppliedPromotion[] | null;
 }
 
 const RECEIPT_WIDTH = 226.77; // 80mm
@@ -160,6 +188,24 @@ export const generateOrderPdf = (order: TicketOrderData): Promise<Buffer> =>
       doc.y = Math.max(doc.y, y + 9);
     };
 
+    const promotionLine = (left: string, right: string) => {
+      ensureSpace(2);
+      const y = doc.y + 1;
+      const amountWidth = 70;
+      doc.font('Helvetica').fontSize(6.8);
+      const leftHeight = doc.heightOfString(left, { width: contentWidth - amountWidth - 6 });
+      doc.text(left, doc.page.margins.left + 6, y, {
+        width: contentWidth - amountWidth - 6,
+        lineBreak: true,
+      });
+      doc.text(right, doc.page.margins.left, y, {
+        align: 'right',
+        width: contentWidth,
+        lineBreak: false,
+      });
+      doc.y = Math.max(doc.y, y + Math.max(leftHeight, 9));
+    };
+
     // Cabecera
     center(BRAND_NAME, 11, { bold: true, spacingAfter: 0.1 });
     center('COMPROBANTE DE PAGO', 8, { bold: true, spacingAfter: 0.3 });
@@ -230,13 +276,25 @@ export const generateOrderPdf = (order: TicketOrderData): Promise<Buffer> =>
     // Totales
     ensureSpace(4);
     itemLine('Subtotal', fmtMoney(subtotal));
-    if (Number(order.discount) > 0) {
-      ensureSpace();
-      doc.font('Helvetica').fontSize(7.5);
-      const y = doc.y + 1;
-      doc.text('Descuentos (promos)', doc.page.margins.left, y, { width: contentWidth - 70, lineBreak: false });
-      doc.text(`-${fmtMoney(Number(order.discount))}`, doc.page.margins.left, y, { align: 'right', width: contentWidth });
-      doc.y = Math.max(doc.y, y + 9);
+    const discount = Number(order.discount);
+    const appliedPromotions = order.appliedPromotions ?? [];
+    if (discount > 0) {
+      if (appliedPromotions.length > 0) {
+        ensureSpace(1 + appliedPromotions.length);
+        doc.font('Helvetica-Bold').fontSize(7).text('Descuentos aplicados', { width: contentWidth });
+        doc.moveDown(0.1);
+        for (const promotion of appliedPromotions) {
+          promotionLine(
+            appliedPromotionLabel(promotion),
+            `-${fmtMoney(Number(promotion.discountAmount))}`,
+          );
+        }
+        ensureSpace();
+        itemLine('Total descuentos', `-${fmtMoney(discount)}`);
+      } else {
+        ensureSpace();
+        itemLine('Descuentos (promos)', `-${fmtMoney(discount)}`);
+      }
     }
 
     separator(true);

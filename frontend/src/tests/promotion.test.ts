@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { comboHints, lineDiscount, orderDiscount, type PromotionCartItem } from '../utils/promotion';
+import {
+  comboHints,
+  lineDiscount,
+  orderDiscount,
+  twoForOneHint,
+  type PromotionCartItem,
+} from '../utils/promotion';
 import type { PublicPromotion, PublicPromotionProduct } from '../types/promotion';
 
 const promoProduct = (id: string, price: number): PublicPromotionProduct => ({
@@ -93,6 +99,44 @@ describe('lineDiscount', () => {
     expect(lineDiscount(1000, 1, [comboPromo], false).amount).toBe(0);
     // Junto a una promo real, sólo aplica la real (2x1 = una unidad gratis).
     expect(lineDiscount(1000, 2, [comboPromo, twoForOne], false).amount).toBe(1000);
+  });
+});
+
+describe('twoForOneHint', () => {
+  it('avisa que falta una unidad para desbloquear el 50% del 2x1', () => {
+    expect(twoForOneHint(6800, 1, [twoForOne], false)).toEqual({
+      missingUnits: 1,
+      discountPercent: 50,
+      extraDiscount: 6800,
+    });
+  });
+
+  it('no avisa si ya hay dos unidades', () => {
+    expect(twoForOneHint(6800, 2, [twoForOne], false)).toBeNull();
+  });
+
+  it('no avisa sin una promocion 2x1', () => {
+    expect(twoForOneHint(1800, 1, [happyHourDrink], true)).toBeNull();
+  });
+
+  it('no avisa si otra promo ya ofrece un 50% o mas', () => {
+    expect(twoForOneHint(1800, 1, [twoForOne, happyHourDrink], true)).toBeNull();
+  });
+
+  it('avisa si el 2x1 mejora el descuento actual', () => {
+    const off15: PublicPromotion = {
+      ...twoForOne,
+      id: 'p3',
+      name: '15% OFF',
+      type: 'off_15',
+      discountPercent: 15,
+    };
+
+    expect(twoForOneHint(1000, 1, [off15, twoForOne], false)).toMatchObject({
+      missingUnits: 1,
+      discountPercent: 50,
+      extraDiscount: 850,
+    });
   });
 });
 

@@ -1481,10 +1481,11 @@ router.get(
  *     tags: [Reports]
  *     summary: Promociones más utilizadas (ranking por cantidad de pedidos)
  *     description: >
- *       Ranking de promociones ordenadas por cantidad de pedidos válidos que
- *       incluyen al menos un producto de la promoción. Incluye unidades
- *       vendidas de esos productos. Acepta el mismo filtro de período que el
- *       gráfico de facturación (period/day/week/month) y paginación.
+ *       Ranking de promociones ordenadas por cantidad de pedidos válidos a los
+ *       que se aplicó efectivamente la promoción (`order_promotions`). Incluye
+ *       las unidades alcanzadas por ese descuento. No infiere el uso desde los
+ *       productos del pedido. Acepta el mismo filtro de período que el gráfico
+ *       de facturación (period/day/week/month) y paginación.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -1527,7 +1528,9 @@ router.get(
  *     summary: Impacto sobre las ventas de una promoción
  *     description: >
  *       Métricas de impacto de una promoción específica (o agregado de todas
- *       las promociones si no se filtra). Incluye: pedidos con la promo, total
+ *       las promociones si no se filtra). El descuento se toma de
+ *       `order_promotions`, por lo que no atribuye a una promo los descuentos de
+ *       otras promos del mismo pedido. Incluye: pedidos con la promo, total
  *       bruto, descuento total, total neto y % de impacto. Filtra por
  *       promotionId (opcional) y período.
  *     security:

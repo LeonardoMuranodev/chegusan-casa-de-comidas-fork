@@ -1,6 +1,6 @@
 import { isBranchOpenNow } from '../utils/schedule';
 import { notifyAdmin, notifyUser } from '../socket';
-import { Branch, BranchSchedule, BranchProduct, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
+import { Branch, BranchSchedule, BranchProduct, Order, OrderDetail, OrderDetailCustomization, OrderPromotion, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
 import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
 import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus } from '../schemas/order.schema';
 import { getOrderStatusConfig, OrderStatusConfig } from './orderStatus.service';
@@ -362,6 +362,21 @@ const ORDER_DETAIL_INCLUDE = {
   ],
 };
 
+const ORDER_PROMOTIONS_INCLUDE = {
+  model: OrderPromotion,
+  as: 'appliedPromotions',
+  attributes: [
+    'id',
+    'promotionId',
+    'promotionName',
+    'promotionType',
+    'discountPercent',
+    'discountAmount',
+    'source',
+    'units',
+  ],
+};
+
 const STATUS_INCLUDE = {
   model: StatusHistory,
   as: 'statusHistories',
@@ -635,7 +650,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     );
     // Los combos se resuelven a nivel pedido: requieren todos sus productos y no
     // se apilan con las promos individuales (ver computeOrderDiscount).
-    const { total: discount } = computeOrderDiscount(
+    const { total: discount, appliedPromotions } = computeOrderDiscount(
       input.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
       productPrices,
       promotionsMap,
@@ -703,6 +718,22 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       { transaction: t },
     );
 
+    if (appliedPromotions.length > 0) {
+      await OrderPromotion.bulkCreate(
+        appliedPromotions.map((promotion) => ({
+          orderId: order.id,
+          promotionId: promotion.promotionId,
+          promotionName: promotion.name,
+          promotionType: promotion.type,
+          discountPercent: promotion.discountPercent,
+          discountAmount: promotion.amount,
+          source: promotion.source,
+          units: promotion.units,
+        })),
+        { transaction: t },
+      );
+    }
+
     // unitPrice guarda el precio final unitario (base + personalizaciones):
     // el subtotal del ticket sigue siendo Σ unitPrice * quantity.
     // El descuento de promos se calcula sólo sobre el precio base (ver arriba):
@@ -750,7 +781,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
     return Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
       transaction: t,
     });
   });
@@ -854,7 +885,7 @@ const sendOrderTicketEmail = async (order: Order): Promise<void> => {
 export const getOrderById = async (id: string, authUserId?: string, isAdmin?: boolean) => {
   const order = await Order.findByPk(id, {
     attributes: ORDER_ATTRIBUTES,
-    include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+    include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
   });
   if (!order) {
     throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
@@ -905,7 +936,7 @@ export const updateOrderStatus = async (id: string, nextStatus: string) => {
 
     const updatedOrder = await Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
       transaction: t,
     });
 
@@ -1059,7 +1090,7 @@ export const cancelOrderByClient = async (id: string, authUserId: string) => {
 
     const cancelledOrder = await Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
       transaction: t,
     });
 
@@ -1276,7 +1307,7 @@ export const listOrders = async (query: ListOrdersQuery, authUserId?: string, is
       }
     : USER_INCLUDE;
 
-  const include = [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, userInclude, BRANCH_INCLUDE];
+  const include = [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, userInclude, BRANCH_INCLUDE];
 
   const [rows, count] = await Promise.all([
     Order.findAll({

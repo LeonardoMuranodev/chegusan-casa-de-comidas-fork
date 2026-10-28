@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Order, OrderDetail, Product, Promotion, sequelize } from '../../models';
+import { Order, OrderPromotion, Promotion, sequelize } from '../../models';
 import { NON_SALE_ORDER_STATUSES } from '../../schemas/order.schema';
 import { buildPeriodFilter } from '../../utils/reportPeriod';
 import { buildPaginatedResponse } from '../../utils/pagination';
@@ -31,34 +31,24 @@ const VALID_SALES_WHERE = {
 };
 
 /**
- * Vínculo real promoción <-> pedido: no existe `orders.promotion_id`. Un pedido
- * "usa" una promoción cuando contiene al menos un detalle de alguno de sus
- * productos (`order_details.product_id` -> `promotion_products.product_id`).
- * Por eso el reporte se arma desde `promotion_products` vía la asociación
- * belongsToMany Product.promotions y los detalles del pedido.
+ * Vínculo real promoción <-> pedido: una fila de `order_promotions` es la
+ * promoción que efectivamente se aplicó al calcular el descuento. No se infiere
+ * por los productos del pedido: un producto puede pertenecer a una promo sin
+ * que esa promo haya ganado el descuento.
  */
 const usageInclude = (periodWhere: Record<string, unknown>) => [
   {
-    model: Product,
-    as: 'products',
+    model: OrderPromotion,
+    as: 'orderPromotions',
     attributes: [],
-    through: { attributes: [] },
     required: true,
     include: [
       {
-        model: OrderDetail,
-        as: 'orderDetails',
+        model: Order,
+        as: 'order',
         attributes: [],
         required: true,
-        include: [
-          {
-            model: Order,
-            as: 'order',
-            attributes: [],
-            required: true,
-            where: { ...VALID_SALES_WHERE, ...periodWhere },
-          },
-        ],
+        where: { ...VALID_SALES_WHERE, ...periodWhere },
       },
     ],
   },
@@ -74,14 +64,13 @@ interface RawUsageRow {
 
 interface RawImpactRow {
   ordersCount: string | number | null;
-  netTotal: string | number | null;
   discountTotal: string | number | null;
 }
 
 /**
- * Promociones más utilizadas: cantidad de pedidos válidos (no cancelados) que
- * incluyen algún producto de la promoción y unidades vendidas de esos productos,
- * dentro del período. Ordenado por cantidad de usos descendente.
+ * Promociones más utilizadas: cantidad de pedidos válidos (no cancelados) a los
+ * que se aplicó la promoción y unidades alcanzadas por ese descuento, dentro
+ * del período. Ordenado por cantidad de usos descendente.
  */
 export const getMoreUsedPromotions = async (query: PromotionsMoreUsedQuery) => {
   const { page, limit } = query;
@@ -96,11 +85,11 @@ export const getMoreUsedPromotions = async (query: PromotionsMoreUsedQuery) => {
       [
         sequelize.fn(
           'COUNT',
-          sequelize.fn('DISTINCT', sequelize.col('products->orderDetails.order_id')),
+          sequelize.fn('DISTINCT', sequelize.col('orderPromotions.order_id')),
         ),
         'ordersCount',
       ],
-      [sequelize.fn('SUM', sequelize.col('products->orderDetails.quantity')), 'unitsUsed'],
+      [sequelize.fn('SUM', sequelize.col('orderPromotions.units')), 'unitsUsed'],
     ],
     include,
     group: ['Promotion.id', 'Promotion.name', 'Promotion.type'],
@@ -134,53 +123,72 @@ export const getMoreUsedPromotions = async (query: PromotionsMoreUsedQuery) => {
 
 /**
  * Impacto sobre las ventas de una promoción (opcional). Con promotionId filtra
- * los pedidos que usaron esa promoción; sin él agrega todos los pedidos que
- * usaron alguna promoción.
+ * las filas de `order_promotions` de esa promoción; sin él agrega todas las
+ * promociones aplicadas.
  *
  * `orders.total` ya viene neto (total - discount), así que:
- *   neto = SUM(total), descuento = SUM(discount), bruto = neto + descuento.
+ *   neto = SUM(total de pedidos alcanzados),
+ *   descuento = SUM(order_promotions.discount_amount),
+ *   bruto = neto + descuento.
+ *
+ * El descuento sale de `order_promotions`, no de `orders.discount`, para no
+ * atribuir a una promo los descuentos de otras promos del mismo pedido.
  */
 export const getPromotionSalesImpact = async (
   query: PromotionSalesImpactQuery,
 ): Promise<PromotionSalesImpactResult> => {
   const { promotionId } = query;
   const periodWhere = buildPeriodFilter(query.period, query.month, query.week) ?? {};
+  const promotionWhere = promotionId ? { promotionId } : {};
+  const usageWhere = { ...VALID_SALES_WHERE, ...periodWhere };
 
-  // Nombres físicos (order_details, promotion_products) para el EXISTS.
-  const promotionExists = promotionId
-    ? sequelize.literal(`EXISTS (
-        SELECT 1
-        FROM order_details AS impact_detail
-        INNER JOIN promotion_products AS impact_promotion
-          ON impact_promotion.product_id = impact_detail.product_id
-        WHERE impact_detail.order_id = "Order"."id"
-          AND impact_promotion.promotion_id = ${sequelize.escape(promotionId)}
-      )`)
-    : sequelize.literal(`EXISTS (
-        SELECT 1
-        FROM order_details AS impact_detail
-        INNER JOIN promotion_products AS impact_promotion
-          ON impact_promotion.product_id = impact_detail.product_id
-        WHERE impact_detail.order_id = "Order"."id"
-      )`);
-
-  const row = (await Order.findOne({
+  const discountRow = (await OrderPromotion.findOne({
     attributes: [
-      [sequelize.fn('COUNT', sequelize.col('id')), 'ordersCount'],
-      [sequelize.fn('SUM', sequelize.col('total')), 'netTotal'],
-      [sequelize.fn('SUM', sequelize.col('discount')), 'discountTotal'],
+      [
+        sequelize.fn(
+          'COUNT',
+          sequelize.fn('DISTINCT', sequelize.col('OrderPromotion.order_id')),
+        ),
+        'ordersCount',
+      ],
+      [sequelize.fn('SUM', sequelize.col('OrderPromotion.discount_amount')), 'discountTotal'],
     ],
-    where: {
-      ...VALID_SALES_WHERE,
-      ...periodWhere,
-      [Op.and]: [promotionExists],
-    },
+    include: [
+      {
+        model: Order,
+        as: 'order',
+        attributes: [],
+        required: true,
+        where: usageWhere,
+      },
+    ],
+    where: promotionWhere,
     raw: true,
   })) as unknown as RawImpactRow | null;
 
-  const ordersCount = Number(row?.ordersCount ?? 0);
-  const netTotal = Math.round(Number(row?.netTotal ?? 0));
-  const discountTotal = Math.round(Number(row?.discountTotal ?? 0));
+  // Un pedido puede tener varias promociones aplicadas: se agrupa por pedido
+  // para sumar `orders.total` una sola vez.
+  const orders = (await Order.findAll({
+    attributes: ['total'],
+    include: [
+      {
+        model: OrderPromotion,
+        as: 'appliedPromotions',
+        attributes: [],
+        required: true,
+        where: promotionWhere,
+      },
+    ],
+    where: usageWhere,
+    group: ['Order.id', 'Order.total'],
+    raw: true,
+  })) as unknown as { total: string | number }[];
+
+  const ordersCount = Number(discountRow?.ordersCount ?? 0);
+  const netTotal = Math.round(
+    orders.reduce((sum, order) => sum + Number(order.total ?? 0), 0),
+  );
+  const discountTotal = Math.round(Number(discountRow?.discountTotal ?? 0));
   const grossTotal = netTotal + discountTotal;
   const impactPercent =
     grossTotal > 0 ? Math.round((discountTotal / grossTotal) * 1000) / 10 : 0;

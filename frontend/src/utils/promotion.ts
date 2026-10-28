@@ -48,6 +48,41 @@ export function lineDiscount(
   return { ...best, amount: round2(best.amount) };
 }
 
+export interface TwoForOneHintInfo {
+  missingUnits: number;
+  discountPercent: number;
+  /** Ahorro adicional que se sumaria al agregar la unidad faltante. */
+  extraDiscount: number;
+}
+
+/**
+ * Aviso para empujar el 2x1 cuando el cliente lleva una sola unidad. Solo se
+ * muestra si agregar una unidad más realmente desbloquea un 50% de descuento
+ * (y no si otra promo ya ofrece un porcentaje igual o mejor).
+ */
+export function twoForOneHint(
+  price: number,
+  quantity: number,
+  promotions: PublicPromotion[] | undefined,
+  isDrink: boolean,
+): TwoForOneHintInfo | null {
+  if (quantity !== 1) return null;
+  if (!(promotions ?? []).some((promo) => promo.type === "two_for_one")) return null;
+
+  const current = lineDiscount(price, quantity, promotions, isDrink);
+  if (current.discountPercent >= 50) return null;
+
+  const next = lineDiscount(price, quantity + 1, promotions, isDrink);
+  const extraDiscount = round2(next.amount - current.amount);
+  if (extraDiscount <= 0) return null;
+
+  return {
+    missingUnits: 1,
+    discountPercent: 50,
+    extraDiscount,
+  };
+}
+
 export interface ComboDiscount {
   promotionId: string;
   name: string;
