@@ -62,6 +62,45 @@ export interface PromotionsMoreUsedResponse {
 }
 
 export interface PromotionsMoreUsedQuery {
+  branchId?: string;
+  period?: 'day' | 'week' | 'month';
+  month?: string;
+  week?: number;
+  page?: number;
+  limit?: number;
+}
+
+export interface PromotionsLeastUsedQuery {
+  branchId?: string;
+  period?: 'day' | 'week' | 'month';
+  month?: string;
+  week?: number;
+  page?: number;
+  limit?: number;
+}
+
+export interface PromotionRevenueDto {
+  promotionId: string;
+  name: string;
+  type: string;
+  ordersCount: number;
+  grossRevenue: number;
+  discountTotal: number;
+  netRevenue: number;
+}
+
+export interface PromotionsTopRevenueResponse {
+  data: PromotionRevenueDto[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface PromotionsTopRevenueQuery {
+  branchId?: string;
   period?: 'day' | 'week' | 'month';
   month?: string;
   week?: number;
@@ -80,6 +119,7 @@ export interface PromotionSalesImpactResponse {
 }
 
 export interface PromotionSalesImpactQuery {
+  branchId?: string;
   promotionId?: string;
   period?: 'day' | 'week' | 'month';
   month?: string;

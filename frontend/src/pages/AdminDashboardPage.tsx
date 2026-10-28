@@ -11,6 +11,7 @@ import LeastSellingChart from "../components/admin/dashboard/LeastSellingChart";
 import SalesByBranchChart from "../components/admin/dashboard/branches/SalesByBranchChart";
 import ProductsByBranchChart from "../components/admin/dashboard/branches/ProductsByBranchChart";
 import AttendedOrdersSection from "../components/admin/dashboard/branches/AttendedOrdersSection";
+import PromotionsReportsSection from "../components/admin/dashboard/promotions/PromotionsReportsSection";
 import { useAuth } from "../context/AuthContext";
 
 const TAB_CONTENT: Record<string, ReactNode> = {
@@ -60,6 +61,8 @@ function AdminDashboardPage() {
         options={BRANCH_DASHBOARD_TABS}
         content={BRANCH_TAB_CONTENT}
       />
+
+      <PromotionsReportsSection />
     </>
   );
 }
