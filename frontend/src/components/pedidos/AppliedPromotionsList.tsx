@@ -8,7 +8,24 @@ import { formatPrice } from "../../utils/format";
 type Props = {
   promotions?: AppliedPromotionDto[] | null;
   className?: string;
+  /** `light` se usa sobre el fondo blanco del ticket imprimible. */
+  tone?: "dark" | "light";
 };
+
+const TONE_STYLES = {
+  dark: {
+    item: "text-white/70",
+    name: "text-white/90",
+    meta: "text-white/40",
+    amount: "text-emerald-400/90",
+  },
+  light: {
+    item: "text-ink/70",
+    name: "text-ink",
+    meta: "text-ink/50",
+    amount: "text-emerald-700",
+  },
+} as const;
 
 const typeLabel = (type: string): string =>
   PROMOTION_TYPE_LABELS[type as PromotionType] ?? type;
@@ -20,8 +37,10 @@ const typeLabel = (type: string): string =>
 export default function AppliedPromotionsList({
   promotions,
   className = "",
+  tone = "dark",
 }: Props) {
   if (!promotions || promotions.length === 0) return null;
+  const styles = TONE_STYLES[tone];
 
   return (
     <ul
@@ -33,14 +52,16 @@ export default function AppliedPromotionsList({
           key={promotion.id}
           className="flex items-start justify-between gap-3"
         >
-          <span className="text-white/70">
-            <span className="text-white/90">{promotion.promotionName}</span>
-            <span className="text-white/40">
+          <span className={styles.item}>
+            <span className={styles.name}>{promotion.promotionName}</span>
+            <span className={styles.meta}>
               {" "}
               · {typeLabel(promotion.promotionType)} · {promotion.units} u.
             </span>
           </span>
-          <span className="shrink-0 tabular-nums text-emerald-400/90">
+          <span
+            className={`shrink-0 tabular-nums ${styles.amount}`}
+          >
             − AR$ {formatPrice(promotion.discountAmount)}
           </span>
         </li>
