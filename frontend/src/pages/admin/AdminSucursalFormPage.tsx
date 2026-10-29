@@ -612,7 +612,7 @@ export default function AdminSucursalFormPage() {
               </button>
             </div>
 
-            <div className="space-y-2 max-h-48 overflow-y-auto">
+            <div className="space-y-2 max-h-48 overflow-y-auto scroll-area">
               {WEEKDAYS.filter((w) => w.id !== activeDayTab).map((w) => {
                 const checked = copyTargetDays.includes(w.id);
                 return (

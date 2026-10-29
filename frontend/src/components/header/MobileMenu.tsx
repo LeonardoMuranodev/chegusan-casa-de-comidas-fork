@@ -95,7 +95,7 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
           />
         </button>
       </div>
-      <div className="flex flex-col gap-4 px-5 pb-5 pt-6 overflow-y-auto">
+      <div className="flex flex-col gap-4 px-5 pb-5 pt-6 overflow-y-auto scroll-area">
         {NAV_LINKS.filter((link) => !link.auth || isAuthenticated).map(
           (link) => (
             <Link

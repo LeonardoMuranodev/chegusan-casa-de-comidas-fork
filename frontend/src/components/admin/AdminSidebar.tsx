@@ -48,7 +48,7 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
         </div>
 
         <nav
-          className="flex-1 flex flex-col gap-2 overflow-y-auto"
+          className="flex-1 flex flex-col gap-2 overflow-y-auto scroll-area"
           aria-label="Secciones"
         >
           {ADMIN_SECTIONS.map(({ to, label, end, icon: Icon }) => (
