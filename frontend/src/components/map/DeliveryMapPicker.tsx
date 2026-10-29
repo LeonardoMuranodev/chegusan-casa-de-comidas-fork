@@ -51,7 +51,7 @@ interface DeliveryMapPickerProps {
   highlightedBranchId?: string | null;
 }
 
-const ROUTE_COLOR = "#00e5cc";
+const ROUTE_COLOR = "var(--color-cyan)";
 
 /** Polyline de la ruta. Sin puntos suficientes no dibuja nada. */
 function RouteLayer({ points }: { points: RoutePoint[] }) {

@@ -42,7 +42,7 @@ function readableTextColor(hex: string): string {
           .join("")
       : value.slice(0, 6);
 
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return "#fff";
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return "var(--color-cream)";
 
   const [r, g, b] = [0, 2, 4].map((index) =>
     parseInt(full.slice(index, index + 2), 16),
@@ -56,7 +56,7 @@ function readableTextColor(hex: string): string {
   const luminance =
     0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 
-  return luminance > 0.18 ? "#131313" : "#fff";
+  return luminance > 0.18 ? "var(--color-ink)" : "var(--color-cream)";
 }
 
 export default function OrderBadge({ estado }: { estado: PedidoEstado }) {
