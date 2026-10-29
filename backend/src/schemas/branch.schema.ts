@@ -1,3 +1,4 @@
+import { validateSchedulesNoOverlap } from '../utils/schedule';
 import { z } from 'zod';
 
 const uuidMessage = 'Debe ser un identificador (UUID) válido.';
@@ -8,6 +9,19 @@ const scheduleItemSchema = z.object({
   openingTime: z.string().regex(timeRegex, 'Formato HH:mm inválido (ej. 10:00)'),
   closingTime: z.string().regex(timeRegex, 'Formato HH:mm inválido (ej. 23:00)'),
 });
+
+const schedulesArraySchema = z
+  .array(scheduleItemSchema)
+  .min(1, 'Debe tener al menos 1 horario')
+  .superRefine((items, ctx) => {
+    const res = validateSchedulesNoOverlap(items);
+    if (!res.valid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: res.error || 'Horarios inválidos o superpuestos',
+      });
+    }
+  });
 
 export const createBranchSchema = z.object({
   name: z.string().trim().min(2, 'Mínimo 2 caracteres').max(120, 'Máximo 120 caracteres'),
@@ -32,7 +46,7 @@ export const createBranchSchema = z.object({
     .optional()
     .nullable(),
   isActive: z.boolean().optional().default(true),
-  schedules: z.array(scheduleItemSchema).min(1, 'Debe tener al menos 1 horario'),
+  schedules: schedulesArraySchema,
 });
 
 export const updateBranchSchema = z.object({
@@ -49,7 +63,7 @@ export const updateBranchSchema = z.object({
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
   isActive: z.boolean().optional(),
-  schedules: z.array(scheduleItemSchema).min(1).optional(),
+  schedules: schedulesArraySchema.optional(),
 });
 
 export const branchParamsSchema = z.object({
@@ -64,10 +78,6 @@ export const branchQuerySchema = z.object({
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
   search: z.string().trim().max(200).optional(),
-  deleted: z
-    .enum(['true', 'false'])
-    .optional()
-    .transform((v) => (v === undefined ? undefined : v === 'true')),
 });
 
 export const setBranchStatusSchema = z.object({

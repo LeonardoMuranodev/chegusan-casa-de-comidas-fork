@@ -1,5 +1,11 @@
-import { BelongsToManySetAssociationsMixin, DataTypes, Model } from 'sequelize';
+import {
+  BelongsToManyGetAssociationsMixin,
+  BelongsToManySetAssociationsMixin,
+  DataTypes,
+  Model,
+} from 'sequelize';
 import { sequelize } from '../config/database';
+import { Branch } from './Branch';
 import { Product } from './Product';
 
 export class Promotion extends Model {
@@ -13,7 +19,11 @@ export class Promotion extends Model {
   declare endTime: string;
   declare imageUrl: string | null;
   declare isActive: boolean;
+  /** Sucursal de la promoción. `null` = promoción global (todas las sucursales). */
+  declare branchId: string | null;
+  declare branch?: Branch;
   declare products?: Product[];
+  declare getProducts: BelongsToManyGetAssociationsMixin<Product>;
   declare setProducts: BelongsToManySetAssociationsMixin<Product, string>;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
@@ -64,6 +74,14 @@ Promotion.init(
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: true,
+    },
+    branchId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      field: 'branch_id',
+      references: { model: 'branches', key: 'id' },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
     },
   },
   {

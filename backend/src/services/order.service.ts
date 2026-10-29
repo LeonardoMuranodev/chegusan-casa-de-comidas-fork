@@ -1,20 +1,42 @@
-import { Branch, Order, OrderDetail, OrderDetailCustomization, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
-import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, NON_SALE_ORDER_STATUSES, ORDER_STATUS_TRANSITIONS, OrderStatus } from '../schemas/order.schema';
+import { isBranchOpenNow } from '../utils/schedule';
+import { notifyAdmin, notifyUser } from '../socket';
+import { Branch, BranchSchedule, BranchProduct, Order, OrderDetail, OrderDetailCustomization, OrderPromotion, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
+import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
+import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus } from '../schemas/order.schema';
+import { getOrderStatusConfig, OrderStatusConfig } from './orderStatus.service';
+import { ZodError, ZodIssueCode } from 'zod';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch, haversine } from '../utils/haversine';
 import { findNearestBranchWithDuration, getOsrmConfig, getRouteDurationSeconds } from '../utils/osrm';
 import { buildEstimatedDeliveryAt, haversineTripMinutes, maxPrepMinutes, secondsToMinutes } from '../utils/deliveryEstimate';
-import { buildProductPromotionsMap, computeBestLineDiscount, getDrinkProductIds } from './promotion.service';
+import { buildProductPromotionsMap, computeOrderDiscount, getDrinkProductIds } from './promotion.service';
 import { generateOrderPdf, TicketOrderData } from './ticket.service';
 import { sendOrderConfirmationEmail } from './mailer.service';
 import { logger } from '../utils/logger';
-import { Op, QueryTypes } from 'sequelize';
+import { Op, QueryTypes, Transaction } from 'sequelize';
 
 interface BranchCoords { id: string; latitude: number | null; longitude: number | null }
 
 interface ResolvedBranch { branchId: string; tripMin: number | null }
+
+/**
+ * Valida que un estado pertenezca al catálogo configurado en BD (o al de
+ * fallback). Lanza un ZodError con path ['status'] para conservar el contrato
+ * histórico 400 VALIDATION_ERROR / issues[0].field === 'status' que antes
+ * resolvía el z.enum en el schema.
+ */
+const assertStatusInCatalog = (status: string, config: OrderStatusConfig): void => {
+  if (config.byName.has(status)) return;
+  throw new ZodError([
+    {
+      code: ZodIssueCode.custom,
+      path: ['status'],
+      message: 'El estado especificado no es válido.',
+    },
+  ]);
+};
 
 // Viaje cliente -> sucursal: OSRM primero, Haversine configurable como fallback.
 // Sin coordenadas o sin fallback habilitado retorna null (pickup o desconocido).
@@ -52,6 +74,7 @@ const resolveOrderBranch = async (
   branchId?: string | null,
   authUserId?: string,
   deliveryAddress?: string | null,
+  items?: { productId: string; quantity: number }[],
 ): Promise<ResolvedBranch> => {
   const resolveAddress = async (addr: string | null | undefined) => {
     if (!addr || addr.trim().length < 5) return null;
@@ -66,28 +89,58 @@ const resolveOrderBranch = async (
     (await resolveAddress(deliveryAddress)) ??
     (authUserId && !deliveryAddress ? await resolveMainAddressCoords(authUserId) : null);
 
-  // 1. Si el cliente elige sucursal explícita
+  // Helper para consultar sucursales activas y filtrar PREVIAMENTE sólo las abiertas AHORA
+  const getOpenActiveBranches = async () => {
+    const branches = await Branch.findAll({
+      where: { isActive: true },
+      attributes: ['id', 'latitude', 'longitude'],
+      include: [
+        {
+          model: BranchSchedule,
+          as: 'schedules',
+          attributes: ['dayOfWeek', 'openingTime', 'closingTime'],
+        },
+      ],
+    });
+    // Pre-filtro: sólo sucursales que estén abiertas en este momento
+    const openBranches = branches.filter((b) => isBranchOpenNow((b as any).schedules));
+    return openBranches;
+  };
+
+  // 1. Si el cliente o llamador especifica sucursal explícita
   if (branchId) {
-    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive', 'latitude', 'longitude'] });
+    const branch = await Branch.findByPk(branchId, {
+      attributes: ['id', 'isActive', 'latitude', 'longitude'],
+      include: [
+        {
+          model: BranchSchedule,
+          as: 'schedules',
+          attributes: ['dayOfWeek', 'openingTime', 'closingTime'],
+        },
+      ],
+    });
     if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal especificada no existe.', 400);
     if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
+    if (!isBranchOpenNow((branch as any).schedules)) {
+      throw new ApiError(
+        'BRANCH_CLOSED',
+        'La sucursal seleccionada se encuentra cerrada o en receso en este momento.',
+        400,
+      );
+    }
     const typed = branch as unknown as BranchCoords;
     const tripMin = clientCoords ? await tripToBranch(clientCoords, typed) : null;
     return { branchId, tripMin };
   }
+
   // 2. Automático: más cercana por tiempo de viaje (OSRM) con fallback a Haversine
-  const tryGeocodeNearest = async (addr: string): Promise<ResolvedBranch | null> => {
+  const tryGeocodeNearest = async (addr: string, list: BranchCoords[]): Promise<ResolvedBranch | null> => {
     let coords: { latitude: number; longitude: number };
     try {
       coords = await geocodeAddress(addr);
     } catch {
       return null;
     }
-    const branches = await Branch.findAll({
-      where: { isActive: true },
-      attributes: ['id', 'latitude', 'longitude'],
-    });
-    const list = branches as unknown as BranchCoords[];
     const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
     // Prefiltro Haversine al top-N para no pedir matrices gigantes al servidor
     // público y después refina con una sola llamada a OSRM table (1 x N).
@@ -143,80 +196,139 @@ const resolveOrderBranch = async (
     return null;
   };
 
-  if (deliveryAddress) {
-    const nearest = await tryGeocodeNearest(deliveryAddress);
-    if (nearest) return nearest;
+  // PRE-FILTRO TEMPORAL ESTRICTO: Sólo sucursales activas y abiertas en este instante
+  const openBranches = await getOpenActiveBranches();
+  if (openBranches.length === 0) {
+    throw new ApiError(
+      'BRANCHES_CLOSED',
+      'En este momento todas nuestras sucursales se encuentran cerradas o en horario de receso. Por favor realiza tu pedido en nuestros horarios de atención.',
+      400,
+    );
   }
+  const openList = openBranches as unknown as BranchCoords[];
+
+  if (deliveryAddress) {
+    // Si no hay items que verificar, usar el resultado directo (estimación de precio / previewEstimate)
+    if (!items || items.length === 0) {
+      const nearest = await tryGeocodeNearest(deliveryAddress, openList);
+      if (nearest) return nearest;
+    } else {
+      // Algoritmo de asignación inteligente por stock (SÓLO ENTRE LAS ABIERTAS):
+      const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
+      let coords: { latitude: number; longitude: number } | null = null;
+      try {
+        coords = await geocodeAddress(deliveryAddress.trim());
+      } catch {
+        // sin geocoding, usar fallback
+      }
+
+      if (coords) {
+        // Ordenar por distancia Haversine (prefiltro rápido) entre las abiertas
+        const sorted = [...openList]
+          .filter((b) => b.latitude != null && b.longitude != null)
+          .sort(
+            (a, b) =>
+              haversine(coords!.latitude, coords!.longitude, Number(a.latitude), Number(a.longitude)) -
+              haversine(coords!.latitude, coords!.longitude, Number(b.latitude), Number(b.longitude)),
+          );
+
+        // Intentar OSRM para el top-N, con fallback a Haversine
+        let rankedIds: string[] = sorted.map((b) => (b as unknown as { id: string }).id);
+        let routedBranches: { id: string; b: BranchCoords; secs: number }[] | null = null;
+        if (enabled && sorted.length > 1) {
+          try {
+            const top = sorted.slice(0, Math.max(2, Math.min(topCandidates, sorted.length)));
+            routedBranches = await Promise.all(
+              top.map(async (b) => {
+                try {
+                  const secs = await getRouteDurationSeconds(
+                    coords!.latitude, coords!.longitude,
+                    Number(b.latitude), Number(b.longitude),
+                  );
+                  return { id: (b as unknown as { id: string }).id, b, secs: secs ?? Infinity };
+                } catch {
+                  return { id: (b as unknown as { id: string }).id, b, secs: Infinity };
+                }
+              }),
+            );
+            routedBranches.sort((a, b) => a.secs - b.secs);
+            rankedIds = routedBranches.map((r) => r.id);
+          } catch {
+            logger.warn('OSRM ranking failed in stock-aware routing, using Haversine order');
+          }
+        }
+
+        // Iterar en orden de cercanía hasta encontrar una sucursal abierta con stock completo
+        for (const candidateId of rankedIds) {
+          const hasStock = await branchHasFullStock(candidateId, items);
+          if (hasStock) {
+            const branch = openList.find((b) => (b as unknown as { id: string }).id === candidateId)!;
+            const routedMatch = routedBranches?.find((r) => r.id === candidateId);
+            const tripMin =
+              routedMatch && routedMatch.secs !== Infinity && routedMatch.secs > 0
+                ? secondsToMinutes(routedMatch.secs)
+                : branch.latitude != null && branch.longitude != null && haversineFallbackEnabled
+                  ? haversineTripMinutes(
+                      coords.latitude, coords.longitude,
+                      Number(branch.latitude), Number(branch.longitude),
+                      fallbackSpeedKmh,
+                    )
+                  : null;
+            logger.info({ branchId: candidateId, tripMin }, 'Branch selected with full stock (and currently open)');
+            return { branchId: candidateId, tripMin };
+          }
+          logger.info({ branchId: candidateId }, 'Branch skipped: insufficient stock, trying next');
+        }
+
+        // Ninguna sucursal abierta tiene stock completo: identificar el producto problemático
+        const productIds = items.map((i) => i.productId);
+        const maxMap = await getGlobalMaxStockMap(productIds);
+        for (const item of items) {
+          const maxAvailable = maxMap.get(item.productId) ?? 0;
+          const productRow = await import('../models').then((m) =>
+            m.Product.findByPk(item.productId, { attributes: ['name'] }),
+          );
+          const productName = (productRow as any)?.name ?? item.productId;
+          if (maxAvailable === 0) {
+            throw new ApiError(
+              'PRODUCT_OUT_OF_STOCK',
+              `"${productName}" está agotado en todas las sucursales. Por favor quítalo del carrito para continuar.`,
+              400,
+            );
+          }
+          if (maxAvailable < item.quantity) {
+            throw new ApiError(
+              'PRODUCT_INSUFFICIENT_STOCK',
+              `"${productName}" solo cuenta con ${maxAvailable} unidades disponibles en tu zona. Por favor reduce la cantidad solicitada.`,
+              400,
+            );
+          }
+        }
+        throw new ApiError('NO_STOCK_IN_AREA', 'No hay sucursales disponibles con stock suficiente para tu pedido.', 400);
+      }
+    }
+  }
+
   // 2b. Intentar con Address principal si no se envió deliveryAddress
   if (!deliveryAddress && authUserId) {
     const mainCoords = await resolveMainAddressCoords(authUserId);
     if (mainCoords) {
-      const branches = await Branch.findAll({
-        where: { isActive: true },
-        attributes: ['id', 'latitude', 'longitude'],
-      });
-      const list = branches as unknown as BranchCoords[];
-      const { enabled, topCandidates, haversineFallbackEnabled, fallbackSpeedKmh } = getOsrmConfig();
-      if (enabled && list.length > 1) {
-        try {
-          const ranked = [...list]
-            .filter((b) => b.latitude != null && b.longitude != null)
-            .sort(
-              (a, b) =>
-                haversine(mainCoords.latitude, mainCoords.longitude, Number(a.latitude), Number(a.longitude)) -
-                haversine(mainCoords.latitude, mainCoords.longitude, Number(b.latitude), Number(b.longitude)),
-            )
-            .slice(0, Math.max(2, Math.min(topCandidates, list.length)));
-          if (ranked.length > 1) {
-            const routed = await findNearestBranchWithDuration(mainCoords.latitude, mainCoords.longitude, ranked);
-            if (routed) {
-              const tripMin =
-                routed.durationSeconds != null
-                  ? secondsToMinutes(routed.durationSeconds)
-                  : haversineFallbackEnabled
-                    ? haversineTripMinutes(
-                        mainCoords.latitude,
-                        mainCoords.longitude,
-                        Number((routed.branch as BranchCoords).latitude),
-                        Number((routed.branch as BranchCoords).longitude),
-                        fallbackSpeedKmh,
-                      )
-                    : null;
-              return { branchId: (routed.branch as unknown as { id: string }).id, tripMin };
-            }
-          }
-        } catch (error) {
-          logger.warn({ error }, 'OSRM routing failed, falling back to Haversine');
-        }
-      }
-      const nearest = findNearestBranch(mainCoords.latitude, mainCoords.longitude, list);
-      if (nearest) {
-        const n = nearest as unknown as BranchCoords;
-        const tripMin =
-          n.latitude != null && n.longitude != null && haversineFallbackEnabled
-            ? haversineTripMinutes(
-                mainCoords.latitude,
-                mainCoords.longitude,
-                Number(n.latitude),
-                Number(n.longitude),
-                fallbackSpeedKmh,
-              )
-            : null;
-        return { branchId: (nearest as unknown as { id: string }).id, tripMin };
-      }
+      const nearest = await tryGeocodeNearest(`${mainCoords.latitude},${mainCoords.longitude}`, openList);
+      if (nearest) return nearest;
     }
   }
-  // 3. Fallback: sucursal del usuario (sin viaje conocido)
+
+  // 3. Fallback: sucursal del usuario (si está dentro de las abiertas)
   if (authUserId) {
     const user = (await sequelize.models.User.findByPk(authUserId, { attributes: ['branchId'] })) as unknown as { branchId: string | null } | null;
     if (user?.branchId) {
-      const branch = await Branch.findByPk(user.branchId, { attributes: ['id', 'isActive'] });
-      if (branch?.isActive) return { branchId: user.branchId, tripMin: null };
+      const isOpenAndActive = openList.some((b) => b.id === user.branchId);
+      if (isOpenAndActive) return { branchId: user.branchId, tripMin: null };
     }
   }
-  // 4. Fallback final: primera activa (sin viaje conocido)
-  const fallback = await Branch.findOne({ where: { isActive: true }, order: [['createdAt', 'ASC']], attributes: ['id'] });
-  if (!fallback) throw new ApiError('NO_ACTIVE_BRANCH', 'No hay sucursales activas disponibles.', 400);
+
+  // 4. Fallback final: primera sucursal abierta
+  const fallback = openList[0];
   return { branchId: fallback.id, tripMin: null };
 };
 
@@ -234,7 +346,7 @@ const resolveMainAddressCoords = async (authUserId: string) => {
   }
 };
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'estimatedPrepMin', 'estimatedTripMin', 'estimatedDeliveryAt', 'createdAt', 'updatedAt'];
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'deliveryLatitude', 'deliveryLongitude', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'estimatedPrepMin', 'estimatedTripMin', 'estimatedDeliveryAt', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
@@ -247,6 +359,21 @@ const ORDER_DETAIL_INCLUDE = {
       as: 'customizations',
       attributes: ['id', 'optionId', 'type', 'name', 'priceDelta'],
     },
+  ],
+};
+
+const ORDER_PROMOTIONS_INCLUDE = {
+  model: OrderPromotion,
+  as: 'appliedPromotions',
+  attributes: [
+    'id',
+    'promotionId',
+    'promotionName',
+    'promotionType',
+    'discountPercent',
+    'discountAmount',
+    'source',
+    'units',
   ],
 };
 
@@ -266,7 +393,7 @@ const USER_INCLUDE = {
 const BRANCH_INCLUDE = {
   model: Branch,
   as: 'branch',
-  attributes: ['id', 'name', 'street', 'number', 'city', 'postalCode', 'phone'],
+  attributes: ['id', 'name', 'street', 'number', 'city', 'postalCode', 'phone', 'latitude', 'longitude'],
 };
 
 type ResolvedCustomization = {
@@ -354,14 +481,42 @@ const resolveItemCustomizations = (
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
+  const lowStockAlerts: { productName: string; remainingStock: number; minStockAlert: number }[] = [];
   const order = await sequelize.transaction(async (t) => {
     const productIds = input.items.map((i) => i.productId);
     // lock UPDATE (SELECT ... FOR UPDATE) sobre los productos: evita que dos pedidos
     // concurrentes lean el mismo stock y ambos validen cantidad suficiente.
+    // ── Paso previo: resolver la sucursal ANTES de lockear branch_products.
+    // resolveOrderBranch valida stock por sucursal al elegir la más cercana.
+    // La usamos aquí sólo para obtener el branchId; el lock real va después.
+    const resolved = await resolveOrderBranch(
+      input.branchId ?? null,
+      authUserId,
+      (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null,
+      input.items,
+    );
+
+    // Si el cliente vio una sucursal prevista en el preview (expectedBranchId) y la sucursal
+    // elegida ahora es diferente (por ejemplo, porque la anterior cerró en el intermedio y otra
+    // sucursal puede tomar el pedido), se rechaza con error tipificado para que el cliente lo confirme explícitamente en un modal.
+    if (input.expectedBranchId && resolved.branchId !== input.expectedBranchId) {
+      const newBranch = await Branch.findByPk(resolved.branchId, { attributes: ['id', 'name'] });
+      const newBranchName = (newBranch as any)?.name ?? 'otra sucursal';
+      throw new ApiError(
+        'BRANCH_REASSIGNED',
+        `La sucursal prevista originalmente cerró o no puede tomar el pedido. Este pedido será tomado por ${newBranchName}.`,
+        409,
+        {
+          newBranchId: resolved.branchId,
+          newBranchName,
+        },
+      );
+    }
+
+    // ── Leer productos para precios, tiempos de prep y disponibilidad global ──
     const products = await Product.findAll({
       where: { id: productIds },
       attributes: ['id', 'name', 'price', 'stock', 'isAvailable', 'prepTimeMinutes'],
-      lock: t.LOCK.UPDATE,
       transaction: t,
     });
 
@@ -375,13 +530,67 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       if (!product.isAvailable) {
         throw new ApiError('PRODUCT_UNAVAILABLE', `Producto ${product.id} no disponible.`, 400);
       }
-      if (product.stock < item.quantity) {
+    }
+
+    // ── Lock y validación de stock en branch_products (sucursal asignada) ──
+    // SELECT ... FOR UPDATE sobre las filas de la sucursal elegida para prevenir
+    // race conditions ante pedidos concurrentes de la misma sucursal.
+    const branchProducts = await BranchProduct.findAll({
+      where: { branchId: resolved.branchId, productId: productIds },
+      lock: t.LOCK.UPDATE,
+      transaction: t,
+    });
+
+    const bpMap = new Map(branchProducts.map((bp) => [bp.productId, bp]));
+    const lockedBpList: BranchProduct[] = [];
+
+    const itemQuantityMap = new Map<string, number>();
+    for (const item of input.items) {
+      itemQuantityMap.set(
+        item.productId,
+        (itemQuantityMap.get(item.productId) ?? 0) + item.quantity,
+      );
+    }
+
+    for (const item of input.items) {
+      const product = productMap.get(item.productId)!;
+      let bp = bpMap.get(item.productId);
+
+      // Si no existe fila en branch_products (ej: producto recién creado o test suite legacy),
+      // se inicializa automáticamente a partir del stock y disponibilidad del producto
+      if (!bp) {
+        const [createdBp] = await BranchProduct.findOrCreate({
+          where: { branchId: resolved.branchId, productId: item.productId },
+          defaults: {
+            branchId: resolved.branchId,
+            productId: item.productId,
+            stock: product.stock ?? 0,
+            minStockAlert: 5,
+            isAvailable: product.isAvailable,
+          },
+          lock: t.LOCK.UPDATE,
+          transaction: t,
+        });
+        bp = createdBp;
+        bpMap.set(item.productId, bp);
+      }
+
+      if (!bp.isAvailable) {
         throw new ApiError(
-          'PRODUCT_OUT_OF_STOCK',
-          `No hay stock suficiente para "${product.name}" (disponibles: ${product.stock}).`,
+          'PRODUCT_UNAVAILABLE_IN_BRANCH',
+          `"${product.name}" no está disponible en la sucursal asignada.`,
           400,
         );
       }
+      const totalRequired = itemQuantityMap.get(item.productId) ?? item.quantity;
+      if (bp.stock < totalRequired) {
+        throw new ApiError(
+          'PRODUCT_OUT_OF_STOCK',
+          `No hay stock suficiente para "${product.name}" en la sucursal seleccionada (disponibles: ${bp.stock}).`,
+          400,
+        );
+      }
+      lockedBpList.push(bp);
     }
 
     // Personalizaciones: se leen las opciones del producto dentro de la
@@ -402,11 +611,30 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       return resolveItemCustomizations(item, product, optionsByProduct.get(item.productId) ?? []);
     });
 
-    // Reserva de stock: los productos están lockeados por el findAll anterior, así
-    // que el decremento es seguro ante pedidos concurrentes.
+    // Reserva de stock: los branch_products estǭn lockeados por el findAll anterior,
+    // el decremento es atómico y seguro ante pedidos concurrentes en la misma sucursal.
     for (const item of input.items) {
+      const bp = bpMap.get(item.productId)!;
+      await bp.decrement('stock', { by: item.quantity, transaction: t });
+      if (bp.stock < 0) {
+        await bp.update({ stock: 0 }, { transaction: t });
+      }
       const product = productMap.get(item.productId)!;
       await product.decrement('stock', { by: item.quantity, transaction: t });
+      if (product.stock < 0) {
+        await product.update({ stock: 0 }, { transaction: t });
+      }
+      // Sequelize decrement ya descuenta en memoria; Math.max asegura no reportar valores negativos
+      const remainingStock = Math.max(0, bp.stock);
+      if (remainingStock <= bp.minStockAlert) {
+        if (!lowStockAlerts.some((a) => a.productName === product.name)) {
+          lowStockAlerts.push({
+            productName: product.name,
+            remainingStock,
+            minStockAlert: bp.minStockAlert,
+          });
+        }
+      }
     }
 
     const total = resolvedItems.reduce((sum, resolved) => {
@@ -417,20 +645,19 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       getDrinkProductIds(),
       buildProductPromotionsMap(new Date()),
     ]);
-    const discount = input.items.reduce((sum, item) => {
-      const product = productMap.get(item.productId)!;
-      return (
-        sum +
-        computeBestLineDiscount(
-          Number(product.price),
-          item.quantity,
-          promotionsMap.get(item.productId) ?? [],
-          drinkIds.has(item.productId),
-        )
-      );
-    }, 0);
+    const productPrices = new Map(
+      input.items.map((item) => [item.productId, Number(productMap.get(item.productId)!.price)]),
+    );
+    // Los combos se resuelven a nivel pedido: requieren todos sus productos y no
+    // se apilan con las promos individuales (ver computeOrderDiscount).
+    const { total: discount, appliedPromotions } = computeOrderDiscount(
+      input.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
+      productPrices,
+      promotionsMap,
+      drinkIds,
+    );
 
-    const resolved = await resolveOrderBranch(input.branchId ?? null, authUserId, (input as unknown as { deliveryAddress?: string | null }).deliveryAddress ?? null);
+    // resolved ya fue calculado antes del lock de branch_products (ver arriba)
 
     const rawDelivery = (input as unknown as { deliveryAddress?: string | null }).deliveryAddress?.trim() ?? null;
     let snapshotAddress: string | null = rawDelivery && rawDelivery.length >= 5 ? rawDelivery : null;
@@ -491,6 +718,22 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       { transaction: t },
     );
 
+    if (appliedPromotions.length > 0) {
+      await OrderPromotion.bulkCreate(
+        appliedPromotions.map((promotion) => ({
+          orderId: order.id,
+          promotionId: promotion.promotionId,
+          promotionName: promotion.name,
+          promotionType: promotion.type,
+          discountPercent: promotion.discountPercent,
+          discountAmount: promotion.amount,
+          source: promotion.source,
+          units: promotion.units,
+        })),
+        { transaction: t },
+      );
+    }
+
     // unitPrice guarda el precio final unitario (base + personalizaciones):
     // el subtotal del ticket sigue siendo Σ unitPrice * quantity.
     // El descuento de promos se calcula sólo sobre el precio base (ver arriba):
@@ -538,7 +781,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
     return Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
       transaction: t,
     });
   });
@@ -550,6 +793,37 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
   // El pedido ya quedó Confirmado. Enviamos el comprobante por mail fuera de la
   // transacción, fire-and-forget: no bloquea la respuesta si el SMTP tarda/falla.
   void sendOrderTicketEmail(order);
+
+  // Notificaciones por WebSocket: Nuevo pedido y alertas de stock para administradores
+  const branchName = (order as unknown as { branch?: { name: string } }).branch?.name || 'Sucursal';
+  void notifyAdmin({
+    title: `Nuevo Pedido #${order.id.slice(0, 8).toUpperCase()}`,
+    message: `Ingresó un nuevo pedido por $${Number(order.total).toLocaleString('es-AR')} en ${branchName}.`,
+    type: 'order_new',
+    link: '/admin/pedidos',
+    metadata: { orderId: order.id, branchId: order.branchId },
+  });
+
+  for (const alert of lowStockAlerts) {
+    const isOut = alert.remainingStock <= 0;
+    void notifyAdmin({
+      title: isOut ? `Stock Agotado: ${alert.productName}` : `Stock Bajo: ${alert.productName}`,
+      message: isOut ? `${alert.productName} se ha agotado en ${branchName}.` : `${alert.productName} quedó con solo ${alert.remainingStock} u. en ${branchName}.`,
+      type: 'stock_alert',
+      link: `/admin/stock?branchId=${order.branchId}&alert=${isOut ? 'out' : 'low'}`,
+      metadata: { orderId: order.id, branchId: order.branchId, remainingStock: alert.remainingStock },
+    });
+  }
+
+  // Notificación de socket en tiempo real directa a dashboards de administradores
+  const io = (await import('../socket')).getIO();
+  if (io) {
+    io.to('admins').emit('order:created', {
+      orderId: order.id,
+      branchId: order.branchId,
+      total: order.total,
+    });
+  }
 
   return order;
 };
@@ -574,12 +848,19 @@ export const previewEstimate = async (input: EstimatePreviewInput, authUserId?: 
       return p.prepTimeMinutes ?? 10;
     }),
   );
-  const resolved = await resolveOrderBranch(input.branchId ?? null, authUserId, input.deliveryAddress ?? null);
+  const resolved = await resolveOrderBranch(
+    input.branchId ?? null,
+    authUserId,
+    input.deliveryAddress ?? null,
+    input.items,
+  );
+  const branchRow = await Branch.findByPk(resolved.branchId, { attributes: ['name'] });
   const hasAddress = (input.deliveryAddress?.trim() ?? '').length >= 5;
   const tripMinutes = hasAddress ? resolved.tripMin : null;
   const totalMinutes = prepMinutes + (tripMinutes ?? 0);
   return {
     branchId: resolved.branchId,
+    branchName: (branchRow as any)?.name ?? 'Sucursal',
     prepMinutes,
     tripMinutes,
     totalMinutes,
@@ -604,7 +885,7 @@ const sendOrderTicketEmail = async (order: Order): Promise<void> => {
 export const getOrderById = async (id: string, authUserId?: string, isAdmin?: boolean) => {
   const order = await Order.findByPk(id, {
     attributes: ORDER_ATTRIBUTES,
-    include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+    include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
   });
   if (!order) {
     throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
@@ -621,7 +902,12 @@ export const getOrderById = async (id: string, authUserId?: string, isAdmin?: bo
   return order;
 };
 
-export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => {
+export const updateOrderStatus = async (id: string, nextStatus: string) => {
+  const config = await getOrderStatusConfig();
+  // Estado fuera del catálogo configurado: mismo contrato de error que el
+  // z.enum histórico (400 VALIDATION_ERROR con issues[0].field === 'status').
+  assertStatusInCatalog(nextStatus, config);
+
   return sequelize.transaction(async (t) => {
     // lock UPDATE (SELECT ... FOR UPDATE) serializa transiciones concurrentes sobre el
     // mismo pedido. Sin el, dos admins que transicionan a la vez leen el mismo
@@ -632,8 +918,8 @@ export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => 
       throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
     }
 
-    const currentStatus = order.currentStatus as OrderStatus;
-    const allowed = ORDER_STATUS_TRANSITIONS[currentStatus] ?? [];
+    const currentStatus = order.currentStatus as string;
+    const allowed = config.transitions.get(currentStatus) ?? [];
 
     if (!allowed.includes(nextStatus)) {
       const detail = allowed.length
@@ -646,48 +932,198 @@ export const updateOrderStatus = async (id: string, nextStatus: OrderStatus) => 
       );
     }
 
-    // Al salir a la calle el prep ya no cuenta: el ETA pasa a ser ahora + viaje.
-    // Si el viaje es desconocido (retiro o sin ruta) se conserva el ETA original.
-    if (nextStatus === 'En camino') {
-      const typed = order as unknown as { estimatedTripMin: number | null };
-      if (typed.estimatedTripMin != null) {
-        await order.update(
-          { currentStatus: nextStatus, estimatedDeliveryAt: new Date(Date.now() + typed.estimatedTripMin * 60_000) },
-          { transaction: t },
-        );
-      } else {
-        await order.update({ currentStatus: nextStatus }, { transaction: t });
+    await applyStatusChange(order, nextStatus, t, config);
+
+    const updatedOrder = await Order.findByPk(order.id, {
+      attributes: ORDER_ATTRIBUTES,
+      include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      transaction: t,
+    });
+
+    if (updatedOrder) {
+      const isCancelled = config.byName.get(nextStatus)?.isCancellation;
+      if (updatedOrder.userId) {
+        void notifyUser(updatedOrder.userId, {
+          title: isCancelled ? `Pedido Cancelado #${updatedOrder.id.slice(0, 8).toUpperCase()}` : `Pedido #${updatedOrder.id.slice(0, 8).toUpperCase()}`,
+          message: isCancelled
+            ? `Tu pedido ha sido cancelado.`
+            : `Tu pedido cambió de estado a: "${nextStatus}".`,
+          type: isCancelled ? 'order_cancelled' : 'order_status',
+          link: `/seguimiento/${updatedOrder.id}`,
+          metadata: { orderId: updatedOrder.id, status: nextStatus },
+        });
       }
+
+      const branchName = (updatedOrder as unknown as { branch?: { name: string } }).branch?.name || 'Sucursal';
+      if (isCancelled) {
+        void notifyAdmin({
+          title: `Pedido Cancelado #${updatedOrder.id.slice(0, 8).toUpperCase()}`,
+          message: `El pedido en ${branchName} fue cancelado (${nextStatus}).`,
+          type: 'order_cancelled',
+          link: '/admin/pedidos',
+          metadata: { orderId: updatedOrder.id, branchId: updatedOrder.branchId, status: nextStatus },
+        });
+      }
+
+      // Emisión reactiva en tiempo real a dashboards
+      const io = (await import('../socket')).getIO();
+      if (io) {
+        io.to('admins').emit('order:updated', {
+          orderId: updatedOrder.id,
+          status: nextStatus,
+          branchId: updatedOrder.branchId,
+        });
+        if (updatedOrder.userId) {
+          io.to(`user_${updatedOrder.userId}`).emit('order:updated', {
+            orderId: updatedOrder.id,
+            status: nextStatus,
+          });
+        }
+      }
+    }
+
+    return updatedOrder;
+  });
+};
+
+/**
+ * Aplica el efecto de un cambio de estado ya validado: actualiza current_status,
+ * libera el stock reservado si el pedido se cancela y registra la fila de
+ * historial. Debe llamarse dentro de una transacción con el pedido ya lockeado.
+ *
+ * La comparten el flujo del administrador (updateOrderStatus) y el del cliente
+ * (cancelOrderByClient) para que la restitución de stock y el historial no
+ * diverjan entre ambos caminos.
+ */
+const applyStatusChange = async (
+  order: Order,
+  nextStatus: string,
+  t: Transaction,
+  config: OrderStatusConfig,
+) => {
+  const statusDef = config.byName.get(nextStatus);
+  // Al salir a la calle el prep ya no cuenta: el ETA pasa a ser ahora + viaje.
+  // Si el viaje es desconocido (retiro o sin ruta) se conserva el ETA original.
+  if (nextStatus === 'En camino') {
+    const typed = order as unknown as { estimatedTripMin: number | null };
+    if (typed.estimatedTripMin != null) {
+      await order.update(
+        { currentStatus: nextStatus, estimatedDeliveryAt: new Date(Date.now() + typed.estimatedTripMin * 60_000) },
+        { transaction: t },
+      );
     } else {
       await order.update({ currentStatus: nextStatus }, { transaction: t });
     }
+  } else {
+    await order.update({ currentStatus: nextStatus }, { transaction: t });
+  }
 
-    // Si el pedido se cancela se libera el stock reservado al crearlo.
-    if (nextStatus === 'Cancelado') {
-      const details = await OrderDetail.findAll({
-        where: { orderId: order.id },
-        attributes: ['productId', 'quantity'],
+  // Si el pedido pasa a un estado marcado como cancelación se libera el stock
+  // en branch_products de la sucursal que despachó el pedido.
+  if (statusDef?.isCancellation) {
+    const details = await OrderDetail.findAll({
+      where: { orderId: order.id },
+      attributes: ['productId', 'quantity'],
+      transaction: t,
+    });
+    const orderBranchId = (order as unknown as { branchId: string }).branchId;
+    for (const detail of details) {
+      // increment es atómico y no supera el stock original gracias al lock de createOrder
+      await BranchProduct.increment('stock', {
+        by: detail.quantity,
+        where: { branchId: orderBranchId, productId: detail.productId },
         transaction: t,
       });
-      for (const detail of details) {
-        await Product.increment('stock', {
-          by: detail.quantity,
-          where: { id: detail.productId },
-          transaction: t,
+      await Product.increment('stock', {
+        by: detail.quantity,
+        where: { id: detail.productId },
+        transaction: t,
+      });
+    }
+  }
+
+  await StatusHistory.create(
+    { orderId: order.id, status: nextStatus, dateTime: new Date() },
+    { transaction: t },
+  );
+};
+
+/**
+ * Cancelación iniciada por el propio cliente.
+ *
+ * Reglas (centralizadas acá, nunca delegadas al frontend):
+ * - el pedido tiene que existir (404);
+ * - el usuario autenticado tiene que ser el dueño (403);
+ * - el estado tiene que permitir cancelación del cliente (Pendiente/Confirmado),
+ *   si no 400 ORDER_NOT_CANCELLABLE. A partir de 'En preparación' sólo el
+ *   administrador puede cancelar.
+ *
+ * Se toma el lock de la fila, así que una segunda cancelación concurrente lee el
+ * estado ya en 'Cancelado' y cae en la validación de estado: el stock se restituye
+ * exactamente una vez.
+ */
+export const cancelOrderByClient = async (id: string, authUserId: string) => {
+  const config = await getOrderStatusConfig();
+  return sequelize.transaction(async (t) => {
+    const order = await Order.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!order) {
+      throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
+    }
+
+    const ownerId = (order as unknown as { userId: string | null }).userId;
+    if (!ownerId || ownerId !== authUserId) {
+      throw new ApiError('FORBIDDEN', 'No tenés permiso para cancelar este pedido.', 403);
+    }
+
+    const currentStatus = order.currentStatus as string;
+    if (!config.clientCancellable.includes(currentStatus)) {
+      throw new ApiError(
+        'ORDER_NOT_CANCELLABLE',
+        `No podés cancelar un pedido en estado '${currentStatus}': este estado no permite la cancelación por parte del cliente.`,
+        400,
+      );
+    }
+
+    const cancellationStatus =
+      config.statuses.find((s) => s.isCancellation)?.name ?? 'Cancelado';
+    await applyStatusChange(order, cancellationStatus, t, config);
+
+    const cancelledOrder = await Order.findByPk(order.id, {
+      attributes: ORDER_ATTRIBUTES,
+      include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      transaction: t,
+    });
+
+    if (cancelledOrder) {
+      void notifyAdmin({
+        title: `Pedido Cancelado #${cancelledOrder.id.slice(0, 8).toUpperCase()}`,
+        message: `El cliente canceló el pedido por $${Number(cancelledOrder.total).toLocaleString('es-AR')}.`,
+        type: 'order_cancelled',
+        link: '/admin/pedidos',
+        metadata: { orderId: cancelledOrder.id, branchId: cancelledOrder.branchId },
+      });
+
+      if (cancelledOrder.userId) {
+        void notifyUser(cancelledOrder.userId, {
+          title: `Pedido Cancelado #${cancelledOrder.id.slice(0, 8).toUpperCase()}`,
+          message: 'Has cancelado tu pedido exitosamente.',
+          type: 'order_cancelled',
+          link: `/seguimiento/${cancelledOrder.id}`,
+          metadata: { orderId: cancelledOrder.id },
+        });
+      }
+
+      const io = (await import('../socket')).getIO();
+      if (io) {
+        io.to('admins').emit('order:updated', {
+          orderId: cancelledOrder.id,
+          status: 'Cancelado',
+          branchId: cancelledOrder.branchId,
         });
       }
     }
 
-    await StatusHistory.create(
-      { orderId: order.id, status: nextStatus, dateTime: new Date() },
-      { transaction: t },
-    );
-
-    return Order.findByPk(order.id, {
-      attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
-      transaction: t,
-    });
+    return cancelledOrder;
   });
 };
 
@@ -767,8 +1203,9 @@ export const getTopProducts = async (
   month?: string,
   week?: number,
 ) => {
+  const { nonSale } = await getOrderStatusConfig();
   const orderWhere: Record<string, unknown> = {
-    currentStatus: { [Op.notIn]: NON_SALE_ORDER_STATUSES },
+    currentStatus: { [Op.notIn]: nonSale },
   };
   if (authUserId && !isAdmin) orderWhere.userId = authUserId;
   if (period === 'month') {
@@ -845,6 +1282,10 @@ export const getTopProducts = async (
 export const listOrders = async (query: ListOrdersQuery, authUserId?: string, isAdmin?: boolean) => {
   const { page = 1, limit = 20, status, branchId, search } = query;
 
+  // El filtro de estado se valida contra el catálogo configurado (antes lo
+  // resolvía el z.enum del schema); conserva el contrato 400/field='status'.
+  if (status) assertStatusInCatalog(status, await getOrderStatusConfig());
+
   const where: Record<string, unknown> = {};
   if (status) where.currentStatus = status;
   if (branchId) where.branchId = branchId;
@@ -866,7 +1307,7 @@ export const listOrders = async (query: ListOrdersQuery, authUserId?: string, is
       }
     : USER_INCLUDE;
 
-  const include = [ORDER_DETAIL_INCLUDE, STATUS_INCLUDE, userInclude, BRANCH_INCLUDE];
+  const include = [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, userInclude, BRANCH_INCLUDE];
 
   const [rows, count] = await Promise.all([
     Order.findAll({

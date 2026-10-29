@@ -5,12 +5,12 @@ import type { Paginated } from "../types/user";
 
 // Admin: requiere rol administrador (GET /admin/branches)
 export function useBranches(query: BranchesQuery = {}) {
-  const { page = 1, limit = 20, isActive, search, deleted } = query;
+  const { page = 1, limit = 20, isActive, search } = query;
   return useQuery({
-    queryKey: ["branches", page, limit, isActive, search, deleted],
+    queryKey: ["branches", page, limit, isActive, search],
     queryFn: () =>
       api
-        .get<Paginated<Branch>>("/admin/branches", { params: { page, limit, isActive, search, deleted } })
+        .get<Paginated<Branch>>("/admin/branches", { params: { page, limit, isActive, search } })
         .then((response) => response.data),
     staleTime: 0,
   });
@@ -18,12 +18,12 @@ export function useBranches(query: BranchesQuery = {}) {
 
 // Público: cualquiera puede ver sucursales activas (GET /branches) — para home y ver asignada
 export function usePublicBranches(query: BranchesQuery = {}) {
-  const { page = 1, limit = 20, isActive, search, deleted } = query;
+  const { page = 1, limit = 20, isActive, search } = query;
   return useQuery({
-    queryKey: ["public-branches", page, limit, isActive, search, deleted],
+    queryKey: ["public-branches", page, limit, isActive, search],
     queryFn: () =>
       api
-        .get<Paginated<Branch>>("/branches", { params: { page, limit, isActive, search, deleted } })
+        .get<Paginated<Branch>>("/branches", { params: { page, limit, isActive, search } })
         .then((response) => response.data),
     staleTime: 60_000,
   });
@@ -62,17 +62,6 @@ export function useUpdateBranch() {
   });
 }
 
-export function useDeleteBranch() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => api.delete(`/admin/branches/${id}`).then(() => undefined),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["branches"] });
-      qc.invalidateQueries({ queryKey: ["public-branches"] });
-    },
-  });
-}
-
 export function useSetBranchActive() {
   const qc = useQueryClient();
   return useMutation({
@@ -80,18 +69,6 @@ export function useSetBranchActive() {
       api
         .patch<{ data: Branch }>(`/admin/branches/${id}/status`, { isActive })
         .then((response) => response.data.data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["branches"] });
-      qc.invalidateQueries({ queryKey: ["public-branches"] });
-    },
-  });
-}
-
-export function useRestoreBranch() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) =>
-      api.post<{ data: Branch }>(`/admin/branches/${id}/restore`).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["branches"] });
       qc.invalidateQueries({ queryKey: ["public-branches"] });

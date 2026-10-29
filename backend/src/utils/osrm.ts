@@ -55,6 +55,64 @@ export function buildTableUrl(
 
 type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
+interface RouteGeometryResponse {
+  code: string;
+  routes?: {
+    distance?: number;
+    duration?: number;
+    geometry?: { type?: string; coordinates?: [number, number][] };
+  }[];
+}
+
+export interface RouteGeometry {
+  /** Puntos en orden {latitude, longitude} (OSRM devuelve lng,lat: se invierte acá). */
+  points: { latitude: number; longitude: number }[];
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+}
+
+// Geometría de la ruta (polyline) entre dos puntos, en formato GeoJSON.
+// A diferencia de getRouteDurationSeconds (que usa overview=false y no trae
+// geometría), esta pide overview=full para poder dibujar el recorrido.
+export async function getRouteGeometry(
+  fromLat: number,
+  fromLon: number,
+  toLat: number,
+  toLon: number,
+  fetchFn: FetchFn = fetch,
+  config?: OsrmConfig,
+): Promise<RouteGeometry> {
+  const cfg = config ?? getOsrmConfig();
+  // OSRM espera coordenadas como lng,lat (no lat,lng).
+  const url =
+    `${cfg.baseUrl}/route/v1/${cfg.profile}/` +
+    `${fromLon},${fromLat};${toLon},${toLat}?overview=full&geometries=geojson`;
+  let res: Response;
+  try {
+    res = await fetchFn(url, { signal: AbortSignal.timeout(cfg.timeoutMs) });
+  } catch (error) {
+    logger.warn({ error }, 'OSRM route geometry request failed');
+    throw error;
+  }
+  if (!res.ok) {
+    throw new Error(`OSRM route request failed with status ${res.status}`);
+  }
+  const data = (await res.json()) as RouteGeometryResponse;
+  if (data.code !== 'Ok') {
+    throw new Error(`OSRM route returned code ${data.code}`);
+  }
+  const route = data.routes?.[0];
+  const coordinates = route?.geometry?.coordinates ?? [];
+  const points = coordinates
+    .filter((c) => Array.isArray(c) && c.length >= 2)
+    .map(([lon, lat]) => ({ latitude: Number(lat), longitude: Number(lon) }));
+  return {
+    points,
+    distanceMeters: typeof route?.distance === 'number' ? route.distance : null,
+    durationSeconds: typeof route?.duration === 'number' ? route.duration : null,
+  };
+}
+
 // Duración OSRM en segundos para un par cliente -> sucursal (route/v1).
 // Retorna null si no hay ruta. Lanza error ante fallas de red/protocolo.
 export async function getRouteDurationSeconds(
@@ -85,6 +143,48 @@ export async function getRouteDurationSeconds(
   }
   const duration = data.routes?.[0]?.duration;
   return typeof duration === 'number' && Number.isFinite(duration) ? duration : null;
+}
+
+// Ajusta un punto (lat,lon) al punto más cercano de la red vial OSRM
+// (snap a la calle) dentro de un radio razonable. Devuelve null si OSRM
+// no encuentra una vía cercana o falla. Útil para no inventar líneas rectas
+// cuando el destino original cae fuera de la red ruteable.
+export async function getNearestRoad(
+  latitude: number,
+  longitude: number,
+  fetchFn: FetchFn = fetch,
+  config?: OsrmConfig,
+): Promise<{ latitude: number; longitude: number } | null> {
+  const cfg = config ?? getOsrmConfig();
+  const url = `${cfg.baseUrl}/nearest/v1/${cfg.profile}/${longitude},${latitude}?number=1`;
+  let res: Response;
+  try {
+    res = await fetchFn(url, { signal: AbortSignal.timeout(cfg.timeoutMs) });
+  } catch (error) {
+    logger.warn({ error }, 'OSRM nearest request failed');
+    return null;
+  }
+  if (!res.ok) return null;
+  let data: {
+    code?: string;
+    waypoints?: { location?: [number, number]; distance?: number }[];
+  };
+  try {
+    data = (await res.json()) as typeof data;
+  } catch {
+    return null;
+  }
+  if (data.code !== 'Ok') return null;
+  const waypoint = data.waypoints?.[0];
+  const location = waypoint?.location;
+  if (!Array.isArray(location) || location.length < 2) return null;
+  // Limitar el ajuste a ~50 m para no alejar el destino del pin del usuario.
+  if (typeof waypoint?.distance === 'number' && waypoint.distance > 50) return null;
+  const [lon, lat] = location;
+  const latitudeNum = Number(lat);
+  const longitudeNum = Number(lon);
+  if (!Number.isFinite(latitudeNum) || !Number.isFinite(longitudeNum)) return null;
+  return { latitude: latitudeNum, longitude: longitudeNum };
 }
 
 // Devuelve la sucursal con menor duración de viaje según OSRM.

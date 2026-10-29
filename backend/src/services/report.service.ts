@@ -1,6 +1,6 @@
 import { Product, sequelize } from '../models';
-import { NON_SALE_ORDER_STATUSES } from '../schemas/order.schema';
 import { ReportQuery } from '../schemas/report.schema';
+import { getOrderStatusConfig } from './orderStatus.service';
 import { buildPaginatedResponse } from '../utils/pagination';
 
 /**
@@ -18,7 +18,7 @@ export interface ProductUnitsRow {
   name: string;
   unitsSold: number;
   revenue: number;
-  isDeleted: boolean;
+  isInactive: boolean;
 }
 
 /**
@@ -31,10 +31,17 @@ interface RawUnitsRow {
   name: string;
   unitsSold: string | number | null;
   revenue: string | number | null;
-  deletedAt: Date | string | null;
+  isAvailable: boolean;
 }
 
-const VALID_SALES_FILTER = `NOT IN (${NON_SALE_ORDER_STATUSES.map((s) => `'${s}'`).join(', ')})`;
+/**
+ * Filtro SQL de "venta válida": se construye en runtime con los estados que el
+ * catálogo configurado marca como no-venta (históricamente `['Cancelado']`).
+ */
+const validSalesFilter = (nonSale: string[]): string =>
+  nonSale.length
+    ? `NOT IN (${nonSale.map((s) => `'${s.replace(/'/g, "''")}'`).join(', ')})`
+    : 'IS NOT NULL';
 
 // SUM por producto de los detalles de pedidos VÁLIDOS (no cancelados).
 // Se usa una subconsulta correlacionada en vez de un LEFT JOIN a order_details/orders:
@@ -42,20 +49,22 @@ const VALID_SALES_FILTER = `NOT IN (${NON_SALE_ORDER_STATUSES.map((s) => `'${s}'
 // lado izquierdo, así que los detalles de pedidos cancelados seguían sumando. La
 // subconsulta además les devuelve 0 a los productos sin ventas (o con ventas
 // solamente canceladas), que es el comportamiento esperado del ranking.
-const UNITS_SOLD_EXPR = sequelize.literal(`(
+const unitsSoldExpr = (filter: string) =>
+  sequelize.literal(`(
   SELECT COALESCE(SUM(valid_detail.quantity), 0)
   FROM order_details AS valid_detail
   INNER JOIN orders AS valid_order ON valid_order.id = valid_detail.order_id
   WHERE valid_detail.product_id = "Product"."id"
-    AND valid_order.current_status ${VALID_SALES_FILTER}
+    AND valid_order.current_status ${filter}
 )`);
 
-const REVENUE_EXPR = sequelize.literal(`(
+const revenueExpr = (filter: string) =>
+  sequelize.literal(`(
   SELECT COALESCE(SUM(valid_detail.quantity * valid_detail.unit_price), 0)
   FROM order_details AS valid_detail
   INNER JOIN orders AS valid_order ON valid_order.id = valid_detail.order_id
   WHERE valid_detail.product_id = "Product"."id"
-    AND valid_order.current_status ${VALID_SALES_FILTER}
+    AND valid_order.current_status ${filter}
 )`);
 
 const ORDER_DIRECTION = {
@@ -71,17 +80,18 @@ const buildUnitsRanking = async (
 ) => {
   const { page, limit } = query;
   const orderDirection = ORDER_DIRECTION[variant];
+  const filter = validSalesFilter((await getOrderStatusConfig()).nonSale);
 
   const rows = (await Product.findAll({
     paranoid: false,
     attributes: [
       'id',
       'name',
-      'deletedAt',
-      [UNITS_SOLD_EXPR, 'unitsSold'],
-      [REVENUE_EXPR, 'revenue'],
+      'isAvailable',
+      [unitsSoldExpr(filter), 'unitsSold'],
+      [revenueExpr(filter), 'revenue'],
     ] as never,
-    group: ['Product.id', 'Product.name', 'Product.deleted_at'],
+    group: ['Product.id', 'Product.name', 'Product.is_available'],
     // El desempate por nombre hace la paginación estable: sin él, dos filas
     // con la misma cantidad pueden repetirse o perderse entre páginas.
     order: [
@@ -105,7 +115,7 @@ const buildUnitsRanking = async (
     name: row.name,
     unitsSold: Number(row.unitsSold ?? 0),
     revenue: Math.round(Number(row.revenue ?? 0)),
-    isDeleted: Boolean(row.deletedAt),
+    isInactive: !row.isAvailable,
   }));
 
   return buildPaginatedResponse(data, page, limit, total);

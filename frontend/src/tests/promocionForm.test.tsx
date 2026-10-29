@@ -4,27 +4,28 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import AdminPromocionFormPage from "../pages/admin/AdminPromocionFormPage";
-import { useProducts } from "../services/products";
 import {
   usePromotion,
   useCreatePromotion,
   useUpdatePromotion,
+  usePromotionProductOptions,
 } from "../services/promotions";
 import type { Product } from "../types/product";
 import type { Promotion } from "../types/promotion";
 import { ApiError } from "../services/api";
 
-vi.mock("../services/products", () => ({
-  useProducts: vi.fn(),
-}));
-
 vi.mock("../services/promotions", () => ({
   usePromotion: vi.fn(),
   useCreatePromotion: vi.fn(),
   useUpdatePromotion: vi.fn(),
+  usePromotionProductOptions: vi.fn(),
 }));
 
-const mockedUseProducts = vi.mocked(useProducts);
+vi.mock("../services/branches", () => ({
+  useBranches: vi.fn(() => ({ data: { data: [] } })),
+}));
+
+const mockedUsePromotionProductOptions = vi.mocked(usePromotionProductOptions);
 const mockedUsePromotion = vi.mocked(usePromotion);
 const mockedUseCreatePromotion = vi.mocked(useCreatePromotion);
 const mockedUseUpdatePromotion = vi.mocked(useUpdatePromotion);
@@ -71,13 +72,14 @@ const existingOff15: Promotion = {
   endTime: "23:00:00",
   imageUrl: null,
   isActive: true,
+  branchId: null,
   products: [products[0]],
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
 function mockProductsReturn() {
-  mockedUseProducts.mockReturnValue({
+  mockedUsePromotionProductOptions.mockReturnValue({
     data: {
       pages: [
         {

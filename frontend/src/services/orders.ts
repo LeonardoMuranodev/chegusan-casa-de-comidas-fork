@@ -27,8 +27,42 @@ export const ORDER_STATUS_FLOW: PedidoEstado[] = [
 
 export const ORDER_STATUSES: PedidoEstado[] = [...ORDER_STATUS_FLOW, "Cancelado"];
 
+/**
+ * Estados en los que el cliente (dueño del pedido) puede cancelarlo.
+ * Espejo de CLIENT_CANCELLABLE_STATUSES del backend: a partir de
+ * "En preparación" la cancelación queda en manos del administrador.
+ */
+export const CLIENT_CANCELLABLE_STATUSES: PedidoEstado[] = [
+  "Pendiente",
+  "Confirmado",
+];
+
+export const isClientCancellable = (estado: PedidoEstado): boolean =>
+  CLIENT_CANCELLABLE_STATUSES.includes(estado);
+
 export const isPedidoEstado = (value: string): value is PedidoEstado =>
   (ORDER_STATUSES as string[]).includes(value);
+
+/**
+ * Siguiente estado del flujo lineal (avance normal, nunca Cancelado).
+ * Devuelve null en estados terminales (Entregado, Cancelado) o desconocidos.
+ */
+export function getNextFlowState(status: PedidoEstado): PedidoEstado | null {
+  const index = ORDER_STATUS_FLOW.indexOf(status);
+  if (index === -1 || index === ORDER_STATUS_FLOW.length - 1) return null;
+  return ORDER_STATUS_FLOW[index + 1];
+}
+
+export interface AppliedPromotionDto {
+  id: string;
+  promotionId: string | null;
+  promotionName: string;
+  promotionType: string;
+  discountPercent: number | null;
+  discountAmount: number;
+  source: "line" | "combo";
+  units: number;
+}
 
 export interface OrderDto {
   id: string;
@@ -55,6 +89,8 @@ export interface OrderDto {
     city?: string | null;
     postalCode?: string | null;
     phone?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
   } | null;
   user?: { id: string; first_name: string; last_name: string; email: string; address?: string | null } | null;
   orderDetails?: {
@@ -72,6 +108,7 @@ export interface OrderDto {
       priceDelta: number;
     }[];
   }[];
+  appliedPromotions?: AppliedPromotionDto[];
   statusHistories?: { id: string; status: PedidoEstado; dateTime: string }[];
 }
 
@@ -85,6 +122,8 @@ export interface AdminOrderDto extends OrderDto {
     city?: string | null;
     postalCode?: string | null;
     phone?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
   } | null;
 }
 
@@ -108,6 +147,7 @@ export function useCreateOrder() {
       }[];
       paymentMethod?: string | null;
       branchId?: string | null;
+      expectedBranchId?: string | null;
       addressId?: string | null;
       deliveryAddress?: string | null;
       latitude?: number | null;
@@ -205,6 +245,7 @@ export interface EstimatePreviewItem {
 
 export interface EstimatePreviewDto {
   branchId: string;
+  branchName?: string;
   prepMinutes: number;
   tripMinutes: number | null;
   totalMinutes: number;
@@ -262,6 +303,25 @@ export function useUpdateOrderStatus() {
       qc.invalidateQueries({ queryKey: ["adminOrders"] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["orderStats"] });
+    },
+  });
+}
+
+export function useCancelOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api
+        .patch<{ data: OrderDto }>(`/orders/${id}/cancel`)
+        .then((response) => response.data.data),
+    onSuccess: (order) => {
+      qc.invalidateQueries({ queryKey: ["order", order.id] });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: ["orderStats"] });
+      qc.invalidateQueries({ queryKey: ["adminOrders"] });
+      // La cancelación devuelve stock, así que el catálogo puede quedar desactualizado.
+      qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["product"] });
     },
   });
 }

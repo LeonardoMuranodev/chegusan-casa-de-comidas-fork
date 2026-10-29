@@ -1,8 +1,10 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
+import TwoForOneHint from "../TwoForOneHint";
 import { formatPrice } from "../../utils/format";
 import type { Product, ProductOption } from "../../types/product";
+import type { TwoForOneHintInfo } from "../../utils/promotion";
 import { customizationLabel, lineUnitPrice, sortCustomizations } from "../../utils/customization";
 
 interface CardCartProps {
@@ -11,7 +13,13 @@ interface CardCartProps {
   lineId: string;
   quantity: number;
   promo: { amount: number; label?: string | null };
+  /** Aviso cuando falta una unidad para desbloquear el 2x1. */
+  promoHint?: TwoForOneHintInfo | null;
+  /** Etiqueta breve cuando la línea participa de un combo aplicado (ej. "En combo"). */
+  badge?: string | null;
   lineTotal: number;
+  /** false cuando el producto ya alcanzó el stock disponible en el carrito. */
+  canIncrease?: boolean;
   onRemove: (lineId: string) => void;
   onUpdateQuantity: (lineId: string, delta: 1 | -1) => void;
 }
@@ -22,7 +30,10 @@ export default function CardCart({
   lineId,
   quantity,
   promo,
+  promoHint,
+  badge,
   lineTotal,
+  canIncrease = true,
   onRemove,
   onUpdateQuantity,
 }: CardCartProps) {
@@ -56,6 +67,11 @@ export default function CardCart({
             >
               {product.name}
             </div>
+            {badge ? (
+              <span className="inline-flex items-center rounded-full border border-cyan-400/50 bg-cyan-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300 mt-1">
+                {badge}
+              </span>
+            ) : null}
             <div className="text-xs text-white/80">
               {product.description}
             </div>
@@ -111,9 +127,11 @@ export default function CardCart({
             </span>
             <Button
               onClick={() => onUpdateQuantity(lineId, 1)}
+              disabled={!canIncrease}
               variant="secondary"
               size="iconSm"
               aria-label={`Aumentar cantidad de ${product.name}`}
+              title={canIncrease ? undefined : "Alcanzaste el stock disponible"}
             >
               <Plus className="w-5 h-5" aria-hidden="true" />
             </Button>
@@ -134,6 +152,7 @@ export default function CardCart({
             </span>
           </div>
         </div>
+        {promoHint && <TwoForOneHint hint={promoHint} className="mt-3" />}
       </div>
     </Card>
   );

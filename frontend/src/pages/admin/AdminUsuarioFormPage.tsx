@@ -12,6 +12,7 @@ import { InputTextarea } from "../../components/ui/InputTextarea";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import AddressFields from "../../components/AddressFields";
+import AddressMapField from "../../components/map/AddressMapField";
 import { ApiError, getErrorMessage } from "../../services/api";
 import { useCreateUser, useRoles } from "../../services/admin";
 
@@ -217,6 +218,8 @@ export default function AdminUsuarioFormPage() {
             </div>
 
             <AddressFields register={register} errors={errors} showApartmentAndInstructions={true} />
+
+            <AddressMapField setValue={setValue} watch={watch} height={240} />
           </div>
 
           <div className="pt-4 border-t border-white/10 mt-2">

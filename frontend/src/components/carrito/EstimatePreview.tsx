@@ -1,14 +1,15 @@
-import { Timer } from "lucide-react";
+import { Timer, Store, Clock, AlertTriangle, AlertCircle } from "lucide-react";
 import type { EstimatePreviewDto } from "../../services/orders";
+import { getErrorMessage, ApiError } from "../../services/api";
 
 type Props = {
   isLoading: boolean;
   estimate?: EstimatePreviewDto;
+  error?: unknown;
 };
 
-// Línea de estimación en el resumen del carrito. Silenciosa ante errores:
-// nunca bloquea el checkout.
-export default function EstimatePreview({ isLoading, estimate }: Props) {
+// Línea de estimación y estado operacional en el resumen del carrito.
+export default function EstimatePreview({ isLoading, estimate, error }: Props) {
   if (isLoading) {
     return (
       <div
@@ -24,21 +25,77 @@ export default function EstimatePreview({ isLoading, estimate }: Props) {
       </div>
     );
   }
+
+  if (error) {
+    const isApiError = error instanceof ApiError;
+    const code = isApiError ? error.code : "";
+    const isClosed = code === "BRANCHES_CLOSED" || code === "BRANCH_CLOSED";
+    const isStockError =
+      code === "NO_STOCK_IN_AREA" ||
+      code === "PRODUCT_OUT_OF_STOCK" ||
+      code === "PRODUCT_INSUFFICIENT_STOCK";
+
+    if (isClosed) {
+      return (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3.5 text-xs text-amber-200 flex items-start gap-2.5">
+          <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold text-amber-300">Sucursales no disponibles</p>
+            <p className="text-white/80 leading-relaxed">{getErrorMessage(error)}</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (isStockError) {
+      return (
+        <div className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-200 flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold text-rose-300">Disponibilidad en sucursales abiertas</p>
+            <p className="text-white/80 leading-relaxed">{getErrorMessage(error)}</p>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="rounded-2xl bg-red-500/10 border border-red-500/30 p-3 text-xs text-red-200 flex items-start gap-2.5">
+        <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+        <p className="text-white/80">{getErrorMessage(error)}</p>
+      </div>
+    );
+  }
+
   if (!estimate) return null;
+
   return (
-    <div className="flex justify-between items-center">
-      <span className="text-white/60 flex items-center gap-1.5">
-        <Timer className="w-3.5 h-3.5" aria-hidden="true" />
-        Tiempo de entrega
-      </span>
-      <span className="font-bold tabular-nums">
-        ~{estimate.totalMinutes} min
-        <span className="font-normal text-white/50">
-          {" "}
-          ({estimate.prepMinutes} prep
-          {estimate.tripMinutes != null ? ` + ${estimate.tripMinutes} viaje` : ""})
+    <div className="space-y-2">
+      <div className="flex justify-between items-center">
+        <span className="text-white/60 flex items-center gap-1.5">
+          <Timer className="w-3.5 h-3.5" aria-hidden="true" />
+          Tiempo de entrega
         </span>
-      </span>
+        <span className="font-bold tabular-nums">
+          ~{estimate.totalMinutes} min
+          <span className="font-normal text-white/50">
+            {" "}
+            ({estimate.prepMinutes} prep
+            {estimate.tripMinutes != null ? ` + ${estimate.tripMinutes} viaje` : ""})
+          </span>
+        </span>
+      </div>
+
+      {estimate.branchName && (
+        <div className="flex items-center gap-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20 px-3 py-2 text-xs text-cyan-200">
+          <Store className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+          <span className="leading-tight">
+            Tu pedido será despachado desde{" "}
+            <span className="font-bold text-white">{estimate.branchName}</span>{" "}
+            para garantizar todos tus productos seleccionados.
+          </span>
+        </div>
+      )}
     </div>
   );
 }

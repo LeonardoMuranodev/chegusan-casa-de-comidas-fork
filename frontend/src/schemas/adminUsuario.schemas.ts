@@ -57,6 +57,8 @@ const commonUserSchema = {
     .max(20, "Máximo 20 caracteres"),
   apartment: z.string().trim().optional(),
   instructions: z.string().trim().optional(),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
   birth_date: z
     .string({ required_error: "La fecha de nacimiento es obligatoria" })
     .min(1, { message: "La fecha de nacimiento es obligatoria" })

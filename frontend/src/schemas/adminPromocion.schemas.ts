@@ -34,6 +34,10 @@ export const promotionFormSchema = z
         .optional(),
     ),
     isActive: z.boolean(),
+    branchId: z.preprocess(
+      (v) => (v === "" ? null : v),
+      z.string().uuid({ message: "Sucursal inválida" }).nullable().optional(),
+    ),
     productIds: z
       .array(z.string().uuid())
       .min(1, { message: "Seleccioná al menos un producto" }),

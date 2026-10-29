@@ -26,7 +26,7 @@ const row = (overrides: Partial<ProductUnitsDto> = {}): ProductUnitsDto => ({
   name: "Pizza Test",
   unitsSold: 10,
   revenue: 10000,
-  isDeleted: false,
+  isInactive: false,
   ...overrides,
 });
 
@@ -91,22 +91,22 @@ describe("normalización de filas del ranking", () => {
     expect(fila.fullName).toBe(largo);
   });
 
-  it("marca los productos con borrado lógico en el eje", () => {
-    const [fila] = buildUnitsRankingRows([row({ isDeleted: true })]);
+  it("marca los productos desactivados en el eje", () => {
+    const [fila] = buildUnitsRankingRows([row({ isInactive: true })]);
 
-    expect(fila.name).toContain("(dado de baja)");
-    expect(fila.isDeleted).toBe(true);
+    expect(fila.name).toContain("(desactivado)");
+    expect(fila.isInactive).toBe(true);
   });
 
   it("no marca los productos activos", () => {
-    const [fila] = buildUnitsRankingRows([row({ isDeleted: false })]);
+    const [fila] = buildUnitsRankingRows([row({ isInactive: false })]);
 
-    expect(fila.name).not.toContain("dado de baja");
+    expect(fila.name).not.toContain("desactivado");
   });
 
-  it("mantiene las unidades de un producto dado de baja: tiene ventas históricas", () => {
+  it("mantiene las unidades de un producto desactivado: tiene ventas históricas", () => {
     const [fila] = buildUnitsRankingRows([
-      row({ isDeleted: true, unitsSold: 7 }),
+      row({ isInactive: true, unitsSold: 7 }),
     ]);
 
     expect(fila.unitsSold).toBe(7);

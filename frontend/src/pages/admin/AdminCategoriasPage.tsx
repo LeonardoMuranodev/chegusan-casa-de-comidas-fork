@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { LayoutGrid, Pencil, Plus, RotateCcw, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
+import { LayoutGrid, Pencil, Plus, ToggleLeft, ToggleRight } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
@@ -13,26 +13,16 @@ import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import {
   useCategories,
-  useDeleteCategory,
-  useRestoreCategory,
   useSetCategoryActive,
 } from "../../services/categories";
 
-const ACTIVE_FILTERS = [
-  { value: "", label: "Todos los estados", dot: "bg-cream/25" },
-  { value: "true", label: "Activas", dot: "bg-emerald-400" },
+// Por defecto solo se muestran las categorías activas; las desactivadas se ven
+// eligiendo "Desactivados" en el filtro.
+const STATUS_FILTERS = [
+  { value: "true", label: "Activos", dot: "bg-emerald-400" },
   {
     value: "false",
-    label: "Inactivas",
-    dot: "bg-cream/10 border border-cream/25",
-  },
-];
-
-const DELETED_FILTERS = [
-  { value: "", label: "Sin archivados", dot: "bg-cream/25" },
-  {
-    value: "true",
-    label: "Archivadas",
+    label: "Desactivados",
     dot: "bg-cream/10 border border-cream/25",
   },
 ];
@@ -44,9 +34,8 @@ export default function AdminCategoriasPage() {
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
   const search = searchParams.get("search") || "";
-  const isActive = searchParams.get("isActive");
-  const deleted = searchParams.get("deleted");
-  const archived = deleted === "true";
+  const statusParam = searchParams.get("isActive");
+  const statusFilter = statusParam === "false" ? "false" : "true";
 
   const [searchInput, setSearchInput] = useState(search);
 
@@ -70,14 +59,10 @@ export default function AdminCategoriasPage() {
     page,
     limit,
     search: search || undefined,
-    deleted: archived ? true : undefined,
-    isActive:
-      isActive !== null && isActive !== "" ? isActive === "true" : undefined,
+    isActive: statusFilter === "true",
   });
 
-  const deleteCategory = useDeleteCategory();
   const setCategoryActive = useSetCategoryActive();
-  const restoreCategory = useRestoreCategory();
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -85,20 +70,6 @@ export default function AdminCategoriasPage() {
     else next.delete(key);
     if (key !== "page") next.set("page", "1");
     setSearchParams(next);
-  };
-
-  const handleDelete = async (target: { id: string; name: string }) => {
-    const ok = await confirm({
-      title: "Eliminar categoría",
-      message: `¿Seguro que querés eliminar ${target.name}? Se archivará, sus productos quedarán ocultos y podrás restaurarla después.`,
-      confirmLabel: "Eliminar",
-    });
-    if (!ok) return;
-    deleteCategory.mutate(target.id, {
-      onError: (err) => {
-        void alert({ title: "Atención", message: getErrorMessage(err) });
-      },
-    });
   };
 
   const handleSetStatus = async (target: {
@@ -119,7 +90,7 @@ export default function AdminCategoriasPage() {
     }
     const ok = await confirm({
       title: "Desactivar categoría",
-      message: `¿Seguro que querés desactivar ${target.name}? Se ocultará del catálogo y no se podrán crear productos en ella.`,
+      message: `¿Seguro que querés desactivar ${target.name}? Se ocultará del catálogo, sus productos quedarán ocultos y no se podrán crear productos en ella.`,
       confirmLabel: "Desactivar",
     });
     if (!ok) return;
@@ -133,19 +104,10 @@ export default function AdminCategoriasPage() {
     );
   };
 
-  const handleRestore = (target: { id: string }) => {
-    restoreCategory.mutate(target.id, {
-      onError: (err) => {
-        void alert({ title: "Atención", message: getErrorMessage(err) });
-      },
-    });
-  };
-
   const getStatusLabel = (active: boolean) =>
-    archived ? "Archivada" : active ? "Activa" : "Inactiva";
+    active ? "Activa" : "Desactivada";
 
-  const getStatusVariant = (active: boolean) =>
-    !archived && active ? "primary" : "gray";
+  const getStatusVariant = (active: boolean) => (active ? "primary" : "gray");
 
   return (
     <>
@@ -174,22 +136,10 @@ export default function AdminCategoriasPage() {
           aria-label="Buscar categoría"
         />
         <InputSelect
-          value={isActive || ""}
+          value={statusFilter}
           onChange={(value) => updateParam("isActive", value)}
           aria-label="Filtrar por estado"
-          options={ACTIVE_FILTERS.map((filter) => ({
-            value: filter.value,
-            label: filter.label,
-            dotClass: filter.dot,
-          }))}
-          size="sm"
-          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
-        />
-        <InputSelect
-          value={deleted || ""}
-          onChange={(value) => updateParam("deleted", value)}
-          aria-label="Filtrar por archivadas"
-          options={DELETED_FILTERS.map((filter) => ({
+          options={STATUS_FILTERS.map((filter) => ({
             value: filter.value,
             label: filter.label,
             dotClass: filter.dot,
@@ -293,77 +243,50 @@ export default function AdminCategoriasPage() {
                   >
                     <RowActions
                       label={`Acciones de ${category.name}`}
-                      items={
-                        archived
+                      items={[
+                        {
+                          label: "Editar",
+                          icon: (
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          ),
+                          to: `/admin/categorias/${category.id}/editar`,
+                        },
+                        ...(category.isActive
                           ? [
                               {
-                                label: "Restaurar",
+                                label: "Desactivar",
                                 icon: (
-                                  <RotateCcw
+                                  <ToggleLeft
                                     className="w-4 h-4"
                                     aria-hidden="true"
                                   />
                                 ),
-                                onClick: () => handleRestore(category),
+                                onClick: () =>
+                                  handleSetStatus({
+                                    id: category.id,
+                                    name: category.name,
+                                    active: true,
+                                  }),
                               },
                             ]
                           : [
                               {
-                                label: "Editar",
+                                label: "Activar",
                                 icon: (
-                                  <Pencil className="w-4 h-4" aria-hidden="true" />
+                                  <ToggleRight
+                                    className="w-4 h-4"
+                                    aria-hidden="true"
+                                  />
                                 ),
-                                to: `/admin/categorias/${category.id}/editar`,
-                              },
-                              ...(category.isActive
-                                ? [
-                                    {
-                                      label: "Desactivar",
-                                      icon: (
-                                        <ToggleLeft
-                                          className="w-4 h-4"
-                                          aria-hidden="true"
-                                        />
-                                      ),
-                                      onClick: () =>
-                                        handleSetStatus({
-                                          id: category.id,
-                                          name: category.name,
-                                          active: true,
-                                        }),
-                                    },
-                                  ]
-                                : [
-                                    {
-                                      label: "Activar",
-                                      icon: (
-                                        <ToggleRight
-                                          className="w-4 h-4"
-                                          aria-hidden="true"
-                                        />
-                                      ),
-                                      onClick: () =>
-                                        handleSetStatus({
-                                          id: category.id,
-                                          name: category.name,
-                                          active: false,
-                                        }),
-                                    },
-                                  ]),
-                              {
-                                label: "Eliminar",
-                                icon: (
-                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
-                                ),
-                                danger: true,
                                 onClick: () =>
-                                  handleDelete({
+                                  handleSetStatus({
                                     id: category.id,
                                     name: category.name,
+                                    active: false,
                                   }),
                               },
-                            ]
-                      }
+                            ]),
+                      ]}
                     />
                   </div>
                 </div>

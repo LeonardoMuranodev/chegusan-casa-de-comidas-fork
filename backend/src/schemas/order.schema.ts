@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+/**
+ * Catálogo histórico de estados de pedido.
+ *
+ * Los estados son configurables desde el panel de administración (tabla
+ * `order_statuses`); estas constantes son el VALOR POR DEFECTO que replica el
+ * seeder `20261015000000-seed-order-statuses.js` y sirve de fallback cuando la
+ * tabla está vacía (tests con sync({force:true}) sin seeders, entorno sin
+ * migrar). El runtime lee el catálogo desde `orderStatus.service`.
+ */
 export const ORDER_STATUSES = [
   'Pendiente',
   'Confirmado',
@@ -41,6 +50,20 @@ export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   Cancelado: [],
 };
 
+/**
+ * Estados desde los que un CLIENTE (dueño del pedido) puede cancelarlo.
+ *
+ * Es más restrictivo que ORDER_STATUS_TRANSITIONS: el administrador puede
+ * cancelar desde cualquier estado no terminal (hasta 'Despachado'), pero el
+ * cliente sólo mientras el pedido todavía no entró en preparación. A partir de
+ * 'En preparación' el local ya comprometió insumos/mano de obra, así que la
+ * cancelación queda en manos del administrador.
+ *
+ * Vive acá y no inline en el servicio para que el frontend y el backend no
+ * diverjan si mañana cambia la política.
+ */
+export const CLIENT_CANCELLABLE_STATUSES: OrderStatus[] = ['Pendiente', 'Confirmado'];
+
 const orderItemSchema = z.object({
   productId: z.string().uuid(),
   quantity: z.number().int().min(1).max(100),
@@ -55,6 +78,7 @@ export const createOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1).max(50),
   paymentMethod: z.string().min(1).max(100).optional().nullable(),
   branchId: z.string().uuid().optional().nullable(),
+  expectedBranchId: z.string().uuid().optional().nullable(),
   addressId: z.string().uuid().optional().nullable(),
   deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
@@ -75,17 +99,18 @@ export const orderParamsSchema = z.object({
 export const orderQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(ORDER_STATUSES, {
-    errorMap: () => ({ message: 'El estado especificado no es válido.' }),
-  }).optional(),
+  // El catálogo de estados es configurable en BD: la validación contra los
+  // estados vigentes se hace en order.service (contra getOrderStatusConfig()).
+  status: z.string().trim().min(1, 'El estado no puede estar vacío.').max(50).optional(),
   branchId: z.string().uuid().optional(),
   search: z.string().max(100).optional(),
 });
 
 export const updateOrderStatusSchema = z.object({
-  status: z.enum(ORDER_STATUSES, {
-    errorMap: () => ({ message: 'El estado especificado no es válido.' }),
-  }),
+  // Ver comentario en orderQuerySchema: la pertenencia al catálogo dinámico
+  // se valida en updateOrderStatus para poder responder 400 VALIDATION_ERROR
+  // con issues[0].field === 'status' cuando el estado no existe.
+  status: z.string().trim().min(1, 'El estado no puede estar vacío.').max(50),
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;

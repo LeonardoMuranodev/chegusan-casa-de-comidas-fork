@@ -1,5 +1,6 @@
 import type { OrderDto } from "../../services/orders";
 import { formatBranchAddress, formatPrice } from "../../utils/format";
+import AppliedPromotionsList from "../pedidos/AppliedPromotionsList";
 import CustomizationList from "../pedidos/CustomizationList";
 
 // Mismo dato fiscal ficticio que genera el PDF en el backend (ticket.service.ts).
@@ -120,10 +121,17 @@ export default function TicketSheet({
           <span>AR$ {formatPrice(subtotal)}</span>
         </div>
         {order != null && Number(order.discount) > 0 && (
-          <div className="flex justify-between">
-            <span>Descuentos (promos)</span>
-            <span>-AR$ {formatPrice(Number(order.discount))}</span>
-          </div>
+          <>
+            <div className="flex justify-between">
+              <span>Descuentos (promos)</span>
+              <span>-AR$ {formatPrice(Number(order.discount))}</span>
+            </div>
+            <AppliedPromotionsList
+              promotions={order.appliedPromotions}
+              tone="light"
+              className="pl-2 border-l border-ink/15"
+            />
+          </>
         )}
       </div>
 

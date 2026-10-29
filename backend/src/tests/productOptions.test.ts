@@ -213,5 +213,29 @@ describe('Product Options Controller Tests', () => {
       expect(response.body.data[0]).not.toHaveProperty('options');
       expect(response.body.data[0].hasOptions).toBe(true);
     });
+
+    it('no lista productos de categorías inactivas', async () => {
+      const inactiveCategory = await Category.create({
+        name: 'Categoría inactiva productos',
+        imageUrl: 'http://test.com/cat-inactiva.png',
+        isActive: false,
+      });
+      const hiddenProduct = await Product.create({
+        name: 'Producto oculto',
+        description: null,
+        price: 1000,
+        imageUrl: 'http://test.com/oculto.png',
+        stock: 10,
+        isAvailable: true,
+        categoryId: inactiveCategory.id,
+      });
+
+      const response = await request(app).get('/api/products?limit=100');
+
+      expect(response.status).toBe(200);
+      expect(
+        response.body.data.some((product: { id: string }) => product.id === hiddenProduct.id),
+      ).toBe(false);
+    });
   });
 });

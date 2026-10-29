@@ -47,6 +47,17 @@ export interface PromotionProductRef {
   isAvailable: boolean;
 }
 
+/** Producto que conforma un combo. Sólo lo expone el backend para type 'combo'. */
+export interface PublicPromotionProduct {
+  id: string;
+  name: string;
+  price: number;
+  imageUrl: string | null;
+  isAvailable: boolean;
+  stock: number;
+  hasOptions: boolean;
+}
+
 export interface PublicPromotion {
   id: string;
   name: string;
@@ -58,6 +69,8 @@ export interface PublicPromotion {
   endTime: string;
   imageUrl: string | null;
   isLive: boolean;
+  /** Presente sólo en promociones de tipo 'combo'. */
+  products?: PublicPromotionProduct[];
 }
 
 export interface Promotion {
@@ -71,6 +84,9 @@ export interface Promotion {
   endTime: string;
   imageUrl: string | null;
   isActive: boolean;
+  /** Sucursal de la promoción. `null` = global (todas las sucursales). */
+  branchId: string | null;
+  branch?: { id: string; name: string } | null;
   products?: PromotionProductRef[];
   createdAt: string;
   updatedAt: string;
@@ -81,6 +97,7 @@ export interface PromotionsQuery {
   limit?: number;
   isActive?: boolean;
   search?: string;
+  branchId?: string;
 }
 
 export interface PromotionPayload {
@@ -93,6 +110,7 @@ export interface PromotionPayload {
   endTime: string;
   imageUrl?: string | null;
   isActive?: boolean;
+  branchId?: string | null;
   productIds: string[];
 }
 

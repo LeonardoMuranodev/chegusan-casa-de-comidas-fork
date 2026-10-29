@@ -1,5 +1,6 @@
 import Button from "../ui/Button";
 import Card from "../ui/Card";
+import AppliedPromotionsList from "../pedidos/AppliedPromotionsList";
 import CustomizationList from "../pedidos/CustomizationList";
 import type { OrderDto } from "../../services/orders";
 import { formatPrice } from "../../utils/format";
@@ -44,11 +45,17 @@ export default function OrderSummaryCard({ order }: Props) {
           </div>
         ))}
         {Number(order.discount) > 0 && (
-          <div className="flex justify-between">
-            <span className="text-white/90">Descuentos</span>
-            <span className="font-bold text-emerald-400">
-              − AR$ {formatPrice(Number(order.discount))}
-            </span>
+          <div className="grid gap-1.5">
+            <div className="flex justify-between">
+              <span className="text-white/90">Descuentos</span>
+              <span className="font-bold text-emerald-400">
+                − AR$ {formatPrice(Number(order.discount))}
+              </span>
+            </div>
+            <AppliedPromotionsList
+              promotions={order.appliedPromotions}
+              className="pl-2 border-l border-emerald-400/20"
+            />
           </div>
         )}
         <div className="border-t border-white/10 pt-3 flex justify-between items-center">

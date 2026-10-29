@@ -27,8 +27,14 @@ export const errorHandler = (
   }
 
   if (err instanceof ApiError) {
-    logger.warn({ reqId: _req.reqId, code: err.code, message: err.message }, 'ApiError occurred');
-    res.status(err.statusCode).json({ error: { code: err.code, message: err.message } });
+    logger.warn({ reqId: _req.reqId, code: err.code, message: err.message, details: err.details }, 'ApiError occurred');
+    res.status(err.statusCode).json({
+      error: {
+        code: err.code,
+        message: err.message,
+        ...(err.details ? { details: err.details } : {}),
+      },
+    });
     return;
   }
 

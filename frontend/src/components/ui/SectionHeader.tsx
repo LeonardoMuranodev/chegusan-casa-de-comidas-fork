@@ -14,15 +14,15 @@ export default function SectionHeader({
   const Tag = level;
   return (
     <div
-      className="flex flex-col sm:flex-row sm:items-end justify-center gap-4 w-full"
+      className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 w-full"
     >
-      <div>
+      <div className="text-left">
         <Tag
-          className={`font-display font-extrabold text-center text-32 tracking-tight text-balance${level === "h1" ? " text-cream" : ""}`}
+          className={`font-display font-extrabold text-left text-32 tracking-tight text-balance${level === "h1" ? " text-cream" : ""}`}
         >
           {title}
         </Tag>
-        {subtitle && <p className="text-lg md-text-sm text-center text-white/75 mt-1">{subtitle}</p>}
+        {subtitle && <p className="text-[15px] sm:text-base text-left text-white/60 mt-1">{subtitle}</p>}
       </div>
       {action}
     </div>

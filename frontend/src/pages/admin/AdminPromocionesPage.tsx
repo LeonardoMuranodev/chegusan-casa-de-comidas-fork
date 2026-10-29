@@ -8,6 +8,7 @@ import Pagination from "../../components/ui/Pagination";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
+import { useBranches } from "../../services/branches";
 import { useDeletePromotion, usePromotions } from "../../services/promotions";
 
 const ACTIVE_FILTERS = [
@@ -28,12 +29,16 @@ export default function AdminPromocionesPage() {
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 12;
   const isActive = searchParams.get("isActive");
+  const branchId = searchParams.get("branchId") || "";
 
   const { data, isLoading, error, refetch } = usePromotions({
     page,
     limit,
     isActive: isActive && isActive !== "" ? isActive === "true" : undefined,
+    branchId: branchId || undefined,
   });
+
+  const { data: branchesData } = useBranches({ limit: 100, isActive: true });
 
   const deletePromotion = useDeletePromotion();
 
@@ -81,7 +86,7 @@ export default function AdminPromocionesPage() {
         }
       />
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <InputSelect
           value={isActive || ""}
             onChange={(value) => updateParam("isActive", value)}
@@ -91,6 +96,22 @@ export default function AdminPromocionesPage() {
             label: filter.label,
             dotClass: filter.dot,
           }))}
+          size="sm"
+          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+        />
+
+        <InputSelect
+          value={branchId}
+          onChange={(value) => updateParam("branchId", value)}
+          aria-label="Filtrar por sucursal"
+          options={[
+            { value: "", label: "Todas las sucursales" },
+            ...(branchesData?.data.map((branch) => ({
+              value: branch.id,
+              label: branch.name,
+            })) || []),
+          ]}
+          placeholder="Todas las sucursales"
           size="sm"
           containerClassName="w-full sm:w-auto sm:min-w-[215px]"
         />
@@ -134,7 +155,7 @@ export default function AdminPromocionesPage() {
                 endTime={promo.endTime}
                 imageUrl={promo.imageUrl}
                 isActive={promo.isActive}
-                showStatus={false}
+                branchName={promo.branch?.name ?? "Global"}
               onEdit={() => navigate(`/admin/promociones/${promo.id}/editar`)}
               onDelete={() =>
                 handleDelete({ id: promo.id, name: promo.name })

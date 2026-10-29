@@ -1,5 +1,7 @@
+import { Notification } from './Notification';
 import { sequelize } from '../config/database';
 import { Branch } from './Branch';
+import { BranchProduct } from './BranchProduct';
 import { BranchSchedule } from './BranchSchedule';
 import { Category } from './Category';
 import { Product } from './Product';
@@ -7,6 +9,7 @@ import { ProductOption } from './ProductOption';
 import { Order } from './Order';
 import { OrderDetail } from './OrderDetail';
 import { OrderDetailCustomization } from './OrderDetailCustomization';
+import { OrderPromotion } from './OrderPromotion';
 import { StatusHistory } from './StatusHistory';
 import { Role } from './Role';
 import { User } from './User';
@@ -14,6 +17,22 @@ import { Promotion } from './Promotion';
 import { PromotionProduct } from './PromotionProduct';
 import { Claim } from './Claim';
 import { Address } from './Address';
+import { OrderStatus } from './OrderStatus';
+import { OrderStatusTransition } from './OrderStatusTransition';
+
+OrderStatus.hasMany(OrderStatusTransition, {
+  foreignKey: 'fromStatusId',
+  as: 'outgoingTransitions',
+  onDelete: 'CASCADE',
+});
+OrderStatusTransition.belongsTo(OrderStatus, { foreignKey: 'fromStatusId', as: 'fromStatus' });
+
+OrderStatus.hasMany(OrderStatusTransition, {
+  foreignKey: 'toStatusId',
+  as: 'incomingTransitions',
+  onDelete: 'CASCADE',
+});
+OrderStatusTransition.belongsTo(OrderStatus, { foreignKey: 'toStatusId', as: 'toStatus' });
 
 Category.hasMany(Product, { foreignKey: 'categoryId', as: 'products' });
 Product.belongsTo(Category, { foreignKey: 'categoryId', as: 'category' });
@@ -32,6 +51,11 @@ OrderDetailCustomization.belongsTo(OrderDetail, { foreignKey: 'orderDetailId', a
 
 Order.hasMany(StatusHistory, { foreignKey: 'orderId', as: 'statusHistories' });
 StatusHistory.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
+
+Order.hasMany(OrderPromotion, { foreignKey: 'orderId', as: 'appliedPromotions', onDelete: 'CASCADE' });
+OrderPromotion.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
+OrderPromotion.belongsTo(Promotion, { foreignKey: 'promotionId', as: 'promotion' });
+Promotion.hasMany(OrderPromotion, { foreignKey: 'promotionId', as: 'orderPromotions' });
 
 Branch.hasMany(BranchSchedule, { foreignKey: 'branchId', as: 'schedules', onDelete: 'CASCADE' });
 BranchSchedule.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
@@ -66,9 +90,39 @@ Product.belongsToMany(Promotion, {
   as: 'promotions',
 });
 
+Branch.hasMany(Promotion, { foreignKey: 'branchId', as: 'promotions' });
+Promotion.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+// BranchProduct: relación N:M entre Branch y Product con atributos extra
+Branch.hasMany(BranchProduct, { foreignKey: 'branchId', as: 'branchProducts', onDelete: 'CASCADE' });
+BranchProduct.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+Product.hasMany(BranchProduct, { foreignKey: 'productId', as: 'branchProducts', onDelete: 'CASCADE' });
+BranchProduct.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
+
+Branch.belongsToMany(Product, {
+  through: BranchProduct,
+  foreignKey: 'branchId',
+  otherKey: 'productId',
+  as: 'stockedProducts',
+});
+Product.belongsToMany(Branch, {
+  through: BranchProduct,
+  foreignKey: 'productId',
+  otherKey: 'branchId',
+  as: 'stockedBranches',
+});
+
+
+// Relaciones de Notificaciones
+User.hasMany(Notification, { foreignKey: 'userId', as: 'notifications', onDelete: 'CASCADE' });
+Notification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 export {
+  Notification,
   sequelize,
   Branch,
+  BranchProduct,
   BranchSchedule,
   Category,
   Product,
@@ -76,6 +130,7 @@ export {
   Order,
   OrderDetail,
   OrderDetailCustomization,
+  OrderPromotion,
   StatusHistory,
   Role,
   User,
@@ -83,4 +138,6 @@ export {
   PromotionProduct,
   Claim,
   Address,
+  OrderStatus,
+  OrderStatusTransition,
 };

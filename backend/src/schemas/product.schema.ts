@@ -37,10 +37,6 @@ export const productQuerySchema = z.object({
   outOfStock: z.enum(['true', 'false']).optional(),
   sort: z.enum(['name', 'stock']).optional(),
   order: z.enum(['asc', 'desc']).optional(),
-  deleted: z
-    .enum(['true', 'false'])
-    .optional()
-    .transform((v) => (v === undefined ? undefined : v === 'true')),
 });
 
 export const setProductStatusSchema = z.object({

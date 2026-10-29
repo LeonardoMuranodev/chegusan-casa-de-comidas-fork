@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { MapPin, Pencil, RotateCcw, Store, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
+import { MapPin, Pencil, Store, ToggleLeft, ToggleRight } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
@@ -13,27 +13,17 @@ import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import {
   useBranches,
-  useDeleteBranch,
-  useRestoreBranch,
   useSetBranchActive,
 } from "../../services/branches";
 import { formatBranchAddress } from "../../utils/format";
 
-const ACTIVE_FILTERS = [
-  { value: "", label: "Todos los estados", dot: "bg-cream/25" },
-  { value: "true", label: "Activas", dot: "bg-emerald-400" },
+// Por defecto solo se muestran las sucursales activas; las desactivadas se ven
+// eligiendo "Desactivados" en el filtro.
+const STATUS_FILTERS = [
+  { value: "true", label: "Activos", dot: "bg-emerald-400" },
   {
     value: "false",
-    label: "Inactivas",
-    dot: "bg-cream/10 border border-cream/25",
-  },
-];
-
-const DELETED_FILTERS = [
-  { value: "", label: "Sin archivadas", dot: "bg-cream/25" },
-  {
-    value: "true",
-    label: "Archivadas",
+    label: "Desactivados",
     dot: "bg-cream/10 border border-cream/25",
   },
 ];
@@ -45,9 +35,8 @@ export default function AdminSucursalesPage() {
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
   const search = searchParams.get("search") || "";
-  const isActive = searchParams.get("isActive");
-  const deleted = searchParams.get("deleted");
-  const archived = deleted === "true";
+  const statusParam = searchParams.get("isActive");
+  const statusFilter = statusParam === "false" ? "false" : "true";
 
   const [searchInput, setSearchInput] = useState(search);
 
@@ -72,14 +61,10 @@ export default function AdminSucursalesPage() {
     page,
     limit,
     search: search || undefined,
-    deleted: archived ? true : undefined,
-    isActive:
-      isActive !== null && isActive !== "" ? isActive === "true" : undefined,
+    isActive: statusFilter === "true",
   });
 
-  const deleteBranch = useDeleteBranch();
   const setBranchActive = useSetBranchActive();
-  const restoreBranch = useRestoreBranch();
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -87,20 +72,6 @@ export default function AdminSucursalesPage() {
     else next.delete(key);
     if (key !== "page") next.set("page", "1");
     setSearchParams(next);
-  };
-
-  const handleDelete = async (target: { id: string; name: string }) => {
-    const ok = await confirm({
-      title: "Eliminar sucursal",
-      message: `¿Seguro que querés eliminar ${target.name}? Se archivará y podrás restaurarla después.`,
-      confirmLabel: "Eliminar",
-    });
-    if (!ok) return;
-    deleteBranch.mutate(target.id, {
-      onError: (err) => {
-        void alert({ title: "Atención", message: getErrorMessage(err) });
-      },
-    });
   };
 
   const handleSetStatus = async (target: {
@@ -135,19 +106,10 @@ export default function AdminSucursalesPage() {
     );
   };
 
-  const handleRestore = (target: { id: string }) => {
-    restoreBranch.mutate(target.id, {
-      onError: (err) => {
-        void alert({ title: "Atención", message: getErrorMessage(err) });
-      },
-    });
-  };
-
   const getStatusLabel = (active: boolean) =>
-    archived ? "Archivada" : active ? "Activa" : "Inactiva";
+    active ? "Activa" : "Desactivada";
 
-  const getStatusVariant = (active: boolean) =>
-    !archived && active ? "primary" : "gray";
+  const getStatusVariant = (active: boolean) => (active ? "primary" : "gray");
 
   return (
     <>
@@ -177,23 +139,10 @@ export default function AdminSucursalesPage() {
         />
 
         <InputSelect
-          value={isActive || ""}
+          value={statusFilter}
           onChange={(value) => updateParam("isActive", value)}
           aria-label="Filtrar por estado"
-          options={ACTIVE_FILTERS.map((filter) => ({
-            value: filter.value,
-            label: filter.label,
-            dotClass: filter.dot,
-          }))}
-          size="sm"
-          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
-        />
-
-        <InputSelect
-          value={deleted || ""}
-          onChange={(value) => updateParam("deleted", value)}
-          aria-label="Filtrar por archivadas"
-          options={DELETED_FILTERS.map((filter) => ({
+          options={STATUS_FILTERS.map((filter) => ({
             value: filter.value,
             label: filter.label,
             dotClass: filter.dot,
@@ -289,70 +238,48 @@ export default function AdminSucursalesPage() {
                   <div role="cell" className="col-span-2 md:col-span-1 flex items-center justify-end gap-1">
                     <RowActions
                       label={`Acciones de ${branch.name}`}
-                      items={
-                        archived
+                      items={[
+                        {
+                          label: "Editar",
+                          icon: <Pencil className="w-4 h-4" aria-hidden="true" />,
+                          to: `/admin/sucursales/${branch.id}/editar`,
+                        },
+                        ...(branch.isActive
                           ? [
                               {
-                                label: "Restaurar",
+                                label: "Desactivar",
                                 icon: (
-                                  <RotateCcw
+                                  <ToggleLeft
                                     className="w-4 h-4"
                                     aria-hidden="true"
                                   />
                                 ),
-                                onClick: () => handleRestore(branch),
+                                onClick: () =>
+                                  handleSetStatus({
+                                    id: branch.id,
+                                    name: branch.name,
+                                    active: true,
+                                  }),
                               },
                             ]
                           : [
                               {
-                                label: "Editar",
-                                icon: <Pencil className="w-4 h-4" aria-hidden="true" />,
-                                to: `/admin/sucursales/${branch.id}/editar`,
-                              },
-                              ...(branch.isActive
-                                ? [
-                                    {
-                                      label: "Desactivar",
-                                      icon: (
-                                        <ToggleLeft
-                                          className="w-4 h-4"
-                                          aria-hidden="true"
-                                        />
-                                      ),
-                                      onClick: () =>
-                                        handleSetStatus({
-                                          id: branch.id,
-                                          name: branch.name,
-                                          active: true,
-                                        }),
-                                    },
-                                  ]
-                                : [
-                                    {
-                                      label: "Activar",
-                                      icon: (
-                                        <ToggleRight
-                                          className="w-4 h-4"
-                                          aria-hidden="true"
-                                        />
-                                      ),
-                                      onClick: () =>
-                                        handleSetStatus({
-                                          id: branch.id,
-                                          name: branch.name,
-                                          active: false,
-                                        }),
-                                    },
-                                  ]),
-                              {
-                                label: "Eliminar",
-                                icon: <Trash2 className="w-4 h-4" aria-hidden="true" />,
-                                danger: true,
+                                label: "Activar",
+                                icon: (
+                                  <ToggleRight
+                                    className="w-4 h-4"
+                                    aria-hidden="true"
+                                  />
+                                ),
                                 onClick: () =>
-                                  handleDelete({ id: branch.id, name: branch.name }),
+                                  handleSetStatus({
+                                    id: branch.id,
+                                    name: branch.name,
+                                    active: false,
+                                  }),
                               },
-                            ]
-                      }
+                            ]),
+                      ]}
                     />
                   </div>
                 </div>

@@ -4,8 +4,10 @@ import Layout from "./components/Layout";
 import AdminRoute from "./components/AdminRoute";
 import RequireNoAdmin from "./components/guards/RequireNoAdmin";
 import RequireCustomer from "./components/guards/RequireCustomer";
+import RequireGuest from "./components/guards/RequireGuest";
 import AdminLayout from "./components/admin/AdminLayout";
 import ScrollToTop from "./components/ScrollToTop";
+import NotificationToastContainer from "./components/notifications/NotificationToastContainer";
 import Button from "./components/ui/Button";
 import { ModalProvider } from "./context/ModalContext";
 import HomePage from "./pages/HomePage";
@@ -29,6 +31,7 @@ const AdminUsuariosPage = lazy(() => import("./pages/admin/AdminUsuariosPage"));
 const AdminUsuarioFormPage = lazy(
   () => import("./pages/admin/AdminUsuarioFormPage"),
 );
+const AdminProfilePage = lazy(() => import("./pages/admin/AdminProfilePage"));
 const AdminReclamosPage = lazy(() => import("./pages/admin/AdminReclamosPage"));
 const AdminReclamoDetailPage = lazy(
   () => import("./pages/admin/AdminReclamoDetailPage"),
@@ -56,11 +59,20 @@ const AdminCategoriasPage = lazy(
 const AdminCategoriaFormPage = lazy(
   () => import("./pages/admin/AdminCategoriaFormPage"),
 );
+const AdminEstadosPedidoPage = lazy(
+  () => import("./pages/admin/AdminEstadosPedidoPage"),
+);
+const AdminEstadoPedidoFormPage = lazy(
+  () => import("./pages/admin/AdminEstadoPedidoFormPage"),
+);
 const AdminProductosPage = lazy(
   () => import("./pages/admin/AdminProductosPage"),
 );
 const AdminProductoFormPage = lazy(
   () => import("./pages/admin/AdminProductoFormPage"),
+);
+const AdminStockPage = lazy(
+  () => import("./pages/admin/AdminStockPage"),
 );
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
@@ -113,6 +125,7 @@ function App() {
     <BrowserRouter>
       <ModalProvider>
       <ScrollToTop />
+      <NotificationToastContainer />
       <Routes>
         {/* Rama tienda/cliente: Header cliente + Footer. Bloqueada para admin. */}
         <Route element={<Layout />}>
@@ -170,6 +183,16 @@ function App() {
               <StoreOnly>
                 <SignInPage />
               </StoreOnly>
+            }
+          />
+          <Route
+            path="/admin/login"
+            element={
+              <RequireGuest>
+                <Suspense fallback={<PageLoader />}>
+                  <SignInPage scope="admin" />
+                </Suspense>
+              </RequireGuest>
             }
           />
           <Route
@@ -259,6 +282,14 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <AdminUsuarioFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="profile"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminProfilePage />
               </Suspense>
             }
           />
@@ -375,6 +406,30 @@ function App() {
             }
           />
           <Route
+            path="estados-pedidos"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminEstadosPedidoPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="estados-pedidos/nuevo"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminEstadoPedidoFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="estados-pedidos/:id/editar"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminEstadoPedidoFormPage />
+              </Suspense>
+            }
+          />
+          <Route
             path="productos"
             element={
               <Suspense fallback={<PageLoader />}>
@@ -395,6 +450,14 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <AdminProductoFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="stock"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminStockPage />
               </Suspense>
             }
           />

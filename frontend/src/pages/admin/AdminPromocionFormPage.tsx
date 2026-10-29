@@ -17,6 +17,7 @@ import { InputTime } from "../../components/ui/InputTime";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { ApiError, getErrorMessage } from "../../services/api";
+import { useBranches } from "../../services/branches";
 import {
   useCreatePromotion,
   usePromotion,
@@ -49,6 +50,7 @@ export default function AdminPromocionFormPage() {
   } = usePromotion(id || "");
   const createPromotion = useCreatePromotion();
   const updatePromotion = useUpdatePromotion();
+  const { data: branchesData } = useBranches({ limit: 100, isActive: true });
 
   const {
     register,
@@ -70,6 +72,7 @@ export default function AdminPromocionFormPage() {
       endTime: "23:00",
       imageUrl: "",
       isActive: true,
+      branchId: "",
       productIds: [],
     },
   });
@@ -83,6 +86,7 @@ export default function AdminPromocionFormPage() {
     endTime: watch("endTime"),
     imageUrl: watch("imageUrl"),
     isActive: watch("isActive"),
+    branchId: watch("branchId"),
     productIds: watch("productIds"),
   };
   const initializingPromoId = useRef<string | null>(null);
@@ -104,7 +108,8 @@ export default function AdminPromocionFormPage() {
         endTime: existingPromo.endTime.slice(0, 5),
         imageUrl: existingPromo.imageUrl ?? "",
         isActive: existingPromo.isActive,
-              productIds: existingPromo.products?.map((promo) => promo.id) ?? [],
+        branchId: existingPromo.branchId ?? "",
+        productIds: existingPromo.products?.map((promo) => promo.id) ?? [],
       });
     }
   }, [isEditing, existingPromo, reset]);
@@ -256,6 +261,32 @@ export default function AdminPromocionFormPage() {
               />
             </div>
 
+            <div className="grid gap-1.5">
+              <InputSelect
+                label="Sucursal"
+                value={watched.branchId ?? ""}
+                onChange={(value) => {
+                  if ((watched.branchId ?? "") !== value) {
+                    setValue("productIds", [], { shouldValidate: false });
+                  }
+                  setValue("branchId", value, { shouldValidate: true });
+                }}
+                options={[
+                  { value: "", label: "Todas las sucursales (global)" },
+                  ...(branchesData?.data.map((branch) => ({
+                    value: branch.id,
+                    label: branch.name,
+                  })) || []),
+                ]}
+                placeholder="Todas las sucursales (global)"
+                size="md"
+                error={errors.branchId?.message as string}
+              />
+              <p className="text-xs text-white/50">
+                Sin sucursal, la promoción aplica a todas (global).
+              </p>
+            </div>
+
             <InputTextarea
               label="Descripción"
               placeholder="Contanos de qué trata la promo..."
@@ -275,6 +306,7 @@ export default function AdminPromocionFormPage() {
                     : "Productos incluidos"
                 }
                 filter={isHappyHour ? drinkFilter : undefined}
+                branchId={watched.branchId || undefined}
               />
               <FieldError
                 message={errors.productIds?.message}

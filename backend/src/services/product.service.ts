@@ -1,5 +1,5 @@
-import { Op } from 'sequelize';
-import { Category, Product, ProductOption, sequelize } from '../models';
+import { Op, Sequelize } from 'sequelize';
+import { Category, Product, ProductOption, Branch, BranchProduct, sequelize } from '../models';
 import {
   CreateProductInput,
   ListProductsQuery,
@@ -10,6 +10,7 @@ import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { buildProductPromotionsMap, PublicPromotion } from './promotion.service';
+import { getGlobalMaxStock, getGlobalMaxStockMap } from './branchStock.service';
 
 const PRODUCT_ATTRIBUTES = [
   'id',
@@ -37,6 +38,23 @@ const PRODUCT_OPTION_INCLUDE = {
   as: 'options',
   attributes: ['id', 'productId', 'type', 'name', 'priceDelta', 'isAvailable', 'sortOrder'],
 };
+
+/**
+ * Stock efectivo de un producto para listados y reportes: el máximo entre las
+ * sucursales activas (misma regla que `getGlobalMaxStockMap`). Si el producto
+ * todavía no tiene filas en `branch_products`, cae al stock legacy de products
+ * para no romper datos viejos. Se usa en el WHERE/ORDER para que los filtros de
+ * stock y el valor mostrado salgan de la misma fuente.
+ */
+const EFFECTIVE_STOCK_EXPR = `COALESCE((
+  SELECT MAX(bp.stock)
+  FROM branch_products AS bp
+  INNER JOIN branches AS b ON b.id = bp.branch_id
+  WHERE bp.product_id = "Product"."id"
+    AND bp.is_available = true
+    AND b.is_active = true
+    AND b.deleted_at IS NULL
+), "Product"."stock")`;
 
 // El include no ordena filas anidadas, así que el orden de presentación
 // (sortOrder, desempate por nombre) se resuelve acá, igual que en el editor admin.
@@ -73,39 +91,56 @@ export const listProducts = async (query: ListProductsQuery) => {
     outOfStock,
     sort = 'name',
     order = 'asc',
-    deleted,
   } = query;
 
-  const where: Record<string, unknown> = {};
+  const where: Record<string | symbol, unknown> = {};
   if (categoryId) where.categoryId = categoryId;
   if (isAvailable !== undefined) where.isAvailable = isAvailable === 'true';
   if (isFeatured !== undefined) where.isFeatured = isFeatured === 'true';
   if (search) where.name = { [Op.iLike]: `%${search}%` };
-  if (outOfStock !== undefined && outOfStock === 'true') where.stock = 0;
-  if (stockMax !== undefined) where.stock = { [Op.lt]: stockMax };
-  if (deleted === true) where.deleted_at = { [Op.ne]: null };
+
+  // Los filtros de stock miran el stock real por sucursal, no la columna legacy.
+  const stockFilters: unknown[] = [];
+  if (outOfStock !== undefined && outOfStock === 'true') {
+    stockFilters.push(Sequelize.where(Sequelize.literal(EFFECTIVE_STOCK_EXPR), 0));
+  }
+  if (stockMax !== undefined) {
+    stockFilters.push(
+      Sequelize.where(Sequelize.literal(EFFECTIVE_STOCK_EXPR), { [Op.lt]: stockMax }),
+    );
+  }
+  if (stockFilters.length > 0) where[Op.and] = stockFilters;
+
+  const orderClause =
+    sort === 'stock'
+      ? [[Sequelize.literal(EFFECTIVE_STOCK_EXPR), order]]
+      : [[sort, order]];
 
   const { rows, count } = await Product.findAndCountAll({
     where,
     attributes: PRODUCT_ATTRIBUTES,
-    include: [CATEGORY_INCLUDE],
-    order: [[sort, order]],
+    include: [{ ...CATEGORY_INCLUDE, where: { isActive: true }, required: true }],
+    order: orderClause as never,
     limit,
     offset: (page - 1) * limit,
-    paranoid: deleted === true ? false : undefined,
   });
 
-  const promotionsMap = await buildProductPromotionsMap();
-  // hasOptions es un flag liviano para el catálogo: si el producto tiene
-  // personalizaciones, el card no puede agregarlo directo (habría que elegir
-  // tamaño/sabor) y navega al detalle. El detalle trae las opciones completas.
-  const optionRows = await ProductOption.findAll({
-    where: { productId: rows.map((product) => product.id) },
-    attributes: ['productId'],
-  });
+  const productIds = rows.map((product) => product.id);
+  const [promotionsMap, optionRows, globalStockMap] = await Promise.all([
+    buildProductPromotionsMap(),
+    ProductOption.findAll({
+      where: { productId: productIds },
+      attributes: ['productId'],
+    }),
+    getGlobalMaxStockMap(productIds),
+  ]);
   const productsWithOptions = new Set(optionRows.map((option) => option.productId));
   const data = rows.map((product) => {
     const plain = product.get({ plain: true }) as Record<string, unknown>;
+    const branchStock = globalStockMap.get(plain.id as string);
+    if (branchStock !== undefined) {
+      plain.stock = branchStock;
+    }
     plain.promotions = promotionsMap.get(plain.id as string) ?? [];
     plain.hasOptions = productsWithOptions.has(plain.id as string);
     return plain;
@@ -121,8 +156,12 @@ export const getProductById = async (id: string) => {
     include: [CATEGORY_INCLUDE, PRODUCT_OPTION_INCLUDE],
   });
 
-  const promotionsMap = await buildProductPromotionsMap();
+  const [promotionsMap, maxBranchStock] = await Promise.all([
+    buildProductPromotionsMap(),
+    getGlobalMaxStock(id),
+  ]);
   const plain = product.get({ plain: true }) as Record<string, unknown>;
+  plain.stock = maxBranchStock;
   plain.promotions = promotionsMap.get(id) ?? [];
   plain.options = sortProductOptions(plain.options);
 
@@ -132,6 +171,22 @@ export const getProductById = async (id: string) => {
 export const createProduct = async (input: CreateProductInput) => {
   await assertCategoryActive(input.categoryId);
   const product = await Product.create(input);
+
+  // Inicializar automáticamente en branch_products para todas las sucursales existentes
+  const branches = await Branch.findAll({ attributes: ['id'] });
+  if (branches.length > 0) {
+    await BranchProduct.bulkCreate(
+      branches.map((b) => ({
+        branchId: b.id,
+        productId: product.id,
+        stock: 0,
+        minStockAlert: 5,
+        isAvailable: true,
+      })),
+      { ignoreDuplicates: true },
+    );
+  }
+
   return getProductById(product.id);
 };
 

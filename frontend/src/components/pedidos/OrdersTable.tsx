@@ -1,4 +1,8 @@
+import { useRef, useState } from "react";
 import type { OrderDto } from "../../services/orders";
+import { useCancelOrder } from "../../services/orders";
+import { getErrorMessage } from "../../services/api";
+import { useModal } from "../../context/ModalContext";
 import Card from "../ui/Card";
 import OrderRow from "./OrderRow";
 import { useRepeatOrder } from "../../hooks/useRepeatOrder";
@@ -30,6 +34,45 @@ function toPedido(order: OrderDto) {
 
 export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
   const repeatOrder = useRepeatOrder();
+  const cancelOrder = useCancelOrder();
+  const { confirm, alert } = useModal();
+  const inFlight = useRef(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const handleCancel = async (order: OrderDto) => {
+    // Guardia síncrona: isPending de react-query recién refleja el click en el
+    // siguiente render, así que entre ambos hay una ventana para un segundo
+    // envío. El ref se escribe en el acto.
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setCancellingId(order.id);
+    const shortId = String(order.id).slice(0, 8).toUpperCase();
+    try {
+      const ok = await confirm({
+        title: "Cancelar pedido",
+        message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
+        confirmLabel: "Sí, cancelar",
+        cancelLabel: "Volver",
+      });
+      if (!ok) return;
+
+      await cancelOrder.mutateAsync(order.id);
+      await alert({
+        title: "Pedido cancelado",
+        message: `El pedido #${shortId} se canceló correctamente.`,
+      });
+    } catch (err) {
+      await alert({
+        title: "No se pudo cancelar el pedido",
+        message: getErrorMessage(err),
+      });
+    } finally {
+      // En todos los caminos, incluido "el usuario cerró el diálogo", se libera
+      // la guarda para no dejar la fila bloqueada.
+      inFlight.current = false;
+      setCancellingId(null);
+    }
+  };
 
   if (orders.length === 0) {
     return (
@@ -69,6 +112,8 @@ export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
                 }
                 order={order}
                 onRepeat={repeatOrder}
+                onCancel={handleCancel}
+                cancelling={cancellingId === order.id}
               />
             );
           })}

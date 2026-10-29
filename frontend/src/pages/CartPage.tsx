@@ -4,20 +4,22 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import CardCart from "../components/carrito/CardCart";
 import EmptyCart from "../components/carrito/EmptyCart";
 import EstimatePreview from "../components/carrito/EstimatePreview";
+import ComboSuggestion from "../components/combo/ComboSuggestion";
 import AddressSearchBox from "../components/map/AddressSearchBox";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
+import Modal from "../components/ui/Modal";
 import SectionHeader from "../components/ui/SectionHeader";
 import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import * as addressService from "../services/address";
-import { getErrorMessage } from "../services/api";
+import { ApiError, getErrorMessage } from "../services/api";
 import { reversePlace, type GeocodedPlace, type LatLng } from "../services/geocode";
 import { useCreateOrder, useEstimatePreview } from "../services/orders";
 import { formatPrice } from "../utils/format";
 import { useDebouncedValue } from "../utils/estimate";
-import { lineDiscount } from "../utils/promotion";
+import { lineDiscount, twoForOneHint } from "../utils/promotion";
 import { lineUnitPrice } from "../utils/customization";
 import { usePublicBranches } from "../services/branches";
 
@@ -33,15 +35,18 @@ function CartPage() {
     updateQuantity,
     removeItem,
     clearCart,
+    getProductQuantity,
     getSubtotal,
     getDiscount,
+    getCombos,
+    getComboHints,
     getTotal,
     getTotalItems,
   } = useCart();
   const { isAuthenticated, loading, user } = useAuth();
   const navigate = useNavigate();
   const { mutate: createOrder, isPending, error } = useCreateOrder();
-  const { data: branchesData } = usePublicBranches({ limit: 20 });
+  const { data: branchesData } = usePublicBranches({ limit: 20, isActive: true });
 
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [coords, setCoords] = useState<LatLng | null>(null);
@@ -49,16 +54,33 @@ function CartPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
   const [resolving, setResolving] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
+  const [isNavigatingToTracking, setIsNavigatingToTracking] = useState(false);
+  const [closedBranchModal, setClosedBranchModal] = useState<{
+    isOpen: boolean;
+    message: string;
+  }>({ isOpen: false, message: "" });
+  const [reassignedModal, setReassignedModal] = useState<{
+    isOpen: boolean;
+    newBranchId: string;
+    newBranchName: string;
+    message: string;
+  }>({
+    isOpen: false,
+    newBranchId: "",
+    newBranchName: "",
+    message: "",
+  });
+
   const debouncedAddress = useDebouncedValue(deliveryAddress);
   const previewItems = items.map(({ product, quantity }) => ({
     productId: product.id,
     quantity,
   }));
-  const { data: estimate, isLoading: estimateLoading } = useEstimatePreview(
-    previewItems,
-    debouncedAddress,
-    items.length > 0,
-  );
+  const {
+    data: estimate,
+    isLoading: estimateLoading,
+    error: estimateError,
+  } = useEstimatePreview(previewItems, debouncedAddress, items.length > 0);
 
   useEffect(() => {
     if (user?.address) setDeliveryAddress(user.address);
@@ -129,7 +151,7 @@ function CartPage() {
     return <Navigate to="/login" replace />;
   }
 
-  const handleConfirm = () => {
+  const handleConfirm = (overrideBranchId?: string) => {
     if (!isAuthenticated) {
       navigate("/login");
       return;
@@ -147,21 +169,81 @@ function CartPage() {
         addressId: selectedAddressId || undefined,
         latitude: coords?.latitude ?? undefined,
         longitude: coords?.longitude ?? undefined,
+        branchId: overrideBranchId || undefined,
+        expectedBranchId: overrideBranchId || estimate?.branchId || undefined,
       },
       {
         onSuccess: (order) => {
+          setIsNavigatingToTracking(true);
           clearCart();
           navigate(`/seguimiento/${order.id}`);
+        },
+        onError: (err) => {
+          if (err instanceof ApiError) {
+            if (err.code === "BRANCH_REASSIGNED") {
+              const details = err.details as
+                | { newBranchId?: string; newBranchName?: string }
+                | undefined;
+              setReassignedModal({
+                isOpen: true,
+                newBranchId: details?.newBranchId ?? "",
+                newBranchName: details?.newBranchName ?? "otra sucursal",
+                message: err.message,
+              });
+              return;
+            }
+            if (err.code === "BRANCH_CLOSED" || err.code === "BRANCHES_CLOSED") {
+              setClosedBranchModal({
+                isOpen: true,
+                message: err.message,
+              });
+            }
+          }
         },
       },
     );
   };
 
   if (items.length === 0) {
+    if (isNavigatingToTracking) {
+      return <PageLoaderSkeleton />;
+    }
     return <EmptyCart />;
   }
 
   const branches = branchesData?.data ?? [];
+
+  const combos = getCombos();
+  const combosApplied = combos.length > 0;
+  const combosTotal = combos.reduce((sum, combo) => sum + combo.amount, 0);
+  const pendingComboHints = getComboHints().filter((hint) => hint.missing.length > 0);
+
+  const isEstimateClosed =
+    estimateError instanceof ApiError &&
+    (estimateError.code === "BRANCHES_CLOSED" || estimateError.code === "BRANCH_CLOSED");
+  const isEstimateNoStock =
+    estimateError instanceof ApiError &&
+    (estimateError.code === "NO_STOCK_IN_AREA" ||
+      estimateError.code === "PRODUCT_OUT_OF_STOCK" ||
+      estimateError.code === "PRODUCT_INSUFFICIENT_STOCK");
+
+  const isOrderDisabled =
+    isPending ||
+    items.length === 0 ||
+    estimateLoading ||
+    Boolean(estimateError);
+
+  const buttonText = isPending
+    ? "Confirmando..."
+    : estimateLoading
+    ? "Verificando sucursal..."
+    : isEstimateClosed
+    ? "Sucursales cerradas"
+    : isEstimateNoStock
+    ? "Sin stock en sucursales abiertas"
+    : estimateError
+    ? "No se puede confirmar"
+    : "Confirmar pedido";
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
@@ -170,17 +252,24 @@ function CartPage() {
         title="Tu carrito"
         subtitle="Revisá tu pedido antes de confirmarlo."
       />
-      <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
-        <div className="space-y-4">
+
+      <div className="grid lg:grid-cols-[1fr_380px] gap-8 items-start">
+        <div className="grid gap-4">
           {items.map(({ product, quantity, options, lineId }) => {
             const isDrink = product.category?.name === "Bebidas";
-            const promo = lineDiscount(
-              product.price,
-              quantity,
-              product.promotions,
-              isDrink,
-            );
+            // Si ganó un combo, las promos de línea no se aplican: mostramos el
+            // combo como badge y el descuento se desglosa en el resumen.
+            const linePromo = combosApplied
+              ? { amount: 0, label: null, discountPercent: 0 }
+              : lineDiscount(product.price, quantity, product.promotions, isDrink);
+            const inCombo = combosApplied && combos.some((c) => c.productIds.includes(product.id));
             const lineTotal = lineUnitPrice(product, options) * quantity;
+            const productQuantity = getProductQuantity(product.id);
+            const canIncrease = productQuantity < product.stock;
+            const promoHint =
+              !combosApplied && !inCombo && productQuantity === 1 && canIncrease
+                ? twoForOneHint(product.price, productQuantity, product.promotions, isDrink)
+                : null;
             return (
               <CardCart
                 key={lineId}
@@ -188,13 +277,26 @@ function CartPage() {
                 options={options}
                 lineId={lineId}
                 quantity={quantity}
-                promo={promo}
+                promo={linePromo}
+                promoHint={promoHint}
+                badge={inCombo ? "En combo" : null}
                 lineTotal={lineTotal}
+                canIncrease={canIncrease}
                 onRemove={removeItem}
                 onUpdateQuantity={updateQuantity}
               />
             );
           })}
+
+          {pendingComboHints.map((hint) => (
+            <ComboSuggestion
+              key={hint.promotionId}
+              promotion={hint.promotion}
+              products={hint.missing}
+              title={`Completá el combo ${hint.name}`}
+              addAllLabel="Agregar todo el combo"
+            />
+          ))}
 
           <div className="flex gap-2">
             <Button to="/catalogo" variant="secondary" size="sm">
@@ -220,19 +322,47 @@ function CartPage() {
                 AR$ {formatPrice(getSubtotal())}
               </span>
             </div>
-            {getDiscount() > 0 && (
-              <div className="flex justify-between">
-                <span className="text-white/60">Descuentos</span>
-                <span className="font-bold text-emerald-400">
-                  − AR$ {formatPrice(getDiscount())}
-                </span>
-              </div>
+            {combosApplied ? (
+              <>
+                {combos.map((combo) => (
+                  <div key={combo.promotionId} className="flex justify-between">
+                    <span className="text-white/60">
+                      Combo {combo.name}
+                      {combo.sets > 1 ? ` ×${combo.sets}` : ""}
+                    </span>
+                    <span className="font-bold text-emerald-400">
+                      − AR$ {formatPrice(combo.amount)}
+                    </span>
+                  </div>
+                ))}
+                {getDiscount() > combosTotal && (
+                  <div className="flex justify-between">
+                    <span className="text-white/60">Otras promos</span>
+                    <span className="font-bold text-emerald-400">
+                      − AR$ {formatPrice(getDiscount() - combosTotal)}
+                    </span>
+                  </div>
+                )}
+              </>
+            ) : (
+              getDiscount() > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-white/60">Descuentos</span>
+                  <span className="font-bold text-emerald-400">
+                    − AR$ {formatPrice(getDiscount())}
+                  </span>
+                </div>
+              )
             )}
             <div className="flex justify-between">
               <span className="text-white/60">Envío</span>
               <span className="font-bold text-emerald-400">Gratis</span>
             </div>
-            <EstimatePreview isLoading={estimateLoading} estimate={estimate} />
+            <EstimatePreview
+              isLoading={estimateLoading}
+              estimate={estimate}
+              error={estimateError}
+            />
             <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-2">
               <label
                 htmlFor="deliveryAddress"
@@ -272,6 +402,8 @@ function CartPage() {
                   branches={branches}
                   height={240}
                   focusKey={focusKey}
+                  showRoute
+                  routeBranchId={estimate?.branchId ?? null}
                 />
               </Suspense>
               <p className="text-xs text-cream/50">
@@ -310,18 +442,18 @@ function CartPage() {
               </span>
             </div>
             <Button
-              onClick={handleConfirm}
-              disabled={isPending || items.length === 0}
+              onClick={() => handleConfirm()}
+              disabled={isOrderDisabled}
               variant="primary"
               size="md"
               className="w-full py-3"
             >
-              {isPending ? "Confirmando..." : "Confirmar pedido"}
-              {!isPending && (
+              {buttonText}
+              {!isOrderDisabled && !isPending && (
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               )}
             </Button>
-            {error && (
+            {error && !closedBranchModal.isOpen && (
               <p role="alert" className="text-xs text-red-400 text-center">
                 {getErrorMessage(error)}
               </p>
@@ -329,6 +461,95 @@ function CartPage() {
           </div>
         </aside>
       </div>
+
+      {closedBranchModal.isOpen && (
+        <Modal
+          title="Sucursal no disponible"
+          message="La sucursal asignada acaba de cerrar o entrar en horario de descanso."
+          danger
+          onClose={() => setClosedBranchModal({ isOpen: false, message: "" })}
+          actions={[
+            {
+              label: "Ver horarios y sucursales",
+              variant: "secondary",
+              onClick: () => {
+                setClosedBranchModal({ isOpen: false, message: "" });
+                navigate("/nosotros");
+              },
+            },
+            {
+              label: "Entendido",
+              variant: "primary",
+              onClick: () => setClosedBranchModal({ isOpen: false, message: "" }),
+            },
+          ]}
+        >
+          <div className="space-y-3 text-xs text-cream/80 text-center">
+            <p className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl text-amber-200">
+              {closedBranchModal.message}
+            </p>
+            <p className="text-cream/60">
+              Tu pedido <strong>no ha sido procesado ni cobrado</strong>. Podrás volver a intentar tu compra cuando la sucursal vuelva a estar operativa.
+            </p>
+          </div>
+        </Modal>
+      )}
+
+      {reassignedModal.isOpen && (
+        <Modal
+          title="Cambio de sucursal"
+          message="La sucursal prevista originalmente cerró o cambió de turno."
+          onClose={() =>
+            setReassignedModal({
+              isOpen: false,
+              newBranchId: "",
+              newBranchName: "",
+              message: "",
+            })
+          }
+          actions={[
+            {
+              label: `Confirmar con ${reassignedModal.newBranchName}`,
+              variant: "primary",
+              onClick: () => {
+                const targetBranchId = reassignedModal.newBranchId;
+                setReassignedModal({
+                  isOpen: false,
+                  newBranchId: "",
+                  newBranchName: "",
+                  message: "",
+                });
+                handleConfirm(targetBranchId);
+              },
+            },
+            {
+              label: "Revisar carrito",
+              variant: "secondary",
+              onClick: () =>
+                setReassignedModal({
+                  isOpen: false,
+                  newBranchId: "",
+                  newBranchName: "",
+                  message: "",
+                }),
+            },
+          ]}
+        >
+          <div className="space-y-3 text-xs text-cream/80 text-center">
+            <div className="bg-cyan-500/10 border border-cyan-500/30 p-3.5 rounded-2xl text-cyan-200 space-y-1.5">
+              <p className="font-bold text-sm text-white">
+                Este pedido será tomado por {reassignedModal.newBranchName}
+              </p>
+              <p className="text-cyan-200/80 leading-relaxed">
+                {reassignedModal.message}
+              </p>
+            </div>
+            <p className="text-cream/60">
+              Para tu tranquilidad, el pedido <strong>no ha sido cobrado</strong> hasta que aceptes la nueva sucursal asignada.
+            </p>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

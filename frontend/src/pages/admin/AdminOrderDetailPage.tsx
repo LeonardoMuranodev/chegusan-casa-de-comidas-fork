@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import OrderBadge from "../../components/pedidos/OrderBadge";
+import AppliedPromotionsList from "../../components/pedidos/AppliedPromotionsList";
 import CustomizationList from "../../components/pedidos/CustomizationList";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import Button from "../../components/ui/Button";
@@ -10,10 +11,13 @@ import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import { Printer } from "lucide-react";
 import {
-  ORDER_STATUS_TRANSITIONS,
   useOrder,
   useUpdateOrderStatus,
 } from "../../services/orders";
+import {
+  isCancellationEstado,
+  useTransitionsMap,
+} from "../../services/orderStatuses";
 import type { PedidoEstado } from "../../types/pedido";
 import { formatPrice } from "../../utils/format";
 
@@ -22,6 +26,7 @@ export default function AdminOrderDetailPage() {
   const { data: order, isLoading, error } = useOrder(id ?? "");
   const { confirm, alert } = useModal();
   const updateStatus = useUpdateOrderStatus();
+  const transitionsMap = useTransitionsMap();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
 
@@ -63,8 +68,7 @@ export default function AdminOrderDetailPage() {
     minute: "2-digit",
   });
 
-  const nextStates: PedidoEstado[] =
-    ORDER_STATUS_TRANSITIONS[order.currentStatus] ?? [];
+  const nextStates: PedidoEstado[] = transitionsMap.get(order.currentStatus) ?? [];
 
   const etaLabel = order.estimatedDeliveryAt
     ? new Date(order.estimatedDeliveryAt).toLocaleString("es-AR", {
@@ -88,7 +92,7 @@ export default function AdminOrderDetailPage() {
     inFlight.current = true;
     setBusy(true);
     try {
-      if (next === "Cancelado") {
+      if (isCancellationEstado(next)) {
         const ok = await confirm({
           title: "Cancelar pedido",
           message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
@@ -168,10 +172,12 @@ export default function AdminOrderDetailPage() {
                   key={next}
                   onClick={() => handleTransition(next)}
                   disabled={busy || updateStatus.isPending}
-                  variant={next === "Cancelado" ? "secondary" : "primary"}
+                  variant={isCancellationEstado(next) ? "secondary" : "primary"}
                   size="sm"
                 >
-                  {next === "Cancelado" ? "Cancelar pedido" : `Marcar ${next}`}
+                  {isCancellationEstado(next)
+                    ? "Cancelar pedido"
+                    : `Marcar ${next}`}
                 </Button>
               ))}
             </div>
@@ -298,11 +304,17 @@ export default function AdminOrderDetailPage() {
           ))}
         </ul>
         {Number(order.discount) > 0 && (
-          <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center text-sm">
-            <span className="text-cream/60">Descuentos</span>
-            <span className="font-bold text-emerald-400">
-              − AR$ {formatPrice(Number(order.discount))}
-            </span>
+          <div className="border-t border-cream/10 mt-3 pt-3 grid gap-1.5 text-sm">
+            <div className="flex justify-between items-center">
+              <span className="text-cream/60">Descuentos</span>
+              <span className="font-bold text-emerald-400">
+                − AR$ {formatPrice(Number(order.discount))}
+              </span>
+            </div>
+            <AppliedPromotionsList
+              promotions={order.appliedPromotions}
+              className="pl-2 border-l border-emerald-400/20"
+            />
           </div>
         )}
         <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center">

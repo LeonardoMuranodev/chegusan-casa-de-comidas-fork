@@ -1,9 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate, useParams } from "react-router-dom";
-import { Loader2 } from "lucide-react";
-import DayPicker from "../../components/admin/DayPicker";
+import {
+  Check,
+  Clock,
+  Copy,
+  Loader2,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import ErrorState from "../../components/ui/ErrorState";
@@ -13,9 +19,12 @@ import { InputTime } from "../../components/ui/InputTime";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import AddressFields from "../../components/AddressFields";
+import AddressMapField from "../../components/map/AddressMapField";
+import { branchIconActive } from "../../components/map/leafletIcons";
 import { ApiError, getErrorMessage } from "../../services/api";
 import {
   useBranch,
+  useBranches,
   useCreateBranch,
   useUpdateBranch,
 } from "../../services/branches";
@@ -24,6 +33,16 @@ import {
   branchFormSchema,
   type BranchFormData,
 } from "../../schemas/adminSucursal.schemas";
+
+const WEEKDAYS = [
+  { id: 1, name: "Lunes", short: "Lun" },
+  { id: 2, name: "Martes", short: "Mar" },
+  { id: 3, name: "Miércoles", short: "Mié" },
+  { id: 4, name: "Jueves", short: "Jue" },
+  { id: 5, name: "Viernes", short: "Vie" },
+  { id: 6, name: "Sábado", short: "Sáb" },
+  { id: 0, name: "Domingo", short: "Dom" },
+];
 
 export default function AdminSucursalFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -39,10 +58,14 @@ export default function AdminSucursalFormPage() {
   } = useBranch(id || "");
   const createBranch = useCreateBranch();
   const updateBranch = useUpdateBranch();
+  const { data: branchesData } = useBranches({ limit: 50 });
 
-  const [selectedDays, setSelectedDays] = useState<number[]>([1, 2, 3, 4, 5]);
-  const [openingTime, setOpeningTime] = useState("10:00");
-  const [closingTime, setClosingTime] = useState("23:00");
+  // Pestaña del día actualmente seleccionado para editar turnos (1 = Lunes)
+  const [activeDayTab, setActiveDayTab] = useState<number>(1);
+  // Estado para el modal de copiar horarios
+  const [showCopyModal, setShowCopyModal] = useState<boolean>(false);
+  const [copyTargetDays, setCopyTargetDays] = useState<number[]>([]);
+  const [copySuccessMessage, setCopySuccessMessage] = useState<string | null>(null);
 
   const {
     register,
@@ -75,6 +98,12 @@ export default function AdminSucursalFormPage() {
   });
 
   const watched = watch();
+  const schedules = watched.schedules || [];
+
+  const otherBranches = useMemo(
+    () => (branchesData?.data ?? []).filter((branch) => branch.id !== id),
+    [branchesData, id],
+  );
 
   useEffect(() => {
     if (isEditing && existing) {
@@ -86,28 +115,115 @@ export default function AdminSucursalFormPage() {
         postalCode: existing.postalCode || "",
         phone: existing.phone ?? "",
         imageUrl: existing.imageUrl ?? "",
+        latitude: existing.latitude ?? null,
+        longitude: existing.longitude ?? null,
         isActive: existing.isActive,
-        schedules: existing.schedules ?? [],
+        schedules: (existing.schedules ?? []).map((s) => ({
+          dayOfWeek: s.dayOfWeek,
+          openingTime: s.openingTime.slice(0, 5),
+          closingTime: s.closingTime.slice(0, 5),
+        })),
       });
-      if (existing.schedules?.length) {
-        setSelectedDays(existing.schedules.map((schedule) => schedule.dayOfWeek));
-        setOpeningTime(existing.schedules[0].openingTime.slice(0, 5));
-        setClosingTime(existing.schedules[0].closingTime.slice(0, 5));
-      }
     }
   }, [isEditing, existing, reset]);
 
-  // Sincroniza schedules con DayPicker + horarios
-  useEffect(() => {
-    const schedules = selectedDays.map((day) => ({
-      dayOfWeek: day,
-      openingTime,
-      closingTime,
-    }));
-    setValue("schedules", schedules as unknown as BranchFormData["schedules"], {
-      shouldValidate: true,
-    });
-  }, [selectedDays, openingTime, closingTime, setValue]);
+  // Turnos del día seleccionado
+  const activeDayShifts = useMemo(() => {
+    return schedules
+      .map((s, index) => ({ ...s, originalIndex: index }))
+      .filter((s) => s.dayOfWeek === activeDayTab);
+  }, [schedules, activeDayTab]);
+
+  const isOpenActiveDay = activeDayShifts.length > 0;
+
+  // Alternar apertura del día actual
+  const handleToggleActiveDay = () => {
+    if (isOpenActiveDay) {
+      // Quitar todos los turnos de este día
+      const updated = schedules.filter((s) => s.dayOfWeek !== activeDayTab);
+      setValue("schedules", updated, { shouldValidate: true });
+    } else {
+      // Agregar turno inicial por defecto
+      const updated = [
+        ...schedules,
+        { dayOfWeek: activeDayTab, openingTime: "10:00", closingTime: "23:00" },
+      ];
+      setValue("schedules", updated, { shouldValidate: true });
+    }
+  };
+
+  // Modificar turno
+  const handleUpdateShift = (
+    originalIndex: number,
+    field: "openingTime" | "closingTime",
+    value: string,
+  ) => {
+    const updated = [...schedules];
+    updated[originalIndex] = {
+      ...updated[originalIndex],
+      [field]: value,
+    };
+    setValue("schedules", updated, { shouldValidate: true });
+  };
+
+  // Agregar turno al día actual
+  const handleAddShift = () => {
+    const dayShifts = schedules.filter((s) => s.dayOfWeek === activeDayTab);
+    let defaultOpen = "14:00";
+    let defaultClose = "20:00";
+
+    if (dayShifts.length > 0) {
+      const lastClose = dayShifts[dayShifts.length - 1].closingTime;
+      const [h, m] = lastClose.split(":").map(Number);
+      const nextH = Math.min(23, h + 1);
+      defaultOpen = `${String(nextH).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      defaultClose = `${String(Math.min(23, nextH + 4)).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
+
+    const updated = [
+      ...schedules,
+      {
+        dayOfWeek: activeDayTab,
+        openingTime: defaultOpen,
+        closingTime: defaultClose,
+      },
+    ];
+    setValue("schedules", updated, { shouldValidate: true });
+  };
+
+  // Eliminar un turno específico
+  const handleRemoveShift = (originalIndex: number) => {
+    const updated = schedules.filter((_, idx) => idx !== originalIndex);
+    setValue("schedules", updated, { shouldValidate: true });
+  };
+
+  // Copiar horarios del día activo a los días seleccionados
+  const handleApplyCopy = () => {
+    if (copyTargetDays.length === 0) return;
+    const sourceShifts = schedules.filter((s) => s.dayOfWeek === activeDayTab);
+
+    // Filtrar los días de destino para reemplazarlos
+    let updated = schedules.filter((s) => !copyTargetDays.includes(s.dayOfWeek));
+
+    // Si el día fuente está abierto, clonar sus turnos a cada día de destino
+    if (sourceShifts.length > 0) {
+      for (const targetDay of copyTargetDays) {
+        for (const shift of sourceShifts) {
+          updated.push({
+            dayOfWeek: targetDay,
+            openingTime: shift.openingTime,
+            closingTime: shift.closingTime,
+          });
+        }
+      }
+    }
+
+    setValue("schedules", updated, { shouldValidate: true });
+    setShowCopyModal(false);
+    setCopyTargetDays([]);
+    setCopySuccessMessage("¡Horarios copiados exitosamente!");
+    setTimeout(() => setCopySuccessMessage(null), 3000);
+  };
 
   const onSubmit = async (data: BranchFormData) => {
     setServerError(null);
@@ -120,6 +236,8 @@ export default function AdminSucursalFormPage() {
         postalCode: data.postalCode,
         phone: data.phone,
         imageUrl: data.imageUrl,
+        latitude: data.latitude ?? null,
+        longitude: data.longitude ?? null,
         isActive: data.isActive,
         schedules: data.schedules,
       };
@@ -164,56 +282,76 @@ export default function AdminSucursalFormPage() {
       </div>
     );
 
+  const activeDayObj = WEEKDAYS.find((w) => w.id === activeDayTab) || WEEKDAYS[0];
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <Breadcrumb
         items={[
+          { label: "Admin", to: "/admin" },
           { label: "Sucursales", to: "/admin/sucursales" },
-          { label: isEditing ? "Editar sucursal" : "Nueva sucursal" },
+          {
+            label: isEditing
+              ? existing?.name || "Editar sucursal"
+              : "Nueva sucursal",
+          },
         ]}
       />
 
-      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
-        <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
-          <SectionHeader
-            title={isEditing ? "Editar sucursal" : "Nueva sucursal"}
-            subtitle="La ubicación se calcula automáticamente desde la dirección."
-          />
-        </div>
+      <SectionHeader
+        title={isEditing ? `Editar: ${existing?.name}` : "Nueva sucursal"}
+        subtitle="Configurá los datos de la sucursal, su ubicación en el mapa y sus horarios de atención por día."
+      />
 
-        <form
-          className="p-6 grid gap-4"
-          onSubmit={handleSubmit(onSubmit)}
-          noValidate
-        >
-          {serverError && (
-            <div role="alert" className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full">
-              {serverError}
-            </div>
-          )}
+      <div className="bg-surface rounded-20 p-6 md:p-8 border border-white/10 shadow-card">
+        {serverError && (
+          <div
+            role="alert"
+            className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm"
+          >
+            {serverError}
+          </div>
+        )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+        {copySuccessMessage && (
+          <div
+            role="status"
+            className="mb-6 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm flex items-center gap-2"
+          >
+            <Check className="w-4 h-4 text-emerald-400" />
+            {copySuccessMessage}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          <div className="grid gap-4">
             <Input
-              label="Nombre"
-              required
-              placeholder="Casa Central"
+              label="Nombre de la sucursal *"
+              placeholder="Ej. Sucursal Caballito"
               {...register("name")}
-              error={errors.name?.message as string}
+              error={errors.name?.message}
+            />
+
+            <AddressFields
+              register={register}
+              errors={errors}
+              showApartmentAndInstructions={false}
+            />
+
+            <AddressMapField
+              setValue={setValue}
+              watch={watch}
+              branches={otherBranches}
+              valueIcon={branchIconActive}
             />
 
             <Input
-              label="Teléfono"
-              required
-              type="tel"
-              autoComplete="tel"
-              inputMode="tel"
-              placeholder="1140000000"
+              label="Teléfono de contacto *"
+              placeholder="11-2345-6789"
               {...register("phone")}
-              error={errors.phone?.message as string}
+              error={errors.phone?.message}
             />
           </div>
-
-          <AddressFields register={register} errors={errors} showApartmentAndInstructions={false} />
 
           <div className="grid gap-3">
             <label
@@ -243,26 +381,142 @@ export default function AdminSucursalFormPage() {
             />
           </div>
 
-          <div className="grid gap-3">
-            <span className="text-xs font-bold tracking-widest text-white/70">
-              Horarios *
-            </span>
-            <DayPicker value={selectedDays} onChange={setSelectedDays} />
-            <FieldError message={errors.schedules?.message} />
-            <div className="grid grid-cols-2 gap-4 items-start">
-              <InputTime
-                label="Apertura"
-                required
-                value={openingTime}
-                onChange={setOpeningTime}
-              />
-              <InputTime
-                label="Cierre"
-                required
-                value={closingTime}
-                onChange={setClosingTime}
-              />
+          {/* BLOQUE SEMANAL INTEGRADO DE HORARIOS */}
+          <div className="rounded-2xl border border-white/15 bg-black/40 p-5 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div>
+                <span className="text-sm font-bold text-white flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-brand" />
+                  Horarios de Atención Semanales
+                </span>
+                <p className="text-xs text-white/60 mt-0.5">
+                  Configurá uno o más turnos por día. Podés dejar horas de descanso o siesta.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCopyTargetDays(
+                    WEEKDAYS.filter((w) => w.id !== activeDayTab).map((w) => w.id),
+                  );
+                  setShowCopyModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 text-white/90 border border-white/10 transition-colors cursor-pointer self-start sm:self-auto"
+              >
+                <Copy className="w-3.5 h-3.5 text-brand" />
+                Copiar a otros días...
+              </button>
             </div>
+
+            {/* Barra de Pills Semanales (Lun a Dom) */}
+            <div className="flex flex-wrap gap-2">
+              {WEEKDAYS.map((day) => {
+                const dayCount = schedules.filter((s) => s.dayOfWeek === day.id).length;
+                const isActive = activeDayTab === day.id;
+
+                return (
+                  <button
+                    key={day.id}
+                    type="button"
+                    onClick={() => setActiveDayTab(day.id)}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer border ${
+                      isActive
+                        ? "bg-brand/20 text-brand border-brand ring-1 ring-brand"
+                        : dayCount > 0
+                          ? "bg-white/5 text-white border-white/20 hover:border-white/40"
+                          : "bg-black/50 text-white/40 border-white/10 hover:border-white/25"
+                    }`}
+                  >
+                    <span>{day.short}</span>
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        dayCount > 0
+                          ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]"
+                          : "bg-white/20"
+                      }`}
+                      title={dayCount > 0 ? `${dayCount} turno(s)` : "Cerrado"}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Editor del día activo */}
+            <div className="bg-black/60 border border-white/10 rounded-xl p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-white">
+                  Día: <span className="text-brand font-bold">{activeDayObj.name}</span>
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-white/60">
+                    {isOpenActiveDay ? "Abre este día" : "Cerrado todo el día"}
+                  </span>
+                  <InputToggle
+                    id={`toggle-day-${activeDayTab}`}
+                    checked={isOpenActiveDay}
+                    onChange={handleToggleActiveDay}
+                    label={`Abrir ${activeDayObj.name}`}
+                  />
+                </div>
+              </div>
+
+              {isOpenActiveDay ? (
+                <div className="space-y-3 pt-2 border-t border-white/10">
+                  {activeDayShifts.map((shift, idx) => (
+                    <div
+                      key={shift.originalIndex}
+                      className="flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-white/5 p-3 rounded-lg border border-white/10"
+                    >
+                      <span className="text-xs font-bold text-white/70 min-w-16">
+                        Turno {idx + 1}
+                      </span>
+                      <div className="grid grid-cols-2 gap-3 flex-1 w-full sm:w-auto">
+                        <InputTime
+                          label="Desde"
+                          required
+                          value={shift.openingTime}
+                          onChange={(val) =>
+                            handleUpdateShift(shift.originalIndex, "openingTime", val)
+                          }
+                        />
+                        <InputTime
+                          label="Hasta"
+                          required
+                          value={shift.closingTime}
+                          onChange={(val) =>
+                            handleUpdateShift(shift.originalIndex, "closingTime", val)
+                          }
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveShift(shift.originalIndex)}
+                        title="Eliminar este turno"
+                        className="p-2 text-white/40 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer self-end sm:self-center"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={handleAddShift}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-brand bg-brand/10 hover:bg-brand/20 border border-brand/30 transition-colors cursor-pointer mt-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Agregar otro turno / intervalo
+                  </button>
+                </div>
+              ) : (
+                <div className="py-4 text-center text-xs text-white/40 border-t border-white/10">
+                  La sucursal permanecerá cerrada durante todo el día {activeDayObj.name}.
+                </div>
+              )}
+            </div>
+
+            <FieldError message={errors.schedules?.message} />
           </div>
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
@@ -270,7 +524,7 @@ export default function AdminSucursalFormPage() {
               htmlFor="toggle-sucursal"
               className="text-sm font-bold text-white cursor-pointer"
             >
-              Sucursal activa
+              Sucursal activa en el sistema
             </label>
             <InputToggle
               id="toggle-sucursal"
@@ -306,8 +560,104 @@ export default function AdminSucursalFormPage() {
           </div>
         </form>
       </div>
+
+      {/* Modal / Diálogo para Copiar Horarios */}
+      {showCopyModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+        >
+          <div className="bg-surface border border-white/15 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Copy className="w-4 h-4 text-brand" />
+                Copiar horarios de {activeDayObj.name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowCopyModal(false)}
+                className="text-white/50 hover:text-white text-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-white/70">
+              Seleccioná a qué días querés replicar la configuración de turnos de{" "}
+              <strong className="text-brand">{activeDayObj.name}</strong>:
+            </p>
+
+            <div className="flex flex-wrap gap-2 pt-1 pb-2">
+              <button
+                type="button"
+                onClick={() => setCopyTargetDays([1, 2, 3, 4, 5].filter((d) => d !== activeDayTab))}
+                className="px-2.5 py-1 rounded-full text-2xs font-semibold bg-white/10 hover:bg-white/15 text-white/80 border border-white/15 cursor-pointer"
+              >
+                Lunes a Viernes
+              </button>
+              <button
+                type="button"
+                onClick={() => setCopyTargetDays([6, 0].filter((d) => d !== activeDayTab))}
+                className="px-2.5 py-1 rounded-full text-2xs font-semibold bg-white/10 hover:bg-white/15 text-white/80 border border-white/15 cursor-pointer"
+              >
+                Fines de semana
+              </button>
+              <button
+                type="button"
+                onClick={() => setCopyTargetDays(WEEKDAYS.filter((w) => w.id !== activeDayTab).map((w) => w.id))}
+                className="px-2.5 py-1 rounded-full text-2xs font-semibold bg-white/10 hover:bg-white/15 text-white/80 border border-white/15 cursor-pointer"
+              >
+                Toda la semana
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {WEEKDAYS.filter((w) => w.id !== activeDayTab).map((w) => {
+                const checked = copyTargetDays.includes(w.id);
+                return (
+                  <label
+                    key={w.id}
+                    className="flex items-center justify-between p-2.5 rounded-lg bg-black/40 border border-white/10 hover:border-white/20 cursor-pointer"
+                  >
+                    <span className="text-xs text-white font-medium">{w.name}</span>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setCopyTargetDays([...copyTargetDays, w.id]);
+                        } else {
+                          setCopyTargetDays(copyTargetDays.filter((d) => d !== w.id));
+                        }
+                      }}
+                      className="rounded border-white/20 bg-black text-brand focus:ring-brand"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="flex gap-2 pt-2 border-t border-white/10">
+              <Button
+                variant="secondary"
+                onClick={() => setShowCopyModal(false)}
+                className="flex-1"
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="primary"
+                onClick={handleApplyCopy}
+                disabled={copyTargetDays.length === 0}
+                className="flex-1"
+              >
+                Aplicar copia
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
-

@@ -1,3 +1,4 @@
+import NotificationBell from "../notifications/NotificationBell";
 import { useEffect, useState } from "react";
 import Brand from "../Brand";
 import { Menu } from "lucide-react";
@@ -44,7 +45,9 @@ function AdminHeader({ onMenu }: AdminHeaderProps) {
           <Brand to="/admin" />
         </div>
 
-        <div className="flex-1" aria-hidden="true" />
+        <div className="flex-1 flex justify-end items-center">
+          <NotificationBell />
+        </div>
       </div>
     </header>
   );

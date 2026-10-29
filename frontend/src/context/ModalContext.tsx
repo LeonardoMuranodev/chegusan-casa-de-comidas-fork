@@ -53,7 +53,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [deleteState, setDeleteState] = useState<DeleteState | null>(null);
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const { clearCart } = useCart();
   const navigate = useNavigate();
 
@@ -114,9 +114,9 @@ export function ModalProvider({ children }: { children: ReactNode }) {
       logout();
       clearCart();
       setLogoutOpen(false);
-      navigate("/login");
+      navigate(user?.rol === "administrador" ? "/admin/login" : "/login");
     }
-  }, [logout, clearCart, navigate]);
+  }, [logout, clearCart, navigate, user]);
 
   const handleDeleteAccount = useCallback(async () => {
     if (!deleteState || deleteState.busy) return;

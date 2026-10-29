@@ -1,5 +1,9 @@
 import { InputSelect } from "../ui/InputSelect";
 import { InputSearch } from "../ui/InputSearch";
+import {
+  FALLBACK_ORDER_STATUSES,
+  useOrderStatuses,
+} from "../../services/orderStatuses";
 
 interface AdminOrderFiltersProps {
   status: string;
@@ -13,19 +17,18 @@ interface AdminOrderFiltersProps {
   branches: { id: string; name: string }[];
 }
 
-// Cada dot replica la variante que OrderBadge usa para ese estado, para que el
-// filtro y la fila de la tabla hablen el mismo idioma de color.
-const STATUS_OPTIONS = [
-  { value: "", label: "Todos los estados", dot: "bg-cream/25" },
-  { value: "Pendiente", label: "Pendiente", dot: "bg-gray-500" },
-  { value: "Confirmado", label: "Confirmado", dot: "bg-blue-500" },
-  { value: "En preparación", label: "En preparación", dot: "bg-sun" },
-  { value: "Listo para entregar", label: "Listo para entregar", dot: "bg-violet-500" },
-  { value: "Despachado", label: "Despachado", dot: "bg-brand" },
-  { value: "En camino", label: "En camino", dot: "bg-indigo-500" },
-  { value: "Entregado", label: "Entregado", dot: "bg-emerald-500" },
-  { value: "Cancelado", label: "Cancelado", dot: "bg-rose-500" },
-];
+// Clases de punto para los estados del sistema (replican OrderBadge). Los
+// estados configurados con color propio usan el hex del catálogo.
+const SYSTEM_DOTS: Record<string, string> = {
+  Pendiente: "bg-gray-500",
+  Confirmado: "bg-blue-500",
+  "En preparación": "bg-sun",
+  "Listo para entregar": "bg-violet-500",
+  Despachado: "bg-brand",
+  "En camino": "bg-indigo-500",
+  Entregado: "bg-emerald-500",
+  Cancelado: "bg-rose-500",
+};
 
 const ALL_BRANCHES = {
   value: "",
@@ -43,6 +46,25 @@ export default function AdminOrderFilters({
   onSearchSubmit,
   branches,
 }: AdminOrderFiltersProps) {
+  const { data } = useOrderStatuses();
+  // El filtro es un uso de "alta": solo ofrece estados activos. Los
+  // inactivos siguen en el catálogo para que un pedido parado en uno
+  // pueda avanzar (ver AdminOrderDetailPage).
+  const statuses = (data ?? FALLBACK_ORDER_STATUSES).filter(
+    (s) => s.isActive,
+  );
+
+  // Opciones del filtro construidas desde el catálogo configurado: la UI y la
+  // tabla hablan el mismo catálogo.
+  const statusOptions = [
+    { value: "", label: "Todos los estados", dot: "bg-cream/25" },
+    ...statuses.map((s) => ({
+      value: s.name,
+      label: s.name,
+      dot: SYSTEM_DOTS[s.name] ?? "bg-cream/40",
+    })),
+  ];
+
   return (
     <div className="flex flex-col sm:flex-row gap-3">
       <form onSubmit={onSearchSubmit} className="flex-1 flex gap-2">
@@ -58,7 +80,7 @@ export default function AdminOrderFilters({
         value={status}
         onChange={onStatusChange}
         aria-label="Filtrar por estado"
-        options={STATUS_OPTIONS.map((filter) => ({
+        options={statusOptions.map((filter) => ({
           value: filter.value,
           label: filter.label,
           dotClass: filter.dot,

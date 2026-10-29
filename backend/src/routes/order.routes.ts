@@ -150,6 +150,42 @@ router.get('/stats/top-products', requireAuth, asyncHandler(orderController.getT
 
 /**
  * @swagger
+ * /orders/{id}/cancel:
+ *   patch:
+ *     tags: [Orders]
+ *     summary: Cancelar el propio pedido (cliente)
+ *     description: >-
+ *       Cancela un pedido del usuario autenticado. Sólo se permite mientras el
+ *       pedido esté en 'Pendiente' o 'Confirmado'. A partir de 'En preparación'
+ *       la cancelación queda en manos del administrador. Restituye el stock
+ *       reservado al crear el pedido y registra el cambio en el historial.
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Pedido cancelado
+ *       400:
+ *         description: El pedido ya no puede cancelarse (ORDER_NOT_CANCELLABLE) o id inválido
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: El pedido no pertenece al usuario
+ *       404:
+ *         description: Pedido no encontrado
+ */
+router.patch(
+  '/:id/cancel',
+  requireAuth,
+  requireRole(['usuario', 'administrador']),
+  validate(orderParamsSchema, 'params'),
+  asyncHandler(orderController.cancelOrder),
+);
+
+/**
+ * @swagger
  * /orders/{id}:
  *   get:
  *     tags: [Orders]

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import CombosShowcase from "../components/combo/CombosShowcase";
 import ProductCard from "../components/ProductCard";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
@@ -14,7 +15,9 @@ import { usePublicPromotion } from "../services/promotions";
 import type { CategoryRef } from "../types/product";
 import type { PublicPromotion } from "../types/promotion";
 import { formatTimeRange, formatValidDays } from "../utils/promotion";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Clock } from "lucide-react";
+import { usePublicBranches } from "../services/branches";
+import { getBranchStatusBadge } from "../utils/format";
 
 function CatalogoPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -67,6 +70,17 @@ function CatalogoPage() {
     limit: 100,
   });
 
+  const { data: branchesData, isLoading: isLoadingBranches } = usePublicBranches({
+    isActive: true,
+    limit: 50,
+  });
+
+  const branches = useMemo(() => branchesData?.data ?? [], [branchesData]);
+  const anyBranchOpen = useMemo(() => {
+    if (branches.length === 0) return true;
+    return branches.some((b) => getBranchStatusBadge(b).isOpen);
+  }, [branches]);
+
   const categories: CategoryRef[] = useMemo(
     () =>
       (categoriesData?.data ?? []).map((category) => ({
@@ -115,6 +129,27 @@ function CatalogoPage() {
         title="Menú"
         subtitle="Explorá el menú y encontrá tu antojo."
       />
+
+      {!isLoadingBranches && branches.length > 0 && !anyBranchOpen && (
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200">
+          <div className="flex items-center gap-3">
+            <Clock className="w-5 h-5 text-amber-400 shrink-0" />
+            <div>
+              <p className="font-bold text-amber-300 text-sm">
+                Nuestras sucursales están cerradas o en receso en este momento
+              </p>
+              <p className="text-xs text-white/70">
+                Podés armar tu carrito; podrás confirmar tu pedido ni bien abra la próxima sucursal.
+              </p>
+            </div>
+          </div>
+          <Button to="/nosotros" variant="secondary" size="sm" className="shrink-0 text-xs self-end sm:self-auto">
+            Ver horarios
+          </Button>
+        </div>
+      )}
+
+      {!promoId && <CombosShowcase variant="embedded" />}
 
       {promoFilter && (
         <div className="mb-6 flex items-center gap-3 px-4 py-3 rounded-xl bg-brand/15 border border-brand/40 text-brand animate-slide-in">

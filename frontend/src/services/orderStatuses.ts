@@ -1,0 +1,312 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./api";
+import {
+  CLIENT_CANCELLABLE_STATUSES,
+  ORDER_STATUS_TRANSITIONS,
+  ORDER_STATUSES,
+} from "./orders";
+import type { PedidoEstado } from "../types/pedido";
+
+/**
+ * Estado de pedido expuesto por el catálogo configurable
+ * (GET /api/order-statuses).
+ *
+ * El catálogo incluye los estados inactivos (isActive: false): un pedido
+ * puede estar en uno de ellos, y si se ocultaran del catálogo la UI no
+ * tendría sus transiciones y el pedido quedaría trabado. Lo que sí se
+ * filtra con isActive son los usos de "alta": filtros y pasos del flujo.
+ */
+export interface OrderStatusDto {
+  id: string;
+  name: string;
+  color: string | null;
+  sortOrder: number;
+  isTerminal: boolean;
+  isCancellation: boolean;
+  clientCancellable: boolean;
+  isActive: boolean;
+  /** Nombres de los estados alcanzables desde este. */
+  transitions: string[];
+}
+
+/** Versión admin del DTO: incluye los flags de negocio y sistema. */
+export interface AdminOrderStatusDto extends OrderStatusDto {
+  countsAsSale: boolean;
+  isSystem: boolean;
+}
+
+/**
+ * Catálogo por defecto: replica los 8 estados históricos. Es el fallback para
+ * cuando el backend no responde (tests, red caída) o devuelve lista vacía, y
+ * garantiza que la UI se comporte igual que antes de la configuración dinámica.
+ */
+export const FALLBACK_ORDER_STATUSES: OrderStatusDto[] = ORDER_STATUSES.map(
+  (name, index) => ({
+    id: `fallback-${index}`,
+    name,
+    color: null,
+    sortOrder: index,
+    isTerminal: (ORDER_STATUS_TRANSITIONS[name] ?? []).length === 0,
+    isCancellation: name === "Cancelado",
+    clientCancellable: CLIENT_CANCELLABLE_STATUSES.includes(name),
+    isActive: true,
+    transitions: ORDER_STATUS_TRANSITIONS[name] ?? [],
+  }),
+);
+
+const toDto = (raw: Record<string, unknown>): OrderStatusDto => ({
+  id: String(raw.id),
+  name: String(raw.name),
+  color: (raw.color as string | null) ?? null,
+  sortOrder: Number(raw.sortOrder ?? 0),
+  isTerminal: Boolean(raw.isTerminal),
+  isCancellation: Boolean(raw.isCancellation),
+  clientCancellable: Boolean(raw.clientCancellable),
+  isActive: Boolean(raw.isActive),
+  transitions: Array.isArray(raw.transitions)
+    ? (raw.transitions as string[]).map(String)
+    : [],
+});
+
+const toAdminDto = (raw: Record<string, unknown>): AdminOrderStatusDto => ({
+  ...toDto(raw),
+  countsAsSale: Boolean(raw.countsAsSale),
+  isSystem: Boolean(raw.isSystem),
+});
+
+/**
+ * Catálogo público de estados. Nunca falla: si el request no responde o la
+ * lista viene vacía se usan los estados por defecto, así los componentes
+ * siempre tienen datos y los tests siguen cubriendo el comportamiento base.
+ */
+export function useOrderStatuses() {
+  return useQuery({
+    queryKey: ["orderStatuses"],
+    queryFn: async () => {
+      try {
+        const response = await api.get<{ data: Record<string, unknown>[] }>(
+          "/order-statuses",
+        );
+        const list = response.data.data ?? [];
+        return list.length ? list.map(toDto) : FALLBACK_ORDER_STATUSES;
+      } catch {
+        return FALLBACK_ORDER_STATUSES;
+      }
+    },
+    placeholderData: FALLBACK_ORDER_STATUSES,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Helpers (operan sobre un catálogo; usan el fallback si no reciben uno)
+// ---------------------------------------------------------------------------
+
+export const getOrderStatusByName = (
+  name: string,
+  statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
+): OrderStatusDto | undefined => statuses.find((s) => s.name === name);
+
+/** name -> estados destino permitidos. */
+export const getTransitionsMap = (
+  statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
+): Map<string, PedidoEstado[]> => {
+  const map = new Map<string, PedidoEstado[]>();
+  for (const s of statuses) map.set(s.name, s.transitions);
+  return map;
+};
+
+/**
+ * Flujo lineal del timeline: solo los estados activos que no son
+ * cancelación. Los inactivos quedan fuera porque son un paso que ya no se
+ * ofrece, aunque si un pedido está parado en uno, el componente lo muestra
+ * igual aparte (ver OrderStatusTimeline).
+ */
+export const getFlowEstados = (
+  statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
+): PedidoEstado[] =>
+  statuses
+    .filter((s) => s.isActive && !s.isCancellation)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((s) => s.name);
+
+export const isTerminalEstado = (
+  name: string,
+  statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
+): boolean => getOrderStatusByName(name, statuses)?.isTerminal ?? false;
+
+export const isCancellationEstado = (
+  name: string,
+  statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
+): boolean => getOrderStatusByName(name, statuses)?.isCancellation ?? false;
+
+export const isClientCancellableEstado = (
+  name: string,
+  statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
+): boolean =>
+  getOrderStatusByName(name, statuses)?.clientCancellable ?? false;
+
+/**
+ * Siguiente estado del avance lineal para el panel de administración: la
+ * primera transición permitida que no es una cancelación. null si no hay.
+ */
+export const getAdvanceTargetEstado = (
+  name: string,
+  statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
+): PedidoEstado | null => {
+  const status = getOrderStatusByName(name, statuses);
+  if (!status) return null;
+  const target = status.transitions.find(
+    (t) => !isCancellationEstado(t, statuses),
+  );
+  return target ?? null;
+};
+
+// ---------------------------------------------------------------------------
+// Hooks que combinan el catálogo con helpers
+// ---------------------------------------------------------------------------
+
+/** Transiciones permitidas desde cada estado (para el detalle admin). */
+export function useTransitionsMap() {
+  const { data } = useOrderStatuses();
+  return getTransitionsMap(data ?? FALLBACK_ORDER_STATUSES);
+}
+
+/** Estados cancelables por el cliente. */
+export function useClientCancellableEstados() {
+  const { data } = useOrderStatuses();
+  const names = new Set(
+    (data ?? FALLBACK_ORDER_STATUSES)
+      .filter((s) => s.clientCancellable)
+      .map((s) => s.name),
+  );
+  return (name: string): boolean => names.has(name);
+}
+
+/** Estados terminales (Entregado/Cancelado por defecto). */
+export function useTerminalEstados() {
+  const { data } = useOrderStatuses();
+  const names = new Set(
+    (data ?? FALLBACK_ORDER_STATUSES).filter((s) => s.isTerminal).map((s) => s.name),
+  );
+  return (name: string): boolean => names.has(name);
+}
+
+/** Estados marcados como cancelación (para la rama del timeline). */
+export function useCancellationEstados() {
+  const { data } = useOrderStatuses();
+  const names = new Set(
+    (data ?? FALLBACK_ORDER_STATUSES)
+      .filter((s) => s.isCancellation)
+      .map((s) => s.name),
+  );
+  return (name: string): boolean => names.has(name);
+}
+
+/** Avance lineal para la tabla admin (primer destino no-cancelación). */
+export function useAdvanceTarget() {
+  const { data } = useOrderStatuses();
+  const statuses = data ?? FALLBACK_ORDER_STATUSES;
+  return (name: string): PedidoEstado | null =>
+    getAdvanceTargetEstado(name, statuses);
+}
+
+// ---------------------------------------------------------------------------
+// Admin: CRUD de estados configurables
+// ---------------------------------------------------------------------------
+
+export function useAdminOrderStatuses() {
+  return useQuery({
+    queryKey: ["adminOrderStatuses"],
+    queryFn: () =>
+      api
+        .get<{ data: Record<string, unknown>[] }>("/admin/order-statuses")
+        .then((response) => response.data.data.map(toAdminDto)),
+    staleTime: 0,
+  });
+}
+
+export function useOrderStatus(id: string) {
+  return useQuery({
+    queryKey: ["adminOrderStatus", id],
+    queryFn: () =>
+      api
+        .get<{ data: Record<string, unknown> }>(
+          `/admin/order-statuses/${id}`,
+        )
+        .then((response) => toAdminDto(response.data.data)),
+    enabled: Boolean(id),
+    retry: false,
+  });
+}
+
+export interface OrderStatusPayload {
+  name: string;
+  color?: string | null;
+  sortOrder?: number;
+  isTerminal?: boolean;
+  isCancellation?: boolean;
+  countsAsSale?: boolean;
+  clientCancellable?: boolean;
+  isActive?: boolean;
+  transitions?: string[];
+}
+
+const invalidateCatalog = (qc: ReturnType<typeof useQueryClient>) => {
+  qc.invalidateQueries({ queryKey: ["adminOrderStatuses"] });
+  qc.invalidateQueries({ queryKey: ["adminOrderStatus"] });
+  // El catálogo público alimenta timeline, filtros y detalle de pedidos.
+  qc.invalidateQueries({ queryKey: ["orderStatuses"] });
+};
+
+export function useCreateOrderStatusConfig() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: OrderStatusPayload) =>
+      api
+        .post<{ data: AdminOrderStatusDto }>("/admin/order-statuses", payload)
+        .then((response) => response.data.data),
+    onSuccess: () => invalidateCatalog(qc),
+  });
+}
+
+export function useUpdateOrderStatusConfig() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      ...payload
+    }: { id: string } & Partial<OrderStatusPayload>) =>
+      api
+        .patch<{ data: AdminOrderStatusDto }>(
+          `/admin/order-statuses/${id}`,
+          payload,
+        )
+        .then((response) => response.data.data),
+    onSuccess: () => invalidateCatalog(qc),
+  });
+}
+
+export function useSetOrderStatusActive() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      api
+        .patch<{ data: AdminOrderStatusDto }>(
+          `/admin/order-statuses/${id}/status`,
+          { isActive },
+        )
+        .then((response) => response.data.data),
+    onSuccess: () => invalidateCatalog(qc),
+  });
+}
+
+export function useDeleteOrderStatusConfig() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.delete(`/admin/order-statuses/${id}`),
+    onSuccess: () => invalidateCatalog(qc),
+  });
+}

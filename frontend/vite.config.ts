@@ -17,6 +17,9 @@ export default defineConfig({
   },
   server: {
     host: '0.0.0.0',
-    port: 5173
+    port: 5173,
+    // Los bind mounts de Windows/WSL no propagan eventos de inotify, así que
+    // Vite no ve las ediciones hechas desde el host. Con polling sí.
+    watch: { usePolling: true, interval: 300 }
   }
 })

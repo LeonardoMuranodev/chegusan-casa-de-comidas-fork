@@ -16,7 +16,7 @@ export interface InputSelectProps {
   options: InputSelectOption[];
   onChange: (value: string) => void;
   placeholder?: string;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "xs";
   error?: string | boolean;
   required?: boolean;
   className?: string;
@@ -65,8 +65,8 @@ export function InputSelect({
   const selected = options.find((option) => option.value === value) || null;
 
   const buttonClass =
-    size === "md"
-      ? `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"} ${className || ""}`
+    size === "xs"
+      ? `w-full bg-white/10 border-1.5 rounded-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold text-cream border-cream/15 focus:border-brand cursor-pointer transition-colors ${className || ""}`
       : `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"} ${className || ""}`;
 
   const openList = () => {
@@ -94,17 +94,16 @@ export function InputSelect({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
+    // Altura real del menú: las opciones xs son compactas (~24px) y las
+    // normales ~40px. Usar un valor fijo desfasa la apertura hacia arriba.
+    const itemHeight = size === "xs" ? 24 : 40;
+    const neededHeight = Math.min(LIST_MAX_HEIGHT, options.length * itemHeight + 12);
     const shouldOpenUp =
-      spaceBelow < LIST_MAX_HEIGHT + LIST_GAP &&
-      rect.top > LIST_MAX_HEIGHT + LIST_GAP;
+      spaceBelow < neededHeight + LIST_GAP &&
+      rect.top > neededHeight + LIST_GAP;
     setCoords({
       top: shouldOpenUp
-        ? Math.max(
-            LIST_GAP,
-            rect.top -
-              Math.min(LIST_MAX_HEIGHT, options.length * 40 + 12) -
-              LIST_GAP,
-          )
+        ? Math.max(LIST_GAP, rect.top - neededHeight - LIST_GAP)
         : rect.bottom + LIST_GAP,
       left: size === "sm" ? rect.right - Math.max(rect.width, 160) : rect.left,
       width: Math.max(rect.width, 160),
@@ -189,7 +188,7 @@ export function InputSelect({
               role="listbox"
               id={listboxId}
               aria-label={label ?? placeholder ?? "Opciones"}
-              className="fixed z-50 bg-surface border border-cream/13 rounded-2xl p-1.5 shadow-2xl max-h-60 overflow-y-auto scroll-area overscroll-contain"
+              className={`fixed z-50 bg-surface border border-cream/13 shadow-2xl max-h-60 overflow-y-auto scroll-area overscroll-contain ${size === "xs" ? "rounded-xl p-1" : "rounded-2xl p-1.5"}`}
               style={{
                 top: coords.top,
                 left: coords.left,
@@ -213,9 +212,13 @@ export function InputSelect({
                     onMouseMove={() => {
                       if (activeIndex !== index) setActiveIndex(index);
                     }}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold cursor-pointer transition ${
+                    className={`w-full flex items-center justify-between gap-2 rounded-xl font-bold cursor-pointer transition ${
+                      size === "xs" ? "px-2 py-1 text-xs" : "px-3 py-2 text-sm"
+                    } ${
                       isSelected
-                        ? "bg-brand/15 text-brand"
+                        ? size === "xs"
+                          ? "bg-cream/10 text-cream"
+                          : "bg-brand/15 text-brand"
                         : isActive
                           ? "bg-cream/10 text-cream"
                           : "text-cream/70 hover:bg-cream/5 hover:text-cream"

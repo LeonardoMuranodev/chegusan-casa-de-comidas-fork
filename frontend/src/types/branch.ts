@@ -28,7 +28,6 @@ export interface BranchesQuery {
   limit?: number;
   isActive?: boolean;
   search?: string;
-  deleted?: boolean;
 }
 
 export interface BranchPayload {

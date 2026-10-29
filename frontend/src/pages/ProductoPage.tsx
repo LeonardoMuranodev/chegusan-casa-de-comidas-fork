@@ -5,8 +5,10 @@ import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
 import Breadcrumb from "../components/ui/Breadcrumb";
 import PromotionTag from "../components/PromotionTag";
+import TwoForOneHint from "../components/TwoForOneHint";
 import RelatedProductCard from "../components/producto/RelatedProductCard";
 import ProductOptionsSelector from "../components/producto/ProductOptionsSelector";
+import ComboSuggestion from "../components/combo/ComboSuggestion";
 import ErrorState from "../components/ui/ErrorState";
 import { ProductDetailSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
@@ -15,13 +17,14 @@ import { ApiError } from "../services/api";
 import { isUuid, isValidationIdError } from "../utils/uuid";
 import { useProduct, useProducts } from "../services/products";
 import { formatPrice } from "../utils/format";
-import { lineDiscount } from "../utils/promotion";
+import { lineDiscount, twoForOneHint } from "../utils/promotion";
+import { combosForProduct } from "../utils/combo";
 import NotFoundPage from "./NotFoundPage";
 
 export default function ProductoPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { addItem } = useCart();
+  const { addItem, getProductQuantity } = useCart();
   const { isAuthenticated } = useAuth();
   const isInvalidId = Boolean(id && !isUuid(id));
   const {
@@ -89,14 +92,27 @@ export default function ProductoPage() {
   const unitPrice = basePrice + optionsDelta;
   const total = unitPrice * qty;
   const isOutOfStock = product?.stock === 0;
+  const inCart = product ? getProductQuantity(product.id) : 0;
+  const remaining = product ? Math.max(0, product.stock - inCart) : 0;
   const isDrink = product?.category?.name === "Bebidas";
   // La promo se calcula sobre el precio base: el recargo por personalización
   // no participa del descuento (igual que en el backend).
   const promo = lineDiscount(basePrice, qty, product?.promotions, isDrink);
+  const twoForOne = twoForOneHint(basePrice, qty, product?.promotions, isDrink);
   const discountedTotal = Math.max(0, total - promo.amount);
   const discountedUnit = Math.max(0, unitPrice - promo.amount / qty);
   const theme =
     product?.category?.name === "Combos" ? "45 100% 50%" : "0 85% 55%";
+  const combo = combosForProduct(product?.promotions)[0];
+  const comboOthers = (combo?.products ?? []).filter(
+    (comboProduct) => comboProduct.id !== product?.id,
+  );
+
+  // Si el stock disponible (o lo que ya hay en el carrito) baja, ajustamos la
+  // cantidad seleccionada para no ofrecer más de lo posible.
+  useEffect(() => {
+    setQty((current) => Math.min(current, Math.max(1, remaining)));
+  }, [remaining]);
 
   const handleAdd = () => {
     if (!product) return;
@@ -105,6 +121,7 @@ export default function ProductoPage() {
       return;
     }
     if (needsSelection) return;
+    if (remaining <= 0 || qty > remaining) return;
     addItem(product, qty, selectedOptions);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1400);
@@ -221,6 +238,10 @@ export default function ProductoPage() {
               )}
             </div>
 
+            {twoForOne && qty < remaining && (
+              <TwoForOneHint hint={twoForOne} className="mt-3" />
+            )}
+
             {availableOptions.length > 0 && (
               <ProductOptionsSelector
                 options={product.options ?? []}
@@ -255,7 +276,10 @@ export default function ProductoPage() {
                 </span>
                 <Button
                   type="button"
-                  onClick={() => setQty((quantity) => quantity + 1)}
+                  onClick={() =>
+                    setQty((quantity) => Math.min(Math.max(1, remaining), quantity + 1))
+                  }
+                  disabled={qty >= remaining}
                   variant="primary"
                   size="icon"
                   aria-label="Aumentar cantidad"
@@ -266,12 +290,22 @@ export default function ProductoPage() {
 
               <Button
                 onClick={handleAdd}
-                disabled={!product.isAvailable || isOutOfStock || needsSelection}
+                disabled={
+                  !product.isAvailable ||
+                  isOutOfStock ||
+                  needsSelection ||
+                  remaining <= 0
+                }
                 variant="primary"
                 size="lg"
               >
                 <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                {added ? "Agregado ✓" : "Agregar"} · AR${" "}
+                {added
+                  ? "Agregado ✓"
+                  : remaining <= 0
+                    ? "Máximo en carrito"
+                    : "Agregar"}{" "}
+                · AR${" "}
                 {formatPrice(discountedTotal)}
               </Button>
             </div>
@@ -285,6 +319,21 @@ export default function ProductoPage() {
               <p className="text-xs text-white/50 text-center">
                 Este producto no está disponible por el momento.
               </p>
+            )}
+            {!isOutOfStock && product.isAvailable && remaining <= 0 && (
+              <p className="text-xs text-white/50 text-center">
+                Ya tenés en el carrito el máximo disponible de este producto.
+              </p>
+            )}
+
+            {combo && comboOthers.length > 0 && (
+              <ComboSuggestion
+                promotion={combo}
+                products={comboOthers}
+                addAllProducts={combo.products}
+                addAllLabel="Agregar combo completo"
+                title={`Completá el combo ${combo.name}`}
+              />
             )}
           </div>
         </div>

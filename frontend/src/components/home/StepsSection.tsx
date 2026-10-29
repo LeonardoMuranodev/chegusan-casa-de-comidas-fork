@@ -1,4 +1,5 @@
 import Card from "../ui/Card";
+import SectionHeader from "../ui/SectionHeader";
 
 export default function StepsSection() {
   const steps = [
@@ -20,9 +21,7 @@ export default function StepsSection() {
   ];
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-      <h2 className="font-display font-extrabold text-26 tracking-tight text-center">
-        Pedí en 3 pasos
-      </h2>
+      <SectionHeader title="Pedí en 3 pasos" level="h2" />
       <ol className="grid md:grid-cols-3 gap-6 mt-8 list-none">
         {steps.map((step) => (
           <li key={step.n}>

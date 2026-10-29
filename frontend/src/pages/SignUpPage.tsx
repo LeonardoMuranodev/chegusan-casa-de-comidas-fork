@@ -7,6 +7,7 @@ import Button from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
 import SectionHeader from "../components/ui/SectionHeader";
+import AddressMapField from "../components/map/AddressMapField";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, getErrorMessage } from "../services/api";
 import * as authService from "../services/auth";
@@ -25,6 +26,7 @@ export default function SignUpPage() {
     handleSubmit,
     setValue,
     setError,
+    watch,
     formState: { errors },
   } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
@@ -208,6 +210,8 @@ export default function SignUpPage() {
             {...register("instructions")}
             error={errors.instructions?.message}
           />
+
+          <AddressMapField setValue={setValue} watch={watch} height={240} />
 
           <div className="grid grid-cols-1 gap-4 items-start">
             <Input

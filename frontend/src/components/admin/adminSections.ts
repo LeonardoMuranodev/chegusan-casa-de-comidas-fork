@@ -3,11 +3,13 @@ import {
   ClipboardList,
   LayoutDashboard,
   LayoutGrid,
+  ListChecks,
   MessageSquareWarning,
   Store,
   Tag,
   Users,
   Utensils,
+  Boxes,
 } from "lucide-react";
 
 export interface AdminSection {
@@ -20,6 +22,12 @@ export interface AdminSection {
 export const ADMIN_SECTIONS: AdminSection[] = [
   { to: "/admin", label: "Dashboard", end: true, icon: LayoutDashboard },
   { to: "/admin/pedidos", label: "Pedidos", end: false, icon: ClipboardList },
+  {
+    to: "/admin/estados-pedidos",
+    label: "Estados de pedido",
+    end: false,
+    icon: ListChecks,
+  },
   { to: "/admin/sucursales", label: "Sucursales", end: false, icon: Store },
   {
     to: "/admin/categorias",
@@ -28,6 +36,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     icon: LayoutGrid,
   },
   { to: "/admin/productos", label: "Productos", end: false, icon: Utensils },
+  { to: "/admin/stock", label: "Control de Stock", end: false, icon: Boxes },
   {
     to: "/admin/promociones",
     label: "Promociones",

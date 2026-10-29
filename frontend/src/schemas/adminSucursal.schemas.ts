@@ -2,6 +2,19 @@ import { z } from "zod";
 
 export const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+export function timeStringToMinutes(timeStr: string): number {
+  const parts = timeStr.trim().split(":");
+  const hours = parseInt(parts[0], 10);
+  const minutes = parseInt(parts[1], 10);
+  return hours * 60 + minutes;
+}
+
+export const scheduleItemSchema = z.object({
+  dayOfWeek: z.number().min(0).max(6),
+  openingTime: z.string().regex(TIME_REGEX, "Formato HH:mm"),
+  closingTime: z.string().regex(TIME_REGEX, "Formato HH:mm"),
+});
+
 export const branchFormSchema = z.object({
   name: z
     .string()
@@ -32,17 +45,43 @@ export const branchFormSchema = z.object({
     .string()
     .trim()
     .regex(/^[0-9+\s-]{6,30}$/, "Teléfono 6-30 (números, +, -, espacio)"),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
   imageUrl: z.string().trim().url("URL inválida").max(500, "Máximo 500"),
   isActive: z.boolean(),
   schedules: z
-    .array(
-      z.object({
-        dayOfWeek: z.number().min(0).max(6),
-        openingTime: z.string().regex(TIME_REGEX, "Formato HH:mm"),
-        closingTime: z.string().regex(TIME_REGEX, "Formato HH:mm"),
-      }),
-    )
-    .min(1, "Seleccioná al menos un día con horario"),
+    .array(scheduleItemSchema)
+    .min(1, "Configurá al menos un día con horario")
+    .superRefine((items, ctx) => {
+      const byDay = new Map<number, { openingTime: string; closingTime: string }[]>();
+      for (const item of items) {
+        const openMin = timeStringToMinutes(item.openingTime);
+        const closeMin = timeStringToMinutes(item.closingTime);
+        if (openMin >= closeMin) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Apertura (${item.openingTime}) debe ser anterior al cierre (${item.closingTime})`,
+          });
+          return;
+        }
+        if (!byDay.has(item.dayOfWeek)) byDay.set(item.dayOfWeek, []);
+        byDay.get(item.dayOfWeek)!.push(item);
+      }
+      for (const [, shifts] of byDay.entries()) {
+        const sorted = [...shifts].sort(
+          (a, b) => timeStringToMinutes(a.openingTime) - timeStringToMinutes(b.openingTime),
+        );
+        for (let i = 0; i < sorted.length - 1; i++) {
+          if (timeStringToMinutes(sorted[i].closingTime) > timeStringToMinutes(sorted[i + 1].openingTime)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `Turnos ${sorted[i].openingTime}-${sorted[i].closingTime} y ${sorted[i + 1].openingTime}-${sorted[i + 1].closingTime} se superponen`,
+            });
+            return;
+          }
+        }
+      }
+    }),
 });
 
 export type BranchFormData = z.infer<typeof branchFormSchema>;

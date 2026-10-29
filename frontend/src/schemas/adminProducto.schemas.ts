@@ -11,12 +11,10 @@ export const productFormSchema = z.object({
     .trim()
     .max(5000, "Máximo 5000")
     .optional()
-    .transform((v) => (v?.trim() ? v : null)),
+    .nullable()
+    .transform((v) => (typeof v === "string" && v.trim() ? v : null)),
   price: z.coerce.number().positive("Precio debe ser positivo"),
-  stock: z.coerce
-    .number()
-    .int("Stock debe ser un número entero")
-    .min(0, "Stock no puede ser negativo"),
+  stock: z.coerce.number().int().min(0).optional().default(0),
   prepTimeMinutes: z.coerce
     .number()
     .int("Debe ser un número entero")
