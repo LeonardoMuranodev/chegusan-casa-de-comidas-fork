@@ -236,7 +236,7 @@ export default function NotificationBell() {
           )}
 
           {/* Lista de Notificaciones */}
-          <div className="max-h-80 overflow-y-auto divide-y divide-cream/8">
+          <div className="max-h-80 overflow-y-auto divide-y divide-cream/8 scroll-area">
             {isLoading ? (
               <div className="p-8 text-center text-xs text-cream/40">Cargando notificaciones...</div>
             ) : filteredNotifications.length === 0 ? (

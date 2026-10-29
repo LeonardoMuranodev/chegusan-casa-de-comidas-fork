@@ -18,9 +18,9 @@ export function fixLeafletIcons() {
 }
 
 /** Color de marca para la sucursal en edición. */
-export const BRANCH_ACTIVE_COLOR = "#e31b24";
+export const BRANCH_ACTIVE_COLOR = "var(--color-brand)";
 /** Color por defecto del pin de sucursal. */
-export const BRANCH_COLOR = "#131313";
+export const BRANCH_COLOR = "var(--color-ink)";
 
 const PIN_SIZE = 32;
 

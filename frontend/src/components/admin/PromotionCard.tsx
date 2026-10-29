@@ -99,7 +99,7 @@ export default function PromotionCard({
             }`}
           />
         ) : (
-          <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#241417] to-surface text-cream/12">
+          <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-brand-deep to-surface text-cream/12">
             <UtensilsCrossed className="h-16 w-16" aria-hidden="true" />
           </div>
         )}

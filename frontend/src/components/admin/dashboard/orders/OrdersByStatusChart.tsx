@@ -82,7 +82,7 @@ export default function OrdersByStatusChart() {
             <Tooltip
               cursor={{ fill: 'rgba(255,255,255,0.05)' }}
               contentStyle={{
-                background: '#171717',
+                background: 'var(--color-ink-light)',
                 border: '1px solid rgba(255,255,255,0.15)',
                 borderRadius: 12,
                 color: '#fff',

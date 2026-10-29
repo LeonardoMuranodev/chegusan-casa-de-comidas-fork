@@ -92,7 +92,7 @@ export default function Modal({
         aria-labelledby={titleId}
         aria-describedby={messageId}
         tabIndex={-1}
-        className={`relative bg-cream/5 backdrop-blur-xl border p-6 rounded-28 max-w-sm w-full max-h-[92dvh] overflow-y-auto overscroll-contain text-center text-cream shadow-2xl outline-none ${
+        className={`relative bg-cream/5 backdrop-blur-xl border p-6 rounded-28 max-w-sm w-full max-h-[92dvh] overflow-y-auto overscroll-contain scroll-area text-center text-cream shadow-2xl outline-none ${
           danger ? "border-red-500/30" : "border-cream/13"
         }`}
       >
