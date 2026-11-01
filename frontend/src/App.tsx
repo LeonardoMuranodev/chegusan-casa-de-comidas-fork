@@ -18,6 +18,7 @@ const CartPage = lazy(() => import("./pages/CartPage"));
 const SeguimientoPage = lazy(() => import("./pages/SeguimientoPage"));
 const PedidosPage = lazy(() => import("./pages/PedidosPage"));
 const SignInPage = lazy(() => import("./pages/SignInPage"));
+const AdminSignInPage = lazy(() => import("./pages/admin/AdminSignInPage"));
 const SignUpPage = lazy(() => import("./pages/SignUpPage"));
 const ForgotPasswordPage = lazy(
   () => import("./pages/auth/ForgotPasswordPage"),
@@ -128,6 +129,17 @@ function App() {
       <ScrollToTop />
       <NotificationToastContainer />
       <Routes>
+        {/* Portal de administración: pantalla completa, fuera del Layout de tienda. */}
+        <Route
+          path="/admin/login"
+          element={
+            <RequireGuest>
+              <Suspense fallback={<PageLoader />}>
+                <AdminSignInPage />
+              </Suspense>
+            </RequireGuest>
+          }
+        />
         {/* Rama tienda/cliente: Header cliente + Footer. Bloqueada para admin. */}
         <Route element={<Layout />}>
           <Route
@@ -184,16 +196,6 @@ function App() {
               <StoreOnly>
                 <SignInPage />
               </StoreOnly>
-            }
-          />
-          <Route
-            path="/admin/login"
-            element={
-              <RequireGuest>
-                <Suspense fallback={<PageLoader />}>
-                  <SignInPage scope="admin" />
-                </Suspense>
-              </RequireGuest>
             }
           />
           <Route

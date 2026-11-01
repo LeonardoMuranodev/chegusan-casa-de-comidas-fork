@@ -1,70 +1,17 @@
-import { useState } from "react";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { LogIn } from "lucide-react";
-import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router-dom";
 import Button from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
 import SectionHeader from "../components/ui/SectionHeader";
-import { useAuth } from "../context/AuthContext";
-import { ApiError, api, getErrorMessage } from "../services/api";
-import * as authService from "../services/auth";
-import { loginSchema, type LoginFormData } from "../schemas/signIn.schemas";
+import { useSignInForm } from "../hooks/useSignInForm";
 
-interface SignInPageProps {
-  /** Portal de ingreso: cliente (/login) o administración (/admin/login). */
-  scope?: "customer" | "admin";
-}
-
-export default function SignInPage({ scope = "customer" }: SignInPageProps) {
-  const [serverError, setServerError] = useState<string | null>(null);
-  const navigate = useNavigate();
-  const { login: authenticateUser, logout } = useAuth();
-  const isAdminPortal = scope === "admin";
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<LoginFormData>({
-    resolver: zodResolver(loginSchema),
-    mode: "onTouched",
-  });
-
-  const onSubmit = async (data: LoginFormData) => {
-    setServerError(null);
-    try {
-      const responseData = await authService.login({
-        email: data.email,
-        password: data.password,
-      });
-
-      const isAdmin = responseData.rol === "administrador";
-
-      // Cada portal solo acepta su propio rol. El backend ya creó la sesión
-      // (cookies httpOnly), por eso la limpiamos antes de rechazar.
-      if (isAdmin !== isAdminPortal) {
-        try {
-          await api.post("/auth/logout");
-        } catch {
-          // Si falla, igual limpiamos el estado local.
-        }
-        logout();
-        setServerError("Credenciales inválidas");
-        return;
-      }
-
-      authenticateUser(responseData);
-      navigate(isAdmin ? "/admin" : "/", { replace: true });
-    } catch (err: any) {
-      if (err instanceof ApiError) {
-        setServerError(err.message);
-      } else {
-        setServerError(getErrorMessage(err));
-      }
-    }
-  };
+/**
+ * Portal de ingreso de cliente (/login). La administración tiene su propio
+ * portal en /admin/login (AdminSignInPage).
+ */
+export default function SignInPage() {
+  const { register, errors, isSubmitting, serverError, onSubmit } =
+    useSignInForm("customer");
 
   return (
     <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 space-y-6">
@@ -75,7 +22,7 @@ export default function SignInPage({ scope = "customer" }: SignInPageProps) {
 
         <form
           className="p-6 grid gap-4"
-          onSubmit={handleSubmit(onSubmit)}
+          onSubmit={onSubmit}
           noValidate
         >
           {serverError && (
@@ -104,30 +51,27 @@ export default function SignInPage({ scope = "customer" }: SignInPageProps) {
             {...register("password")}
             error={errors.password?.message as string}
           />
-          {!isAdminPortal && (
-            <div className="flex justify-end">
-              <Button
-                to="/recuperar-contrasenia"
-                variant="link"
-                className="min-h-11 px-2"
-              >
-                ¿Olvidaste tu contraseña?
-              </Button>
-            </div>
-          )}
 
-          <Button type="submit" variant="primary">
+          <div className="flex justify-end">
+            <Button
+              to="/recuperar-contrasenia"
+              variant="link"
+              className="min-h-11 px-2"
+            >
+              ¿Olvidaste tu contraseña?
+            </Button>
+          </div>
+
+          <Button type="submit" variant="primary" disabled={isSubmitting}>
             Ingresar <LogIn className="w-4 h-4" aria-hidden="true" />
           </Button>
 
-          {!isAdminPortal && (
-            <div className="text-center text-xs font-bold mt-2">
-              ¿No tenés cuenta?{" "}
-              <Button to="/signup" variant="link" className="min-h-11 px-2">
-                Creá una acá
-              </Button>
-            </div>
-          )}
+          <div className="text-center text-xs font-bold mt-2">
+            ¿No tenés cuenta?{" "}
+            <Button to="/signup" variant="link" className="min-h-11 px-2">
+              Creá una acá
+            </Button>
+          </div>
         </form>
       </div>
     </div>

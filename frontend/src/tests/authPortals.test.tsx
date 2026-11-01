@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import RequireGuest from '../components/guards/RequireGuest';
 import SignInPage from '../pages/SignInPage';
+import AdminSignInPage from '../pages/admin/AdminSignInPage';
 import { useAuth } from '../context/AuthContext';
 import * as authService from '../services/auth';
 import { api } from '../services/api';
@@ -100,7 +101,7 @@ describe('SignInPage por portal', () => {
     return render(
       <MemoryRouter initialEntries={[scope === 'admin' ? '/admin/login' : '/login']}>
         <Routes>
-          <Route path="/admin/login" element={<SignInPage scope="admin" />} />
+          <Route path="/admin/login" element={<AdminSignInPage />} />
           <Route path="/login" element={<SignInPage />} />
           <Route path="/admin" element={<span>panel admin</span>} />
           <Route path="/" element={<span>tienda</span>} />
@@ -175,5 +176,32 @@ describe('SignInPage por portal', () => {
     renderSignIn('admin');
     expect(screen.queryByText(/olvidaste tu contraseña/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/no tenés cuenta/i)).not.toBeInTheDocument();
+  });
+
+  it('muestra la identidad propia del portal admin', () => {
+    mockAuth();
+    renderSignIn('admin');
+
+    expect(
+      screen.getByRole('heading', { name: /ingresar al panel/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /panel central/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/acceso restringido/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/solo personal autorizado/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/volver a la tienda/i)).toBeInTheDocument();
+  });
+
+  it('mantiene el diseño de cliente en /login', () => {
+    mockAuth();
+    renderSignIn('customer');
+
+    expect(
+      screen.getByRole('heading', { name: /ingresar/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/olvidaste tu contraseña/i)).toBeInTheDocument();
+    expect(screen.getByText(/no tenés cuenta/i)).toBeInTheDocument();
+    expect(screen.queryByText(/ingresar al panel/i)).not.toBeInTheDocument();
   });
 });
