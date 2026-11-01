@@ -1,22 +1,17 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCancelledOrders } from '../../../../services/reports/orders';
-import PeriodSelector, {
-  currentMonth,
-  currentWeek,
-  periodDescription,
-  type ReportPeriod,
-} from '../shared/PeriodSelector';
+import PeriodSelector, { periodDescription } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
+import { useReportPeriodParams } from '../shared/useReportPeriodParams';
 
 function truncateName(name: string) {
   return name.length > 20 ? `${name.slice(0, 20)}…` : name;
 }
 
 export default function CancelledOrdersChart() {
-  const [period, setPeriod] = useState<ReportPeriod>('month');
-  const [month, setMonth] = useState(currentMonth);
-  const [week, setWeek] = useState(currentWeek);
+  const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
+    useReportPeriodParams();
   const [page, setPage] = useState(1);
 
   const { data, isLoading, isError } = useCancelledOrders({
@@ -51,9 +46,9 @@ export default function CancelledOrdersChart() {
           period={period}
           month={month}
           week={week}
-          onPeriodChange={setPeriod}
-          onMonthChange={setMonth}
-          onWeekChange={setWeek}
+          onPeriodChange={onPeriodChange}
+          onMonthChange={onMonthChange}
+          onWeekChange={onWeekChange}
           label="de pedidos cancelados"
         />
       </div>

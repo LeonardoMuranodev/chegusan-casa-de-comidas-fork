@@ -56,6 +56,7 @@ import {
   ordersByBranchQuerySchema,
   ordersByStatusQuerySchema,
   avgDeliveryTimeQuerySchema,
+  orderStatusTimesQuerySchema,
   cancelledOrdersQuerySchema,
 } from '../schemas/reports/orders.schema';
 import {
@@ -1851,6 +1852,117 @@ router.get(
   '/reports/orders/avg-delivery-time',
   validate(avgDeliveryTimeQuerySchema, 'query'),
   asyncHandler(ordersReportController.getAvgDeliveryTimeController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/orders/status-times:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Tiempos promedio entre cambios de estado de pedidos
+ *     description: >
+ *       Calcula el promedio por transición de estado y el promedio
+ *       Confirmado → Entregado. Sólo incluye pedidos entregados y filtra el
+ *       período por la fecha de entrega. Devuelve el alcance seleccionado, la
+ *       comparativa de cada sucursal y el total ponderado.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *       - in: query
+ *         name: branchId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filtrar el alcance por sucursal
+ *     responses:
+ *       200:
+ *         description: Tiempos promedio por estado y por sucursal
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 scope:
+ *                   type: object
+ *                   properties:
+ *                     branchId: { type: string, format: uuid, nullable: true }
+ *                     branchName: { type: string }
+ *                     ordersCount: { type: integer }
+ *                     stages:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           fromStatus: { type: string }
+ *                           toStatus: { type: string }
+ *                           avgSeconds: { type: integer }
+ *                           avgMinutes: { type: number }
+ *                           avgFormatted: { type: string }
+ *                           ordersCount: { type: integer }
+ *                     confirmedToDelivered:
+ *                       type: object
+ *                       properties:
+ *                         avgSeconds: { type: integer }
+ *                         avgMinutes: { type: number }
+ *                         avgFormatted: { type: string }
+ *                         ordersCount: { type: integer }
+ *                 branches:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       branchId: { type: string, format: uuid }
+ *                       branchName: { type: string }
+ *                       ordersCount: { type: integer }
+ *                       confirmedToDelivered:
+ *                         type: object
+ *                         properties:
+ *                           avgSeconds: { type: integer }
+ *                           avgMinutes: { type: number }
+ *                           avgFormatted: { type: string }
+ *                           ordersCount: { type: integer }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     branchName: { type: string }
+ *                     ordersCount: { type: integer }
+ *                     confirmedToDelivered:
+ *                       type: object
+ *                       properties:
+ *                         avgSeconds: { type: integer }
+ *                         avgMinutes: { type: number }
+ *                         avgFormatted: { type: string }
+ *                         ordersCount: { type: integer }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/orders/status-times',
+  validate(orderStatusTimesQuerySchema, 'query'),
+  asyncHandler(ordersReportController.getOrderStatusTimesController),
 );
 
 /**
