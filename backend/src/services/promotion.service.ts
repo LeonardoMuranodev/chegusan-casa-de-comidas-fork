@@ -107,7 +107,7 @@ export const isPromotionLive = (
   return current >= start && current < end;
 };
 
-const round2 = (n: number): number => Math.round(n * 100) / 100;
+export const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 const serializePublicPromotion = (
   promotion: Promotion,
@@ -240,7 +240,17 @@ export interface AppliedComboPromotion {
   productIds: string[];
 }
 
-export type AppliedPromotion = AppliedLinePromotion | AppliedComboPromotion;
+export interface AppliedBirthdayPromotion {
+  promotionId: string | null;
+  name: string;
+  type: 'birthday';
+  discountPercent: number | null;
+  amount: number;
+  units: number;
+  source: 'birthday';
+}
+
+export type AppliedPromotion = AppliedLinePromotion | AppliedComboPromotion | AppliedBirthdayPromotion;
 
 interface BestLinePromotion {
   promotion: PublicPromotion;
@@ -307,6 +317,7 @@ export const computeOrderDiscount = (
   productPrices: Map<string, number>,
   promotionsMap: Map<string, PublicPromotion[]>,
   drinkIds: Set<string>,
+  strategy: 'BEST_BENEFIT' | 'STACKABLE' = 'BEST_BENEFIT',
 ): OrderDiscountResult => {
   const quantityByProduct = new Map<string, number>();
   for (const item of items) {
@@ -409,6 +420,25 @@ export const computeOrderDiscount = (
   const withCombosTotal = round2(
     appliedCombos.reduce((sum, combo) => sum + combo.amount, 0) + leftoverLines.total,
   );
+
+  if (strategy === 'STACKABLE') {
+    const comboPromotionsList: AppliedComboPromotion[] = appliedCombos.map((combo) => ({
+      promotionId: combo.promotionId,
+      name: combo.name,
+      type: 'combo',
+      discountPercent: combo.discountPercent,
+      amount: combo.amount,
+      units: combo.sets * combo.productIds.length,
+      source: 'combo',
+      sets: combo.sets,
+      productIds: combo.productIds,
+    }));
+    return {
+      total: round2(appliedCombos.reduce((sum, combo) => sum + combo.amount, 0) + lineOnly.total),
+      combos: appliedCombos,
+      appliedPromotions: [...comboPromotionsList, ...lineOnly.applied],
+    };
+  }
 
   if (withCombosTotal >= round2(lineOnlyTotal)) {
     const comboPromotions: AppliedComboPromotion[] = appliedCombos.map((combo) => ({

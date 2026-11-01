@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, MapPin, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, MapPin, Trash2, PauseCircle, Cake, Truck, AlertTriangle } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import CardCart from "../components/carrito/CardCart";
 import EmptyCart from "../components/carrito/EmptyCart";
@@ -22,11 +22,25 @@ import { useDebouncedValue } from "../utils/estimate";
 import { lineDiscount, twoForOneHint } from "../utils/promotion";
 import { lineUnitPrice } from "../utils/customization";
 import { usePublicBranches } from "../services/branches";
+import { useSettings } from "../services/settings";
 
 const DeliveryMapPicker = lazy(() => import("../components/map/DeliveryMapPicker"));
 
 function formatSavedAddress(addr: addressService.Address): string {
   return `${addr.street} ${addr.number}, ${addr.city} ${addr.postalCode}`;
+}
+
+function isUserBirthday(birthDate?: string | null, validityDays: number = 3): boolean {
+  if (!birthDate) return false;
+  const bdate = new Date(birthDate);
+  if (isNaN(bdate.getTime())) return false;
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const thisYearBirthday = new Date(currentYear, bdate.getUTCMonth(), bdate.getUTCDate());
+  const todayMid = new Date(currentYear, today.getMonth(), today.getDate());
+  const diffMs = Math.abs(todayMid.getTime() - thisYearBirthday.getTime());
+  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+  return diffDays <= validityDays;
 }
 
 function CartPage() {
@@ -47,6 +61,7 @@ function CartPage() {
   const navigate = useNavigate();
   const { mutate: createOrder, isPending, error } = useCreateOrder();
   const { data: branchesData } = usePublicBranches({ limit: 20, isActive: true });
+  const { data: settings } = useSettings();
 
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [coords, setCoords] = useState<LatLng | null>(null);
@@ -218,6 +233,33 @@ function CartPage() {
   const combosTotal = combos.reduce((sum, combo) => sum + combo.amount, 0);
   const pendingComboHints = getComboHints().filter((hint) => hint.missing.length > 0);
 
+  const subtotal = getSubtotal();
+  const totalItems = getTotalItems();
+
+  const isStorePaused = Boolean(settings?.storePaused);
+  const deliveryBaseCost = settings?.deliveryBaseCost ?? 0;
+  const freeThreshold = settings?.freeDeliveryThreshold ?? 0;
+  const isFreeDelivery = (freeThreshold > 0 && subtotal >= freeThreshold) || deliveryBaseCost === 0;
+  const deliveryCost = isFreeDelivery ? 0 : deliveryBaseCost;
+  const freeDeliveryRemaining = freeThreshold > 0 && subtotal < freeThreshold ? freeThreshold - subtotal : 0;
+
+  const minOrderAmount = settings?.minOrderAmount ?? 0;
+  const isUnderMinAmount = minOrderAmount > 0 && subtotal < minOrderAmount;
+
+  const maxOrderAmount = settings?.maxOrderAmount ?? 0;
+  const isOverMaxAmount = maxOrderAmount > 0 && subtotal > maxOrderAmount;
+
+  const maxItemsPerOrder = settings?.maxItemsPerOrder ?? 0;
+  const isOverMaxItems = maxItemsPerOrder > 0 && totalItems > maxItemsPerOrder;
+
+  const hasBirthdayBenefit = Boolean(
+    settings?.birthdayDiscountEnabled &&
+    user?.birth_date &&
+    isUserBirthday(user.birth_date, settings?.birthdayValidityDays ?? 3)
+  );
+
+  const finalTotal = getTotal() + deliveryCost;
+
   const isEstimateClosed =
     estimateError instanceof ApiError &&
     (estimateError.code === "BRANCHES_CLOSED" || estimateError.code === "BRANCH_CLOSED");
@@ -226,21 +268,37 @@ function CartPage() {
     (estimateError.code === "NO_STOCK_IN_AREA" ||
       estimateError.code === "PRODUCT_OUT_OF_STOCK" ||
       estimateError.code === "PRODUCT_INSUFFICIENT_STOCK");
+  const isEstimateOutOfCoverage =
+    estimateError instanceof ApiError && estimateError.code === "OUT_OF_COVERAGE";
 
   const isOrderDisabled =
     isPending ||
     items.length === 0 ||
     estimateLoading ||
-    Boolean(estimateError);
+    Boolean(estimateError) ||
+    isStorePaused ||
+    isUnderMinAmount ||
+    isOverMaxAmount ||
+    isOverMaxItems;
 
   const buttonText = isPending
     ? "Confirmando..."
+    : isStorePaused
+    ? "Local en pausa temporal"
+    : isUnderMinAmount
+    ? `Mínimo AR$ ${formatPrice(minOrderAmount)}`
+    : isOverMaxAmount
+    ? "Supera el monto máximo permitido"
+    : isOverMaxItems
+    ? `Máximo ${maxItemsPerOrder} ítems permitidos`
     : estimateLoading
     ? "Verificando sucursal..."
     : isEstimateClosed
     ? "Sucursales cerradas"
     : isEstimateNoStock
     ? "Sin stock en sucursales abiertas"
+    : isEstimateOutOfCoverage
+    ? "Fuera de zona de cobertura"
     : estimateError
     ? "No se puede confirmar"
     : "Confirmar pedido";
@@ -252,6 +310,51 @@ function CartPage() {
         title="Tu carrito"
         subtitle="Revisá tu pedido antes de confirmarlo."
       />
+
+      {isStorePaused && (
+        <div className="rounded-28 bg-brand/10 border-1.5 border-brand/40 p-4 sm:p-5 text-cream flex items-start gap-3.5 shadow-lg shadow-brand/5 animate-slide-in">
+          <div className="w-10 h-10 rounded-2xl bg-brand/20 border border-brand/30 flex items-center justify-center shrink-0 text-brand">
+            <PauseCircle className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display font-bold text-brand text-base sm:text-lg">
+                Pedidos en pausa temporal
+              </h2>
+              <Badge variant="primary">Pausa operativa</Badge>
+            </div>
+            <p className="text-xs sm:text-sm text-cream/80 leading-relaxed">
+              {settings?.storePausedMessage ||
+                "En este momento no estamos tomando pedidos. Por favor, volvé a intentar más tarde."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {hasBirthdayBenefit && (
+        <div className="rounded-28 bg-gradient-to-r from-sun/15 via-sun/10 to-transparent border-1.5 border-sun/30 p-4 sm:p-5 text-cream flex items-start gap-3.5 animate-slide-in">
+          <div className="w-10 h-10 rounded-2xl bg-sun/20 border border-sun/30 flex items-center justify-center shrink-0 text-sun">
+            <Cake className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display font-bold text-sun text-base sm:text-lg">
+                ¡Semana de Cumpleaños Che Gusán!
+              </h2>
+              <Badge variant="sun">Beneficio especial</Badge>
+            </div>
+            <p className="text-xs sm:text-sm text-cream/80 leading-relaxed">
+              Tenés un beneficio especial de{" "}
+              <strong className="text-white">
+                {settings?.birthdayDiscountType === "percentage"
+                  ? `${settings?.birthdayDiscountValue}% OFF`
+                  : `AR$ ${formatPrice(settings?.birthdayDiscountValue ?? 0)} OFF`}
+              </strong>{" "}
+              en tu pedido. Se aplicará automáticamente al confirmar tu compra (válido 1 vez al año).
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-[1fr_380px] gap-8 items-start">
         <div className="grid gap-4">
@@ -354,10 +457,63 @@ function CartPage() {
                 </div>
               )
             )}
-            <div className="flex justify-between">
+            <div className="flex justify-between items-center">
               <span className="text-white/60">Envío</span>
-              <span className="font-bold text-emerald-400">Gratis</span>
+              {deliveryCost === 0 ? (
+                <span className="font-bold text-emerald-400">Gratis</span>
+              ) : (
+                <span className="font-bold tabular-nums">
+                  AR$ {formatPrice(deliveryCost)}
+                </span>
+              )}
             </div>
+
+            {freeThreshold > 0 && (
+              <div className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-cream/70 flex items-center gap-1.5 font-medium">
+                    <Truck className="w-3.5 h-3.5 text-cyan" />
+                    {isFreeDelivery ? "¡Tenés envío gratis!" : "Envío gratis"}
+                  </span>
+                  <span className="font-bold text-cyan tabular-nums">
+                    {isFreeDelivery ? "Alcanzado" : `Faltan AR$ ${formatPrice(freeDeliveryRemaining)}`}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-cyan transition-all duration-300 rounded-full"
+                    style={{ width: `${Math.min(100, Math.round((subtotal / freeThreshold) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {isUnderMinAmount && (
+              <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 text-xs text-amber-200 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>
+                  Monto mínimo de compra: <strong>AR$ {formatPrice(minOrderAmount)}</strong> (faltan AR$ {formatPrice(minOrderAmount - subtotal)}).
+                </span>
+              </div>
+            )}
+
+            {isOverMaxAmount && (
+              <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-2.5 text-xs text-rose-200 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>
+                  Supera el monto máximo permitido de <strong>AR$ {formatPrice(maxOrderAmount)}</strong>.
+                </span>
+              </div>
+            )}
+
+            {isOverMaxItems && (
+              <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-2.5 text-xs text-rose-200 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>
+                  Límite de <strong>{maxItemsPerOrder} productos</strong> excedido (tenés {totalItems}).
+                </span>
+              </div>
+            )}
             <EstimatePreview
               isLoading={estimateLoading}
               estimate={estimate}
@@ -438,7 +594,7 @@ function CartPage() {
             <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">
               <span className="font-display font-bold text-lg">Total</span>
               <span className="font-body font-extrabold text-2xl tabular-nums">
-                AR$ {formatPrice(getTotal())}
+                AR$ {formatPrice(finalTotal)}
               </span>
             </div>
             <Button

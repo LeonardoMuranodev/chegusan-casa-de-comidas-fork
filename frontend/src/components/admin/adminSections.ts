@@ -10,6 +10,7 @@ import {
   Users,
   Utensils,
   Boxes,
+  Sliders,
 } from "lucide-react";
 
 export interface AdminSection {
@@ -49,5 +50,11 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     label: "Reclamos",
     end: false,
     icon: MessageSquareWarning,
+  },
+  {
+    to: "/admin/parametros",
+    label: "Parámetros",
+    end: false,
+    icon: Sliders,
   },
 ];

@@ -224,6 +224,14 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         invalidatePromotionQueries(queryClient);
       });
 
+      // Actualización reactiva de parámetros globales del negocio
+      s.on("settings:updated", (data) => {
+        if (import.meta.env.DEV) {
+          console.log("[Socket] Evento settings:updated recibido:", data);
+        }
+        queryClient.invalidateQueries({ queryKey: ["settings"] });
+      });
+
       // Eventos directos de actualización reactiva de pedidos
       s.on("order:created", (data) => {
         console.log("[Socket] Evento order:created recibido:", data);
