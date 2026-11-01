@@ -1,4 +1,5 @@
 import { isBranchOpenNow } from '../utils/schedule';
+import { broadcastStockUpdate } from '../socket';
 import { Op, Sequelize } from 'sequelize';
 import { BranchProduct, Product, Category, Branch, BranchSchedule } from '../models';
 import { BranchStockQuery, UpdateBranchStockInput } from '../schemas/branchStock.schema';
@@ -186,7 +187,14 @@ export const updateBranchStock = async (
   if (input.minStockAlert !== undefined) updates.minStockAlert = input.minStockAlert;
   if (input.isAvailable !== undefined) updates.isAvailable = input.isAvailable;
 
-  if (Object.keys(updates).length > 0) await bp.update(updates);
+  if (Object.keys(updates).length > 0) {
+    await bp.update(updates);
+    broadcastStockUpdate({
+      productIds: [productId],
+      branchId,
+      reason: 'stock_manual_update',
+    });
+  }
 
   const level =
     bp.stock === 0 ? 'out_of_stock'

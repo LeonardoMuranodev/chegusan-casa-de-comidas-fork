@@ -229,3 +229,28 @@ export const broadcastSettingsUpdate = (settings: Record<string, unknown>): void
     logger.error({ err }, '[Socket] Error al emitir settings:updated');
   }
 };
+
+export interface StockUpdatedPayload {
+  productIds: string[];
+  branchId?: string;
+  reason: 'order_created' | 'order_cancelled' | 'stock_manual_update';
+}
+
+/**
+ * Avisa a clientes y administradores que el stock de uno o más productos cambió
+ * (por compra, cancelación o ajuste de inventario) para que invaliden sus cachés
+ * de inmediato sin necesidad de polling.
+ */
+export const broadcastStockUpdate = (payload: StockUpdatedPayload): void => {
+  if (!io) return;
+
+  try {
+    io.to('clients').to('admins').emit('stock:updated', payload);
+    logger.info(
+      { productIds: payload.productIds, branchId: payload.branchId, reason: payload.reason },
+      '[Socket] Evento stock:updated emitido',
+    );
+  } catch (err) {
+    logger.error({ err, payload }, '[Socket] Error al emitir stock:updated');
+  }
+};

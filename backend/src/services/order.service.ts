@@ -1,5 +1,5 @@
 import { isBranchOpenNow } from '../utils/schedule';
-import { notifyAdmin, notifyUser } from '../socket';
+import { notifyAdmin, notifyUser, broadcastStockUpdate } from '../socket';
 import { Branch, BranchSchedule, BranchProduct, Order, OrderDetail, OrderDetailCustomization, OrderPromotion, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
 import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
 import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus } from '../schemas/order.schema';
@@ -376,7 +376,7 @@ const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddr
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
   as: 'orderDetails',
-  attributes: ['id', 'quantity', 'unitPrice', 'observations'],
+  attributes: ['id', 'productId', 'quantity', 'unitPrice', 'observations'],
   include: [
     { model: Product, as: 'product', attributes: ['id', 'name', 'price'] },
     {
@@ -941,6 +941,14 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     }
   }
 
+  // Descuento de stock en tiempo real hacia todos los clientes y administradores
+  const orderedProductIds: string[] = Array.from(new Set(input.items.map((i) => i.productId)));
+  broadcastStockUpdate({
+    productIds: orderedProductIds,
+    branchId: order.branchId,
+    reason: 'order_created',
+  });
+
   return order;
 };
 
@@ -1085,6 +1093,18 @@ export const updateOrderStatus = async (id: string, nextStatus: string) => {
           type: 'order_cancelled',
           link: '/admin/pedidos',
           metadata: { orderId: updatedOrder.id, branchId: updatedOrder.branchId, status: nextStatus },
+        });
+        const restoredProductIds: string[] = Array.from(
+          new Set(
+            (((updatedOrder as any).orderDetails || []) as { productId?: string }[])
+              .map((d) => (d as any).productId || (d as any).product?.id)
+              .filter((id): id is string => typeof id === 'string'),
+          ),
+        );
+        broadcastStockUpdate({
+          productIds: restoredProductIds,
+          branchId: updatedOrder.branchId,
+          reason: 'order_cancelled',
         });
       }
 
@@ -1250,6 +1270,19 @@ export const cancelOrderByClient = async (id: string, authUserId: string) => {
           });
         }
       }
+
+      const restoredProductIds: string[] = Array.from(
+        new Set(
+          (((cancelledOrder as any).orderDetails || []) as { productId?: string }[])
+            .map((d) => (d as any).productId || (d as any).product?.id)
+            .filter((id): id is string => typeof id === 'string'),
+        ),
+      );
+      broadcastStockUpdate({
+        productIds: restoredProductIds,
+        branchId: cancelledOrder.branchId,
+        reason: 'order_cancelled',
+      });
     }
 
     return cancelledOrder;
