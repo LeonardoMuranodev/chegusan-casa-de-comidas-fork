@@ -13,6 +13,7 @@ import ProductsByBranchChart from "../components/admin/dashboard/branches/Produc
 import AttendedOrdersSection from "../components/admin/dashboard/branches/AttendedOrdersSection";
 import PromotionsReportsSection from "../components/admin/dashboard/promotions/PromotionsReportsSection";
 import OrdersReportsSection from "../components/admin/dashboard/orders/OrdersReportsSection";
+import CustomersReportsSection from "../components/admin/dashboard/customers/CustomersReportsSection";
 import { useAuth } from "../context/AuthContext";
 
 const TAB_CONTENT: Record<string, ReactNode> = {
@@ -66,6 +67,8 @@ function AdminDashboardPage() {
       <PromotionsReportsSection />
 
       <OrdersReportsSection />
+
+      <CustomersReportsSection />
     </>
   );
 }
