@@ -27,3 +27,11 @@ export const ORDERS_DASHBOARD_TABS: TabOption[] = [
   { id: "pedidos-tiempos-estado", label: "Tiempos por estado" },
   { id: "pedidos-cancelados", label: "Cancelados" },
 ];
+
+export const CUSTOMERS_DASHBOARD_TABS: TabOption[] = [
+  { id: "clientes-resumen", label: "Resumen" },
+  { id: "clientes-ranking", label: "Ranking" },
+  { id: "clientes-actividad", label: "Días y horarios" },
+  { id: "clientes-preferencias", label: "Preferencias" },
+  { id: "clientes-inactivos", label: "Inactivos" },
+];

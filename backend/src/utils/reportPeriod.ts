@@ -27,6 +27,55 @@ export const resolveMonthRange = (month?: string): { start: Date; end: Date } =>
   };
 };
 
+export interface ReportDateRange {
+  start: Date;
+  end: Date;
+  days: number;
+}
+
+/**
+ * Resuelve el rango de fechas de un período. Se usa en reportes que necesitan
+ * el rango explícito (por ejemplo, para calcular frecuencia o SQL agregado),
+ * no sólo el filtro de Sequelize.
+ */
+export const resolveReportRange = (
+  period?: ReportPeriod,
+  month?: string,
+  week?: number,
+): ReportDateRange | undefined => {
+  if (!period) return undefined;
+
+  if (period === 'month') {
+    const range = resolveMonthRange(month);
+    return {
+      ...range,
+      days: (range.end.getTime() - range.start.getTime()) / (24 * 60 * 60 * 1000),
+    };
+  }
+
+  if (period === 'week' && month && /^\d{4}-\d{2}$/.test(month)) {
+    const range = resolveMonthRange(month);
+    if (week !== undefined && week >= 1 && week <= 5) {
+      const start = new Date(range.start.getTime() + (week - 1) * 7 * 24 * 60 * 60 * 1000);
+      const end = new Date(Math.min(start.getTime() + 7 * 24 * 60 * 60 * 1000, range.end.getTime()));
+      return {
+        start,
+        end,
+        days: (end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000),
+      };
+    }
+    return {
+      ...range,
+      days: (range.end.getTime() - range.start.getTime()) / (24 * 60 * 60 * 1000),
+    };
+  }
+
+  const days = PERIOD_DAYS[period];
+  const end = new Date();
+  const start = new Date(end.getTime() - days * 24 * 60 * 60 * 1000);
+  return { start, end, days };
+};
+
 /**
  * Construye el filtro de período sobre el campo indicado (por defecto
  * creationDate, que es el que usan los reportes de ventas).

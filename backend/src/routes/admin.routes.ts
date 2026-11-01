@@ -65,10 +65,18 @@ import {
   promotionsTopRevenueQuerySchema,
   promotionSalesImpactQuerySchema,
 } from '../schemas/reports/promotions.schema';
+import {
+  customersOverviewQuerySchema,
+  topCustomersQuerySchema,
+  customersActivityQuerySchema,
+  customersPreferencesQuerySchema,
+  inactiveCustomersQuerySchema,
+} from '../schemas/reports/customers.schema';
 import * as reportController from '../controllers/report.controller';
 import * as branchReportController from '../controllers/reports/branches.controller';
 import * as promotionReportController from '../controllers/reports/promotions.controller';
 import * as ordersReportController from '../controllers/reports/orders.controller';
+import * as customersReportController from '../controllers/reports/customers.controller';
 import * as branchStockController from '../controllers/branchStock.controller';
 import { branchStockQuerySchema, branchProductParamsSchema, updateBranchStockSchema } from '../schemas/branchStock.schema';
 
@@ -2054,6 +2062,423 @@ router.get(
   '/reports/orders/cancelled',
   validate(cancelledOrdersQuerySchema, 'query'),
   asyncHandler(ordersReportController.getCancelledOrdersController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/customers/overview:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Métricas generales de clientes registrados
+ *     description: >
+ *       Ticket promedio, gasto promedio por cliente, frecuencia de compra,
+ *       distribución de pedidos por cliente y comparación nuevos vs. recurrentes.
+ *       Sólo considera clientes con rol usuario y pedidos válidos (no cancelados).
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *     responses:
+ *       200:
+ *         description: Métricas de clientes
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 scope:
+ *                   type: object
+ *                   properties:
+ *                     ordersCount: { type: integer }
+ *                     customersCount: { type: integer }
+ *                     revenue: { type: integer }
+ *                 ticket:
+ *                   type: object
+ *                   properties:
+ *                     averagePerOrder: { type: integer }
+ *                     averagePerCustomer: { type: integer }
+ *                 frequency:
+ *                   type: object
+ *                   properties:
+ *                     ordersPerCustomer: { type: number }
+ *                     weeklyRate: { type: number, nullable: true }
+ *                     monthlyRate: { type: number, nullable: true }
+ *                     distribution:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           label: { type: string }
+ *                           customers: { type: integer }
+ *                           percentage: { type: number }
+ *                 newVsRecurring:
+ *                   type: object
+ *                   properties:
+ *                     new:
+ *                       type: object
+ *                       properties:
+ *                         ordersCount: { type: integer }
+ *                         customersCount: { type: integer }
+ *                         revenue: { type: integer }
+ *                         ordersPercentage: { type: number }
+ *                         revenuePercentage: { type: number }
+ *                     recurring:
+ *                       type: object
+ *                       properties:
+ *                         ordersCount: { type: integer }
+ *                         customersCount: { type: integer }
+ *                         revenue: { type: integer }
+ *                         ordersPercentage: { type: number }
+ *                         revenuePercentage: { type: number }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/customers/overview',
+  validate(customersOverviewQuerySchema, 'query'),
+  asyncHandler(customersReportController.getCustomersOverviewController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/customers/top:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Ranking histórico de mejores clientes
+ *     description: >
+ *       Top 10 o 20 clientes registrados por gasto total histórico. No aplica
+ *       filtro de período. Excluye pedidos cancelados, invitados y administradores.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           enum: [10, 20]
+ *           default: 10
+ *         description: Cantidad de clientes a devolver
+ *     responses:
+ *       200:
+ *         description: Ranking de clientes
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       rank: { type: integer }
+ *                       userId: { type: string, format: uuid }
+ *                       name: { type: string }
+ *                       email: { type: string }
+ *                       ordersCount: { type: integer }
+ *                       totalSpent: { type: integer }
+ *                       averageTicket: { type: integer }
+ *                       lastOrderDate: { type: string, format: date-time }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     customersCount: { type: integer }
+ *                     revenue: { type: integer }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/customers/top',
+  validate(topCustomersQuerySchema, 'query'),
+  asyncHandler(customersReportController.getTopCustomersController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/customers/activity:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Días y horarios con más pedidos de clientes
+ *     description: >
+ *       Distribución global de pedidos válidos de clientes registrados por día
+ *       de la semana y hora, en zona horaria America/Argentina/Buenos_Aires.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *     responses:
+ *       200:
+ *         description: Actividad por día y hora
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 scope:
+ *                   type: object
+ *                   properties:
+ *                     ordersCount: { type: integer }
+ *                 byDay:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       dayOfWeek: { type: integer }
+ *                       label: { type: string }
+ *                       ordersCount: { type: integer }
+ *                       percentage: { type: number }
+ *                 byHour:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       hour: { type: integer }
+ *                       label: { type: string }
+ *                       ordersCount: { type: integer }
+ *                       percentage: { type: number }
+ *                 peakDay:
+ *                   type: object
+ *                   nullable: true
+ *                   properties:
+ *                     dayOfWeek: { type: integer }
+ *                     label: { type: string }
+ *                     ordersCount: { type: integer }
+ *                 peakHour:
+ *                   type: object
+ *                   nullable: true
+ *                   properties:
+ *                     hour: { type: integer }
+ *                     label: { type: string }
+ *                     ordersCount: { type: integer }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/customers/activity',
+  validate(customersActivityQuerySchema, 'query'),
+  asyncHandler(customersReportController.getCustomersActivityController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/customers/preferences:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Productos y categorías preferidos por clientes
+ *     description: >
+ *       Ranking de productos y categorías por unidades vendidas y facturación
+ *       de líneas de pedido, considerando sólo clientes registrados y pedidos
+ *       válidos dentro del período.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 20
+ *           default: 10
+ *         description: Cantidad de productos/categorías a devolver
+ *     responses:
+ *       200:
+ *         description: Preferencias de clientes
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 products:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       productId: { type: string, format: uuid }
+ *                       name: { type: string }
+ *                       categoryName: { type: string }
+ *                       unitsSold: { type: integer }
+ *                       ordersCount: { type: integer }
+ *                       revenue: { type: integer }
+ *                       unitsPercentage: { type: number }
+ *                 categories:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       categoryId: { type: string, format: uuid, nullable: true }
+ *                       name: { type: string }
+ *                       unitsSold: { type: integer }
+ *                       ordersCount: { type: integer }
+ *                       revenue: { type: integer }
+ *                       unitsPercentage: { type: number }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     unitsSold: { type: integer }
+ *                     ordersCount: { type: integer }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/customers/preferences',
+  validate(customersPreferencesQuerySchema, 'query'),
+  asyncHandler(customersReportController.getCustomersPreferencesController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/customers/inactive:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Clientes inactivos
+ *     description: >
+ *       Clientes registrados cuya última compra válida (o fecha de registro si
+ *       nunca compraron) supera la cantidad de días indicada. Incluye desglose
+ *       de clientes con historial y cuentas que nunca compraron.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: days
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 365
+ *           default: 15
+ *         description: Días de inactividad
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         description: Número de página
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 20
+ *         description: Resultados por página
+ *     responses:
+ *       200:
+ *         description: Clientes inactivos
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 summary:
+ *                   type: object
+ *                   properties:
+ *                     inactiveCount: { type: integer }
+ *                     withHistory: { type: integer }
+ *                     neverPurchased: { type: integer }
+ *                     totalCustomers: { type: integer }
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       userId: { type: string, format: uuid }
+ *                       name: { type: string }
+ *                       email: { type: string }
+ *                       registeredAt: { type: string, format: date-time }
+ *                       lastOrderDate: { type: string, format: date-time, nullable: true }
+ *                       ordersCount: { type: integer }
+ *                       totalSpent: { type: integer }
+ *                       daysInactive: { type: integer }
+ *                       neverPurchased: { type: boolean }
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     page: { type: integer }
+ *                     limit: { type: integer }
+ *                     total: { type: integer }
+ *                     totalPages: { type: integer }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/customers/inactive',
+  validate(inactiveCustomersQuerySchema, 'query'),
+  asyncHandler(customersReportController.getInactiveCustomersController),
 );
 
 // ─── Stock por Sucursal ────────────────────────────────────────────────────
