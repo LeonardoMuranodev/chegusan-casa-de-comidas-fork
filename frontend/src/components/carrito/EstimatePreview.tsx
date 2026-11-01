@@ -1,4 +1,4 @@
-import { Timer, Store, Clock, AlertTriangle, AlertCircle } from "lucide-react";
+import { Timer, Store, Clock, AlertTriangle, AlertCircle, MapPin, PauseCircle } from "lucide-react";
 import type { EstimatePreviewDto } from "../../services/orders";
 import { getErrorMessage, ApiError } from "../../services/api";
 
@@ -34,6 +34,30 @@ export default function EstimatePreview({ isLoading, estimate, error }: Props) {
       code === "NO_STOCK_IN_AREA" ||
       code === "PRODUCT_OUT_OF_STOCK" ||
       code === "PRODUCT_INSUFFICIENT_STOCK";
+
+    if (code === "STORE_PAUSED") {
+      return (
+        <div className="rounded-2xl bg-brand/15 border border-brand/40 p-3.5 text-xs text-cream flex items-start gap-2.5">
+          <PauseCircle className="w-4 h-4 text-brand shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold text-brand">Local en pausa temporal</p>
+            <p className="text-cream/80 leading-relaxed">{getErrorMessage(error)}</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (code === "OUT_OF_COVERAGE") {
+      return (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3.5 text-xs text-amber-200 flex items-start gap-2.5">
+          <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold text-amber-300">Fuera de zona de entrega</p>
+            <p className="text-white/80 leading-relaxed">{getErrorMessage(error)}</p>
+          </div>
+        </div>
+      );
+    }
 
     if (isClosed) {
       return (

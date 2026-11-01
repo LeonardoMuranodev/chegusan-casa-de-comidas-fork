@@ -217,6 +217,18 @@ export const broadcastPromotionChange = (
     logger.error({ err, promotionId, action }, '[Socket] Error al emitir promotion:changed');
   }
 };
+/**
+ * Emite evento reactivo a clientes y admins cuando la configuración del sistema cambia.
+ */
+export const broadcastSettingsUpdate = (settings: Record<string, unknown>): void => {
+  if (!io) return;
+  try {
+    io.to('clients').to('admins').emit('settings:updated', settings);
+    logger.info('[Socket] Evento settings:updated emitido');
+  } catch (err) {
+    logger.error({ err }, '[Socket] Error al emitir settings:updated');
+  }
+};
 
 export interface StockUpdatedPayload {
   productIds: string[];

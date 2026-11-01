@@ -31,7 +31,11 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
 export const optionalAuth = (req: AuthRequest, _res: Response, next: NextFunction) => {
     try {
-        const token = req.cookies?.accessToken;
+        const token =
+            req.cookies?.accessToken ||
+            (req.headers.authorization?.startsWith('Bearer ')
+                ? req.headers.authorization.split(' ')[1]
+                : undefined);
         if (token) {
             const payload = verifyAccessToken(token);
             req.user = payload;

@@ -1,3 +1,4 @@
+import { SystemSetting } from './SystemSetting';
 import { Notification } from './Notification';
 import { sequelize } from '../config/database';
 import { Branch } from './Branch';
@@ -119,6 +120,7 @@ User.hasMany(Notification, { foreignKey: 'userId', as: 'notifications', onDelete
 Notification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
 export {
+  SystemSetting,
   Notification,
   sequelize,
   Branch,

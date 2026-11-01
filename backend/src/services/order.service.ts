@@ -11,11 +11,25 @@ import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch, haversine } from '../utils/haversine';
 import { findNearestBranchWithDuration, getOsrmConfig, getRouteDurationSeconds } from '../utils/osrm';
 import { buildEstimatedDeliveryAt, haversineTripMinutes, maxPrepMinutes, secondsToMinutes } from '../utils/deliveryEstimate';
-import { buildProductPromotionsMap, computeOrderDiscount, getDrinkProductIds } from './promotion.service';
+import { getSettings } from './settings.service';
+import { buildProductPromotionsMap, computeOrderDiscount, getDrinkProductIds, round2 } from './promotion.service';
 import { generateOrderPdf, TicketOrderData } from './ticket.service';
 import { sendOrderConfirmationEmail } from './mailer.service';
 import { logger } from '../utils/logger';
 import { Op, QueryTypes, Transaction } from 'sequelize';
+
+export const checkIsBirthday = (birthDate: Date | string | null | undefined, validityDays: number = 3): boolean => {
+  if (!birthDate) return false;
+  const bdate = new Date(birthDate);
+  if (isNaN(bdate.getTime())) return false;
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const thisYearBirthday = new Date(currentYear, bdate.getUTCMonth(), bdate.getUTCDate());
+  const todayMid = new Date(currentYear, today.getMonth(), today.getDate());
+  const diffMs = Math.abs(todayMid.getTime() - thisYearBirthday.getTime());
+  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+  return diffDays <= validityDays;
+};
 
 interface BranchCoords { id: string; latitude: number | null; longitude: number | null }
 
@@ -231,6 +245,17 @@ const resolveOrderBranch = async (
               haversine(coords!.latitude, coords!.longitude, Number(a.latitude), Number(a.longitude)) -
               haversine(coords!.latitude, coords!.longitude, Number(b.latitude), Number(b.longitude)),
           );
+
+        // Validar radio de cobertura máximo configurado
+        const nearestKm = haversine(coords!.latitude, coords!.longitude, Number(sorted[0].latitude), Number(sorted[0].longitude));
+        const settings = await getSettings();
+        if (nearestKm > settings.maxCoverageKm) {
+          throw new ApiError(
+            'OUT_OF_COVERAGE',
+            `Tu dirección queda fuera de nuestra zona de cobertura (${nearestKm.toFixed(1)} km; máximo permitido: ${settings.maxCoverageKm} km).`,
+            400,
+          );
+        }
 
         // Intentar OSRM para el top-N, con fallback a Haversine
         let rankedIds: string[] = sorted.map((b) => (b as unknown as { id: string }).id);
@@ -611,6 +636,21 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       return resolveItemCustomizations(item, product, optionsByProduct.get(item.productId) ?? []);
     });
 
+        const settings = await getSettings();
+    if (settings.storePaused) {
+      throw new ApiError('STORE_PAUSED', settings.storePausedMessage, 400);
+    }
+    const totalItemQty = input.items.reduce((sum, item) => sum + item.quantity, 0);
+    if (totalItemQty > settings.maxItemsPerOrder) {
+      throw new ApiError(
+        'MAX_ITEMS_EXCEEDED',
+        `El pedido supera el máximo permitido de ${settings.maxItemsPerOrder} unidades (seleccionaste ${totalItemQty}).`,
+        400,
+      );
+    }
+
+    // Reserva de stock: los branch_products están lockeados por el findAll anterior,
+    // el decremento es atómico y seguro ante pedidos concurrentes en la misma sucursal.
     // Reserva de stock: los branch_products estǭn lockeados por el findAll anterior,
     // el decremento es atómico y seguro ante pedidos concurrentes en la misma sucursal.
     for (const item of input.items) {
@@ -648,14 +688,79 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     const productPrices = new Map(
       input.items.map((item) => [item.productId, Number(productMap.get(item.productId)!.price)]),
     );
-    // Los combos se resuelven a nivel pedido: requieren todos sus productos y no
-    // se apilan con las promos individuales (ver computeOrderDiscount).
-    const { total: discount, appliedPromotions } = computeOrderDiscount(
+    if (total < settings.minOrderAmount) {
+      throw new ApiError(
+        'MIN_ORDER_AMOUNT_NOT_MET',
+        `El monto mínimo de compra es de $${settings.minOrderAmount.toLocaleString('es-AR')}. Tu subtotal actual es de $${total.toLocaleString('es-AR')}.`,
+        400,
+      );
+    }
+    if (total > settings.maxOrderAmount) {
+      throw new ApiError(
+        'MAX_ORDER_AMOUNT_EXCEEDED',
+        `El pedido supera el monto máximo permitido de $${settings.maxOrderAmount.toLocaleString('es-AR')}.`,
+        400,
+      );
+    }
+
+    // Cálculo de descuentos con estrategia configurable (Mayor Beneficio o Acumulable)
+    let { total: discount, appliedPromotions } = computeOrderDiscount(
       input.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
       productPrices,
       promotionsMap,
       drinkIds,
+      settings.promotionStrategy,
     );
+
+    // Beneficio de Cumpleaños
+    if (settings.birthdayDiscountEnabled && authUserId) {
+      const user = await User.findByPk(authUserId, { attributes: ['id', 'birth_date'], transaction: t });
+      const birthDateVal = (user as unknown as { birth_date?: Date | string | null })?.birth_date;
+      if (birthDateVal && checkIsBirthday(birthDateVal, settings.birthdayValidityDays)) {
+        const currentYear = new Date().getFullYear();
+        const startOfYear = new Date(currentYear, 0, 1);
+        const usedCount = await OrderPromotion.count({
+          where: {
+            promotionType: 'birthday',
+            createdAt: { [Op.gte]: startOfYear },
+          },
+          include: [{
+            model: Order,
+            as: 'order',
+            where: {
+              userId: authUserId,
+              currentStatus: { [Op.notIn]: ['Cancelado', 'Rechazado'] },
+            },
+          }],
+          transaction: t,
+        });
+
+        if (usedCount === 0) {
+          const birthdayAmount = settings.birthdayDiscountType === 'percentage'
+            ? round2((total * settings.birthdayDiscountValue) / 100)
+            : Math.min(total, settings.birthdayDiscountValue);
+
+          if (birthdayAmount > 0) {
+            appliedPromotions.push({
+              promotionId: null,
+              name: `Beneficio de Cumpleaños (${settings.birthdayDiscountType === 'percentage' ? `${settings.birthdayDiscountValue}% OFF` : `$${settings.birthdayDiscountValue}`})`,
+              type: 'birthday',
+              discountPercent: settings.birthdayDiscountType === 'percentage' ? settings.birthdayDiscountValue : null,
+              amount: birthdayAmount,
+              units: 1,
+              source: 'birthday',
+            });
+            discount = round2(discount + birthdayAmount);
+          }
+        }
+      }
+    }
+
+    // Tope máximo de descuento general según configuración
+    const maxDiscountAllowed = round2((total * settings.maxOrderDiscountPercent) / 100);
+    if (discount > maxDiscountAllowed) {
+      discount = maxDiscountAllowed;
+    }
 
     // resolved ya fue calculado antes del lock de branch_products (ver arriba)
 
@@ -691,12 +796,16 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     // Sin dirección de entrega (retiro) el viaje es null y el total es solo prep.
     const prepTimes = input.items.map((item) => {
       const p = productMap.get(item.productId)! as unknown as { prepTimeMinutes?: number | null };
-      return p.prepTimeMinutes ?? 10;
+      return p.prepTimeMinutes ?? settings.basePrepTimeMinutes;
     });
-    const estimatedPrepMin = maxPrepMinutes(prepTimes);
+    const estimatedPrepMin = Math.max(settings.basePrepTimeMinutes, maxPrepMinutes(prepTimes));
     const estimatedTripMin = snapshotAddress ? resolved.tripMin : null;
     const creationBase = new Date();
     const estimatedDeliveryAt = buildEstimatedDeliveryAt(creationBase, estimatedPrepMin, estimatedTripMin);
+
+    const isFreeDelivery = Boolean(settings.freeDeliveryThreshold && total >= settings.freeDeliveryThreshold);
+    const deliveryCost = isFreeDelivery ? 0 : (settings.deliveryBaseCost ?? 0);
+    const finalOrderTotal = Math.max(0, Number((total - discount + deliveryCost).toFixed(2)));
 
     const order = await Order.create(
       {
@@ -707,7 +816,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         deliveryLatitude: snapshotLat,
         deliveryLongitude: snapshotLng,
         currentStatus: 'Pendiente',
-        total: Number((total - discount).toFixed(2)),
+        total: finalOrderTotal,
         discount: Number(discount.toFixed(2)),
         paymentMethod: input.paymentMethod ?? null,
         creationDate: creationBase,
@@ -815,7 +924,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     });
   }
 
-  // Notificación de socket en tiempo real directa a dashboards de administradores
+    // Notificación de socket en tiempo real directa a dashboards de administradores y sala privada del cliente
   const io = (await import('../socket')).getIO();
   if (io) {
     io.to('admins').emit('order:created', {
@@ -823,6 +932,13 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       branchId: order.branchId,
       total: order.total,
     });
+    if (order.userId) {
+      io.to(`user_${order.userId}`).emit('order:created', {
+        orderId: order.id,
+        branchId: order.branchId,
+        total: order.total,
+      });
+    }
   }
 
   // Descuento de stock en tiempo real hacia todos los clientes y administradores
@@ -839,6 +955,10 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 // Estimación de solo lectura para el checkout: misma fórmula que createOrder
 // pero sin locks, sin reserva de stock y sin crear nada.
 export const previewEstimate = async (input: EstimatePreviewInput, authUserId?: string) => {
+  const settings = await getSettings();
+  if (settings.storePaused) {
+    throw new ApiError('STORE_PAUSED', settings.storePausedMessage, 400);
+  }
   const productIds = input.items.map((i) => i.productId);
   const products = await Product.findAll({
     where: { id: productIds },
@@ -850,11 +970,14 @@ export const previewEstimate = async (input: EstimatePreviewInput, authUserId?: 
       throw new ApiError('PRODUCT_NOT_FOUND', `Producto ${item.productId} no encontrado.`, 404);
     }
   }
-  const prepMinutes = maxPrepMinutes(
-    input.items.map((item) => {
-      const p = productMap.get(item.productId)! as unknown as { prepTimeMinutes?: number | null };
-      return p.prepTimeMinutes ?? 10;
-    }),
+  const prepMinutes = Math.max(
+    settings.basePrepTimeMinutes,
+    maxPrepMinutes(
+      input.items.map((item) => {
+        const p = productMap.get(item.productId)! as unknown as { prepTimeMinutes?: number | null };
+        return p.prepTimeMinutes ?? settings.basePrepTimeMinutes;
+      }),
+    ),
   );
   const resolved = await resolveOrderBranch(
     input.branchId ?? null,
@@ -1140,6 +1263,12 @@ export const cancelOrderByClient = async (id: string, authUserId: string) => {
           status: 'Cancelado',
           branchId: cancelledOrder.branchId,
         });
+        if (cancelledOrder.userId) {
+          io.to(`user_${cancelledOrder.userId}`).emit('order:updated', {
+            orderId: cancelledOrder.id,
+            status: 'Cancelado',
+          });
+        }
       }
 
       const restoredProductIds: string[] = Array.from(
@@ -1355,4 +1484,71 @@ export const listOrders = async (query: ListOrdersQuery, authUserId?: string, is
   ]);
 
   return buildPaginatedResponse(rows, page, limit, count);
+};
+
+export interface BirthdayBenefitStatus {
+  enabled: boolean;
+  isBirthday: boolean;
+  alreadyUsed: boolean;
+  isEligible: boolean;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  validityDays: number;
+}
+
+export const getBirthdayBenefitStatus = async (userId?: string | null): Promise<BirthdayBenefitStatus> => {
+  const settings = await getSettings();
+  const defaultStatus: BirthdayBenefitStatus = {
+    enabled: settings.birthdayDiscountEnabled,
+    isBirthday: false,
+    alreadyUsed: false,
+    isEligible: false,
+    discountType: settings.birthdayDiscountType,
+    discountValue: settings.birthdayDiscountValue,
+    validityDays: settings.birthdayValidityDays,
+  };
+
+  if (!settings.birthdayDiscountEnabled || !userId) {
+    return defaultStatus;
+  }
+
+  const user = await User.findByPk(userId, { attributes: ['id', 'birth_date'] });
+  const birthDateVal = (user as unknown as { birth_date?: Date | string | null })?.birth_date;
+  const isBirthday = Boolean(birthDateVal && checkIsBirthday(birthDateVal, settings.birthdayValidityDays));
+
+  if (!isBirthday) {
+    return {
+      ...defaultStatus,
+      isBirthday: false,
+      isEligible: false,
+    };
+  }
+
+  const currentYear = new Date().getFullYear();
+  const startOfYear = new Date(currentYear, 0, 1);
+  const usedCount = await OrderPromotion.count({
+    where: {
+      promotionType: 'birthday',
+      createdAt: { [Op.gte]: startOfYear },
+    },
+    include: [{
+      model: Order,
+      as: 'order',
+      where: {
+        userId,
+        currentStatus: { [Op.notIn]: ['Cancelado', 'Rechazado'] },
+      },
+    }],
+  });
+
+  const alreadyUsed = usedCount > 0;
+  return {
+    enabled: true,
+    isBirthday: true,
+    alreadyUsed,
+    isEligible: !alreadyUsed,
+    discountType: settings.birthdayDiscountType,
+    discountValue: settings.birthdayDiscountValue,
+    validityDays: settings.birthdayValidityDays,
+  };
 };

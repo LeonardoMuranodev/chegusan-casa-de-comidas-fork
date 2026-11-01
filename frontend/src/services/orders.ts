@@ -160,6 +160,7 @@ export function useCreateOrder() {
       qc.invalidateQueries({ queryKey: ["orderStats"] });
       qc.invalidateQueries({ queryKey: ["products"] });
       qc.invalidateQueries({ queryKey: ["product"] });
+      qc.invalidateQueries({ queryKey: ["birthday-status"] });
     },
   });
 }

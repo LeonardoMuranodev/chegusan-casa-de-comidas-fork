@@ -1,3 +1,5 @@
+import * as settingsController from '../controllers/settings.controller';
+import { updateSettingsSchema } from '../schemas/settings.schema';
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate';
@@ -2493,5 +2495,9 @@ router.put(
   validate(updateBranchStockSchema),
   asyncHandler(branchStockController.updateBranchStock),
 );
+
+// Parámetros y Configuración Global del Sistema
+router.get('/settings', asyncHandler(settingsController.getAdminSettings));
+router.put('/settings', validate(updateSettingsSchema), asyncHandler(settingsController.updateAdminSettings));
 
 export default router;
