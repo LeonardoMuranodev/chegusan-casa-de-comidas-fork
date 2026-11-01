@@ -120,6 +120,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       s.io.on("reconnect", (attempt) => {
         console.log(`[Socket] Reconectado tras ${attempt} intento(s); resincronizando datos.`);
         invalidatePromotionQueries(queryClient);
+        queryClient.invalidateQueries({ queryKey: ["products"] });
       });
 
       s.on("disconnect", (reason) => {
@@ -222,6 +223,19 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       s.on("promotion:changed", (data) => {
         console.log("[Socket] Evento promotion:changed recibido:", data);
         invalidatePromotionQueries(queryClient);
+      });
+
+      // Actualizaciones de stock en tiempo real vía WebSocket (reemplaza polling en catálogo y productos)
+      s.on("stock:updated", (data: { productIds?: string[]; branchId?: string; reason?: string }) => {
+        console.log("[Socket] Evento stock:updated recibido:", data);
+        queryClient.invalidateQueries({ queryKey: ["products"] });
+        if (data?.productIds && Array.isArray(data.productIds)) {
+          data.productIds.forEach((id) => {
+            queryClient.invalidateQueries({ queryKey: ["product", id] });
+          });
+        }
+        queryClient.refetchQueries({ queryKey: ["branch-stock"], type: "active" });
+        queryClient.refetchQueries({ queryKey: ["admin-products"], type: "active" });
       });
 
       // Eventos directos de actualización reactiva de pedidos

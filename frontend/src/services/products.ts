@@ -4,10 +4,6 @@ import { ApiError, api } from "./api";
 
 const DEFAULT_LIMIT = 12;
 
-// El stock cambia con cada pedido de cualquier cliente: refrescamos periódicamente
-// para que las tarjetas reflejen disponibilidad real sin recargar la página.
-const STOCK_REFETCH_MS = 10_000;
-
 export function useProducts(
   filters: Omit<ProductsQuery, "page" | "limit"> = {},
   limit: number = DEFAULT_LIMIT,
@@ -29,8 +25,6 @@ export function useProducts(
       return page < totalPages ? page + 1 : undefined;
     },
     initialPageParam: 1,
-    refetchInterval: STOCK_REFETCH_MS,
-    refetchIntervalInBackground: false,
   });
 }
 
@@ -46,7 +40,5 @@ export function useProduct(id: string | undefined) {
       if (err instanceof ApiError && err.status === 404) return false;
       return count < 2;
     },
-    refetchInterval: STOCK_REFETCH_MS,
-    refetchIntervalInBackground: false,
   });
 }
