@@ -55,6 +55,23 @@ function playNotificationChime() {
   }
 }
 
+// Logger seguro para desarrollo: evita ensuciar la consola o fugar datos en producción
+const devLog = (...args: unknown[]) => {
+  if (import.meta.env.DEV) {
+    console.log(...args);
+  }
+};
+const devWarn = (...args: unknown[]) => {
+  if (import.meta.env.DEV) {
+    console.warn(...args);
+  }
+};
+const devError = (...args: unknown[]) => {
+  if (import.meta.env.DEV) {
+    console.error(...args);
+  }
+};
+
 export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -81,7 +98,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const res = await api.get<{ token: string }>("/auth/socket-token");
           socketToken = res.data.token;
         } catch (err) {
-          console.warn("[Socket] No se pudo obtener socket-token previo:", err);
+          devWarn("[Socket] No se pudo obtener socket-token previo:", err);
         }
       }
 
@@ -104,37 +121,38 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       s.on("connect", () => {
         setIsConnected(true);
-        console.log("[Socket] Conectado exitosamente con ID:", s.id, "Usuario:", user?.email ?? "Invitado");
+        devLog("[Socket] Conectado exitosamente con ID:", s.id);
 
         if (socketToken) {
           s.emit("authenticate", { token: socketToken });
         }
       });
 
-      s.on("authenticated", (info) => {
-        console.log("[Socket] Confirmación de autenticación del backend recibida:", info);
+      s.on("authenticated", (_info) => {
+        devLog("[Socket] Confirmación de autenticación recibida");
       });
 
       // Si se perdió la conexión (por ejemplo, al reiniciar el backend),
       // resincronizamos promociones y productos al reconectar.
       s.io.on("reconnect", (attempt) => {
-        console.log(`[Socket] Reconectado tras ${attempt} intento(s); resincronizando datos.`);
+        devLog(`[Socket] Reconectado tras ${attempt} intento(s); resincronizando datos.`);
         invalidatePromotionQueries(queryClient);
         queryClient.invalidateQueries({ queryKey: ["products"] });
+        queryClient.invalidateQueries({ queryKey: ["public-promotions"] });
       });
 
       s.on("disconnect", (reason) => {
         setIsConnected(false);
-        console.warn("[Socket] Desconectado del servidor:", reason);
+        devWarn("[Socket] Desconectado del servidor:", reason);
       });
 
       s.on("connect_error", (error) => {
-        console.error("[Socket] Error de conexión:", error.message);
+        devError("[Socket] Error de conexión:", error.message);
       });
 
       // Escuchar nuevas notificaciones en tiempo real
       s.on("notification:new", (notification: NotificationItem) => {
-        console.log("[Socket] NOTIFICACIÓN RECIBIDA EN TIEMPO REAL:", notification);
+        devLog("[Socket] Notificación recibida en tiempo real:", notification.type);
         setLastNotification(notification);
 
         // Reproducir sonido sutil de aviso
@@ -221,14 +239,15 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       // Cambios de promociones desde el panel: refresca Home, Catálogo y
       // tarjetas de producto sin esperar al polling ni recargar la página.
       s.on("promotion:changed", (data) => {
-        console.log("[Socket] Evento promotion:changed recibido:", data);
+        devLog("[Socket] Evento promotion:changed recibido:", data);
         invalidatePromotionQueries(queryClient);
       });
 
-      // Actualizaciones de stock en tiempo real vía WebSocket (reemplaza polling en catálogo y productos)
+      // Actualizaciones de stock en tiempo real vía WebSocket (reemplaza polling en catálogo, productos y promociones)
       s.on("stock:updated", (data: { productIds?: string[]; branchId?: string; reason?: string }) => {
-        console.log("[Socket] Evento stock:updated recibido:", data);
+        devLog("[Socket] Evento stock:updated recibido:", data);
         queryClient.invalidateQueries({ queryKey: ["products"] });
+        queryClient.invalidateQueries({ queryKey: ["public-promotions"] });
         if (data?.productIds && Array.isArray(data.productIds)) {
           data.productIds.forEach((id) => {
             queryClient.invalidateQueries({ queryKey: ["product", id] });
@@ -240,7 +259,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       // Eventos directos de actualización reactiva de pedidos
       s.on("order:created", (data) => {
-        console.log("[Socket] Evento order:created recibido:", data);
+        devLog("[Socket] Evento order:created recibido:", data);
         queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
         // El pedido ya reservó stock: refrescamos la vista de stock de inmediato.
@@ -249,7 +268,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
 
       s.on("order:updated", (data) => {
-        console.log("[Socket] Evento order:updated recibido:", data);
+        devLog("[Socket] Evento order:updated recibido:", data);
         queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["order"], type: "active" });

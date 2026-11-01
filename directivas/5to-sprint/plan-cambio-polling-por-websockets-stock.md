@@ -133,3 +133,15 @@ Porque cuando un cliente realiza una compra (`createOrder` en [order.service.ts]
 1. **Pruebas de Red:** Verificar en las herramientas de desarrollo del navegador que ya no existen peticiones HTTP cada 10 segundos a `/api/products` mientras el usuario navega el catálogo.
 2. **Prueba en Vivo:** Abrir dos pestañas (una con un cliente en el catálogo y otra haciendo un pedido). Confirmar que al confirmarse la compra, el stock o badge "Agotado" en la primera pestaña se actualiza en tiempo real vía WebSocket.
 3. **Pruebas Automatizadas:** Ejecutar suites de tests de backend y frontend para asegurar 100% de compatibilidad.
+
+---
+
+#### Fase 4: Optimización de Promociones y Limpieza de Logs
+
+1. **Eliminación del polling residual en [frontend/src/services/promotions.ts](file:///c:/Users/Admin/mi-desarrollo/universidad/6to-cuatrimestre/des-app/app-pizza/frontend/src/services/promotions.ts):**
+   - Eliminar `refetchInterval: 15_000` y `staleTime: 0` de `usePublicPromotions`.
+   - Las promociones ya reciben el evento reactivo `promotion:changed` cuando son creadas, editadas o eliminadas.
+   - En `stock:updated`, agregar la invalidación de `queryKey: ["public-promotions"]` para que si un producto integrante de una promoción o combo agota stock, las promociones públicas se refresquen en tiempo real.
+
+2. **Seguridad y Limpieza de Logs en [frontend/src/context/SocketContext.tsx](file:///c:/Users/Admin/mi-desarrollo/universidad/6to-cuatrimestre/des-app/app-pizza/frontend/src/context/SocketContext.tsx):**
+   - Condicionar todos los `console.log` de autenticación e IDs de sockets a `import.meta.env.DEV` para evitar fugar correos de usuarios o ensuciar la consola en producción o presentaciones.
