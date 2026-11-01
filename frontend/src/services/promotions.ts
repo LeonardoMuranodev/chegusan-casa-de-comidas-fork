@@ -14,10 +14,6 @@ export function usePublicPromotions() {
     queryKey: ["public-promotions"],
     queryFn: () =>
       api.get<{ data: PublicPromotion[] }>("/promotions").then((r) => r.data.data),
-    // Las promos cambian de vigencia con el horario y sus productos con el stock:
-    // refrescamos seguido para no ofrecer combos sin disponibilidad.
-    refetchInterval: 15_000,
-    staleTime: 0,
   });
 }
 
@@ -30,8 +26,6 @@ export function usePublicPromotion(id?: string) {
     retry: false,
   });
 }
-
-const PROMOTION_PRODUCT_OPTIONS_REFETCH_MS = 10_000;
 
 export function usePromotionProductOptions(
   filters: { branchId?: string; search?: string } = {},
@@ -53,8 +47,6 @@ export function usePromotionProductOptions(
       return page < totalPages ? page + 1 : undefined;
     },
     initialPageParam: 1,
-    refetchInterval: PROMOTION_PRODUCT_OPTIONS_REFETCH_MS,
-    refetchIntervalInBackground: false,
   });
 }
 
@@ -92,6 +84,7 @@ export function invalidatePromotionQueries(qc: QueryClient) {
   // una promo también cambian los precios/etiquetas que se muestran.
   qc.invalidateQueries({ queryKey: ["products"] });
   qc.invalidateQueries({ queryKey: ["product"] });
+  qc.invalidateQueries({ queryKey: ["promotion-product-options"] });
 }
 
 export function useCreatePromotion() {
