@@ -61,6 +61,46 @@ export interface AvgDeliveryTimeDto {
   ordersCount: number;
 }
 
+export interface OrderTimeAverage {
+  avgSeconds: number;
+  avgMinutes: number;
+  avgFormatted: string;
+  ordersCount: number;
+}
+
+export interface OrderStageTime extends OrderTimeAverage {
+  fromStatus: string;
+  toStatus: string;
+}
+
+export interface OrderStatusTimesResponse {
+  scope: {
+    branchId: string | null;
+    branchName: string;
+    ordersCount: number;
+    stages: OrderStageTime[];
+    confirmedToDelivered: OrderTimeAverage;
+  };
+  branches: Array<{
+    branchId: string;
+    branchName: string;
+    ordersCount: number;
+    confirmedToDelivered: OrderTimeAverage;
+  }>;
+  totals: {
+    branchName: string;
+    ordersCount: number;
+    confirmedToDelivered: OrderTimeAverage;
+  };
+}
+
+export interface OrderStatusTimesQuery {
+  period?: ReportPeriod;
+  month?: string;
+  week?: number;
+  branchId?: string;
+}
+
 export interface CancelledOrdersQuery {
   period?: ReportPeriod;
   month?: string;
@@ -143,6 +183,19 @@ export function useAvgDeliveryTime(query: AvgDeliveryTimeQuery = {}) {
     queryFn: () =>
       api
         .get<AvgDeliveryTimeDto>(`${BASE_PATH}/avg-delivery-time`, {
+          params: { ...periodParams(query), ...(branchId ? { branchId } : {}) },
+        })
+        .then((response) => response.data),
+  });
+}
+
+export function useOrderStatusTimes(query: OrderStatusTimesQuery = {}) {
+  const { period, month, week, branchId } = query;
+  return useQuery({
+    queryKey: ["reports", "orders", "status-times", period, month, week, branchId],
+    queryFn: () =>
+      api
+        .get<OrderStatusTimesResponse>(`${BASE_PATH}/status-times`, {
           params: { ...periodParams(query), ...(branchId ? { branchId } : {}) },
         })
         .then((response) => response.data),

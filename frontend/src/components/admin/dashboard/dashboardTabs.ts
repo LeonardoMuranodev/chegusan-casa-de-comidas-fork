@@ -23,7 +23,7 @@ export const PROMOTIONS_DASHBOARD_TABS: TabOption[] = [
 
 export const ORDERS_DASHBOARD_TABS: TabOption[] = [
   { id: "pedidos-por-sucursal", label: "Por sucursal" },
-  { id: "pedidos-por-estado", label: "Por estado" },
   { id: "pedidos-tiempo-entrega", label: "Tiempo de entrega" },
+  { id: "pedidos-tiempos-estado", label: "Tiempos por estado" },
   { id: "pedidos-cancelados", label: "Cancelados" },
 ];

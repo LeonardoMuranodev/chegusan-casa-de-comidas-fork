@@ -7,6 +7,7 @@ import type {
   OrdersByBranchQuery,
   OrdersByStatusQuery,
   AvgDeliveryTimeQuery,
+  OrderStatusTimesQuery,
   CancelledOrdersQuery,
 } from '../../schemas/reports/orders.schema';
 
@@ -45,6 +46,39 @@ export interface AvgDeliveryTimeResponse {
   avgSeconds: number;
   avgFormatted: string;
   ordersCount: number;
+}
+
+export interface OrderTimeAverage {
+  avgSeconds: number;
+  avgMinutes: number;
+  avgFormatted: string;
+  ordersCount: number;
+}
+
+export interface OrderStageTime extends OrderTimeAverage {
+  fromStatus: string;
+  toStatus: string;
+}
+
+export interface OrderStatusTimesResponse {
+  scope: {
+    branchId: string | null;
+    branchName: string;
+    ordersCount: number;
+    stages: OrderStageTime[];
+    confirmedToDelivered: OrderTimeAverage;
+  };
+  branches: Array<{
+    branchId: string;
+    branchName: string;
+    ordersCount: number;
+    confirmedToDelivered: OrderTimeAverage;
+  }>;
+  totals: {
+    branchName: string;
+    ordersCount: number;
+    confirmedToDelivered: OrderTimeAverage;
+  };
 }
 
 export interface CancelledOrdersRow {
@@ -205,32 +239,44 @@ export const getAvgDeliveryTime = async (query: AvgDeliveryTimeQuery) => {
     ...(branchId ? { branchId } : {}),
   };
 
-  const orders = await Order.findAll({
+  const orders = (await Order.findAll({
     attributes: ['id', 'creationDate'],
     where: whereClause,
-    include: [
-      {
-        model: StatusHistory,
-        as: 'statusHistories',
-        attributes: ['status', 'dateTime'],
-        where: { status: 'Entregado' },
-        required: true,
-        order: [['dateTime', 'ASC']],
-        limit: 1,
-      },
-    ],
     raw: true,
-    nest: true,
-  });
+  })) as unknown as Array<{ id: string; creationDate: Date }>;
+
+  const orderIds = orders.map((order) => order.id);
+  if (orderIds.length === 0) {
+    return {
+      avgSeconds: 0,
+      avgFormatted: '0m 0s',
+      ordersCount: 0,
+    };
+  }
+
+  const deliveredRows = (await StatusHistory.findAll({
+    where: { orderId: { [Op.in]: orderIds }, status: 'Entregado' },
+    attributes: ['orderId', 'dateTime'],
+    order: [['dateTime', 'ASC']],
+    raw: true,
+  })) as unknown as Array<{ orderId: string | null; dateTime: Date }>;
+
+  const deliveredAtByOrder = new Map<string, Date>();
+  for (const row of deliveredRows) {
+    if (row.orderId && !deliveredAtByOrder.has(row.orderId)) {
+      deliveredAtByOrder.set(row.orderId, new Date(row.dateTime));
+    }
+  }
 
   let totalSeconds = 0;
   let count = 0;
 
-  for (const order of orders as unknown as Array<{ id: string; creationDate: Date; statusHistories: Array<{ status: string; dateTime: Date }> }>) {
-    if (order.statusHistories && order.statusHistories.length > 0) {
-      const deliveredAt = order.statusHistories[0].dateTime;
-      const createdAt = order.creationDate;
-      const diffSeconds = Math.floor((new Date(deliveredAt).getTime() - new Date(createdAt).getTime()) / 1000);
+  for (const order of orders) {
+    const deliveredAt = deliveredAtByOrder.get(order.id);
+    if (deliveredAt) {
+      const diffSeconds = Math.floor(
+        (deliveredAt.getTime() - new Date(order.creationDate).getTime()) / 1000,
+      );
       if (diffSeconds > 0) {
         totalSeconds += diffSeconds;
         count++;
@@ -247,6 +293,278 @@ export const getAvgDeliveryTime = async (query: AvgDeliveryTimeQuery) => {
     avgSeconds,
     avgFormatted,
     ordersCount: count,
+  };
+};
+
+const formatDuration = (seconds: number): string => {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+  if (hours > 0) return `${hours}h ${minutes}m ${remainingSeconds}s`;
+  return `${minutes}m ${remainingSeconds}s`;
+};
+
+const averageSeconds = (values: number[]): OrderTimeAverage => {
+  const valid = values.filter((value) => Number.isFinite(value) && value > 0);
+  const total = valid.reduce((sum, value) => sum + value, 0);
+  const avgSeconds = valid.length > 0 ? Math.round(total / valid.length) : 0;
+  return {
+    avgSeconds,
+    avgMinutes: Math.round((avgSeconds / 60) * 10) / 10,
+    avgFormatted: formatDuration(avgSeconds),
+    ordersCount: valid.length,
+  };
+};
+
+interface OrderStageSample {
+  fromStatus: string;
+  toStatus: string;
+  seconds: number;
+}
+
+interface OrderTiming {
+  branchId: string | null;
+  branchName: string;
+  stages: OrderStageSample[];
+  confirmedToDeliveredSeconds: number | null;
+}
+
+/**
+ * GET /admin/reports/orders/status-times — tiempo promedio entre cambios de
+ * estado y tiempo promedio Confirmado → Entregado.
+ *
+ * Sólo considera pedidos entregados. El período se aplica sobre la fecha del
+ * primer historial con estado 'Entregado', no sobre la creación del pedido.
+ */
+export const getOrderStatusTimes = async (
+  query: OrderStatusTimesQuery,
+): Promise<OrderStatusTimesResponse> => {
+  const { period, month, week, branchId } = query;
+  const config = await getOrderStatusConfig();
+  const selectedBranchName = branchId
+    ? (await branchNameById([branchId])).get(branchId) ?? 'Sucursal seleccionada'
+    : 'Todas las sucursales';
+
+  const empty = averageSeconds([]);
+  const emptyResponse = (): OrderStatusTimesResponse => ({
+    scope: {
+      branchId: branchId ?? null,
+      branchName: selectedBranchName,
+      ordersCount: 0,
+      stages: [],
+      confirmedToDelivered: empty,
+    },
+    branches: [],
+    totals: {
+      branchName: 'Todas las sucursales',
+      ordersCount: 0,
+      confirmedToDelivered: empty,
+    },
+  });
+
+  const deliveryPeriodWhere = buildPeriodFilter(period, month, week, 'dateTime') ?? {};
+
+  const deliveredRows = (await StatusHistory.findAll({
+    attributes: ['orderId', 'dateTime'],
+    where: { status: 'Entregado', ...deliveryPeriodWhere },
+    order: [['dateTime', 'ASC']],
+    raw: true,
+  })) as unknown as Array<{ orderId: string | null; dateTime: Date }>;
+
+  const deliveredAtByOrder = new Map<string, Date>();
+  for (const row of deliveredRows) {
+    if (row.orderId && !deliveredAtByOrder.has(row.orderId)) {
+      deliveredAtByOrder.set(row.orderId, new Date(row.dateTime));
+    }
+  }
+
+  const orderIds = [...deliveredAtByOrder.keys()];
+  if (orderIds.length === 0) return emptyResponse();
+
+  const orders = (await Order.findAll({
+    attributes: ['id', 'branchId'],
+    where: { id: { [Op.in]: orderIds }, currentStatus: 'Entregado' },
+    include: [
+      {
+        model: Branch,
+        as: 'branch',
+        attributes: ['id', 'name'],
+        required: false,
+      },
+    ],
+    raw: true,
+    nest: true,
+  })) as unknown as Array<{
+    id: string;
+    branchId: string | null;
+    branch?: { name: string } | null;
+  }>;
+
+  const historyRows = (await StatusHistory.findAll({
+    where: { orderId: { [Op.in]: orders.map((order) => order.id) } },
+    attributes: ['orderId', 'status', 'dateTime', 'createdAt'],
+    order: [
+      ['dateTime', 'ASC'],
+      ['createdAt', 'ASC'],
+    ],
+    raw: true,
+  })) as unknown as Array<{
+    orderId: string | null;
+    status: string;
+    dateTime: Date;
+    createdAt: Date;
+  }>;
+
+  const historiesByOrder = new Map<string, typeof historyRows>();
+  for (const history of historyRows) {
+    if (!history.orderId) continue;
+    const rows = historiesByOrder.get(history.orderId) ?? [];
+    rows.push(history);
+    historiesByOrder.set(history.orderId, rows);
+  }
+
+  const timings: OrderTiming[] = orders.map((order) => {
+    const histories = (historiesByOrder.get(order.id) ?? [])
+      .map((history) => ({
+        status: history.status,
+        dateTime: new Date(history.dateTime),
+        createdAt: history.createdAt ? new Date(history.createdAt) : new Date(history.dateTime),
+      }))
+      .filter((history) => !Number.isNaN(history.dateTime.getTime()))
+      .sort(
+        (a, b) =>
+          a.dateTime.getTime() - b.dateTime.getTime() ||
+          a.createdAt.getTime() - b.createdAt.getTime(),
+      );
+
+    const stageByTransition = new Map<string, OrderStageSample>();
+    for (let index = 0; index < histories.length - 1; index += 1) {
+      const from = histories[index];
+      const to = histories[index + 1];
+      if (!from.status || !to.status || from.status === to.status) continue;
+      // La creación registra Pendiente y Confirmado de forma automática.
+      if (from.status === 'Pendiente' && to.status === 'Confirmado') continue;
+      if (config.byName.get(from.status)?.isCancellation) continue;
+      if (config.byName.get(to.status)?.isCancellation) continue;
+
+      const seconds = Math.floor(
+        (to.dateTime.getTime() - from.dateTime.getTime()) / 1000,
+      );
+      if (seconds <= 0) continue;
+
+      const key = `${from.status}\u0000${to.status}`;
+      if (!stageByTransition.has(key)) {
+        stageByTransition.set(key, {
+          fromStatus: from.status,
+          toStatus: to.status,
+          seconds,
+        });
+      }
+    }
+
+    const confirmedAt = histories.find((history) => history.status === 'Confirmado');
+    const deliveredAt = histories.find((history) => history.status === 'Entregado');
+    const confirmedToDeliveredSeconds =
+      confirmedAt && deliveredAt
+        ? Math.floor((deliveredAt.dateTime.getTime() - confirmedAt.dateTime.getTime()) / 1000)
+        : null;
+
+    return {
+      branchId: order.branchId ?? null,
+      branchName: order.branch?.name ?? 'Sucursal eliminada',
+      stages: [...stageByTransition.values()],
+      confirmedToDeliveredSeconds:
+        confirmedToDeliveredSeconds !== null && confirmedToDeliveredSeconds > 0
+          ? confirmedToDeliveredSeconds
+          : null,
+    };
+  });
+
+  const aggregateStages = (rows: OrderTiming[]): OrderStageTime[] => {
+    const buckets = new Map<
+      string,
+      { fromStatus: string; toStatus: string; values: number[] }
+    >();
+
+    for (const timing of rows) {
+      for (const stage of timing.stages) {
+        const key = `${stage.fromStatus}\u0000${stage.toStatus}`;
+        const bucket = buckets.get(key) ?? {
+          fromStatus: stage.fromStatus,
+          toStatus: stage.toStatus,
+          values: [],
+        };
+        bucket.values.push(stage.seconds);
+        buckets.set(key, bucket);
+      }
+    }
+
+    const statusOrder = new Map(config.statuses.map((status) => [status.name, status.sortOrder]));
+    const fallbackOrder = Number.MAX_SAFE_INTEGER;
+
+    return [...buckets.values()]
+      .map((bucket) => ({
+        fromStatus: bucket.fromStatus,
+        toStatus: bucket.toStatus,
+        ...averageSeconds(bucket.values),
+      }))
+      .sort(
+        (a, b) =>
+          (statusOrder.get(a.fromStatus) ?? fallbackOrder) -
+            (statusOrder.get(b.fromStatus) ?? fallbackOrder) ||
+          (statusOrder.get(a.toStatus) ?? fallbackOrder) -
+            (statusOrder.get(b.toStatus) ?? fallbackOrder) ||
+          a.fromStatus.localeCompare(b.fromStatus),
+      );
+  };
+
+  const aggregateConfirmed = (rows: OrderTiming[]): OrderTimeAverage =>
+    averageSeconds(
+      rows
+        .map((timing) => timing.confirmedToDeliveredSeconds)
+        .filter((seconds): seconds is number => seconds !== null),
+    );
+
+  const scopeRows = branchId
+    ? timings.filter((timing) => timing.branchId === branchId)
+    : timings;
+
+  const branchesById = new Map<
+    string,
+    { branchId: string; branchName: string; rows: OrderTiming[] }
+  >();
+  for (const timing of timings) {
+    if (!timing.branchId) continue;
+    const branch = branchesById.get(timing.branchId) ?? {
+      branchId: timing.branchId,
+      branchName: timing.branchName,
+      rows: [],
+    };
+    branch.rows.push(timing);
+    branchesById.set(timing.branchId, branch);
+  }
+
+  return {
+    scope: {
+      branchId: branchId ?? null,
+      branchName: selectedBranchName,
+      ordersCount: scopeRows.length,
+      stages: aggregateStages(scopeRows),
+      confirmedToDelivered: aggregateConfirmed(scopeRows),
+    },
+    branches: [...branchesById.values()]
+      .map((branch) => ({
+        branchId: branch.branchId,
+        branchName: branch.branchName,
+        ordersCount: branch.rows.length,
+        confirmedToDelivered: aggregateConfirmed(branch.rows),
+      }))
+      .sort((a, b) => b.confirmedToDelivered.avgSeconds - a.confirmedToDelivered.avgSeconds),
+    totals: {
+      branchName: 'Todas las sucursales',
+      ordersCount: timings.length,
+      confirmedToDelivered: aggregateConfirmed(timings),
+    },
   };
 };
 
