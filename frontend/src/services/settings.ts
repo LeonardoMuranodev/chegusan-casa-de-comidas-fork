@@ -63,11 +63,12 @@ export interface BirthdayStatus {
   validityDays: number;
 }
 
-export function useBirthdayStatus() {
+export function useBirthdayStatus(userId?: string | null) {
   return useQuery({
-    queryKey: ['birthday-status'],
+    queryKey: ['birthday-status', userId ?? 'current'],
     queryFn: () =>
       api.get<{ data: BirthdayStatus }>('/settings/birthday-status').then((res) => res.data.data),
-    staleTime: 1000 * 60 * 2,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }

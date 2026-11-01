@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, MapPin, Trash2, PauseCircle, Cake, Truck, AlertTriangle } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
@@ -50,7 +51,8 @@ function CartPage() {
   const { mutate: createOrder, isPending, error } = useCreateOrder();
   const { data: branchesData } = usePublicBranches({ limit: 20, isActive: true });
   const { data: settings } = useSettings();
-  const { data: birthdayStatus } = useBirthdayStatus();
+  const queryClient = useQueryClient();
+  const { data: birthdayStatus } = useBirthdayStatus(user?.id);
 
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [coords, setCoords] = useState<LatLng | null>(null);
@@ -180,6 +182,7 @@ function CartPage() {
         onSuccess: (order) => {
           setIsNavigatingToTracking(true);
           clearCart();
+          queryClient.invalidateQueries({ queryKey: ["birthday-status"] });
           navigate(`/seguimiento/${order.id}`);
         },
         onError: (err) => {

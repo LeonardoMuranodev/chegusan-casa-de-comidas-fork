@@ -924,7 +924,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     });
   }
 
-  // Notificación de socket en tiempo real directa a dashboards de administradores
+    // Notificación de socket en tiempo real directa a dashboards de administradores y sala privada del cliente
   const io = (await import('../socket')).getIO();
   if (io) {
     io.to('admins').emit('order:created', {
@@ -932,6 +932,13 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       branchId: order.branchId,
       total: order.total,
     });
+    if (order.userId) {
+      io.to(`user_${order.userId}`).emit('order:created', {
+        orderId: order.id,
+        branchId: order.branchId,
+        total: order.total,
+      });
+    }
   }
 
   return order;

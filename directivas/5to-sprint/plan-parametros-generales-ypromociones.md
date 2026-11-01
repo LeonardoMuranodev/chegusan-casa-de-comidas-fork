@@ -170,3 +170,7 @@ Centralizar y proveer una pantalla de administración (`/admin/parametros`) para
 4. **Restitución del Beneficio ante Cancelación de Pedido:**
    - *Nota:* No contar todos los registros de `OrderPromotion` sin discriminar el estado de la orden. Si un pedido es cancelado o rechazado antes de ser entregado, el cliente debe recuperar su beneficio de cumpleaños.
    - *Solución:* Filtrar las órdenes vinculadas a la promoción con `currentStatus: { [Op.notIn]: ['Cancelado', 'Rechazado'] }`. Además, emitir `order:updated` al canal del cliente `user_${userId}` al cancelar para refrescar su estado de elegibilidad en tiempo real mediante WebSockets.
+
+5. **Caché y Ciclo de Vida Reactivo de la Elegibilidad de Cumpleaños (`birthday-status`):**
+   - *Nota:* No usar `staleTime` prolongado en consultas de estado de beneficios ni omitir invalidaciones locales o por socket en mutaciones de compra. Si `useCreateOrder()` no invalida `birthday-status` o si el backend solo emite `order:created` al canal de administradores, el cliente mantiene datos viejos en memoria local tras su primera compra. En consecuencia, al intentar un segundo pedido el frontend simula falsamente el descuento que el backend deniega al persistir la compra.
+   - *Solución:* Configurar `staleTime: 0` y `refetchOnMount: 'always'` en `useBirthdayStatus`, invalidar explícitamente `birthday-status` en `useCreateOrder().onSuccess` y al completar la orden en `CartPage.tsx`, y emitir `order:created` por WebSocket a la sala personal `user_${order.userId}`.
