@@ -727,7 +727,10 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
           include: [{
             model: Order,
             as: 'order',
-            where: { userId: authUserId },
+            where: {
+              userId: authUserId,
+              currentStatus: { [Op.notIn]: ['Cancelado', 'Rechazado'] },
+            },
           }],
           transaction: t,
         });
@@ -795,7 +798,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       const p = productMap.get(item.productId)! as unknown as { prepTimeMinutes?: number | null };
       return p.prepTimeMinutes ?? settings.basePrepTimeMinutes;
     });
-    const estimatedPrepMin = maxPrepMinutes(prepTimes);
+    const estimatedPrepMin = Math.max(settings.basePrepTimeMinutes, maxPrepMinutes(prepTimes));
     const estimatedTripMin = snapshotAddress ? resolved.tripMin : null;
     const creationBase = new Date();
     const estimatedDeliveryAt = buildEstimatedDeliveryAt(creationBase, estimatedPrepMin, estimatedTripMin);
@@ -952,11 +955,14 @@ export const previewEstimate = async (input: EstimatePreviewInput, authUserId?: 
       throw new ApiError('PRODUCT_NOT_FOUND', `Producto ${item.productId} no encontrado.`, 404);
     }
   }
-  const prepMinutes = maxPrepMinutes(
-    input.items.map((item) => {
-      const p = productMap.get(item.productId)! as unknown as { prepTimeMinutes?: number | null };
-      return p.prepTimeMinutes ?? settings.basePrepTimeMinutes;
-    }),
+  const prepMinutes = Math.max(
+    settings.basePrepTimeMinutes,
+    maxPrepMinutes(
+      input.items.map((item) => {
+        const p = productMap.get(item.productId)! as unknown as { prepTimeMinutes?: number | null };
+        return p.prepTimeMinutes ?? settings.basePrepTimeMinutes;
+      }),
+    ),
   );
   const resolved = await resolveOrderBranch(
     input.branchId ?? null,
@@ -1230,6 +1236,12 @@ export const cancelOrderByClient = async (id: string, authUserId: string) => {
           status: 'Cancelado',
           branchId: cancelledOrder.branchId,
         });
+        if (cancelledOrder.userId) {
+          io.to(`user_${cancelledOrder.userId}`).emit('order:updated', {
+            orderId: cancelledOrder.id,
+            status: 'Cancelado',
+          });
+        }
       }
     }
 
@@ -1432,4 +1444,71 @@ export const listOrders = async (query: ListOrdersQuery, authUserId?: string, is
   ]);
 
   return buildPaginatedResponse(rows, page, limit, count);
+};
+
+export interface BirthdayBenefitStatus {
+  enabled: boolean;
+  isBirthday: boolean;
+  alreadyUsed: boolean;
+  isEligible: boolean;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  validityDays: number;
+}
+
+export const getBirthdayBenefitStatus = async (userId?: string | null): Promise<BirthdayBenefitStatus> => {
+  const settings = await getSettings();
+  const defaultStatus: BirthdayBenefitStatus = {
+    enabled: settings.birthdayDiscountEnabled,
+    isBirthday: false,
+    alreadyUsed: false,
+    isEligible: false,
+    discountType: settings.birthdayDiscountType,
+    discountValue: settings.birthdayDiscountValue,
+    validityDays: settings.birthdayValidityDays,
+  };
+
+  if (!settings.birthdayDiscountEnabled || !userId) {
+    return defaultStatus;
+  }
+
+  const user = await User.findByPk(userId, { attributes: ['id', 'birth_date'] });
+  const birthDateVal = (user as unknown as { birth_date?: Date | string | null })?.birth_date;
+  const isBirthday = Boolean(birthDateVal && checkIsBirthday(birthDateVal, settings.birthdayValidityDays));
+
+  if (!isBirthday) {
+    return {
+      ...defaultStatus,
+      isBirthday: false,
+      isEligible: false,
+    };
+  }
+
+  const currentYear = new Date().getFullYear();
+  const startOfYear = new Date(currentYear, 0, 1);
+  const usedCount = await OrderPromotion.count({
+    where: {
+      promotionType: 'birthday',
+      createdAt: { [Op.gte]: startOfYear },
+    },
+    include: [{
+      model: Order,
+      as: 'order',
+      where: {
+        userId,
+        currentStatus: { [Op.notIn]: ['Cancelado', 'Rechazado'] },
+      },
+    }],
+  });
+
+  const alreadyUsed = usedCount > 0;
+  return {
+    enabled: true,
+    isBirthday: true,
+    alreadyUsed,
+    isEligible: !alreadyUsed,
+    discountType: settings.birthdayDiscountType,
+    discountValue: settings.birthdayDiscountValue,
+    validityDays: settings.birthdayValidityDays,
+  };
 };

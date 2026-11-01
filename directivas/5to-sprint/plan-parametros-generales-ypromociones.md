@@ -150,3 +150,23 @@ Centralizar y proveer una pantalla de administración (`/admin/parametros`) para
    - Tests de backend con Vitest.
    - Verificación de tipos TypeScript en ambos proyectos.
    - Commit local (SIN PUSHEAR).
+
+---
+
+## 7. Casos Borde y Aprendizajes (Protocolo de Memoria)
+
+1. **Tiempo Base de Preparación (`basePrepTimeMinutes`):**
+   - *Nota:* No usar `settings.basePrepTimeMinutes` únicamente como fallback (`p.prepTimeMinutes ?? settings.basePrepTimeMinutes`), porque los productos de la base de datos suelen tener valores precargados (ej. 10 min en bebidas), provocando que un tiempo base de cocina de 20 o 25 min sea ignorado.
+   - *Solución:* Usar `Math.max(settings.basePrepTimeMinutes, maxPrepMinutes(prepTimes))` tanto en `previewEstimate` como en `createOrder` para garantizar el tiempo de cocina mínimo configurado por el administrador.
+
+2. **Cálculo y Visualización del Beneficio de Cumpleaños en Carrito:**
+   - *Nota:* No delegar el cálculo del descuento de cumpleaños exclusivamente al backend al momento de crear la orden. Si el carrito no lo descuenta en el resumen visual, el cliente ve un total inflado (ej. $11.000) que luego baja abruptamente al confirmar, generando desconfianza.
+   - *Solución:* Calcular el beneficio de cumpleaños en `CartPage.tsx`, desglosarlo en el resumen como línea con icono (`Cake`) y descontarlo del `finalTotal` respetando el tope porcentual `maxOrderDiscountPercent`.
+
+3. **Visibilidad del Cartel de Cumpleaños tras Uso:**
+   - *Nota:* No condicionar el cartel superior del carrito únicamente a `isUserBirthday(user.birth_date)`. Si el usuario ya realizó un pedido usando el beneficio en el año actual, el cartel no debe seguir invitándolo a usar un beneficio ya agotado.
+   - *Solución:* Crear endpoint reactivo `GET /api/settings/birthday-status` que devuelve `{ isEligible, alreadyUsed }`. Ocultar el cartel promocional si `alreadyUsed: true`.
+
+4. **Restitución del Beneficio ante Cancelación de Pedido:**
+   - *Nota:* No contar todos los registros de `OrderPromotion` sin discriminar el estado de la orden. Si un pedido es cancelado o rechazado antes de ser entregado, el cliente debe recuperar su beneficio de cumpleaños.
+   - *Solución:* Filtrar las órdenes vinculadas a la promoción con `currentStatus: { [Op.notIn]: ['Cancelado', 'Rechazado'] }`. Además, emitir `order:updated` al canal del cliente `user_${userId}` al cancelar para refrescar su estado de elegibilidad en tiempo real mediante WebSockets.

@@ -12,6 +12,7 @@ export interface PublicSettings {
   storePaused: boolean;
   storePausedMessage: string;
   promotionStrategy: 'BEST_BENEFIT' | 'STACKABLE';
+  maxOrderDiscountPercent: number;
   birthdayDiscountEnabled: boolean;
   birthdayDiscountType: 'percentage' | 'fixed';
   birthdayDiscountValue: number;
@@ -49,5 +50,24 @@ export function useUpdateSettings() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['settings'] });
     },
+  });
+}
+
+export interface BirthdayStatus {
+  enabled: boolean;
+  isBirthday: boolean;
+  alreadyUsed: boolean;
+  isEligible: boolean;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  validityDays: number;
+}
+
+export function useBirthdayStatus() {
+  return useQuery({
+    queryKey: ['birthday-status'],
+    queryFn: () =>
+      api.get<{ data: BirthdayStatus }>('/settings/birthday-status').then((res) => res.data.data),
+    staleTime: 1000 * 60 * 2,
   });
 }

@@ -74,6 +74,7 @@ export const getPublicSettings = async () => {
     storePaused: settings.storePaused,
     storePausedMessage: settings.storePausedMessage,
     promotionStrategy: settings.promotionStrategy,
+    maxOrderDiscountPercent: settings.maxOrderDiscountPercent,
     birthdayDiscountEnabled: settings.birthdayDiscountEnabled,
     birthdayDiscountType: settings.birthdayDiscountType,
     birthdayDiscountValue: settings.birthdayDiscountValue,

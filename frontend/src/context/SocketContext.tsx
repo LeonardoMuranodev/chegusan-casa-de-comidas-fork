@@ -230,6 +230,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           console.log("[Socket] Evento settings:updated recibido:", data);
         }
         queryClient.invalidateQueries({ queryKey: ["settings"] });
+        queryClient.invalidateQueries({ queryKey: ["birthday-status"] });
       });
 
       // Eventos directos de actualización reactiva de pedidos
@@ -237,6 +238,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         console.log("[Socket] Evento order:created recibido:", data);
         queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
+        queryClient.invalidateQueries({ queryKey: ["birthday-status"] });
         // El pedido ya reservó stock: refrescamos la vista de stock de inmediato.
         queryClient.refetchQueries({ queryKey: ["branch-stock"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["admin-products"], type: "active" });
@@ -247,6 +249,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         queryClient.refetchQueries({ queryKey: ["admin-orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["orders"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["order"], type: "active" });
+        queryClient.invalidateQueries({ queryKey: ["birthday-status"] });
         // Una cancelación restituye stock: el panel debe reflejarlo al instante.
         queryClient.refetchQueries({ queryKey: ["branch-stock"], type: "active" });
         queryClient.refetchQueries({ queryKey: ["admin-products"], type: "active" });

@@ -22,7 +22,7 @@ import { useDebouncedValue } from "../utils/estimate";
 import { lineDiscount, twoForOneHint } from "../utils/promotion";
 import { lineUnitPrice } from "../utils/customization";
 import { usePublicBranches } from "../services/branches";
-import { useSettings } from "../services/settings";
+import { useSettings, useBirthdayStatus } from "../services/settings";
 
 const DeliveryMapPicker = lazy(() => import("../components/map/DeliveryMapPicker"));
 
@@ -30,18 +30,7 @@ function formatSavedAddress(addr: addressService.Address): string {
   return `${addr.street} ${addr.number}, ${addr.city} ${addr.postalCode}`;
 }
 
-function isUserBirthday(birthDate?: string | null, validityDays: number = 3): boolean {
-  if (!birthDate) return false;
-  const bdate = new Date(birthDate);
-  if (isNaN(bdate.getTime())) return false;
-  const today = new Date();
-  const currentYear = today.getFullYear();
-  const thisYearBirthday = new Date(currentYear, bdate.getUTCMonth(), bdate.getUTCDate());
-  const todayMid = new Date(currentYear, today.getMonth(), today.getDate());
-  const diffMs = Math.abs(todayMid.getTime() - thisYearBirthday.getTime());
-  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
-  return diffDays <= validityDays;
-}
+
 
 function CartPage() {
   const {
@@ -54,7 +43,6 @@ function CartPage() {
     getDiscount,
     getCombos,
     getComboHints,
-    getTotal,
     getTotalItems,
   } = useCart();
   const { isAuthenticated, loading, user } = useAuth();
@@ -62,6 +50,7 @@ function CartPage() {
   const { mutate: createOrder, isPending, error } = useCreateOrder();
   const { data: branchesData } = usePublicBranches({ limit: 20, isActive: true });
   const { data: settings } = useSettings();
+  const { data: birthdayStatus } = useBirthdayStatus();
 
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [coords, setCoords] = useState<LatLng | null>(null);
@@ -252,13 +241,29 @@ function CartPage() {
   const maxItemsPerOrder = settings?.maxItemsPerOrder ?? 0;
   const isOverMaxItems = maxItemsPerOrder > 0 && totalItems > maxItemsPerOrder;
 
-  const hasBirthdayBenefit = Boolean(
-    settings?.birthdayDiscountEnabled &&
-    user?.birth_date &&
-    isUserBirthday(user.birth_date, settings?.birthdayValidityDays ?? 3)
-  );
+  const isBirthdayEligible = Boolean(birthdayStatus?.isEligible);
+  const promoDiscount = getDiscount();
 
-  const finalTotal = getTotal() + deliveryCost;
+  let rawBirthdayDiscount = 0;
+  if (isBirthdayEligible && birthdayStatus) {
+    if (birthdayStatus.discountType === "percentage") {
+      rawBirthdayDiscount = Math.round(((subtotal * birthdayStatus.discountValue) / 100) * 100) / 100;
+    } else {
+      rawBirthdayDiscount = Math.min(subtotal, birthdayStatus.discountValue);
+    }
+  }
+
+  // Respetar tope máximo porcentual de descuento del sistema
+  const maxDiscountPercent = settings?.maxOrderDiscountPercent ?? 100;
+  const maxAllowedDiscount = Math.round(((subtotal * maxDiscountPercent) / 100) * 100) / 100;
+
+  let effectiveBirthdayDiscount = rawBirthdayDiscount;
+  if (promoDiscount + effectiveBirthdayDiscount > maxAllowedDiscount) {
+    effectiveBirthdayDiscount = Math.max(0, maxAllowedDiscount - promoDiscount);
+  }
+
+  const totalDiscount = promoDiscount + effectiveBirthdayDiscount;
+  const finalTotal = Math.max(0, subtotal - totalDiscount + deliveryCost);
 
   const isEstimateClosed =
     estimateError instanceof ApiError &&
@@ -331,7 +336,7 @@ function CartPage() {
         </div>
       )}
 
-      {hasBirthdayBenefit && (
+      {isBirthdayEligible && (
         <div className="rounded-28 bg-gradient-to-r from-sun/15 via-sun/10 to-transparent border-1.5 border-sun/30 p-4 sm:p-5 text-cream flex items-start gap-3.5 animate-slide-in">
           <div className="w-10 h-10 rounded-2xl bg-sun/20 border border-sun/30 flex items-center justify-center shrink-0 text-sun">
             <Cake className="w-6 h-6" aria-hidden="true" />
@@ -456,6 +461,17 @@ function CartPage() {
                   </span>
                 </div>
               )
+            )}
+            {effectiveBirthdayDiscount > 0 && (
+              <div className="flex justify-between items-center text-sun">
+                <span className="flex items-center gap-1.5 font-bold">
+                  <Cake className="w-3.5 h-3.5" />
+                  Beneficio Cumpleaños ({birthdayStatus?.discountType === "percentage" ? `${birthdayStatus.discountValue}% OFF` : `AR$ ${formatPrice(birthdayStatus?.discountValue ?? 0)}`})
+                </span>
+                <span className="font-bold tabular-nums">
+                  − AR$ {formatPrice(effectiveBirthdayDiscount)}
+                </span>
+              </div>
             )}
             <div className="flex justify-between items-center">
               <span className="text-white/60">Envío</span>
