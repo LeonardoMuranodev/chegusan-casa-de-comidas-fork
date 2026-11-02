@@ -18,7 +18,7 @@ function AdminRoute({ children }: AdminRouteProps) {
     return <Navigate to="/admin/login" replace />;
   }
 
-  if (user?.rol !== "administrador") {
+  if (user?.rol !== "administrador" && user?.rol !== "administrador regional") {
     return <Navigate to="/" replace />;
   }
 

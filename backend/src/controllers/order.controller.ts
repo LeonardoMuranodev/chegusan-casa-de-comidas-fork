@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { ApiError } from '../utils/ApiError';
 import {
   CancelOrderInput,
   ListOrdersQuery,
@@ -21,15 +22,15 @@ export const previewEstimate = async (req: Request, res: Response) => {
 };
 
 export const getOrderStats = async (req: Request, res: Response) => {
-  const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
-  const isAdmin = user?.rol === 'administrador';
+  const user = (req as unknown as { user?: { id: string; rol?: string; branchId?: string } }).user;
+  const isAdmin = user?.rol === 'administrador' || user?.rol === 'administrador regional';
   const stats = await orderService.getOrderStats(user?.id, isAdmin);
   res.json({ data: stats });
 };
 
 export const getTopProducts = async (req: Request, res: Response) => {
   const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
-  const isAdmin = user?.rol === 'administrador';
+  const isAdmin = user?.rol === 'administrador' || user?.rol === 'administrador regional';
   const limit = Math.min(Number(req.query.limit) || 8, 20);
   const rawPeriod = req.query.period as string | undefined;
   const period: TopProductsPeriod | undefined = ['day', 'week', 'month'].includes(
@@ -53,16 +54,23 @@ export const getTopProducts = async (req: Request, res: Response) => {
 };
 
 export const listOrders = async (req: Request, res: Response) => {
-  const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
-  const isAdmin = user?.rol === 'administrador';
-  const result = await orderService.listOrders(req.query as unknown as ListOrdersQuery, user?.id, isAdmin);
+  const user = (req as unknown as { user?: { id: string; rol?: string; branchId?: string } }).user;
+  const isAdmin = user?.rol === 'administrador' || user?.rol === 'administrador regional';
+  const query = req.query as unknown as ListOrdersQuery;
+  if (user?.rol === 'administrador regional' && user.branchId) {
+    query.branchId = user.branchId;
+  }
+  const result = await orderService.listOrders(query, user?.id, isAdmin);
   res.json(result);
 };
 
 export const getOrder = async (req: Request, res: Response) => {
-  const user = (req as unknown as { user?: { id: string; rol?: string } }).user;
-  const isAdmin = user?.rol === 'administrador';
+  const user = (req as unknown as { user?: { id: string; rol?: string; branchId?: string } }).user;
+  const isAdmin = user?.rol === 'administrador' || user?.rol === 'administrador regional';
   const order = await orderService.getOrderById(req.params.id, user?.id, isAdmin);
+  if (user?.rol === 'administrador regional' && user.branchId && (order as unknown as { branchId?: string }).branchId !== user.branchId) {
+    throw new ApiError('FORBIDDEN', 'No tenés permisos sobre esta sucursal.', 403);
+  }
   res.json({ data: order });
 };
 

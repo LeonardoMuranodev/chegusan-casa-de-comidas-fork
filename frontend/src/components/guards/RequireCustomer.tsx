@@ -25,7 +25,7 @@ function RequireCustomer({ children }: RequireCustomerProps) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  if (user?.rol === "administrador") {
+  if (user?.rol === "administrador" || user?.rol === "administrador regional") {
     return <Navigate to="/admin" replace />;
   }
 

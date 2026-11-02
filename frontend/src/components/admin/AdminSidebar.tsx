@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { LogOut } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { ADMIN_SECTION_GROUPS } from "./adminSections";
@@ -16,7 +17,26 @@ interface AdminSidebarProps {
  */
 function AdminSidebar({ open, onClose }: AdminSidebarProps) {
   const location = useLocation();
+  const { user } = useAuth();
   const { openLogout } = useModal();
+
+  const isRegionalAdmin = user?.rol === "administrador regional";
+  const allowedPaths = new Set([
+    "/admin",
+    "/admin/pedidos",
+    "/admin/sucursales",
+    "/admin/stock",
+    "/admin/usuarios",
+    "/admin/reclamos",
+    "/admin/promociones",
+  ]);
+
+  const visibleGroups = isRegionalAdmin
+    ? ADMIN_SECTION_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => allowedPaths.has(item.to)),
+      })).filter((group) => group.items.length > 0)
+    : ADMIN_SECTION_GROUPS;
 
   // Cierra el drawer al navegar o con Escape
   useEffect(() => {
@@ -60,7 +80,7 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
           className="flex-1 flex flex-col gap-4 overflow-y-auto scroll-area"
           aria-label="Secciones"
         >
-          {ADMIN_SECTION_GROUPS.map((group, index) => (
+          {visibleGroups.map((group, index) => (
             <div
               key={group.label}
               role="group"

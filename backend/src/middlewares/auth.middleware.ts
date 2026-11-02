@@ -3,7 +3,7 @@ import { verifyAccessToken, verifyRefreshToken } from '../utils/jwt';
 import * as authService from '../services/auth.service';
 
 export interface AuthRequest extends Request {
-    user?: { id: string; rol: string };
+    user?: { id: string; rol: string; branchId?: string };
 }
 
 export const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -22,7 +22,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         if (!user.isActive) {
             return res.status(401).json({ error: { code: 'ACCOUNT_DISABLED', message: 'Tu cuenta ha sido desactivada.' } });
         }
-        req.user = payload;
+        req.user = { id: payload.id, rol: payload.rol, branchId: user.branchId };
         next();
     } catch {
         return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Token inválido o expirado.' } });

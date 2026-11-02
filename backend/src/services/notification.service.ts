@@ -13,9 +13,9 @@ export const listUserNotifications = async (user: AuthUser, query: ListNotificat
   const { limit = 20, onlyUnread } = query;
 
   const baseWhere: Record<string, unknown> =
-    user.rol === 'administrador'
+    (user.rol === 'administrador' || user.rol === 'administrador regional')
       ? {
-          [Op.or]: [{ role: 'administrador' }, { userId: user.id }],
+          [Op.or]: [{ role: 'administrador' }, { role: 'administrador regional' }, { userId: user.id }],
         }
       : {
           [Op.or]: [{ userId: user.id }, { [Op.and]: [{ userId: null }, { role: null }] }],
@@ -50,7 +50,7 @@ export const markAsRead = async (notificationId: string, user: AuthUser) => {
   const notification = await findOrThrow(Notification, notificationId, 'NOT_FOUND', 'Notificación no encontrada.', 404);
 
   // Verificar pertenencia si no es admin o si es personal de otro usuario
-  if (user.rol !== 'administrador' && notification.userId && notification.userId !== user.id) {
+  if (user.rol !== 'administrador' && user.rol !== 'administrador regional' && notification.userId && notification.userId !== user.id) {
     throw new ApiError('FORBIDDEN', 'No tienes permiso para actualizar esta notificación.', 403);
   }
 
@@ -60,9 +60,9 @@ export const markAsRead = async (notificationId: string, user: AuthUser) => {
 
 export const markAllAsRead = async (user: AuthUser) => {
   const baseWhere: Record<string, unknown> =
-    user.rol === 'administrador'
+    (user.rol === 'administrador' || user.rol === 'administrador regional')
       ? {
-          [Op.or]: [{ role: 'administrador' }, { userId: user.id }],
+          [Op.or]: [{ role: 'administrador' }, { role: 'administrador regional' }, { userId: user.id }],
           isRead: false,
         }
       : {
