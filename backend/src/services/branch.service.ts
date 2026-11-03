@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Branch, BranchSchedule, BranchProduct, Product } from '../models';
+import { Branch, BranchSchedule } from '../models';
 import { CreateBranchInput, ListBranchesQuery, UpdateBranchInput } from '../schemas/branch.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
@@ -75,21 +75,6 @@ export const getBranchById = async (id: string) => {
   return branch.reload({ attributes: BRANCH_ATTRIBUTES, include: [SCHEDULE_INCLUDE] });
 };
 
-const initializeBranchStock = async (branchId: string): Promise<void> => {
-  const products = await Product.findAll({ attributes: ['id'], paranoid: true });
-  if (products.length === 0) return;
-  await BranchProduct.bulkCreate(
-    products.map((p) => ({
-      branchId,
-      productId: p.id,
-      stock: 0,
-      minStockAlert: 5,
-      isAvailable: true,
-    })),
-    { ignoreDuplicates: true },
-  );
-};
-
 export const createBranch = async (input: CreateBranchInput) => {
   const existing = await Branch.findOne({ where: { name: input.name }, attributes: ['id'], paranoid: false });
   if (existing) throw new ApiError('BRANCH_NAME_EXISTS', 'Ya existe una sucursal con ese nombre.', 409);
@@ -122,9 +107,6 @@ export const createBranch = async (input: CreateBranchInput) => {
       closingTime: s.closingTime,
     })),
   );
-
-  // Inicializar stock en 0 para todos los productos existentes
-  await initializeBranchStock(branch.id);
 
   return getBranchById(branch.id);
 };
@@ -186,9 +168,6 @@ export const removeBranch = async (id: string): Promise<void> => {
 export const setBranchActive = async (id: string, isActive: boolean) => {
   const branch = await findOrThrow(Branch, id, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.');
   await branch.update({ isActive });
-  if (isActive) {
-    await initializeBranchStock(id);
-  }
   return getBranchById(id);
 };
 
@@ -198,6 +177,5 @@ export const restoreBranch = async (id: string) => {
     throw new ApiError('BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404);
   }
   await branch.restore();
-  await initializeBranchStock(id);
   return getBranchById(id);
 };

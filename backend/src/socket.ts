@@ -233,7 +233,13 @@ export const broadcastSettingsUpdate = (settings: Record<string, unknown>): void
 export interface StockUpdatedPayload {
   productIds: string[];
   branchId?: string;
-  reason: 'order_created' | 'order_cancelled' | 'stock_manual_update';
+  reason:
+    | 'order_created'
+    | 'order_cancelled'
+    | 'stock_manual_update'
+    | 'ingredient_stock_update'
+    | 'ingredient_branch_update'
+    | 'product_recipe_update';
 }
 
 /**
