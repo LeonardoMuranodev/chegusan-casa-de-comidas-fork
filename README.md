@@ -105,8 +105,10 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 │       │ http://localhost:3000/api                            │
 │       └───────────────┘                                      │
 │                                                              │
-│  Al iniciar, el backend ejecuta migraciones y seeders        │
-│  de forma automática e idempotente.                          │
+│  Al iniciar, el backend ejecuta migraciones y seeders base   │
+│  (roles, admin, estados y categorías). Los datos demo se     │
+│  cargan a mano con los scripts branches:*, menu:* y          │
+│  promotions:*.                                               │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -140,7 +142,7 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 │   │   ├── models/        # Definiciones Sequelize
 │   │   ├── routes/        # auth.routes, order.routes, product.routes
 │   │   ├── schemas/       # Validación con Zod
-│   │   ├── seeders/       # Datos iniciales y usuario administrador
+│   │   ├── seeders/       # Seeders base y scripts demo manuales
 │   │   ├── services/      # Lógica de negocio
 │   │   └── utils/
 │   └── package.json
@@ -228,7 +230,11 @@ docker compose up --build
 
 La primera ejecución construye las imágenes e instala dependencias; puede
 demorar varios minutos. Al arrancar, el backend ejecuta automáticamente las
-**migraciones** y los **seeders** (idempotentes: reiniciar el contenedor no duplica datos).
+**migraciones** y los **seeders base** (roles, usuario admin, estados de pedido
+y categorías). Son insert-only: reiniciar el contenedor no duplica ni pisa datos.
+
+El **menú, las sucursales y las promociones demo no se cargan solos**. Se
+ejecutan a mano con los comandos de la sección [Datos demo](#datos-demo-manual).
 
 Para ejecutar en segundo plano y liberar la terminal:
 
@@ -250,6 +256,38 @@ docker compose up --build -d
 |---|---|---|
 | **Administrador** | `ADMIN_EMAIL` / `ADMIN_PASSWORD` del `.env` (por defecto `admin@chegusan.ar` / `Admin123`) | Seeder `demo-user` |
 | **Cliente** | Registrarse desde el frontend (página de registro) | Alta por el propio usuario |
+
+---
+
+## Datos demo (manual)
+
+Los datos de demostración se cargan a propósito, nunca en cada reinicio. Los
+seeders automáticos sólo cubren roles, admin, estados de pedido y categorías.
+
+| Comando | Qué hace |
+|---|---|
+| `npm run branches:create` | Crea/restaura las 3 sucursales demo, sus horarios y el stock en 0 |
+| `npm run branches:delete` | Soft delete de las 3 sucursales y borra su stock y horarios |
+| `npm run menu:create` | Carga categorías, ingredientes, productos, recetas, destacados y stock demo |
+| `npm run menu:delete` | Borra menú, promociones y pedidos (conserva usuarios, sucursales y categorías) |
+| `npm run promotions:create` | Crea/actualiza las promociones demo (requiere `menu:create`) |
+| `npm run promotions:delete` | Borra todas las promociones y sus vínculos |
+
+Demo limpia desde cero:
+
+```bash
+npm run menu:delete
+npm run branches:delete
+npm run branches:create
+npm run menu:create
+npm run promotions:create
+```
+
+Con Docker, los comandos se ejecutan dentro del contenedor:
+
+```bash
+docker compose exec backend npm run menu:create
+```
 
 ---
 
@@ -301,7 +339,11 @@ PostgreSQL ni aplica migraciones. Para usarlo:
    cp .env.example .env        # apunta DATABASE_URL a localhost
    npm install
    npm run db:migrate
-   npm run db:seed:all
+   npm run db:seed:all         # roles, admin, estados y categorías
+   # datos demo (opcional):
+   npm run branches:create
+   npm run menu:create
+   npm run promotions:create
    npm run dev                 # http://localhost:3000
    ```
 3. **Frontend** (`frontend/`):

@@ -165,11 +165,13 @@ const applyCatalog = async (sequelize, { transaction } = {}) => {
 };
 
 /**
- * Crea las filas de stock de productos e ingredientes para cada sucursal
- * activa. `overwrite: false` (seeders) solo inserta lo que falta; `true`
- * (update-menu) pisa el stock con el del menú.
+ * Crea/actualiza las filas de stock de productos e ingredientes para cada
+ * sucursal activa con los valores del menú demo.
+ *
+ * Sólo lo usan los scripts manuales (`menu:create`): es un refresco explícito
+ * y por eso pisa el stock existente.
  */
-const applyBranchStock = async (sequelize, { transaction, overwrite = false } = {}) => {
+const applyBranchStock = async (sequelize, { transaction } = {}) => {
   const branches = await select(
     sequelize,
     `SELECT id FROM branches WHERE is_active = true AND deleted_at IS NULL ORDER BY name ASC`,
@@ -178,7 +180,7 @@ const applyBranchStock = async (sequelize, { transaction, overwrite = false } = 
   );
 
   if (branches.length === 0) {
-    throw new Error('No hay sucursales activas. Corré los seeders base antes.');
+    throw new Error('No hay sucursales activas. Corré `npm run branches:create` primero.');
   }
 
   const productNames = PRODUCTS.map((product) => product.name);
@@ -204,19 +206,15 @@ const applyBranchStock = async (sequelize, { transaction, overwrite = false } = 
     ingredients.map((ingredient) => [ingredient.name, ingredient]),
   );
 
-  const productConflict = overwrite
-    ? `DO UPDATE SET is_available = true, min_stock_alert = 5, updated_at = NOW()`
-    : `DO NOTHING`;
-  const ingredientConflict = overwrite
-    ? `DO UPDATE SET stock = EXCLUDED.stock,
+  const productConflict = `DO UPDATE SET
+                   is_available = true,
+                   min_stock_alert = 5,
+                   updated_at = NOW()`;
+  const ingredientConflict = `DO UPDATE SET
+                   stock = EXCLUDED.stock,
                    min_stock_alert = 5,
                    is_available = true,
-                   updated_at = NOW()`
-    : `DO UPDATE SET stock = EXCLUDED.stock,
-                   min_stock_alert = 5,
-                   is_available = true,
-                   updated_at = NOW()
-       WHERE branch_ingredients.stock = 0`;
+                   updated_at = NOW()`;
 
   for (const branch of branches) {
     for (const product of PRODUCTS) {
@@ -369,16 +367,9 @@ const resetMenu = async (sequelize, { transaction } = {}) => {
   await run(sequelize, 'DELETE FROM ingredients', {}, transaction);
 };
 
-const applyMenu = async (sequelize, { transaction } = {}) => {
-  await applyCatalog(sequelize, { transaction });
-  await applyBranchStock(sequelize, { transaction, overwrite: true });
-  await applyPromotions(sequelize, { transaction });
-};
-
 module.exports = {
   applyCatalog,
   applyBranchStock,
   applyPromotions,
   resetMenu,
-  applyMenu,
 };

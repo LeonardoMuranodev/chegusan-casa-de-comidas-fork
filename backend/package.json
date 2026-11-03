@@ -9,8 +9,14 @@
     "db:migrate:undo": "sequelize-cli db:migrate:undo",
     "db:seed:all": "sequelize-cli db:seed:all",
     "db:seed:undo": "sequelize-cli db:seed:undo",
-    "menu:reset": "node src/seeders/manual/reset-menu.js",
-    "menu:update": "node src/seeders/manual/update-menu.js",
+    "branches:create": "node src/seeders/manual/create-branches.js",
+    "branches:delete": "node src/seeders/manual/delete-branches.js",
+    "menu:create": "node src/seeders/manual/create-menu.js",
+    "menu:delete": "node src/seeders/manual/delete-menu.js",
+    "promotions:create": "node src/seeders/manual/create-promotions.js",
+    "promotions:delete": "node src/seeders/manual/delete-promotions.js",
+    "menu:update": "node src/seeders/manual/create-menu.js",
+    "menu:reset": "node src/seeders/manual/delete-menu.js",
     "test": "vitest run"
   },
   "dependencies": {
