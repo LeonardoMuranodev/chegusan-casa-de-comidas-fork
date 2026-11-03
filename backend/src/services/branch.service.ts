@@ -1,5 +1,13 @@
 import { Op } from 'sequelize';
-import { Branch, BranchSchedule } from '../models';
+import { sequelize } from '../config/database';
+import {
+  Branch,
+  BranchIngredient,
+  BranchProduct,
+  BranchSchedule,
+  Ingredient,
+  Product,
+} from '../models';
 import { CreateBranchInput, ListBranchesQuery, UpdateBranchInput } from '../schemas/branch.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
@@ -87,28 +95,79 @@ export const createBranch = async (input: CreateBranchInput) => {
     longitude = coords.longitude;
   }
 
-  const branch = await Branch.create({
-    name: input.name,
-    street: input.street,
-    number: input.number,
-    city: input.city,
-    phone: input.phone,
-    imageUrl: input.imageUrl,
-    latitude,
-    longitude,
-    isActive: input.isActive ?? true,
+  const branchId = await sequelize.transaction(async (transaction) => {
+    const branch = await Branch.create(
+      {
+        name: input.name,
+        street: input.street,
+        number: input.number,
+        city: input.city,
+        phone: input.phone,
+        imageUrl: input.imageUrl,
+        latitude,
+        longitude,
+        isActive: input.isActive ?? true,
+      },
+      { transaction },
+    );
+
+    await BranchSchedule.bulkCreate(
+      input.schedules.map((s) => ({
+        branchId: branch.id,
+        dayOfWeek: s.dayOfWeek,
+        openingTime: s.openingTime,
+        closingTime: s.closingTime,
+      })),
+      { transaction },
+    );
+
+    // Una sucursal nueva nace con el catálogo activo asignado y stock 0: el
+    // admin sólo tiene que cargar el inventario de ingredientes. Los productos
+    // e ingredientes pausados no se provisionan (se asignan a mano si se
+    // reactivan más adelante).
+    const [products, ingredients] = await Promise.all([
+      Product.findAll({
+        where: { isAvailable: true },
+        attributes: ['id'],
+        transaction,
+      }),
+      Ingredient.findAll({
+        where: { isActive: true },
+        attributes: ['id', 'minStockAlertDefault'],
+        transaction,
+      }),
+    ]);
+
+    if (products.length > 0) {
+      await BranchProduct.bulkCreate(
+        products.map((product) => ({
+          branchId: branch.id,
+          productId: product.id,
+          stock: 0,
+          minStockAlert: 5,
+          isAvailable: true,
+        })),
+        { transaction },
+      );
+    }
+
+    if (ingredients.length > 0) {
+      await BranchIngredient.bulkCreate(
+        ingredients.map((ingredient) => ({
+          branchId: branch.id,
+          ingredientId: ingredient.id,
+          stock: 0,
+          minStockAlert: ingredient.minStockAlertDefault,
+          isAvailable: true,
+        })),
+        { transaction },
+      );
+    }
+
+    return branch.id;
   });
 
-  await BranchSchedule.bulkCreate(
-    input.schedules.map((s) => ({
-      branchId: branch.id,
-      dayOfWeek: s.dayOfWeek,
-      openingTime: s.openingTime,
-      closingTime: s.closingTime,
-    })),
-  );
-
-  return getBranchById(branch.id);
+  return getBranchById(branchId);
 };
 
 export const updateBranch = async (id: string, input: UpdateBranchInput) => {
