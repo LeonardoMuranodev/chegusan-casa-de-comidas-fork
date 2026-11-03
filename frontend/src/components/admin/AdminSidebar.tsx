@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { useModal } from "../../context/ModalContext";
-import { ADMIN_SECTIONS } from "./adminSections";
+import { ADMIN_SECTION_GROUPS } from "./adminSections";
 
 interface AdminSidebarProps {
   open: boolean;
@@ -48,25 +48,40 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
         </div>
 
         <nav
-          className="flex-1 flex flex-col gap-2 overflow-y-auto scroll-area"
+          className="flex-1 flex flex-col gap-4 overflow-y-auto scroll-area"
           aria-label="Secciones"
         >
-          {ADMIN_SECTIONS.map(({ to, label, end, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-4 py-2 rounded-xl text-[13px] tracking-[0.02em] font-bold transition-colors motion-reduce:transition-none duration-200 ${
-                  isActive
-                    ? "bg-brand text-white shadow-[2px_2px_0px_rgba(0,0,0,0.5)]"
-                    : "text-cream/60 hover:text-cream hover:bg-cream/6"
-                }`
-              }
+          {ADMIN_SECTION_GROUPS.map((group, index) => (
+            <div
+              key={group.label}
+              role="group"
+              aria-labelledby={`admin-group-${index}`}
+              className="flex flex-col gap-2"
             >
-              <Icon className="w-5 h-5 shrink-0" />
-              <span>{label}</span>
-            </NavLink>
+              <p
+                id={`admin-group-${index}`}
+                className="px-4 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-cream/35"
+              >
+                {group.label}
+              </p>
+              {group.items.map(({ to, label, end, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-4 py-2 rounded-xl text-[13px] tracking-[0.02em] font-bold transition-colors motion-reduce:transition-none duration-200 ${
+                      isActive
+                        ? "bg-brand text-white shadow-[2px_2px_0px_rgba(0,0,0,0.5)]"
+                        : "text-cream/60 hover:text-cream hover:bg-cream/6"
+                    }`
+                  }
+                >
+                  <Icon className="w-5 h-5 shrink-0" />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 

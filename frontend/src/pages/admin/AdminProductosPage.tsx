@@ -222,9 +222,9 @@ export default function AdminProductosPage() {
           <div role="table" aria-label="Productos">
             <div
               role="row"
-              className="hidden md:grid grid-cols-[3rem_1.6fr_1.1fr_0.8fr_0.8fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              className="hidden md:grid grid-cols-[3rem_1.6fr_1.1fr_0.8fr_0.8fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
-              <span role="columnheader">Imagen</span>
+              <span role="columnheader">Foto</span>
               <span role="columnheader">Nombre</span>
               <span role="columnheader">Categoría</span>
               <span role="columnheader">Precio</span>
@@ -238,7 +238,7 @@ export default function AdminProductosPage() {
                 <div
                   key={product.id}
                   role="row"
-                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.6fr_1.1fr_0.8fr_0.8fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.6fr_1.1fr_0.8fr_0.8fr_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
                 >
                   <div role="cell" className="row-span-2 md:row-span-1">
                     {product.imageUrl ? (
@@ -292,18 +292,8 @@ export default function AdminProductosPage() {
                   </div>
                   <div
                     role="cell"
-                    className="col-span-2 md:col-span-1 flex items-center justify-end gap-2"
+                    className="col-span-2 md:col-span-1 flex items-center justify-end"
                   >
-                    <Button
-                      to={`/admin/stock?search=${encodeURIComponent(product.name)}`}
-                      variant="secondary"
-                      size="sm"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5"
-                      title="Control de stock de este producto"
-                    >
-                      <Boxes className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Stock</span>
-                    </Button>
                     <RowActions
                       label={`Acciones de ${product.name}`}
                       items={[
@@ -313,6 +303,11 @@ export default function AdminProductosPage() {
                             <Pencil className="w-4 h-4" aria-hidden="true" />
                           ),
                           to: `/admin/productos/${product.id}/editar`,
+                        },
+                        {
+                          label: "Ver stock",
+                          icon: <Boxes className="w-4 h-4" aria-hidden="true" />,
+                          to: `/admin/stock?search=${encodeURIComponent(product.name)}`,
                         },
 
                         ...(product.isAvailable

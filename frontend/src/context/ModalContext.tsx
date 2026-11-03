@@ -17,6 +17,8 @@ interface ConfirmOptions {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Contenido extra bajo el mensaje (por ejemplo, una lista de productos). */
+  children?: ReactNode;
 }
 
 interface AlertOptions {
@@ -28,6 +30,7 @@ interface AlertOptions {
 interface DialogState {
   title: string;
   message: string;
+  children?: ReactNode;
   confirmLabel: string;
   cancelLabel: string | null;
   busy: boolean;
@@ -62,6 +65,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
       setDialog({
         title: opts.title,
         message: opts.message,
+        children: opts.children,
         confirmLabel: opts.confirmLabel ?? "Eliminar",
         cancelLabel: opts.cancelLabel ?? "Cancelar",
         busy: false,
@@ -141,6 +145,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
         <Modal
           title={dialog.title}
           message={dialog.message}
+          children={dialog.children}
           onClose={() => {
             const resolve = dialog.resolve;
             const wasConfirm = dialog.cancelLabel !== null;

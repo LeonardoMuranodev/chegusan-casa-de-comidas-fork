@@ -7,6 +7,7 @@ import InputToggle from "../ui/InputToggle";
 import SectionHeader from "../ui/SectionHeader";
 import { getErrorMessage } from "../../services/api";
 import { useUpdateProductOptions } from "../../services/adminProducts";
+import { useIngredients } from "../../services/ingredients";
 import type { ProductOption, ProductOptionType } from "../../types/product";
 
 interface ProductOptionsEditorProps {
@@ -21,6 +22,8 @@ interface OptionRow {
   priceDelta: number;
   isAvailable: boolean;
   sortOrder: number;
+  ingredientId: string | null;
+  quantityDelta: number;
 }
 
 const TYPE_OPTIONS: { value: ProductOptionType; label: string }[] = [
@@ -37,6 +40,9 @@ const TYPE_LABEL: Record<ProductOptionType, string> = {
   remove: "Quitar",
 };
 
+const affectsConsumption = (type: ProductOptionType) =>
+  type === "extra" || type === "remove";
+
 let nextKey = 0;
 
 const toRows = (options: ProductOption[]): OptionRow[] =>
@@ -51,6 +57,8 @@ const toRows = (options: ProductOption[]): OptionRow[] =>
       priceDelta: Number(option.priceDelta),
       isAvailable: option.isAvailable,
       sortOrder: option.sortOrder,
+      ingredientId: option.ingredientId ?? null,
+      quantityDelta: Number(option.quantityDelta ?? 0),
     }));
 
 export default function ProductOptionsEditor({
@@ -61,6 +69,8 @@ export default function ProductOptionsEditor({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const updateOptions = useUpdateProductOptions();
+  const { data: ingredientsData } = useIngredients({ limit: 100 });
+  const ingredients = ingredientsData?.data ?? [];
 
   useEffect(() => {
     setRows(toRows(options));
@@ -77,6 +87,11 @@ export default function ProductOptionsEditor({
         const next = { ...row, ...patch };
         // Un "quitar ingrediente" nunca puede tener recargo.
         if (next.type === "remove") next.priceDelta = 0;
+        // Tamaños y sabores no afectan el consumo de ingredientes.
+        if (!affectsConsumption(next.type)) {
+          next.ingredientId = null;
+          next.quantityDelta = 0;
+        }
         return next;
       }),
     );
@@ -94,6 +109,8 @@ export default function ProductOptionsEditor({
         priceDelta: 0,
         isAvailable: true,
         sortOrder: prev.length,
+        ingredientId: null,
+        quantityDelta: 0,
       },
     ]);
   };
@@ -111,6 +128,19 @@ export default function ProductOptionsEditor({
       setError("Todas las opciones necesitan un nombre.");
       return;
     }
+
+    const inconsistent = rows.find((row) => {
+      if (!affectsConsumption(row.type) || !row.ingredientId) return false;
+      if (row.type === "extra") return row.quantityDelta < 1;
+      return row.quantityDelta > -1;
+    });
+    if (inconsistent) {
+      setError(
+        "Los adicionales consumen al menos 1 unidad y las remociones al menos -1.",
+      );
+      return;
+    }
+
     try {
       await updateOptions.mutateAsync({
         id: productId,
@@ -120,6 +150,12 @@ export default function ProductOptionsEditor({
           priceDelta: row.type === "remove" ? 0 : Number(row.priceDelta) || 0,
           isAvailable: row.isAvailable,
           sortOrder: index,
+          ingredientId: affectsConsumption(row.type)
+            ? row.ingredientId
+            : null,
+          quantityDelta: affectsConsumption(row.type)
+            ? Number(row.quantityDelta) || 0
+            : 0,
         })),
       });
       setSaved(true);
@@ -129,15 +165,15 @@ export default function ProductOptionsEditor({
   };
 
   return (
-    <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
-      <div className="bg-ink text-white px-6 py-5 border-b border-ink-light flex items-start justify-between gap-4">
+    <div className="@container bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
+      <div className="bg-ink text-white px-4 sm:px-6 py-5 border-b border-ink-light flex items-start justify-between gap-4">
         <SectionHeader
           title="Personalizaciones"
           subtitle="Opciones que el cliente elige al agregar el producto al carrito."
         />
       </div>
 
-      <div className="p-6 grid gap-4">
+      <div className="p-4 sm:p-6 grid gap-4">
         {error && (
           <div
             role="alert"
@@ -157,59 +193,110 @@ export default function ProductOptionsEditor({
         {rows.map((row) => (
           <div
             key={row.key}
-            className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_1fr_auto_auto] gap-3 items-end bg-black/30 border border-white/10 rounded-2xl p-4"
+            className="grid gap-3 bg-black/30 border border-white/10 rounded-2xl p-4"
           >
-            <InputSelect
-              label="Tipo"
-              value={row.type}
-              onChange={(value) =>
-                updateRow(row.key, { type: value as ProductOptionType })
-              }
-              options={TYPE_OPTIONS}
-              size="md"
-            />
-            <Input
-              label="Nombre"
-              placeholder={
-                row.type === "remove" ? "Cebolla" : "Cheddar"
-              }
-              value={row.name}
-              onChange={(event) => updateRow(row.key, { name: event.target.value })}
-            />
-            <Input
-              label="Recargo ($)"
-              type="number"
-              step="0.01"
-              min="0"
-              inputMode="decimal"
-              disabled={row.type === "remove"}
-              value={row.type === "remove" ? 0 : row.priceDelta}
-              onChange={(event) =>
-                updateRow(row.key, { priceDelta: Number(event.target.value) })
-              }
-            />
-            <div className="flex items-center justify-between sm:justify-start gap-3 h-12">
-              <span className="text-xs font-bold text-white/70">
-                Disponible
-              </span>
-              <InputToggle
-                id={`option-available-${row.key}`}
-                checked={row.isAvailable}
-                onChange={() =>
-                  updateRow(row.key, { isAvailable: !row.isAvailable })
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.6fr_auto] gap-3 items-end">
+              <InputSelect
+                label="Tipo"
+                value={row.type}
+                onChange={(value) =>
+                  updateRow(row.key, { type: value as ProductOptionType })
                 }
-                label="Disponible"
+                options={TYPE_OPTIONS}
+                size="md"
               />
+              <Input
+                label="Nombre"
+                placeholder={row.type === "remove" ? "Cebolla" : "Cheddar"}
+                value={row.name}
+                onChange={(event) => updateRow(row.key, { name: event.target.value })}
+              />
+              <Button
+                type="button"
+                onClick={() => removeRow(row.key)}
+                variant="secondary"
+                size="iconSm"
+                className="justify-self-start sm:justify-self-end"
+                aria-label={`Eliminar opción ${row.name || TYPE_LABEL[row.type]}`}
+              >
+                <Trash2 className="w-5 h-5" />
+              </Button>
             </div>
-            <Button
-              type="button"
-              onClick={() => removeRow(row.key)}
-              variant="secondary"
-              size="iconSm"
-              aria-label={`Eliminar opción ${row.name || TYPE_LABEL[row.type]}`}
-            >
-              <Trash2 className="w-5 h-5" />
-            </Button>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 @3xl:grid-cols-[0.8fr_1.4fr_0.8fr_1fr] gap-3 items-end">
+              <Input
+                label="Recargo ($)"
+                type="number"
+                step="0.01"
+                min="0"
+                inputMode="decimal"
+                disabled={row.type === "remove"}
+                value={row.type === "remove" ? 0 : row.priceDelta}
+                onChange={(event) =>
+                  updateRow(row.key, { priceDelta: Number(event.target.value) })
+                }
+              />
+
+              {affectsConsumption(row.type) && (
+                <>
+                  <InputSelect
+                    label="Ingrediente"
+                    value={row.ingredientId ?? ""}
+                    onChange={(ingredientId) =>
+                      updateRow(row.key, {
+                        ingredientId: ingredientId || null,
+                        quantityDelta:
+                          ingredientId &&
+                          (row.quantityDelta === 0 ||
+                            (row.type === "extra" && row.quantityDelta < 0) ||
+                            (row.type === "remove" && row.quantityDelta > 0))
+                            ? row.type === "remove"
+                              ? -1
+                              : 1
+                            : row.quantityDelta,
+                      })
+                    }
+                    options={[
+                      { value: "", label: "Sin ingrediente" },
+                      ...ingredients
+                        .filter((ingredient) => ingredient.isActive !== false)
+                        .map((ingredient) => ({
+                          value: ingredient.id,
+                          label: `${ingredient.name} (${ingredient.unit})`,
+                        })),
+                    ]}
+                    size="md"
+                  />
+                  <Input
+                    label="Consumo"
+                    type="number"
+                    step="1"
+                    inputMode="numeric"
+                    placeholder={row.type === "remove" ? "-1" : "1"}
+                    value={row.quantityDelta}
+                    onChange={(event) =>
+                      updateRow(row.key, {
+                        quantityDelta: Number(event.target.value),
+                      })
+                    }
+                  />
+                </>
+              )}
+
+              <div className="flex items-center justify-between sm:justify-start @3xl:col-start-4 gap-3 h-12">
+                <span className="text-xs font-bold text-white/70">
+                  Disponible
+                </span>
+                <InputToggle
+                  id={`option-available-${row.key}`}
+                  checked={row.isAvailable}
+                  onChange={() =>
+                    updateRow(row.key, { isAvailable: !row.isAvailable })
+                  }
+                  label="Disponible"
+                />
+              </div>
+            </div>
           </div>
         ))}
 
