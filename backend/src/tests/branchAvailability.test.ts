@@ -12,6 +12,7 @@ import {
   Ingredient,
   Product,
   ProductIngredient,
+  ProductOption,
   Role,
   User,
 } from '../models/index';
@@ -25,6 +26,8 @@ let burgerCompartidaId: string;
 let legacyId: string;
 let panId: string;
 let carneId: string;
+let baconId: string;
+let extraBaconId: string;
 
 const setIngredientStock = async (ingredientId: string, stock: number) => {
   await BranchIngredient.update({ stock }, { where: { branchId: BRANCH_ID, ingredientId } });
@@ -56,6 +59,9 @@ describe('Disponibilidad de sucursal para un carrito', () => {
     panId = pan.id;
     const carne = await Ingredient.create({ name: 'Carne disponibilidad', unit: 'medallón' });
     carneId = carne.id;
+    // Ingrediente que no está en la receta: sólo se consume como extra.
+    const bacon = await Ingredient.create({ name: 'Bacon disponibilidad', unit: 'feta' });
+    baconId = bacon.id;
 
     await BranchIngredient.bulkCreate([
       {
@@ -69,6 +75,13 @@ describe('Disponibilidad de sucursal para un carrito', () => {
         branchId: BRANCH_ID,
         ingredientId: carneId,
         stock: 10,
+        minStockAlert: 5,
+        isAvailable: true,
+      },
+      {
+        branchId: BRANCH_ID,
+        ingredientId: baconId,
+        stock: 1,
         minStockAlert: 5,
         isAvailable: true,
       },
@@ -102,6 +115,18 @@ describe('Disponibilidad de sucursal para un carrito', () => {
       { productId: burgerId, ingredientId: carneId, quantity: 1, sortOrder: 1 },
       { productId: burgerCompartidaId, ingredientId: panId, quantity: 1, sortOrder: 0 },
     ]);
+
+    const extraBacon = await ProductOption.create({
+      productId: burgerId,
+      type: 'extra',
+      name: 'Bacon extra disponibilidad',
+      priceDelta: 700,
+      isAvailable: true,
+      sortOrder: 0,
+      ingredientId: baconId,
+      quantityDelta: 1,
+    });
+    extraBaconId = extraBacon.id;
 
     // Producto legacy sin receta: sigue validando contra branch_products.
     legacyId = await createProduct('Producto legacy disponibilidad');
@@ -192,6 +217,27 @@ describe('Disponibilidad de sucursal para un carrito', () => {
     ).toBe(true);
     expect(
       await getBranchHasFullStock(BRANCH_ID, [{ productId: legacyId, quantity: 4 }]),
+    ).toBe(false);
+  });
+
+  it('considera los extras fuera de la receta al elegir sucursal', async () => {
+    await setIngredientStock(panId, 10);
+    await setIngredientStock(carneId, 10);
+    await BranchIngredient.update(
+      { stock: 1 },
+      { where: { branchId: BRANCH_ID, ingredientId: baconId } },
+    );
+
+    // Con 1 unidad de bacon, una hamburguesa con extra entra y dos no.
+    expect(
+      await getBranchHasFullStock(BRANCH_ID, [
+        { productId: burgerId, quantity: 1, optionIds: [extraBaconId] },
+      ]),
+    ).toBe(true);
+    expect(
+      await getBranchHasFullStock(BRANCH_ID, [
+        { productId: burgerId, quantity: 2, optionIds: [extraBaconId] },
+      ]),
     ).toBe(false);
   });
 

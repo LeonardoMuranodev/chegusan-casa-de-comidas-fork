@@ -88,7 +88,7 @@ const resolveOrderBranch = async (
   branchId?: string | null,
   authUserId?: string,
   deliveryAddress?: string | null,
-  items?: { productId: string; quantity: number }[],
+  items?: { productId: string; quantity: number; optionIds?: string[] }[],
 ): Promise<ResolvedBranch> => {
   const resolveAddress = async (addr: string | null | undefined) => {
     if (!addr || addr.trim().length < 5) return null;

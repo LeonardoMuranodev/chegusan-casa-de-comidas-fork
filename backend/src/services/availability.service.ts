@@ -7,6 +7,7 @@ import {
   Ingredient,
   Product,
   ProductIngredient,
+  ProductOption,
 } from '../models';
 import { isBranchOpenNow } from '../utils/schedule';
 
@@ -333,23 +334,42 @@ export const getProductAvailabilityInBranch = async (
 
 export const getBranchHasFullStock = async (
   branchId: string,
-  items: { productId: string; quantity: number }[],
+  items: { productId: string; quantity: number; optionIds?: string[] }[],
 ): Promise<boolean> => {
   if (!items || items.length === 0) return true;
 
-  const requiredByProduct = new Map<string, number>();
+  const requiredByProduct = new Map<string, { quantity: number; optionIds: string[] }>();
   for (const item of items) {
-    requiredByProduct.set(
-      item.productId,
-      (requiredByProduct.get(item.productId) ?? 0) + item.quantity,
-    );
+    const current = requiredByProduct.get(item.productId) ?? { quantity: 0, optionIds: [] };
+    current.quantity += item.quantity;
+    for (const optionId of item.optionIds ?? []) {
+      if (!current.optionIds.includes(optionId)) current.optionIds.push(optionId);
+    }
+    requiredByProduct.set(item.productId, current);
   }
 
   const productIds = [...requiredByProduct.keys()];
-  const recipes = await loadRecipeMap(productIds);
-  const ingredientIds = unique(
-    [...recipes.values()].flat().map((entry) => entry.ingredientId),
+  const allOptionIds = unique(
+    [...requiredByProduct.values()].flatMap((item) => item.optionIds),
   );
+
+  const [recipes, options] = await Promise.all([
+    loadRecipeMap(productIds),
+    allOptionIds.length > 0
+      ? ProductOption.findAll({
+          where: { id: { [Op.in]: allOptionIds } },
+          attributes: ['id', 'productId', 'ingredientId', 'quantityDelta'],
+        })
+      : Promise.resolve([]),
+  ]);
+  const optionsById = new Map(options.map((option) => [option.id, option]));
+
+  const ingredientIds = unique([
+    ...[...recipes.values()].flat().map((entry) => entry.ingredientId),
+    ...options
+      .map((option) => option.ingredientId)
+      .filter((ingredientId): ingredientId is string => Boolean(ingredientId)),
+  ]);
 
   const [branchProducts, branchIngredients] = await Promise.all([
     loadBranchProductMap([branchId], productIds),
@@ -361,21 +381,50 @@ export const getBranchHasFullStock = async (
   // producto contra el stock completo (lo que sobreestima la disponibilidad).
   const requiredByIngredient = new Map<string, number>();
 
-  for (const [productId, required] of requiredByProduct.entries()) {
+  for (const [productId, { quantity, optionIds }] of requiredByProduct.entries()) {
     const branchProduct = branchProducts.get(`${branchId}:${productId}`);
     if (!branchProduct || !branchProduct.isAvailable) return false;
 
     const recipe = recipes.get(productId) ?? [];
     if (recipe.length === 0) {
       // Compatibilidad con productos sin receta: stock legacy por producto.
-      if (branchProduct.stock < required) return false;
+      if (branchProduct.stock < quantity) return false;
       continue;
     }
 
+    // Extras/removes elegidos por el cliente. Si una opción no existe o no
+    // pertenece al producto, se ignora acá: createOrder la rechaza con un
+    // error específico más adelante.
+    const deltaByIngredient = new Map<string, number>();
+    for (const optionId of optionIds) {
+      const option = optionsById.get(optionId);
+      if (!option || option.productId !== productId || !option.ingredientId) continue;
+      deltaByIngredient.set(
+        option.ingredientId,
+        (deltaByIngredient.get(option.ingredientId) ?? 0) + (option.quantityDelta ?? 0),
+      );
+    }
+
+    const productConsumption = new Map<string, number>();
     for (const entry of recipe) {
+      const required =
+        Math.max(0, entry.quantity + (deltaByIngredient.get(entry.ingredientId) ?? 0)) *
+        quantity;
+      if (required > 0) productConsumption.set(entry.ingredientId, required);
+    }
+    for (const [ingredientId, delta] of deltaByIngredient.entries()) {
+      if (delta <= 0) continue;
+      if (recipe.some((entry) => entry.ingredientId === ingredientId)) continue;
+      productConsumption.set(
+        ingredientId,
+        (productConsumption.get(ingredientId) ?? 0) + delta * quantity,
+      );
+    }
+
+    for (const [ingredientId, required] of productConsumption.entries()) {
       requiredByIngredient.set(
-        entry.ingredientId,
-        (requiredByIngredient.get(entry.ingredientId) ?? 0) + entry.quantity * required,
+        ingredientId,
+        (requiredByIngredient.get(ingredientId) ?? 0) + required,
       );
     }
   }
