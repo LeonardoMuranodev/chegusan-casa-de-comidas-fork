@@ -690,10 +690,40 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
     // ── Consumo de ingredientes (receta + extras/removes) ────────────────
     const optionsById = new Map(productOptions.map((option) => [option.id, option]));
+
+    // Un extra puede apuntar a un ingrediente que no forma parte de la receta
+    // (por ejemplo "agregar bacon" en una hamburguesa sin bacon). Esos
+    // ingredientes también consumen stock, así que se cargan aparte para
+    // conocer nombre/unidad y validar que sigan activos.
+    const optionIngredientIds = [
+      ...new Set(
+        resolvedItems
+          .flatMap((resolved) => resolved.customizations)
+          .map((customization) =>
+            customization.optionId ? optionsById.get(customization.optionId) : undefined,
+          )
+          .filter(
+            (option): option is ProductOption =>
+              Boolean(option?.ingredientId) && (option?.quantityDelta ?? 0) !== 0,
+          )
+          .map((option) => option.ingredientId as string),
+      ),
+    ];
+    const optionIngredients =
+      optionIngredientIds.length > 0
+        ? await Ingredient.findAll({
+            where: { id: { [Op.in]: optionIngredientIds } },
+            attributes: ['id', 'name', 'unit', 'isActive'],
+            transaction: t,
+          })
+        : [];
+    const optionIngredientMap = new Map(
+      optionIngredients.map((ingredient) => [ingredient.id, ingredient]),
+    );
+
     const itemIngredientConsumption = resolvedItems.map((resolved, index) => {
       const item = input.items[index];
       const recipe = recipeByProduct.get(item.productId) ?? [];
-      if (recipe.length === 0) return [];
 
       const deltaByIngredient = new Map<string, number>();
       for (const customization of resolved.customizations) {
@@ -707,16 +737,59 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         );
       }
 
-      return recipe
-        .map((entry) => ({
+      // Los ingredientes que tocan las opciones tienen que existir y estar
+      // activos: si no, el extra se estaría sirviendo "gratis" en stock.
+      for (const ingredientId of deltaByIngredient.keys()) {
+        const ingredient = optionIngredientMap.get(ingredientId);
+        if (!ingredient) {
+          throw new ApiError(
+            'INGREDIENT_NOT_FOUND',
+            'Una de las personalizaciones apunta a un ingrediente inexistente.',
+            400,
+          );
+        }
+        if (!ingredient.isActive) {
+          throw new ApiError(
+            'INGREDIENT_INACTIVE',
+            `El ingrediente "${ingredient.name}" está inactivo y no puede agregarse como extra.`,
+            400,
+          );
+        }
+      }
+
+      const consumption = new Map<
+        string,
+        { ingredientId: string; ingredientName: string; unit: string; quantity: number }
+      >();
+
+      // Receta base con los deltas de las opciones aplicados.
+      for (const entry of recipe) {
+        const quantity =
+          Math.max(0, entry.quantity + (deltaByIngredient.get(entry.ingredientId) ?? 0)) *
+          item.quantity;
+        if (quantity <= 0) continue;
+        consumption.set(entry.ingredientId, {
           ingredientId: entry.ingredientId,
           ingredientName: entry.ingredientName,
           unit: entry.unit,
-          quantity:
-            Math.max(0, entry.quantity + (deltaByIngredient.get(entry.ingredientId) ?? 0)) *
-            item.quantity,
-        }))
-        .filter((entry) => entry.quantity > 0);
+          quantity,
+        });
+      }
+
+      // Extras que agregan ingredientes fuera de la receta.
+      for (const [ingredientId, delta] of deltaByIngredient) {
+        if (delta <= 0) continue;
+        if (recipe.some((entry) => entry.ingredientId === ingredientId)) continue;
+        const ingredient = optionIngredientMap.get(ingredientId)!;
+        consumption.set(ingredientId, {
+          ingredientId,
+          ingredientName: ingredient.name,
+          unit: ingredient.unit,
+          quantity: delta * item.quantity,
+        });
+      }
+
+      return [...consumption.values()];
     });
 
     const ingredientConsumption = new Map<
