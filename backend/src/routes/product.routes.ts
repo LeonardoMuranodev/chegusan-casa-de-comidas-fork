@@ -8,6 +8,7 @@ import {
   setProductStatusSchema,
   updateProductSchema,
   upsertProductOptionsSchema,
+  upsertProductRecipeSchema,
 } from '../schemas/product.schema';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware';
@@ -300,6 +301,77 @@ router.put(
   validate(productParamsSchema, 'params'),
   validate(upsertProductOptionsSchema),
   asyncHandler(productController.updateProductOptions),
+);
+
+/**
+ * @swagger
+ * /products/{id}/recipe:
+ *   get:
+ *     tags: [Products]
+ *     summary: Obtener la receta de un producto
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Receta del producto
+ *       404:
+ *         description: Producto no encontrado
+ *   put:
+ *     tags: [Products]
+ *     summary: Reemplazar la receta de un producto
+ *     description: >-
+ *       Recibe el conjunto completo de ingredientes y cantidades. La receta es
+ *       obligatoria (al menos un ingrediente).
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [recipe]
+ *             properties:
+ *               recipe:
+ *                 type: array
+ *                 minItems: 1
+ *                 maxItems: 50
+ *                 items:
+ *                   type: object
+ *                   required: [ingredientId, quantity]
+ *                   properties:
+ *                     ingredientId: { type: string, format: uuid }
+ *                     quantity: { type: integer, minimum: 1 }
+ *                     sortOrder: { type: integer, minimum: 0 }
+ *     responses:
+ *       200:
+ *         description: Producto con su receta actualizada
+ *       400:
+ *         description: Error de validacion
+ *       404:
+ *         description: Producto no encontrado
+ */
+router.get(
+  '/:id/recipe',
+  requireAuth,
+  requireRole(['administrador']),
+  validate(productParamsSchema, 'params'),
+  asyncHandler(productController.getProductRecipe),
+);
+
+router.put(
+  '/:id/recipe',
+  requireAuth,
+  requireRole(['administrador']),
+  validate(productParamsSchema, 'params'),
+  validate(upsertProductRecipeSchema),
+  asyncHandler(productController.updateProductRecipe),
 );
 
 export default router;
