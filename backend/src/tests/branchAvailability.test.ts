@@ -1,18 +1,25 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import request from 'supertest';
+import bcrypt from 'bcryptjs';
+import { app } from '../index';
 import {
   sequelize,
   Branch,
   BranchIngredient,
   BranchProduct,
+  BranchSchedule,
   Category,
   Ingredient,
   Product,
   ProductIngredient,
+  Role,
+  User,
 } from '../models/index';
 import { getBranchHasFullStock } from '../services/availability.service';
 
 const BRANCH_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 
+let adminCookie: string;
 let burgerId: string;
 let burgerCompartidaId: string;
 let legacyId: string;
@@ -102,6 +109,48 @@ describe('Disponibilidad de sucursal para un carrito', () => {
       { stock: 3 },
       { where: { branchId: BRANCH_ID, productId: legacyId } },
     );
+
+    // La sucursal sólo atiende un día distinto al actual, así queda cerrada
+    // ahora de forma determinística. Sirve para verificar que el admin igual
+    // vea el stock y el público no.
+    const weekday = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      weekday: 'short',
+    }).format(new Date());
+    const weekdayMap: Record<string, number> = {
+      Sun: 0,
+      Mon: 1,
+      Tue: 2,
+      Wed: 3,
+      Thu: 4,
+      Fri: 5,
+      Sat: 6,
+    };
+    const today = weekdayMap[weekday] ?? 0;
+    await BranchSchedule.create({
+      branchId: BRANCH_ID,
+      dayOfWeek: (today + 3) % 7,
+      openingTime: '00:00',
+      closingTime: '23:59',
+    });
+
+    const adminRole = await Role.create({ name: 'administrador' });
+    const password = await bcrypt.hash('Password123!', 10);
+    await User.create({
+      first_name: 'Admin',
+      last_name: 'Disponibilidad',
+      email: 'admin.disponibilidad@example.com',
+      password,
+      phone: '1150000098',
+      active: true,
+      roleId: adminRole.id,
+      branchId: BRANCH_ID,
+    });
+    const login = await request(app).post('/api/auth/login').send({
+      email: 'admin.disponibilidad@example.com',
+      password: 'Password123!',
+    });
+    adminCookie = login.headers['set-cookie'][0];
   });
 
   it('suma el consumo compartido de ingredientes entre productos del carrito', async () => {
@@ -144,5 +193,32 @@ describe('Disponibilidad de sucursal para un carrito', () => {
     expect(
       await getBranchHasFullStock(BRANCH_ID, [{ productId: legacyId, quantity: 4 }]),
     ).toBe(false);
+  });
+
+  it('el admin ve stock con la sucursal cerrada y el público no', async () => {
+    await setIngredientStock(panId, 10);
+    await setIngredientStock(carneId, 10);
+
+    const publicList = await request(app).get('/api/products?limit=100');
+    expect(publicList.status).toBe(200);
+    expect(
+      publicList.body.data.find((product: { id: string }) => product.id === burgerId)?.stock,
+    ).toBe(0);
+
+    const adminList = await request(app)
+      .get('/api/products?limit=100')
+      .set('Cookie', adminCookie);
+    expect(adminList.status).toBe(200);
+    expect(
+      adminList.body.data.find((product: { id: string }) => product.id === burgerId)?.stock,
+    ).toBe(10);
+
+    const publicDetail = await request(app).get(`/api/products/${burgerId}`);
+    expect(publicDetail.body.data.stock).toBe(0);
+
+    const adminDetail = await request(app)
+      .get(`/api/products/${burgerId}`)
+      .set('Cookie', adminCookie);
+    expect(adminDetail.body.data.stock).toBe(10);
   });
 });

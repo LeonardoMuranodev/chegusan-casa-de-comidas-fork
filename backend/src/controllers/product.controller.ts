@@ -1,14 +1,26 @@
 import { Request, Response } from 'express';
 import { ListProductsQuery } from '../schemas/product.schema';
+import { AuthRequest } from '../middlewares/auth.middleware';
 import * as productService from '../services/product.service';
 
+// El panel de administración reutiliza estos endpoints públicos. Para un admin
+// el stock se calcula sin filtrar por horario: si las sucursales están cerradas
+// igual necesita ver el inventario real (reportes, dashboard, edición).
+const isAdminRequest = (req: Request): boolean =>
+  (req as AuthRequest).user?.rol === 'administrador';
+
 export const listProducts = async (req: Request, res: Response) => {
-  const result = await productService.listProducts(req.query as unknown as ListProductsQuery);
+  const result = await productService.listProducts(
+    req.query as unknown as ListProductsQuery,
+    { onlyOpen: !isAdminRequest(req) },
+  );
   res.json(result);
 };
 
 export const getProduct = async (req: Request, res: Response) => {
-  const product = await productService.getProductById(req.params.id);
+  const product = await productService.getProductById(req.params.id, {
+    onlyOpen: !isAdminRequest(req),
+  });
   res.json({ data: product });
 };
 
