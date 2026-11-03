@@ -345,12 +345,46 @@ export const getBranchHasFullStock = async (
     );
   }
 
-  const availability = await getBranchAvailabilityMap(branchId, [
-    ...requiredByProduct.keys(),
+  const productIds = [...requiredByProduct.keys()];
+  const recipes = await loadRecipeMap(productIds);
+  const ingredientIds = unique(
+    [...recipes.values()].flat().map((entry) => entry.ingredientId),
+  );
+
+  const [branchProducts, branchIngredients] = await Promise.all([
+    loadBranchProductMap([branchId], productIds),
+    loadBranchIngredientMap([branchId], ingredientIds),
   ]);
+
+  // Los productos comparten ingredientes: el requerimiento se agrega por
+  // ingrediente antes de comparar contra el stock, para no validar cada
+  // producto contra el stock completo (lo que sobreestima la disponibilidad).
+  const requiredByIngredient = new Map<string, number>();
+
   for (const [productId, required] of requiredByProduct.entries()) {
-    if ((availability.get(productId) ?? 0) < required) return false;
+    const branchProduct = branchProducts.get(`${branchId}:${productId}`);
+    if (!branchProduct || !branchProduct.isAvailable) return false;
+
+    const recipe = recipes.get(productId) ?? [];
+    if (recipe.length === 0) {
+      // Compatibilidad con productos sin receta: stock legacy por producto.
+      if (branchProduct.stock < required) return false;
+      continue;
+    }
+
+    for (const entry of recipe) {
+      requiredByIngredient.set(
+        entry.ingredientId,
+        (requiredByIngredient.get(entry.ingredientId) ?? 0) + entry.quantity * required,
+      );
+    }
   }
+
+  for (const [ingredientId, required] of requiredByIngredient.entries()) {
+    const ingredient = branchIngredients.get(`${branchId}:${ingredientId}`);
+    if (!ingredient || !ingredient.isAvailable || ingredient.stock < required) return false;
+  }
+
   return true;
 };
 
