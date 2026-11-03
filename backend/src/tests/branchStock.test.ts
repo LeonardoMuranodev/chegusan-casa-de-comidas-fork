@@ -301,7 +301,6 @@ describe('Branch Stock Management & Smart Routing Tests', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.data.branchId).toBe(BRANCH_A_ID);
-
       // Verificar que se descontó el stock en Branch A
       const bpPizzaA = await BranchProduct.findOne({
         where: { branchId: BRANCH_A_ID, productId: pizzaId },
