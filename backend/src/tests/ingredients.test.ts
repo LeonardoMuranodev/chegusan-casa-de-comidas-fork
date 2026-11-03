@@ -422,7 +422,7 @@ describe('Ingredientes, recetas y stock derivado', () => {
     expect(await BranchIngredient.count({ where: { branchId: newBranchId } })).toBe(0);
   });
 
-  it('desactivar un ingrediente lo pausa en todas las sucursales y desactiva sus productos', async () => {
+  it('desactivar un ingrediente deja el producto en 0 sin apagar productos ni sucursales', async () => {
     const used = await auth(
       request(app).get(`/api/admin/ingredients/${carneId}/products`),
       adminCookie,
@@ -430,30 +430,37 @@ describe('Ingredientes, recetas y stock derivado', () => {
     expect(used.status).toBe(200);
     expect(used.body.data.map((row: { id: string }) => row.id)).toContain(productId);
 
+    const availableA = await getProductAvailabilityInBranch(productId, BRANCH_A_ID);
+    const availableB = await getProductAvailabilityInBranch(productId, BRANCH_B_ID);
+    expect(availableA).toBeGreaterThan(0);
+    expect(availableB).toBeGreaterThan(0);
+
     const deactivate = await auth(
       request(app).put(`/api/admin/ingredients/${carneId}`),
       adminCookie,
     ).send({ isActive: false });
     expect(deactivate.status).toBe(200);
 
+    // No hay cascade persistente: los interruptores manuales quedan intactos.
     const branchRows = await BranchIngredient.findAll({ where: { ingredientId: carneId } });
     expect(branchRows.length).toBeGreaterThan(0);
-    expect(branchRows.every((row) => row.isAvailable === false)).toBe(true);
+    expect(branchRows.every((row) => row.isAvailable === true)).toBe(true);
 
     const product = await Product.findByPk(productId);
-    expect(product?.isAvailable).toBe(false);
+    expect(product?.isAvailable).toBe(true);
 
-    // Reactivar el ingrediente no reactiva sucursales ni productos (manual).
+    // La disponibilidad es derivada: el producto queda en 0 en todas las sucursales.
+    expect(await getProductAvailabilityInBranch(productId, BRANCH_A_ID)).toBe(0);
+    expect(await getProductAvailabilityInBranch(productId, BRANCH_B_ID)).toBe(0);
+
+    // Reactivar restaura el stock real sin pasos manuales.
     const reactivate = await auth(
       request(app).put(`/api/admin/ingredients/${carneId}`),
       adminCookie,
     ).send({ isActive: true });
     expect(reactivate.status).toBe(200);
 
-    await BranchIngredient.update(
-      { isAvailable: true },
-      { where: { ingredientId: carneId } },
-    );
-    await Product.update({ isAvailable: true }, { where: { id: productId } });
+    expect(await getProductAvailabilityInBranch(productId, BRANCH_A_ID)).toBe(availableA);
+    expect(await getProductAvailabilityInBranch(productId, BRANCH_B_ID)).toBe(availableB);
   });
 });

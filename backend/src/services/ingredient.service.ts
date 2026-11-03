@@ -224,26 +224,15 @@ export const updateIngredient = async (id: string, input: UpdateIngredientInput)
     }
   }
 
-  // Desactivar un ingrediente es global: lo pausa en todas las sucursales y
-  // desactiva los productos cuya receta lo usa.
-  if (input.isActive === false) {
+  // Activar/desactivar un ingrediente es global, pero no apaga productos ni
+  // sucursales de forma persistente: la disponibilidad se deriva de
+  // Ingredient.isActive (ver availability.service). Así la reactivación
+  // restaura todo automáticamente. Sólo se notifica para refrescar catálogos.
+  if (input.isActive !== undefined) {
     const productIds = await getProductIdsByIngredient(id);
-
-    await BranchIngredient.update(
-      { isAvailable: false },
-      { where: { ingredientId: id } },
-    );
-
-    if (productIds.length > 0) {
-      await Product.update(
-        { isAvailable: false },
-        { where: { id: { [Op.in]: productIds } } },
-      );
-    }
-
     broadcastStockUpdate({
       productIds,
-      reason: 'ingredient_branch_update',
+      reason: 'ingredient_stock_update',
     });
   }
 
@@ -268,9 +257,5 @@ export const removeIngredient = async (id: string) => {
   }
 
   await ingredient.update({ isActive: false });
-  await BranchIngredient.update(
-    { isAvailable: false },
-    { where: { ingredientId: id } },
-  );
   return ingredient;
 };

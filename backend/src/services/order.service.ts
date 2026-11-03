@@ -565,7 +565,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         {
           model: Ingredient,
           as: 'ingredient',
-          attributes: ['id', 'name', 'unit'],
+          attributes: ['id', 'name', 'unit', 'isActive'],
           required: true,
         },
       ],
@@ -573,11 +573,19 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     });
     const recipeByProduct = new Map<
       string,
-      { ingredientId: string; ingredientName: string; unit: string; quantity: number }[]
+      {
+        ingredientId: string;
+        ingredientName: string;
+        unit: string;
+        quantity: number;
+        isActive: boolean;
+      }[]
     >();
     for (const row of recipeRows) {
       const ingredient = (
-        row as unknown as { ingredient?: { id: string; name: string; unit: string } }
+        row as unknown as {
+          ingredient?: { id: string; name: string; unit: string; isActive: boolean };
+        }
       ).ingredient;
       if (!ingredient) continue;
       const list = recipeByProduct.get(row.productId) ?? [];
@@ -586,6 +594,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         ingredientName: ingredient.name,
         unit: ingredient.unit,
         quantity: row.quantity,
+        isActive: ingredient.isActive,
       });
       recipeByProduct.set(row.productId, list);
     }
@@ -724,6 +733,23 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     const itemIngredientConsumption = resolvedItems.map((resolved, index) => {
       const item = input.items[index];
       const recipe = recipeByProduct.get(item.productId) ?? [];
+
+      // Un ingrediente desactivado globalmente no se puede consumir aunque la
+      // sucursal todavía tenga la fila habilitada: la disponibilidad derivada
+      // ya lo deja en 0, esto cubre pedidos con sucursal explícita.
+      const inactive = recipe.find((entry) => !entry.isActive);
+      if (inactive) {
+        const product = productMap.get(item.productId);
+        throw new ApiError(
+          'INGREDIENT_INACTIVE',
+          `"${product?.name ?? 'El producto'}" usa el ingrediente "${inactive.ingredientName}", que está inactivo.`,
+          400,
+          {
+            ingredientId: inactive.ingredientId,
+            ingredientName: inactive.ingredientName,
+          },
+        );
+      }
 
       const deltaByIngredient = new Map<string, number>();
       for (const customization of resolved.customizations) {

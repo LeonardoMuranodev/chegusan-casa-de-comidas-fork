@@ -361,6 +361,23 @@ describe('Consumo de ingredientes en pedidos', () => {
     }
   });
 
+  it('rechaza el pedido cuando la receta usa un ingrediente inactivo', async () => {
+    await resetIngredientStock();
+    await Ingredient.update({ isActive: false }, { where: { id: carneId } });
+
+    try {
+      const ordersBefore = await Order.count();
+      const res = await placeOrder([{ productId: burgerId, quantity: 1 }]);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INGREDIENT_INACTIVE');
+      expect(await Order.count()).toBe(ordersBefore);
+      expect(await ingredientStock(carneId)).toBe(10);
+    } finally {
+      await Ingredient.update({ isActive: true }, { where: { id: carneId } });
+    }
+  });
+
   it('rechaza el pedido cuando no alcanza el stock de un ingrediente', async () => {
     await setStock(BRANCH_A_ID, carneId, 1);
     const ordersBefore = await Order.count();

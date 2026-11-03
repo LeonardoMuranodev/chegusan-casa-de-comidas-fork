@@ -16,7 +16,10 @@ import {
   Role,
   User,
 } from '../models/index';
-import { getBranchHasFullStock } from '../services/availability.service';
+import {
+  getBranchAvailabilityMap,
+  getBranchHasFullStock,
+} from '../services/availability.service';
 
 const BRANCH_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 
@@ -239,6 +242,49 @@ describe('Disponibilidad de sucursal para un carrito', () => {
         { productId: burgerId, quantity: 2, optionIds: [extraBaconId] },
       ]),
     ).toBe(false);
+  });
+
+  it('no ofrece la sucursal cuando la receta usa un ingrediente inactivo', async () => {
+    await setIngredientStock(panId, 10);
+    await setIngredientStock(carneId, 10);
+    await Ingredient.update({ isActive: false }, { where: { id: carneId } });
+
+    try {
+      expect(
+        await getBranchHasFullStock(BRANCH_ID, [{ productId: burgerId, quantity: 1 }]),
+      ).toBe(false);
+
+      const map = await getBranchAvailabilityMap(BRANCH_ID, [burgerId, burgerCompartidaId]);
+      expect(map.get(burgerId)).toBe(0);
+      // El producto que no usa la carne sigue disponible.
+      expect(map.get(burgerCompartidaId)).toBe(10);
+    } finally {
+      await Ingredient.update({ isActive: true }, { where: { id: carneId } });
+    }
+  });
+
+  it('no ofrece la sucursal cuando un extra usa un ingrediente inactivo', async () => {
+    await setIngredientStock(panId, 10);
+    await setIngredientStock(carneId, 10);
+    await BranchIngredient.update(
+      { stock: 10 },
+      { where: { branchId: BRANCH_ID, ingredientId: baconId } },
+    );
+    await Ingredient.update({ isActive: false }, { where: { id: baconId } });
+
+    try {
+      expect(
+        await getBranchHasFullStock(BRANCH_ID, [
+          { productId: burgerId, quantity: 1, optionIds: [extraBaconId] },
+        ]),
+      ).toBe(false);
+      // Sin el extra, la sucursal sí puede preparar la hamburguesa.
+      expect(
+        await getBranchHasFullStock(BRANCH_ID, [{ productId: burgerId, quantity: 1 }]),
+      ).toBe(true);
+    } finally {
+      await Ingredient.update({ isActive: true }, { where: { id: baconId } });
+    }
   });
 
   it('el admin ve stock con la sucursal cerrada y el público no', async () => {
