@@ -7,6 +7,10 @@ import { BranchSchedule } from './BranchSchedule';
 import { Category } from './Category';
 import { Product } from './Product';
 import { ProductOption } from './ProductOption';
+import { ProductIngredient } from './ProductIngredient';
+import { Ingredient } from './Ingredient';
+import { BranchIngredient } from './BranchIngredient';
+import { OrderDetailIngredient } from './OrderDetailIngredient';
 import { Order } from './Order';
 import { OrderDetail } from './OrderDetail';
 import { OrderDetailCustomization } from './OrderDetailCustomization';
@@ -46,6 +50,45 @@ OrderDetail.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
 
 Product.hasMany(ProductOption, { foreignKey: 'productId', as: 'options', onDelete: 'CASCADE' });
 ProductOption.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
+
+// ─── Ingredientes y recetas ───────────────────────────────────────────────
+Ingredient.hasMany(BranchIngredient, {
+  foreignKey: 'ingredientId',
+  as: 'branchStocks',
+  onDelete: 'CASCADE',
+});
+BranchIngredient.belongsTo(Ingredient, { foreignKey: 'ingredientId', as: 'ingredient' });
+
+Branch.hasMany(BranchIngredient, {
+  foreignKey: 'branchId',
+  as: 'ingredientStocks',
+  onDelete: 'CASCADE',
+});
+BranchIngredient.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+Product.hasMany(ProductIngredient, {
+  foreignKey: 'productId',
+  as: 'recipe',
+  onDelete: 'CASCADE',
+});
+ProductIngredient.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
+
+Ingredient.hasMany(ProductIngredient, {
+  foreignKey: 'ingredientId',
+  as: 'productRecipes',
+  onDelete: 'RESTRICT',
+});
+ProductIngredient.belongsTo(Ingredient, { foreignKey: 'ingredientId', as: 'ingredient' });
+
+ProductOption.belongsTo(Ingredient, { foreignKey: 'ingredientId', as: 'ingredient' });
+Ingredient.hasMany(ProductOption, { foreignKey: 'ingredientId', as: 'options' });
+
+OrderDetail.hasMany(OrderDetailIngredient, {
+  foreignKey: 'orderDetailId',
+  as: 'ingredientSnapshot',
+  onDelete: 'CASCADE',
+});
+OrderDetailIngredient.belongsTo(OrderDetail, { foreignKey: 'orderDetailId', as: 'orderDetail' });
 
 OrderDetail.hasMany(OrderDetailCustomization, { foreignKey: 'orderDetailId', as: 'customizations' });
 OrderDetailCustomization.belongsTo(OrderDetail, { foreignKey: 'orderDetailId', as: 'orderDetail' });
@@ -129,6 +172,10 @@ export {
   Category,
   Product,
   ProductOption,
+  ProductIngredient,
+  Ingredient,
+  BranchIngredient,
+  OrderDetailIngredient,
   Order,
   OrderDetail,
   OrderDetailCustomization,
