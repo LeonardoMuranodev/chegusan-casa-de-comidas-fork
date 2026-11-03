@@ -11,7 +11,7 @@ import {
   upsertProductRecipeSchema,
 } from '../schemas/product.schema';
 import { asyncHandler } from '../utils/asyncHandler';
-import { requireAuth, requireRole } from '../middlewares/auth.middleware';
+import { requireAuth, requireRole, optionalAuth } from '../middlewares/auth.middleware';
 
 const router = Router();
 
@@ -59,6 +59,7 @@ const router = Router();
  */
 router.get(
   '/',
+  optionalAuth,
   validate(productQuerySchema, 'query'),
   asyncHandler(productController.listProducts),
 );
@@ -82,6 +83,7 @@ router.get(
  */
 router.get(
   '/:id',
+  optionalAuth,
   validate(productParamsSchema, 'params'),
   asyncHandler(productController.getProduct),
 );

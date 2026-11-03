@@ -113,6 +113,7 @@ const serializePublicPromotion = (
   promotion: Promotion,
   now: Date,
   hasOptions: Set<string> = new Set(),
+  comboStock: Map<string, number> = new Map(),
 ): PublicPromotion => {
   const serialized: PublicPromotion = {
     id: promotion.id,
@@ -134,7 +135,9 @@ const serializePublicPromotion = (
       price: Number(product.price),
       imageUrl: product.imageUrl,
       isAvailable: product.isAvailable,
-      stock: product.stock,
+      // El stock del combo no sale de products.stock (columna legacy que ya no
+      // se mantiene): se calcula desde la receta y el stock de ingredientes.
+      stock: comboStock.get(product.id) ?? product.stock,
       hasOptions: hasOptions.has(product.id),
     }));
   }
@@ -147,6 +150,19 @@ const collectComboProducts = (promotions: Promotion[]): Product[] =>
   promotions
     .filter((promotion) => promotion.type === 'combo')
     .flatMap((promotion) => promotion.products ?? []);
+
+/**
+ * Stock real de los productos que conforman un combo, calculado desde la receta
+ * y el stock de ingredientes por sucursal. Respeta el alcance de la promo:
+ * si tiene branchId usa esa sucursal; si es global usa el máximo entre las
+ * sucursales activas.
+ */
+const resolveComboStockFor = async (promotion: Promotion): Promise<Map<string, number>> => {
+  if (promotion.type !== 'combo') return new Map();
+  const productIds = [...new Set((promotion.products ?? []).map((product) => product.id))];
+  if (productIds.length === 0) return new Map();
+  return getPromotionStockMap(productIds, promotion.branchId);
+};
 
 /** Ids de producto que tienen personalizaciones, para que el cliente no los agregue "a ciegas". */
 const resolveHasOptionsForProducts = async (products: Product[]): Promise<Set<string>> => {
@@ -176,29 +192,43 @@ export const getActivePromotions = async (now: Date = new Date()): Promise<Publi
     include: [LIVE_PRODUCTS_INCLUDE],
     order: [['name', 'ASC']],
   });
-  const hasOptions = await resolveHasOptionsForProducts(collectComboProducts(promotions));
+  const [hasOptions, comboStocks] = await Promise.all([
+    resolveHasOptionsForProducts(collectComboProducts(promotions)),
+    Promise.all(promotions.map(resolveComboStockFor)),
+  ]);
   return promotions
-    .map((promotion) => serializePublicPromotion(promotion, now, hasOptions))
+    .map((promotion, index) =>
+      serializePublicPromotion(promotion, now, hasOptions, comboStocks[index]),
+    )
     .sort((a, b) => Number(b.isLive) - Number(a.isLive) || a.name.localeCompare(b.name));
 };
 
 export const getPublicPromotionById = async (id: string, now: Date = new Date()): Promise<PublicPromotion> => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
   const reloaded = await promotion.reload({ attributes: PROMOTION_ATTRIBUTES, include: [LIVE_PRODUCTS_INCLUDE] });
-  const hasOptions = await resolveHasOptionsForProducts(
-    reloaded.type === 'combo' ? (reloaded.products ?? []) : [],
-  );
-  return serializePublicPromotion(reloaded, now, hasOptions);
+  const [hasOptions, comboStock] = await Promise.all([
+    resolveHasOptionsForProducts(reloaded.type === 'combo' ? (reloaded.products ?? []) : []),
+    resolveComboStockFor(reloaded),
+  ]);
+  return serializePublicPromotion(reloaded, now, hasOptions, comboStock);
 };
 
 export const buildProductPromotionsMap = async (
   now: Date = new Date(),
 ): Promise<Map<string, PublicPromotion[]>> => {
   const promotions = await fetchLivePromotions(now);
-  const hasOptions = await resolveHasOptionsForProducts(collectComboProducts(promotions));
+  const [hasOptions, comboStocks] = await Promise.all([
+    resolveHasOptionsForProducts(collectComboProducts(promotions)),
+    Promise.all(promotions.map(resolveComboStockFor)),
+  ]);
   const map = new Map<string, PublicPromotion[]>();
-  for (const promotion of promotions) {
-    const publicPromotion = serializePublicPromotion(promotion, now, hasOptions);
+  for (const [index, promotion] of promotions.entries()) {
+    const publicPromotion = serializePublicPromotion(
+      promotion,
+      now,
+      hasOptions,
+      comboStocks[index],
+    );
     for (const product of promotion.products ?? []) {
       const list = map.get(product.id) ?? [];
       list.push(publicPromotion);

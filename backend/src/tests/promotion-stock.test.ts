@@ -298,6 +298,41 @@ describe('Stock de productos en promociones', () => {
     expect(globalProducts.get(productInactiveBranchId)).toBe(0);
   });
 
+  it('expone el stock derivado de los productos de un combo en el catálogo público', async () => {
+    const created = await request(app)
+      .post('/api/admin/promotions')
+      .set('Cookie', adminCookie)
+      .send({
+        name: 'Combo stock derivado',
+        type: 'combo',
+        validDays: [0, 1, 2, 3, 4, 5, 6],
+        startTime: '00:00',
+        endTime: '23:59',
+        productIds: [productInAId, productInBId],
+      });
+
+    expect(created.status).toBe(201);
+
+    const publicRes = await request(app).get('/api/promotions');
+    expect(publicRes.status).toBe(200);
+
+    const promo = publicRes.body.data.find(
+      (item: { id: string }) => item.id === created.body.data.id,
+    );
+    expect(promo).toBeTruthy();
+
+    const stocks = new Map(
+      (promo.products as { id: string; stock: number }[]).map((product) => [
+        product.id,
+        product.stock,
+      ]),
+    );
+    // productInA tiene 5 en A y 0 en B; productInB tiene 0 en A y 7 en B.
+    // El combo global debe mostrar el máximo por sucursal, no products.stock (0).
+    expect(stocks.get(productInAId)).toBe(5);
+    expect(stocks.get(productInBId)).toBe(7);
+  });
+
   it('excluye productos de categorías inactivas del selector de promociones', async () => {
     const branchRes = await request(app)
       .get(`/api/admin/promotions/product-options?branchId=${BRANCH_A_ID}&limit=100`)

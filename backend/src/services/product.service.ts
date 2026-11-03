@@ -226,7 +226,10 @@ const syncProductBranches = async (productId: string, branchIds: string[]): Prom
   }
 };
 
-export const listProducts = async (query: ListProductsQuery) => {
+export const listProducts = async (
+  query: ListProductsQuery,
+  options: { onlyOpen?: boolean } = {},
+) => {
   const {
     page = 1,
     limit = 20,
@@ -257,7 +260,9 @@ export const listProducts = async (query: ListProductsQuery) => {
 
   const productIds = products.map((product) => product.id);
   const [availability, optionRows, recipeRows] = await Promise.all([
-    getGlobalMaxAvailabilityMap(productIds),
+    // El admin ve el stock real aunque las sucursales estén cerradas; el
+    // catálogo público sólo considera sucursales abiertas ahora.
+    getGlobalMaxAvailabilityMap(productIds, options.onlyOpen ?? true),
     ProductOption.findAll({
       where: { productId: { [Op.in]: productIds } },
       attributes: ['productId'],
@@ -308,7 +313,10 @@ export const listProducts = async (query: ListProductsQuery) => {
   return buildPaginatedResponse(paginated, page, limit, total);
 };
 
-export const getProductById = async (id: string) => {
+export const getProductById = async (
+  id: string,
+  options: { onlyOpen?: boolean } = {},
+) => {
   const product = await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
   await product.reload({
     attributes: PRODUCT_ATTRIBUTES,
@@ -322,7 +330,7 @@ export const getProductById = async (id: string) => {
 
   const [promotionsMap, maxBranchStock] = await Promise.all([
     buildProductPromotionsMap(),
-    getGlobalMaxAvailabilityMap([id]),
+    getGlobalMaxAvailabilityMap([id], options.onlyOpen ?? true),
   ]);
   const plain = product.get({ plain: true }) as Record<string, unknown>;
   plain.stock = maxBranchStock.get(id) ?? 0;

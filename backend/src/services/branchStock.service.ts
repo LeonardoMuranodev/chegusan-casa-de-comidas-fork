@@ -317,7 +317,7 @@ export const updateBranchIngredient = async (
  */
 export const branchHasFullStock = async (
   branchId: string,
-  items: { productId: string; quantity: number }[],
+  items: { productId: string; quantity: number; optionIds?: string[] }[],
 ): Promise<boolean> => getBranchHasFullStock(branchId, items);
 
 /**

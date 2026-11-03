@@ -5,9 +5,8 @@ const CATEGORY_IMAGES = require('./categoryImages');
 /**
  * Menú demo canónico de la casa de comidas.
  *
- * Es la única fuente de verdad para:
- *  - el seeder de catálogo (DB nueva),
- *  - el script manual update-menu (DB existente).
+ * Es la única fuente de verdad del menú demo: la usa el script manual
+ * `create-menu` (categorías, ingredientes, productos y recetas).
  *
  * `stock` es el stock inicial de cada ingrediente por sucursal. Todas las
  * sucursales arrancan con el mismo valor; si más adelante se necesita

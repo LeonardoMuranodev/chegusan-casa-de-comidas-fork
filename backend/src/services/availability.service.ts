@@ -7,6 +7,7 @@ import {
   Ingredient,
   Product,
   ProductIngredient,
+  ProductOption,
 } from '../models';
 import { isBranchOpenNow } from '../utils/schedule';
 
@@ -42,6 +43,8 @@ interface RecipeEntry {
   unit: string;
   quantity: number;
   sortOrder: number;
+  /** El ingrediente está activo a nivel global (no sólo en la sucursal). */
+  isActive: boolean;
 }
 
 interface BranchIngredientRow {
@@ -71,7 +74,7 @@ const loadRecipeMap = async (productIds: string[]): Promise<Map<string, RecipeEn
       {
         model: Ingredient,
         as: 'ingredient',
-        attributes: ['id', 'name', 'unit'],
+        attributes: ['id', 'name', 'unit', 'isActive'],
         required: true,
       },
     ],
@@ -82,8 +85,9 @@ const loadRecipeMap = async (productIds: string[]): Promise<Map<string, RecipeEn
   });
 
   for (const row of rows) {
-    const ingredient = (row as unknown as { ingredient?: { id: string; name: string; unit: string } })
-      .ingredient;
+    const ingredient = (
+      row as unknown as { ingredient?: { id: string; name: string; unit: string; isActive: boolean } }
+    ).ingredient;
     if (!ingredient) continue;
     const list = map.get(row.productId) ?? [];
     list.push({
@@ -92,6 +96,7 @@ const loadRecipeMap = async (productIds: string[]): Promise<Map<string, RecipeEn
       unit: ingredient.unit,
       quantity: row.quantity,
       sortOrder: row.sortOrder,
+      isActive: ingredient.isActive,
     });
     map.set(row.productId, list);
   }
@@ -166,6 +171,9 @@ const computeUnits = (
 
   let units = Number.POSITIVE_INFINITY;
   for (const entry of recipe) {
+    // Un ingrediente inactivo a nivel global deja el producto en 0 en todas
+    // las sucursales, sin necesidad de apagar productos ni filas de sucursal.
+    if (!entry.isActive) return 0;
     const ingredient = branchIngredients.get(`${branchId}:${entry.ingredientId}`);
     if (!ingredient || !ingredient.isAvailable) return 0;
     units = Math.min(units, Math.floor(ingredient.stock / entry.quantity));
@@ -240,7 +248,8 @@ export const getBranchAvailabilityDetails = async (
         unit: entry.unit,
         required: entry.quantity,
         stock,
-        availableUnits: isAvailable ? Math.floor(stock / entry.quantity) : 0,
+        availableUnits:
+          entry.isActive && isAvailable ? Math.floor(stock / entry.quantity) : 0,
       };
     });
 
@@ -333,24 +342,125 @@ export const getProductAvailabilityInBranch = async (
 
 export const getBranchHasFullStock = async (
   branchId: string,
-  items: { productId: string; quantity: number }[],
+  items: { productId: string; quantity: number; optionIds?: string[] }[],
 ): Promise<boolean> => {
   if (!items || items.length === 0) return true;
 
-  const requiredByProduct = new Map<string, number>();
+  const requiredByProduct = new Map<string, { quantity: number; optionIds: string[] }>();
   for (const item of items) {
-    requiredByProduct.set(
-      item.productId,
-      (requiredByProduct.get(item.productId) ?? 0) + item.quantity,
-    );
+    const current = requiredByProduct.get(item.productId) ?? { quantity: 0, optionIds: [] };
+    current.quantity += item.quantity;
+    for (const optionId of item.optionIds ?? []) {
+      if (!current.optionIds.includes(optionId)) current.optionIds.push(optionId);
+    }
+    requiredByProduct.set(item.productId, current);
   }
 
-  const availability = await getBranchAvailabilityMap(branchId, [
-    ...requiredByProduct.keys(),
+  const productIds = [...requiredByProduct.keys()];
+  const allOptionIds = unique(
+    [...requiredByProduct.values()].flatMap((item) => item.optionIds),
+  );
+
+  const [recipes, options] = await Promise.all([
+    loadRecipeMap(productIds),
+    allOptionIds.length > 0
+      ? ProductOption.findAll({
+          where: { id: { [Op.in]: allOptionIds } },
+          attributes: ['id', 'productId', 'ingredientId', 'quantityDelta'],
+        })
+      : Promise.resolve([]),
   ]);
-  for (const [productId, required] of requiredByProduct.entries()) {
-    if ((availability.get(productId) ?? 0) < required) return false;
+  const optionsById = new Map(options.map((option) => [option.id, option]));
+
+  const optionIngredientIds = unique(
+    options
+      .map((option) => option.ingredientId)
+      .filter((ingredientId): ingredientId is string => Boolean(ingredientId)),
+  );
+
+  const ingredientIds = unique([
+    ...[...recipes.values()].flat().map((entry) => entry.ingredientId),
+    ...optionIngredientIds,
+  ]);
+
+  const [branchProducts, branchIngredients, optionIngredients] = await Promise.all([
+    loadBranchProductMap([branchId], productIds),
+    loadBranchIngredientMap([branchId], ingredientIds),
+    optionIngredientIds.length > 0
+      ? Ingredient.findAll({
+          where: { id: { [Op.in]: optionIngredientIds } },
+          attributes: ['id', 'isActive'],
+        })
+      : Promise.resolve([]),
+  ]);
+  const optionIngredientActive = new Map(
+    optionIngredients.map((ingredient) => [ingredient.id, ingredient.isActive]),
+  );
+
+  // Los productos comparten ingredientes: el requerimiento se agrega por
+  // ingrediente antes de comparar contra el stock, para no validar cada
+  // producto contra el stock completo (lo que sobreestima la disponibilidad).
+  const requiredByIngredient = new Map<string, number>();
+
+  for (const [productId, { quantity, optionIds }] of requiredByProduct.entries()) {
+    const branchProduct = branchProducts.get(`${branchId}:${productId}`);
+    if (!branchProduct || !branchProduct.isAvailable) return false;
+
+    const recipe = recipes.get(productId) ?? [];
+    if (recipe.length === 0) {
+      // Compatibilidad con productos sin receta: stock legacy por producto.
+      if (branchProduct.stock < quantity) return false;
+      continue;
+    }
+
+    // Ingrediente inactivo a nivel global: la sucursal no puede prepararlo.
+    if (recipe.some((entry) => !entry.isActive)) return false;
+
+    // Extras/removes elegidos por el cliente. Si una opción no existe o no
+    // pertenece al producto, se ignora acá: createOrder la rechaza con un
+    // error específico más adelante.
+    const deltaByIngredient = new Map<string, number>();
+    for (const optionId of optionIds) {
+      const option = optionsById.get(optionId);
+      if (!option || option.productId !== productId || !option.ingredientId) continue;
+      deltaByIngredient.set(
+        option.ingredientId,
+        (deltaByIngredient.get(option.ingredientId) ?? 0) + (option.quantityDelta ?? 0),
+      );
+    }
+
+    const productConsumption = new Map<string, number>();
+    for (const entry of recipe) {
+      const required =
+        Math.max(0, entry.quantity + (deltaByIngredient.get(entry.ingredientId) ?? 0)) *
+        quantity;
+      if (required > 0) productConsumption.set(entry.ingredientId, required);
+    }
+    for (const [ingredientId, delta] of deltaByIngredient.entries()) {
+      if (delta <= 0) continue;
+      if (recipe.some((entry) => entry.ingredientId === ingredientId)) continue;
+      // El extra agrega un ingrediente que no está en la receta: tiene que
+      // existir y estar activo para que la sucursal pueda prepararlo.
+      if (optionIngredientActive.get(ingredientId) !== true) return false;
+      productConsumption.set(
+        ingredientId,
+        (productConsumption.get(ingredientId) ?? 0) + delta * quantity,
+      );
+    }
+
+    for (const [ingredientId, required] of productConsumption.entries()) {
+      requiredByIngredient.set(
+        ingredientId,
+        (requiredByIngredient.get(ingredientId) ?? 0) + required,
+      );
+    }
   }
+
+  for (const [ingredientId, required] of requiredByIngredient.entries()) {
+    const ingredient = branchIngredients.get(`${branchId}:${ingredientId}`);
+    if (!ingredient || !ingredient.isAvailable || ingredient.stock < required) return false;
+  }
+
   return true;
 };
 

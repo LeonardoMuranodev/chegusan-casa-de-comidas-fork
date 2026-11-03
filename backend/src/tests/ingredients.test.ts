@@ -401,7 +401,17 @@ describe('Ingredientes, recetas y stock derivado', () => {
     expect(duplicated.status).toBe(400);
   });
 
-  it('una sucursal nueva no hereda productos ni ingredientes', async () => {
+  it('una sucursal nueva hereda el catálogo activo con stock 0', async () => {
+    const activeProducts = await Product.count({ where: { isAvailable: true } });
+    const activeIngredients = await Ingredient.count({ where: { isActive: true } });
+
+    const inactive = await Ingredient.create({
+      name: 'Ingrediente inactivo alta test',
+      unit: 'unidad',
+      isActive: false,
+      minStockAlertDefault: 3,
+    });
+
     const res = await auth(request(app).post('/api/admin/branches'), adminCookie).send({
       name: 'Sucursal Nueva Test',
       street: 'Calle Nueva',
@@ -418,11 +428,44 @@ describe('Ingredientes, recetas y stock derivado', () => {
     expect(res.status).toBe(201);
     const newBranchId = res.body.data.id;
 
-    expect(await BranchProduct.count({ where: { branchId: newBranchId } })).toBe(0);
-    expect(await BranchIngredient.count({ where: { branchId: newBranchId } })).toBe(0);
+    expect(await BranchProduct.count({ where: { branchId: newBranchId } })).toBe(
+      activeProducts,
+    );
+    expect(await BranchIngredient.count({ where: { branchId: newBranchId } })).toBe(
+      activeIngredients,
+    );
+
+    const productRow = await BranchProduct.findOne({
+      where: { branchId: newBranchId, productId },
+    });
+    expect(productRow).not.toBeNull();
+    expect(productRow?.stock).toBe(0);
+    expect(productRow?.minStockAlert).toBe(5);
+    expect(productRow?.isAvailable).toBe(true);
+
+    const pan = await Ingredient.findByPk(panId);
+    const panRow = await BranchIngredient.findOne({
+      where: { branchId: newBranchId, ingredientId: panId },
+    });
+    expect(panRow).not.toBeNull();
+    expect(panRow?.stock).toBe(0);
+    expect(panRow?.minStockAlert).toBe(pan?.minStockAlertDefault);
+    expect(panRow?.isAvailable).toBe(true);
+
+    // Nace en 0: el stock real se carga después desde la pestaña Ingredientes.
+    expect(await getProductAvailabilityInBranch(productId, newBranchId)).toBe(0);
+
+    // Los ingredientes inactivos no se provisionan.
+    expect(
+      await BranchIngredient.count({
+        where: { branchId: newBranchId, ingredientId: inactive.id },
+      }),
+    ).toBe(0);
+
+    await inactive.destroy();
   });
 
-  it('desactivar un ingrediente lo pausa en todas las sucursales y desactiva sus productos', async () => {
+  it('desactivar un ingrediente deja el producto en 0 sin apagar productos ni sucursales', async () => {
     const used = await auth(
       request(app).get(`/api/admin/ingredients/${carneId}/products`),
       adminCookie,
@@ -430,30 +473,37 @@ describe('Ingredientes, recetas y stock derivado', () => {
     expect(used.status).toBe(200);
     expect(used.body.data.map((row: { id: string }) => row.id)).toContain(productId);
 
+    const availableA = await getProductAvailabilityInBranch(productId, BRANCH_A_ID);
+    const availableB = await getProductAvailabilityInBranch(productId, BRANCH_B_ID);
+    expect(availableA).toBeGreaterThan(0);
+    expect(availableB).toBeGreaterThan(0);
+
     const deactivate = await auth(
       request(app).put(`/api/admin/ingredients/${carneId}`),
       adminCookie,
     ).send({ isActive: false });
     expect(deactivate.status).toBe(200);
 
+    // No hay cascade persistente: los interruptores manuales quedan intactos.
     const branchRows = await BranchIngredient.findAll({ where: { ingredientId: carneId } });
     expect(branchRows.length).toBeGreaterThan(0);
-    expect(branchRows.every((row) => row.isAvailable === false)).toBe(true);
+    expect(branchRows.every((row) => row.isAvailable === true)).toBe(true);
 
     const product = await Product.findByPk(productId);
-    expect(product?.isAvailable).toBe(false);
+    expect(product?.isAvailable).toBe(true);
 
-    // Reactivar el ingrediente no reactiva sucursales ni productos (manual).
+    // La disponibilidad es derivada: el producto queda en 0 en todas las sucursales.
+    expect(await getProductAvailabilityInBranch(productId, BRANCH_A_ID)).toBe(0);
+    expect(await getProductAvailabilityInBranch(productId, BRANCH_B_ID)).toBe(0);
+
+    // Reactivar restaura el stock real sin pasos manuales.
     const reactivate = await auth(
       request(app).put(`/api/admin/ingredients/${carneId}`),
       adminCookie,
     ).send({ isActive: true });
     expect(reactivate.status).toBe(200);
 
-    await BranchIngredient.update(
-      { isAvailable: true },
-      { where: { ingredientId: carneId } },
-    );
-    await Product.update({ isAvailable: true }, { where: { id: productId } });
+    expect(await getProductAvailabilityInBranch(productId, BRANCH_A_ID)).toBe(availableA);
+    expect(await getProductAvailabilityInBranch(productId, BRANCH_B_ID)).toBe(availableB);
   });
 });
