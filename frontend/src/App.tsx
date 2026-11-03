@@ -72,6 +72,12 @@ const AdminProductosPage = lazy(
 const AdminProductoFormPage = lazy(
   () => import("./pages/admin/AdminProductoFormPage"),
 );
+const AdminIngredientesPage = lazy(
+  () => import("./pages/admin/AdminIngredientesPage"),
+);
+const AdminIngredienteFormPage = lazy(
+  () => import("./pages/admin/AdminIngredienteFormPage"),
+);
 const AdminParametrosPage = lazy(() => import("./pages/admin/AdminParametrosPage"));
 const AdminStockPage = lazy(
   () => import("./pages/admin/AdminStockPage"),
@@ -453,6 +459,30 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <AdminProductoFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="ingredientes"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminIngredientesPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="ingredientes/nuevo"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminIngredienteFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="ingredientes/:id/editar"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminIngredienteFormPage />
               </Suspense>
             }
           />

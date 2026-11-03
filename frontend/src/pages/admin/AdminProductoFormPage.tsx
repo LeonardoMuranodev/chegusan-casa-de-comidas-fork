@@ -12,6 +12,10 @@ import { InputTextarea } from "../../components/ui/InputTextarea";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import ProductOptionsEditor from "../../components/admin/ProductOptionsEditor";
+import ProductRecipeEditor, {
+  type RecipeRow,
+} from "../../components/admin/ProductRecipeEditor";
+import ProductBranchSelector from "../../components/admin/ProductBranchSelector";
 import { ApiError, getErrorMessage } from "../../services/api";
 import {
   useAdminProduct,
@@ -19,6 +23,8 @@ import {
   useUpdateProduct,
 } from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
+import { useIngredients } from "../../services/ingredients";
+import { useBranches } from "../../services/branches";
 import {
   productFormSchema,
   type ProductFormData,
@@ -42,9 +48,13 @@ export default function AdminProductoFormPage() {
     limit: 100,
     isActive: true,
   });
+  const { data: ingredientsData } = useIngredients({ limit: 100 });
+  const { data: branchesData } = useBranches({ limit: 100 });
 
   const activeCategories =
     categoriesData?.data.filter((category) => category.isActive) ?? [];
+  const ingredients = ingredientsData?.data ?? [];
+  const branches = branchesData?.data ?? [];
 
   const {
     register,
@@ -61,16 +71,19 @@ export default function AdminProductoFormPage() {
       name: "",
       description: null as unknown as string | null,
       price: 0 as unknown as number,
-      stock: 0,
       prepTimeMinutes: 10,
       categoryId: "",
       imageUrl: "",
       isAvailable: true,
       isFeatured: false,
+      recipe: [],
+      branchIds: [],
     },
   });
 
   const watched = watch();
+  const recipe = (watched.recipe ?? []) as RecipeRow[];
+  const branchIds = watched.branchIds ?? [];
 
   useEffect(() => {
     if (isEditing && existing) {
@@ -78,12 +91,18 @@ export default function AdminProductoFormPage() {
         name: existing.name,
         description: existing.description ?? (null as unknown as string | null),
         price: existing.price,
-        stock: existing.stock,
         prepTimeMinutes: existing.prepTimeMinutes ?? 10,
         categoryId: existing.categoryId,
         imageUrl: existing.imageUrl,
         isAvailable: existing.isAvailable,
         isFeatured: existing.isFeatured ?? false,
+        recipe: (existing.recipe ?? []).map((item) => ({
+          ingredientId: item.ingredientId,
+          quantity: item.quantity,
+        })),
+        branchIds: (existing.branchProducts ?? [])
+          .filter((branchProduct) => branchProduct.isAvailable)
+          .map((branchProduct) => branchProduct.branchId),
       });
     }
   }, [isEditing, existing, reset]);
@@ -95,12 +114,17 @@ export default function AdminProductoFormPage() {
         name: data.name,
         description: data.description || null,
         price: Number(data.price),
-        stock: Number(data.stock),
         prepTimeMinutes: Number(data.prepTimeMinutes),
         categoryId: data.categoryId,
         imageUrl: data.imageUrl,
         isAvailable: data.isAvailable,
         isFeatured: data.isFeatured,
+        recipe: data.recipe.map((item, index) => ({
+          ingredientId: item.ingredientId,
+          quantity: Number(item.quantity),
+          sortOrder: index,
+        })),
+        branchIds: data.branchIds,
       };
       if (isEditing && id) await updateProduct.mutateAsync({ id, ...payload });
       else await createProduct.mutateAsync(payload);
@@ -152,7 +176,7 @@ export default function AdminProductoFormPage() {
         <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
           <SectionHeader
             title={isEditing ? "Editar producto" : "Nuevo producto"}
-            subtitle="Completá los datos del producto."
+            subtitle="Completá los datos del producto, su receta y sus sucursales."
           />
         </div>
 
@@ -197,7 +221,6 @@ export default function AdminProductoFormPage() {
               {...register("price")}
               error={errors.price?.message as string}
             />
-
 
             <Input
               label="Preparación (min)"
@@ -258,6 +281,35 @@ export default function AdminProductoFormPage() {
               error={errors.imageUrl?.message as string}
             />
           </div>
+
+          <ProductRecipeEditor
+            value={recipe}
+            onChange={(rows) =>
+              setValue("recipe", rows, {
+                shouldValidate: true,
+                shouldDirty: true,
+              })
+            }
+            ingredients={ingredients}
+            error={
+              (errors.recipe?.message as string) ||
+              (Array.isArray(errors.recipe)
+                ? (errors.recipe[0]?.message as string)
+                : undefined)
+            }
+          />
+
+          <ProductBranchSelector
+            value={branchIds}
+            onChange={(ids) =>
+              setValue("branchIds", ids, {
+                shouldValidate: true,
+                shouldDirty: true,
+              })
+            }
+            branches={branches}
+            error={errors.branchIds?.message as string}
+          />
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
             <label

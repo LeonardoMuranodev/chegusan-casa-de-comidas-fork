@@ -19,6 +19,7 @@ import RowActions from "../../components/ui/RowActions";
 import { ClaimItem } from "../../services/claims";
 import * as claimsService from "../../services/claims";
 import { getErrorMessage } from "../../services/api";
+import { formatDate } from "../../utils/format";
 
 export const STATUS_CONFIG: Record<
   string,
@@ -241,7 +242,7 @@ export default function AdminReclamosPage() {
           <div role="table" aria-label="Reclamos">
             <div
               role="row"
-              className="hidden md:grid grid-cols-[0.9fr_1fr_1.4fr_1.1fr_0.8fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              className="hidden md:grid grid-cols-[0.9fr_1fr_1.4fr_1.1fr_0.8fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
               <span role="columnheader">Fecha</span>
               <span role="columnheader">Tipo</span>
@@ -267,16 +268,12 @@ export default function AdminReclamosPage() {
                   <div
                     key={claim.id}
                     role="row"
-                    className="grid grid-cols-[auto_1fr] md:grid-cols-[0.9fr_1fr_1.4fr_1.1fr_0.8fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                    className="grid grid-cols-[auto_1fr] md:grid-cols-[0.9fr_1fr_1.4fr_1.1fr_0.8fr_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
                   >
                     <div role="cell" className="flex items-center justify-between gap-2 min-w-0 col-span-2 md:col-span-1">
                       <span className="text-sm text-white font-semibold whitespace-nowrap">
                         <time dateTime={claim.createdAt}>
-                          {new Date(claim.createdAt).toLocaleDateString("es-AR", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })}
+                          {formatDate(claim.createdAt)}
                         </time>
                       </span>
                       <span className="md:hidden shrink-0">

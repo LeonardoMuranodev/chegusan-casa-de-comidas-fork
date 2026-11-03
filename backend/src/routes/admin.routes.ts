@@ -80,7 +80,9 @@ import * as promotionReportController from '../controllers/reports/promotions.co
 import * as ordersReportController from '../controllers/reports/orders.controller';
 import * as customersReportController from '../controllers/reports/customers.controller';
 import * as branchStockController from '../controllers/branchStock.controller';
-import { branchStockQuerySchema, branchProductParamsSchema, updateBranchStockSchema } from '../schemas/branchStock.schema';
+import * as ingredientController from '../controllers/ingredient.controller';
+import { branchStockQuerySchema, branchProductParamsSchema, updateBranchStockSchema, branchIngredientQuerySchema, branchIngredientParamsSchema, updateBranchIngredientSchema } from '../schemas/branchStock.schema';
+import { createIngredientSchema, ingredientParamsSchema, ingredientQuerySchema, updateIngredientSchema } from '../schemas/ingredient.schema';
 
 const router = Router();
 
@@ -2494,6 +2496,58 @@ router.put(
   '/branches/:branchId/stock/:productId',
   validate(updateBranchStockSchema),
   asyncHandler(branchStockController.updateBranchStock),
+);
+
+// ─── Ingredientes ─────────────────────────────────────────────────────────
+router.get(
+  '/ingredients',
+  validate(ingredientQuerySchema, 'query'),
+  asyncHandler(ingredientController.listIngredients),
+);
+
+router.post(
+  '/ingredients',
+  validate(createIngredientSchema),
+  asyncHandler(ingredientController.createIngredient),
+);
+
+router.get(
+  '/ingredients/:id',
+  validate(ingredientParamsSchema, 'params'),
+  asyncHandler(ingredientController.getIngredient),
+);
+
+router.get(
+  '/ingredients/:id/products',
+  validate(ingredientParamsSchema, 'params'),
+  asyncHandler(ingredientController.listIngredientProducts),
+);
+
+router.put(
+  '/ingredients/:id',
+  validate(ingredientParamsSchema, 'params'),
+  validate(updateIngredientSchema),
+  asyncHandler(ingredientController.updateIngredient),
+);
+
+router.delete(
+  '/ingredients/:id',
+  validate(ingredientParamsSchema, 'params'),
+  asyncHandler(ingredientController.removeIngredient),
+);
+
+// ─── Stock de ingredientes por sucursal ──────────────────────────────────
+router.get(
+  '/branches/:branchId/ingredients',
+  validate(branchIngredientQuerySchema, 'query'),
+  asyncHandler(branchStockController.listBranchIngredients),
+);
+
+router.put(
+  '/branches/:branchId/ingredients/:ingredientId',
+  validate(branchIngredientParamsSchema, 'params'),
+  validate(updateBranchIngredientSchema),
+  asyncHandler(branchStockController.updateBranchIngredient),
 );
 
 // Parámetros y Configuración Global del Sistema

@@ -15,6 +15,8 @@ import {
   useUpdateProductOptions,
 } from "../services/adminProducts";
 import { useCategories } from "../services/categories";
+import { useIngredients } from "../services/ingredients";
+import { useBranches } from "../services/branches";
 import { useModal } from "../context/ModalContext";
 import type { Product } from "../types/product";
 
@@ -31,6 +33,14 @@ vi.mock("../services/categories", () => ({
   useCategories: vi.fn(),
 }));
 
+vi.mock("../services/ingredients", () => ({
+  useIngredients: vi.fn(),
+}));
+
+vi.mock("../services/branches", () => ({
+  useBranches: vi.fn(),
+}));
+
 vi.mock("../context/ModalContext", () => ({
   useModal: vi.fn(),
 }));
@@ -42,10 +52,36 @@ const mockedUseUpdateProduct = vi.mocked(useUpdateProduct);
 const mockedUseUpdateProductOptions = vi.mocked(useUpdateProductOptions);
 const mockedUseSetAvailability = vi.mocked(useSetProductAvailability);
 const mockedUseCategories = vi.mocked(useCategories);
+const mockedUseIngredients = vi.mocked(useIngredients);
+const mockedUseBranches = vi.mocked(useBranches);
 const mockedUseModal = vi.mocked(useModal);
 
 const CATEGORY_ID = "11111111-1111-4111-8111-111111111111";
 const CATEGORY = { id: CATEGORY_ID, name: "Pizzas", isActive: true };
+const INGREDIENT_ID = "22222222-2222-4222-8222-222222222222";
+const INGREDIENT = {
+  id: INGREDIENT_ID,
+  name: "Muzzarella",
+  unit: "feta",
+  isActive: true,
+  minStockAlertDefault: 5,
+};
+const BRANCH_ID = "33333333-3333-4333-8333-333333333333";
+const BRANCH = {
+  id: BRANCH_ID,
+  name: "Centro",
+  city: "CABA",
+  street: "Av. Corrientes",
+  number: "1000",
+  postalCode: "1000",
+  phone: "1140001000",
+  imageUrl: "https://example.com/branch.png",
+  latitude: null,
+  longitude: null,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
 
 function mockCategories() {
   mockedUseCategories.mockReturnValue({
@@ -81,6 +117,18 @@ function productFixture(overrides: Partial<Product> = {}): Product {
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     category: { id: CATEGORY_ID, name: "Pizzas" },
+    recipe: [
+      { ingredientId: INGREDIENT_ID, quantity: 1, sortOrder: 0 },
+    ],
+    branchProducts: [
+      {
+        id: "44444444-4444-4444-8444-444444444444",
+        branchId: BRANCH_ID,
+        stock: 0,
+        minStockAlert: 5,
+        isAvailable: true,
+      },
+    ],
     ...overrides,
   };
 }
@@ -88,6 +136,18 @@ function productFixture(overrides: Partial<Product> = {}): Product {
 beforeEach(() => {
   vi.clearAllMocks();
   mockCategories();
+  mockedUseIngredients.mockReturnValue({
+    data: {
+      data: [INGREDIENT],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    },
+  } as never);
+  mockedUseBranches.mockReturnValue({
+    data: {
+      data: [BRANCH],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    },
+  } as never);
   mockedUseUpdateProductOptions.mockReturnValue({
     mutateAsync: vi.fn(),
     isPending: false,
@@ -107,6 +167,8 @@ describe("productFormSchema — prepTimeMinutes", () => {
     imageUrl: "https://example.com/pizza.jpg",
     isAvailable: true,
     isFeatured: false,
+    recipe: [{ ingredientId: INGREDIENT_ID, quantity: 1 }],
+    branchIds: [BRANCH_ID],
   };
 
   it("acepta descripción null (productos legacy sin descripción)", () => {
@@ -180,7 +242,6 @@ describe("AdminProductoFormPage — tiempo estimado de preparación", () => {
 
     await user.type(screen.getByLabelText(/Nombre/), "Pizza Test");
     await user.type(screen.getByLabelText(/Precio/), "6800");
-    await user.type(screen.getByLabelText(/Stock/), "10");
     const prep = screen.getByLabelText(/Preparación/i);
     await user.clear(prep);
     await user.type(prep, "25");
@@ -191,6 +252,12 @@ describe("AdminProductoFormPage — tiempo estimado de preparación", () => {
 
     await user.click(screen.getByRole("button", { name: /Seleccioná categoría/i }));
     await user.click(await screen.findByRole("option", { name: "Pizzas" }));
+
+    await user.click(
+      screen.getByRole("button", { name: /Agregar ingrediente/i }),
+    );
+
+    await user.click(screen.getByRole("checkbox", { name: /Centro/i }));
 
     await user.click(screen.getByRole("button", { name: /Crear producto/i }));
 

@@ -178,7 +178,7 @@ export default function AdminSucursalesPage() {
           <div role="table" aria-label="Sucursales">
             <div
               role="row"
-              className="hidden md:grid grid-cols-[3rem_1.2fr_1.6fr_1fr_0.9fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              className="hidden md:grid grid-cols-[3rem_1.2fr_1.6fr_1fr_0.9fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
               <span role="columnheader">Imagen</span>
               <span role="columnheader">Nombre</span>
@@ -194,7 +194,7 @@ export default function AdminSucursalesPage() {
                 <div
                   key={branch.id}
                   role="row"
-                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.2fr_1.6fr_1fr_0.9fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.2fr_1.6fr_1fr_0.9fr_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
                 >
                   <div role="cell" className="row-span-2 md:row-span-1">
                     {branch.imageUrl ? (

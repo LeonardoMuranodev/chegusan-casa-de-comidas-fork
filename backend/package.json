@@ -9,6 +9,8 @@
     "db:migrate:undo": "sequelize-cli db:migrate:undo",
     "db:seed:all": "sequelize-cli db:seed:all",
     "db:seed:undo": "sequelize-cli db:seed:undo",
+    "menu:reset": "node src/seeders/manual/reset-menu.js",
+    "menu:update": "node src/seeders/manual/update-menu.js",
     "test": "vitest run"
   },
   "dependencies": {

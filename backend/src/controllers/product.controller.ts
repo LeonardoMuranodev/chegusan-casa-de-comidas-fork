@@ -41,3 +41,13 @@ export const updateProductOptions = async (req: Request, res: Response) => {
   const product = await productService.replaceProductOptions(req.params.id, req.body);
   res.json({ data: product });
 };
+
+export const updateProductRecipe = async (req: Request, res: Response) => {
+  const product = await productService.replaceProductRecipe(req.params.id, req.body);
+  res.json({ data: product });
+};
+
+export const getProductRecipe = async (req: Request, res: Response) => {
+  const product = await productService.getProductById(req.params.id);
+  res.json({ data: (product as { recipe?: unknown }).recipe ?? [] });
+};

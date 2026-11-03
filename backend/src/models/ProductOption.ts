@@ -10,6 +10,14 @@ export class ProductOption extends Model {
   declare priceDelta: number;
   declare isAvailable: boolean;
   declare sortOrder: number;
+  /**
+   * Ingrediente al que impacta la opción (opcional). Permite que un "extra"
+   * consuma más stock y un "remove" consuma menos. Si es null, la opción solo
+   * afecta el precio, como hasta ahora.
+   */
+  declare ingredientId: string | null;
+  /** Variación de consumo por unidad de producto (positiva extra, negativa remove). */
+  declare quantityDelta: number;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -54,6 +62,20 @@ ProductOption.init(
       type: DataTypes.INTEGER,
       allowNull: false,
       defaultValue: 0,
+    },
+    ingredientId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      field: 'ingredient_id',
+      references: { model: 'ingredients', key: 'id' },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
+    },
+    quantityDelta: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      field: 'quantity_delta',
     },
   },
   {

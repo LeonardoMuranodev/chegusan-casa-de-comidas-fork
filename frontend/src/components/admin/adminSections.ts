@@ -1,16 +1,17 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Boxes,
+  Carrot,
   ClipboardList,
   LayoutDashboard,
   LayoutGrid,
   ListChecks,
   MessageSquareWarning,
+  Sliders,
   Store,
   Tag,
   Users,
   Utensils,
-  Boxes,
-  Sliders,
 } from "lucide-react";
 
 export interface AdminSection {
@@ -20,41 +21,81 @@ export interface AdminSection {
   icon: LucideIcon;
 }
 
-export const ADMIN_SECTIONS: AdminSection[] = [
-  { to: "/admin", label: "Dashboard", end: true, icon: LayoutDashboard },
-  { to: "/admin/pedidos", label: "Pedidos", end: false, icon: ClipboardList },
+export interface AdminSectionGroup {
+  label: string;
+  items: AdminSection[];
+}
+
+/**
+ * Secciones del panel agrupadas por intención de uso:
+ * operación diaria → catálogo → inventario/red → configuración.
+ */
+export const ADMIN_SECTION_GROUPS: AdminSectionGroup[] = [
   {
-    to: "/admin/estados-pedidos",
-    label: "Estados de pedido",
-    end: false,
-    icon: ListChecks,
-  },
-  { to: "/admin/sucursales", label: "Sucursales", end: false, icon: Store },
-  {
-    to: "/admin/categorias",
-    label: "Categorías",
-    end: false,
-    icon: LayoutGrid,
-  },
-  { to: "/admin/productos", label: "Productos", end: false, icon: Utensils },
-  { to: "/admin/stock", label: "Control de Stock", end: false, icon: Boxes },
-  {
-    to: "/admin/promociones",
-    label: "Promociones",
-    end: false,
-    icon: Tag,
-  },
-  { to: "/admin/usuarios", label: "Usuarios", end: false, icon: Users },
-  {
-    to: "/admin/reclamos",
-    label: "Reclamos",
-    end: false,
-    icon: MessageSquareWarning,
+    label: "Operación",
+    items: [
+      { to: "/admin", label: "Dashboard", end: true, icon: LayoutDashboard },
+      {
+        to: "/admin/pedidos",
+        label: "Pedidos",
+        end: false,
+        icon: ClipboardList,
+      },
+      {
+        to: "/admin/reclamos",
+        label: "Reclamos",
+        end: false,
+        icon: MessageSquareWarning,
+      },
+    ],
   },
   {
-    to: "/admin/parametros",
-    label: "Parámetros",
-    end: false,
-    icon: Sliders,
+    label: "Catálogo",
+    items: [
+      { to: "/admin/productos", label: "Productos", end: false, icon: Utensils },
+      {
+        to: "/admin/categorias",
+        label: "Categorías",
+        end: false,
+        icon: LayoutGrid,
+      },
+      {
+        to: "/admin/ingredientes",
+        label: "Ingredientes",
+        end: false,
+        icon: Carrot,
+      },
+      { to: "/admin/promociones", label: "Promociones", end: false, icon: Tag },
+    ],
+  },
+  {
+    label: "Inventario y red",
+    items: [
+      {
+        to: "/admin/stock",
+        label: "Control de Stock",
+        end: false,
+        icon: Boxes,
+      },
+      { to: "/admin/sucursales", label: "Sucursales", end: false, icon: Store },
+    ],
+  },
+  {
+    label: "Configuración",
+    items: [
+      {
+        to: "/admin/estados-pedidos",
+        label: "Estados de pedido",
+        end: false,
+        icon: ListChecks,
+      },
+      { to: "/admin/usuarios", label: "Usuarios", end: false, icon: Users },
+      { to: "/admin/parametros", label: "Parámetros", end: false, icon: Sliders },
+    ],
   },
 ];
+
+/** Lista plana derivada, por compatibilidad con consumidores existentes. */
+export const ADMIN_SECTIONS: AdminSection[] = ADMIN_SECTION_GROUPS.flatMap(
+  (group) => group.items,
+);

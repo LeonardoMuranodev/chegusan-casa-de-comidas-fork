@@ -1,6 +1,6 @@
 import { isBranchOpenNow } from '../utils/schedule';
 import { notifyAdmin, notifyUser, broadcastStockUpdate } from '../socket';
-import { Branch, BranchSchedule, BranchProduct, Order, OrderDetail, OrderDetailCustomization, OrderPromotion, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
+import { Branch, BranchIngredient, BranchSchedule, BranchProduct, Ingredient, Order, OrderDetail, OrderDetailCustomization, OrderDetailIngredient, OrderPromotion, ProductIngredient, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
 import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
 import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus } from '../schemas/order.schema';
 import { getOrderStatusConfig, OrderStatusConfig } from './orderStatus.service';
@@ -557,17 +557,38 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       }
     }
 
-    // ── Lock y validación de stock en branch_products (sucursal asignada) ──
-    // SELECT ... FOR UPDATE sobre las filas de la sucursal elegida para prevenir
-    // race conditions ante pedidos concurrentes de la misma sucursal.
-    const branchProducts = await BranchProduct.findAll({
-      where: { branchId: resolved.branchId, productId: productIds },
-      lock: t.LOCK.UPDATE,
+    // ── Recetas: ingredientes que consume cada producto ──────────────────
+    const recipeRows = await ProductIngredient.findAll({
+      where: { productId: productIds },
+      attributes: ['productId', 'ingredientId', 'quantity'],
+      include: [
+        {
+          model: Ingredient,
+          as: 'ingredient',
+          attributes: ['id', 'name', 'unit'],
+          required: true,
+        },
+      ],
       transaction: t,
     });
-
-    const bpMap = new Map(branchProducts.map((bp) => [bp.productId, bp]));
-    const lockedBpList: BranchProduct[] = [];
+    const recipeByProduct = new Map<
+      string,
+      { ingredientId: string; ingredientName: string; unit: string; quantity: number }[]
+    >();
+    for (const row of recipeRows) {
+      const ingredient = (
+        row as unknown as { ingredient?: { id: string; name: string; unit: string } }
+      ).ingredient;
+      if (!ingredient) continue;
+      const list = recipeByProduct.get(row.productId) ?? [];
+      list.push({
+        ingredientId: ingredient.id,
+        ingredientName: ingredient.name,
+        unit: ingredient.unit,
+        quantity: row.quantity,
+      });
+      recipeByProduct.set(row.productId, list);
+    }
 
     const itemQuantityMap = new Map<string, number>();
     for (const item of input.items) {
@@ -577,12 +598,43 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       );
     }
 
+    // Los productos sin receta (datos legacy) siguen usando branch_products.
+    // En producción la migración garantiza que todos tengan receta.
+    const legacyItems = input.items.filter((item) => {
+      const recipe = recipeByProduct.get(item.productId);
+      return !recipe || recipe.length === 0;
+    });
+    const branchProducts = await BranchProduct.findAll({
+      where: { branchId: resolved.branchId, productId: { [Op.in]: [...new Set(productIds)] } },
+      lock: t.LOCK.UPDATE,
+      transaction: t,
+    });
+
+    const bpMap = new Map(branchProducts.map((bp) => [bp.productId, bp]));
+    const lockedBpList: BranchProduct[] = [];
+
+    // Los productos con receta también tienen que estar ofrecidos en la
+    // sucursal (fila en branch_products con is_available = true).
     for (const item of input.items) {
+      const recipe = recipeByProduct.get(item.productId);
+      if (!recipe || recipe.length === 0) continue;
+      const bp = bpMap.get(item.productId);
+      const product = productMap.get(item.productId)!;
+      if (!bp || !bp.isAvailable) {
+        throw new ApiError(
+          'PRODUCT_UNAVAILABLE_IN_BRANCH',
+          `"${product.name}" no está disponible en la sucursal asignada.`,
+          400,
+        );
+      }
+    }
+
+    for (const item of legacyItems) {
       const product = productMap.get(item.productId)!;
       let bp = bpMap.get(item.productId);
 
-      // Si no existe fila en branch_products (ej: producto recién creado o test suite legacy),
-      // se inicializa automáticamente a partir del stock y disponibilidad del producto
+      // Compatibilidad con datos viejos: si el producto no tiene fila en
+      // branch_products, se inicializa con su stock legacy.
       if (!bp) {
         const [createdBp] = await BranchProduct.findOrCreate({
           where: { branchId: resolved.branchId, productId: item.productId },
@@ -636,6 +688,93 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       return resolveItemCustomizations(item, product, optionsByProduct.get(item.productId) ?? []);
     });
 
+    // ── Consumo de ingredientes (receta + extras/removes) ────────────────
+    const optionsById = new Map(productOptions.map((option) => [option.id, option]));
+    const itemIngredientConsumption = resolvedItems.map((resolved, index) => {
+      const item = input.items[index];
+      const recipe = recipeByProduct.get(item.productId) ?? [];
+      if (recipe.length === 0) return [];
+
+      const deltaByIngredient = new Map<string, number>();
+      for (const customization of resolved.customizations) {
+        const option = customization.optionId
+          ? optionsById.get(customization.optionId)
+          : undefined;
+        if (!option?.ingredientId) continue;
+        deltaByIngredient.set(
+          option.ingredientId,
+          (deltaByIngredient.get(option.ingredientId) ?? 0) + (option.quantityDelta ?? 0),
+        );
+      }
+
+      return recipe
+        .map((entry) => ({
+          ingredientId: entry.ingredientId,
+          ingredientName: entry.ingredientName,
+          unit: entry.unit,
+          quantity:
+            Math.max(0, entry.quantity + (deltaByIngredient.get(entry.ingredientId) ?? 0)) *
+            item.quantity,
+        }))
+        .filter((entry) => entry.quantity > 0);
+    });
+
+    const ingredientConsumption = new Map<
+      string,
+      { ingredientName: string; unit: string; quantity: number }
+    >();
+    for (const entries of itemIngredientConsumption) {
+      for (const entry of entries) {
+        const current = ingredientConsumption.get(entry.ingredientId);
+        if (current) {
+          current.quantity += entry.quantity;
+        } else {
+          ingredientConsumption.set(entry.ingredientId, {
+            ingredientName: entry.ingredientName,
+            unit: entry.unit,
+            quantity: entry.quantity,
+          });
+        }
+      }
+    }
+
+    // Lock ordenado por ingredient_id: dos pedidos concurrentes que comparten
+    // ingredientes no se bloquean en distinto orden (evita deadlocks).
+    const ingredientIds = [...ingredientConsumption.keys()].sort();
+    const lockedIngredients =
+      ingredientIds.length > 0
+        ? await BranchIngredient.findAll({
+            where: {
+              branchId: resolved.branchId,
+              ingredientId: { [Op.in]: ingredientIds },
+            },
+            lock: t.LOCK.UPDATE,
+            transaction: t,
+            order: [['ingredientId', 'ASC']],
+          })
+        : [];
+    const ingredientMap = new Map(
+      lockedIngredients.map((row) => [row.ingredientId, row]),
+    );
+
+    for (const [ingredientId, needed] of ingredientConsumption.entries()) {
+      const row = ingredientMap.get(ingredientId);
+      const available = row?.stock ?? 0;
+      if (!row || !row.isAvailable || available < needed.quantity) {
+        throw new ApiError(
+          'INGREDIENT_OUT_OF_STOCK',
+          `No hay stock suficiente de "${needed.ingredientName}" en la sucursal seleccionada (necesarios: ${needed.quantity}, disponibles: ${available}).`,
+          400,
+          {
+            ingredientId,
+            ingredientName: needed.ingredientName,
+            required: needed.quantity,
+            available,
+          },
+        );
+      }
+    }
+
         const settings = await getSettings();
     if (settings.storePaused) {
       throw new ApiError('STORE_PAUSED', settings.storePausedMessage, 400);
@@ -649,11 +788,29 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       );
     }
 
-    // Reserva de stock: los branch_products están lockeados por el findAll anterior,
-    // el decremento es atómico y seguro ante pedidos concurrentes en la misma sucursal.
-    // Reserva de stock: los branch_products estǭn lockeados por el findAll anterior,
-    // el decremento es atómico y seguro ante pedidos concurrentes en la misma sucursal.
-    for (const item of input.items) {
+    // Reserva de stock de ingredientes: las filas están lockeadas por el
+    // findAll anterior; el decremento es atómico y seguro ante pedidos
+    // concurrentes de la misma sucursal.
+    for (const [ingredientId, needed] of ingredientConsumption.entries()) {
+      const row = ingredientMap.get(ingredientId)!;
+      await row.decrement('stock', { by: needed.quantity, transaction: t });
+      if (row.stock < 0) {
+        await row.update({ stock: 0 }, { transaction: t });
+      }
+      const remainingStock = Math.max(0, row.stock);
+      if (remainingStock <= row.minStockAlert) {
+        if (!lowStockAlerts.some((alert) => alert.productName === needed.ingredientName)) {
+          lowStockAlerts.push({
+            productName: needed.ingredientName,
+            remainingStock,
+            minStockAlert: row.minStockAlert,
+          });
+        }
+      }
+    }
+
+    // Productos sin receta (compatibilidad con datos viejos): descuento legacy.
+    for (const item of legacyItems) {
       const bp = bpMap.get(item.productId)!;
       await bp.decrement('stock', { by: item.quantity, transaction: t });
       if (bp.stock < 0) {
@@ -664,7 +821,6 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       if (product.stock < 0) {
         await product.update({ stock: 0 }, { transaction: t });
       }
-      // Sequelize decrement ya descuenta en memoria; Math.max asegura no reportar valores negativos
       const remainingStock = Math.max(0, bp.stock);
       if (remainingStock <= bp.minStockAlert) {
         if (!lowStockAlerts.some((a) => a.productName === product.name)) {
@@ -871,6 +1027,21 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     });
     if (customizationRows.length > 0) {
       await OrderDetailCustomization.bulkCreate(customizationRows, { transaction: t });
+    }
+
+    // Snapshot del consumo de ingredientes: permite restituir exactamente lo
+    // consumido aunque la receta cambie después.
+    const ingredientSnapshotRows = createdDetails.flatMap((detail, index) =>
+      (itemIngredientConsumption[index] ?? []).map((entry) => ({
+        orderDetailId: detail.id,
+        ingredientId: entry.ingredientId,
+        ingredientName: entry.ingredientName,
+        unit: entry.unit,
+        quantity: entry.quantity,
+      })),
+    );
+    if (ingredientSnapshotRows.length > 0) {
+      await OrderDetailIngredient.bulkCreate(ingredientSnapshotRows, { transaction: t });
     }
 
     const now = new Date();
@@ -1161,16 +1332,42 @@ const applyStatusChange = async (
     await order.update({ currentStatus: nextStatus }, { transaction: t });
   }
 
-  // Si el pedido pasa a un estado marcado como cancelación se libera el stock
-  // en branch_products de la sucursal que despachó el pedido.
+  // Si el pedido pasa a un estado marcado como cancelación se libera el stock.
+  // Los ingredientes se restituyen desde el snapshot del pedido; los detalles
+  // sin snapshot (pedidos anteriores a la migración o productos legacy) usan
+  // el camino histórico de branch_products.
   if (statusDef?.isCancellation) {
     const details = await OrderDetail.findAll({
       where: { orderId: order.id },
-      attributes: ['productId', 'quantity'],
+      attributes: ['id', 'productId', 'quantity'],
       transaction: t,
     });
     const orderBranchId = (order as unknown as { branchId: string }).branchId;
+    const detailIds = details.map((detail) => detail.id);
+    const snapshots =
+      detailIds.length > 0
+        ? await OrderDetailIngredient.findAll({
+            where: { orderDetailId: { [Op.in]: detailIds } },
+            attributes: ['orderDetailId', 'ingredientId', 'quantity'],
+            transaction: t,
+          })
+        : [];
+
+    for (const snapshot of snapshots) {
+      if (!snapshot.ingredientId) continue;
+      await BranchIngredient.increment('stock', {
+        by: snapshot.quantity,
+        where: { branchId: orderBranchId, ingredientId: snapshot.ingredientId },
+        transaction: t,
+      });
+    }
+
+    const detailIdsWithSnapshot = new Set(
+      snapshots.map((snapshot) => snapshot.orderDetailId),
+    );
     for (const detail of details) {
+      if (detailIdsWithSnapshot.has(detail.id)) continue;
+      if (!detail.productId) continue;
       // increment es atómico y no supera el stock original gracias al lock de createOrder
       await BranchProduct.increment('stock', {
         by: detail.quantity,

@@ -6,21 +6,56 @@ const productFields = {
   price: z.number().positive().finite(),
   categoryId: z.string().uuid(),
   imageUrl: z.string().url().max(500),
-  stock: z.number().int().min(0),
   prepTimeMinutes: z.number().int().min(1).max(60),
   isAvailable: z.boolean(),
   isFeatured: z.boolean(),
 };
 
+export const recipeItemSchema = z.object({
+  ingredientId: z.string().uuid(),
+  quantity: z.number().int().min(1),
+  sortOrder: z.number().int().min(0).optional(),
+});
+
+export const productRecipeSchema = z
+  .array(recipeItemSchema)
+  .min(1, 'El producto debe tener al menos un ingrediente en su receta.')
+  .max(50)
+  .superRefine((items, ctx) => {
+    const seen = new Set<string>();
+    items.forEach((item, index) => {
+      if (seen.has(item.ingredientId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [index, 'ingredientId'],
+          message: 'El ingrediente está repetido en la receta.',
+        });
+      }
+      seen.add(item.ingredientId);
+    });
+  });
+
 export const createProductSchema = z.object({
   ...productFields,
-  stock: z.number().int().min(0).optional().default(0),
   prepTimeMinutes: z.number().int().min(1).max(60).optional().default(10),
   isAvailable: z.boolean().optional().default(true),
   isFeatured: z.boolean().optional().default(false),
+  /** Receta obligatoria: todo producto se compone de ingredientes. */
+  recipe: productRecipeSchema,
+  /**
+   * Sucursales donde se ofrece el producto. Si se omite, se asigna a todas
+   * las sucursales existentes (compatibilidad con el flujo anterior).
+   */
+  branchIds: z.array(z.string().uuid()).optional(),
 });
 
-export const updateProductSchema = z.object(productFields).partial();
+export const updateProductSchema = z
+  .object({
+    ...productFields,
+    recipe: productRecipeSchema.optional(),
+    branchIds: z.array(z.string().uuid()).optional(),
+  })
+  .partial();
 
 export const productParamsSchema = z.object({
   id: z.string().uuid(),
@@ -58,6 +93,10 @@ const productOptionFields = {
   priceDelta: z.number().min(0).finite().optional().default(0),
   isAvailable: z.boolean().optional().default(true),
   sortOrder: z.number().int().min(0).optional().default(0),
+  /** Ingrediente impactado por la opción (opcional). */
+  ingredientId: z.string().uuid().nullable().optional(),
+  /** Variación de consumo por unidad: positiva extra, negativa remove. */
+  quantityDelta: z.number().int().optional().default(0),
 };
 
 // Reemplazo total: el admin manda el conjunto completo de opciones del
@@ -76,8 +115,36 @@ export const upsertProductOptionsSchema = z
           message: 'Quitar un ingrediente no puede tener precio adicional.',
         });
       }
+      if (option.type === 'extra' && option.quantityDelta < 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['options', index, 'quantityDelta'],
+          message: 'Un adicional no puede consumir menos ingrediente.',
+        });
+      }
+      if (option.type === 'remove' && option.quantityDelta > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['options', index, 'quantityDelta'],
+          message: 'Quitar un ingrediente no puede consumir más ingrediente.',
+        });
+      }
+      if (
+        (option.type === 'size' || option.type === 'flavor') &&
+        option.quantityDelta !== 0
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['options', index, 'quantityDelta'],
+          message: 'Solo los adicionales y las remociones afectan el consumo.',
+        });
+      }
     });
   });
+
+export const upsertProductRecipeSchema = z.object({
+  recipe: productRecipeSchema,
+});
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
@@ -86,3 +153,5 @@ export type ListProductsQuery = z.infer<typeof productQuerySchema>;
 export type SetProductStatusInput = z.infer<typeof setProductStatusSchema>;
 export type ProductOptionInput = z.infer<typeof upsertProductOptionsSchema>['options'][number];
 export type UpsertProductOptionsInput = z.infer<typeof upsertProductOptionsSchema>;
+export type ProductRecipeItemInput = z.infer<typeof recipeItemSchema>;
+export type UpsertProductRecipeInput = z.infer<typeof upsertProductRecipeSchema>;
