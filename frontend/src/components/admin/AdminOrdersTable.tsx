@@ -18,7 +18,7 @@ import OrderBadge from "../pedidos/OrderBadge";
 import RowActions from "../ui/RowActions";
 import Modal from "../ui/Modal";
 import Checkbox from "../ui/Checkbox";
-import { formatPrice } from "../../utils/format";
+import { formatDate, formatPrice } from "../../utils/format";
 
 interface ChooserState {
   order: AdminOrderDto;
@@ -192,7 +192,7 @@ export default function AdminOrdersTable({
     <div role="table" aria-label="Pedidos">
       <div
         role="row"
-        className="hidden md:grid grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_auto_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+        className="hidden md:grid grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_10rem_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
       >
         <span role="columnheader">Pedido</span>
         <span role="columnheader">Cliente</span>
@@ -207,14 +207,7 @@ export default function AdminOrdersTable({
       <div className="divide-y divide-white/10">
         {orders.map((order) => {
           const shortId = String(order.id).slice(0, 8).toUpperCase();
-          const fecha = new Date(order.creationDate).toLocaleDateString(
-            "es-AR",
-            {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            },
-          );
+          const fecha = formatDate(order.creationDate);
           const cliente = order.user
             ? `${order.user.first_name} ${order.user.last_name}`
             : "—";
@@ -227,7 +220,7 @@ export default function AdminOrdersTable({
             <div
               key={order.id}
               role="row"
-              className="grid grid-cols-[auto_1fr] md:grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_auto_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+              className="grid grid-cols-[auto_1fr] md:grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_10rem_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
             >
               <div
                 role="cell"
@@ -272,9 +265,9 @@ export default function AdminOrdersTable({
               </div>
               <div
                 role="cell"
-                className="min-w-0 max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end"
+                className="flex items-center min-w-0 overflow-hidden max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end"
               >
-                <OrderBadge estado={order.currentStatus} />
+                <OrderBadge estado={order.currentStatus} className="max-w-full truncate" />
               </div>
               <div
                 role="cell"

@@ -59,7 +59,13 @@ function readableTextColor(hex: string): string {
   return luminance > 0.18 ? "var(--color-ink)" : "var(--color-cream)";
 }
 
-export default function OrderBadge({ estado }: { estado: PedidoEstado }) {
+export default function OrderBadge({
+  estado,
+  className,
+}: {
+  estado: PedidoEstado;
+  className?: string;
+}) {
   const { data } = useOrderStatuses();
   const statuses = data ?? FALLBACK_ORDER_STATUSES;
   const status = statuses.find((s) => s.name === estado);
@@ -72,7 +78,7 @@ export default function OrderBadge({ estado }: { estado: PedidoEstado }) {
     return (
       <Badge
         variant={variant}
-        className="border-0"
+        className={`border-0 ${className ?? ""}`}
         style={{
           backgroundColor: status.color,
           // Los estados históricos mantienen el texto de su variante; los
@@ -84,5 +90,5 @@ export default function OrderBadge({ estado }: { estado: PedidoEstado }) {
       </Badge>
     );
   }
-  return <Badge variant={variant}>{estado}</Badge>;
+  return <Badge variant={variant} className={className}>{estado}</Badge>;
 }

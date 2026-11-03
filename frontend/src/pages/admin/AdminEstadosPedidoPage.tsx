@@ -115,7 +115,7 @@ export default function AdminEstadosPedidoPage() {
           <div role="table" aria-label="Estados de pedido">
             <div
               role="row"
-              className="hidden md:grid grid-cols-[1.4fr_0.4fr_1.6fr_0.7fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              className="hidden md:grid grid-cols-[1.4fr_0.4fr_1.6fr_0.7fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
               <span role="columnheader">Estado</span>
               <span role="columnheader">Orden</span>
@@ -131,7 +131,7 @@ export default function AdminEstadosPedidoPage() {
                   <div
                     key={status.id}
                     role="row"
-                    className="grid grid-cols-[auto_1fr] md:grid-cols-[1.4fr_0.4fr_1.6fr_0.7fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                    className="grid grid-cols-[auto_1fr] md:grid-cols-[1.4fr_0.4fr_1.6fr_0.7fr_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
                   >
                     <div
                       role="cell"

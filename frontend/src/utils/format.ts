@@ -1,5 +1,17 @@
 const esAR = new Intl.NumberFormat("es-AR");
 
+const esARDate = new Intl.DateTimeFormat("es-AR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+export function formatDate(value: string | Date): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return esARDate.format(date);
+}
+
 export function formatPrice(value: number | string): string {
   const n = typeof value === "string" ? Number(value) : value;
   if (Number.isNaN(n)) return String(value);
