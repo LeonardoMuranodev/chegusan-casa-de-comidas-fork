@@ -1,10 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Paginated, Product, ProductOptionType, ProductsQuery } from "../types/product";
+import type {
+  Paginated,
+  Product,
+  ProductOptionType,
+  ProductRecipeItem,
+  ProductsQuery,
+} from "../types/product";
 
 export interface AdminProductsQuery extends ProductsQuery {
   page?: number;
   limit?: number;
+}
+
+export interface ProductRecipeInput {
+  ingredientId: string;
+  quantity: number;
+  sortOrder?: number;
 }
 
 export interface ProductPayload {
@@ -13,10 +25,13 @@ export interface ProductPayload {
   price: number;
   categoryId: string;
   imageUrl?: string | null;
-  stock?: number;
   prepTimeMinutes?: number;
   isAvailable?: boolean;
   isFeatured?: boolean;
+  /** Receta obligatoria al crear: ingredientes y cantidades por unidad. */
+  recipe?: ProductRecipeInput[];
+  /** Sucursales donde se ofrece el producto. */
+  branchIds?: string[];
 }
 
 // Admin usa las mismas rutas /products (GET público, POST/PATCH/DELETE protegidos con requireRole administrador)
@@ -96,6 +111,41 @@ export function useUpdateProduct() {
       qc.invalidateQueries({ queryKey: ["admin-product"] });
       qc.invalidateQueries({ queryKey: ["products"] });
       qc.invalidateQueries({ queryKey: ["product"] });
+      qc.invalidateQueries({ queryKey: ["branch-stock"] });
+      qc.invalidateQueries({ queryKey: ["branch-ingredients"] });
+    },
+  });
+}
+
+export function useProductRecipe(productId: string) {
+  return useQuery({
+    queryKey: ["product-recipe", productId],
+    queryFn: () =>
+      api
+        .get<{ data: ProductRecipeItem[] }>(`/products/${productId}/recipe`)
+        .then((response) => response.data.data),
+    enabled: Boolean(productId),
+  });
+}
+
+/**
+ * Reemplaza la receta completa del producto (PUT = reemplazo total). El backend
+ * exige al menos un ingrediente y cantidades enteras positivas.
+ */
+export function useUpdateProductRecipe() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, recipe }: { id: string; recipe: ProductRecipeInput[] }) =>
+      api
+        .put<{ data: Product }>(`/products/${id}/recipe`, { recipe })
+        .then((response) => response.data.data),
+    onSuccess: (product) => {
+      qc.invalidateQueries({ queryKey: ["product-recipe", product.id] });
+      qc.invalidateQueries({ queryKey: ["admin-product", product.id] });
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["product", product.id] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["branch-stock"] });
     },
   });
 }
@@ -106,6 +156,10 @@ export interface ProductOptionInput {
   priceDelta: number;
   isAvailable: boolean;
   sortOrder: number;
+  /** Ingrediente impactado (sólo extra/remove). */
+  ingredientId?: string | null;
+  /** Variación de consumo por unidad (positiva extra, negativa remove). */
+  quantityDelta?: number;
 }
 
 /**
