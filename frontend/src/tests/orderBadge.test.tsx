@@ -24,6 +24,10 @@ const makeStatus = (name: string, color: string | null): OrderStatusDto => ({
   isCancellation: false,
   clientCancellable: false,
   isActive: true,
+  isInitial: false,
+  isCompleted: false,
+  triggersDeliveryEta: false,
+  isArchived: false,
   transitions: [],
 });
 

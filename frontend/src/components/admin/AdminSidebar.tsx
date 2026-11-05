@@ -41,7 +41,12 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
           open ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0`}
       >
-        <div>
+        {/*
+          Misma caja que el logo del topbar (`w-10 h-10`, centrado en su
+          h-18): con `-mt-2` se compensa el `p-6` del aside para que el
+          título quede a la misma altura que "Che, Gusán!".
+        */}
+        <div className="-mt-2 flex h-10 items-center justify-center">
           <p className="font-display font-extrabold text-xl tracking-tight text-cream leading-tight text-center">
             Panel Central
           </p>

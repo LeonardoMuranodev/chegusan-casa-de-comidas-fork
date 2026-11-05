@@ -7,6 +7,8 @@ export interface InputSelectOption {
   value: string;
   label: string;
   dotClass?: string;
+  /** Color exacto del catálogo (hex): tiene prioridad sobre dotClass. */
+  dotStyle?: React.CSSProperties;
   node?: React.ReactNode;
 }
 
@@ -225,10 +227,11 @@ export function InputSelect({
                     }`}
                   >
                     <span className="flex items-center gap-2 truncate">
-                      {opt.dotClass && (
+                      {(opt.dotClass || opt.dotStyle) && (
                         <span
                           aria-hidden="true"
-                          className={`w-2 h-2 rounded-full shrink-0 ${opt.dotClass}`}
+                          className={`w-2 h-2 rounded-full shrink-0 ${opt.dotStyle ? "" : opt.dotClass ?? ""}`}
+                          style={opt.dotStyle}
                         />
                       )}
                       {opt.node ? opt.node : opt.label}
@@ -264,10 +267,11 @@ export function InputSelect({
         <span className="flex items-center gap-2 font-bold whitespace-nowrap truncate min-w-0 flex-1">
           {selected ? (
             <>
-              {selected.dotClass && (
+              {(selected.dotClass || selected.dotStyle) && (
                 <span
                   aria-hidden="true"
-                  className={`w-2 h-2 rounded-full shrink-0 ${selected.dotClass}`}
+                  className={`w-2 h-2 rounded-full shrink-0 ${selected.dotStyle ? "" : selected.dotClass ?? ""}`}
+                  style={selected.dotStyle}
                 />
               )}
               {selected.node ? (

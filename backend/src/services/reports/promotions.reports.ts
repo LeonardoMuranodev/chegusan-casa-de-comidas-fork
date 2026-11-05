@@ -1,6 +1,6 @@
 import { Op } from 'sequelize';
 import { Order, OrderPromotion, Promotion, sequelize } from '../../models';
-import { NON_SALE_ORDER_STATUSES } from '../../schemas/order.schema';
+import { getOrderStatusConfig } from '../orderStatus.service';
 import { buildPeriodFilter, resolveMonthRange, type ReportPeriod } from '../../utils/reportPeriod';
 import { buildPaginatedResponse } from '../../utils/pagination';
 import type {
@@ -38,9 +38,10 @@ export interface PromotionSalesImpactResult {
   impactPercent: number;
 }
 
-const VALID_SALES_WHERE = {
-  currentStatus: { [Op.notIn]: NON_SALE_ORDER_STATUSES },
-};
+/** Filtro de "venta válida" construido con los estados no-venta del catálogo. */
+const validSalesWhere = async (): Promise<{ currentStatus: unknown }> => ({
+  currentStatus: { [Op.notIn]: (await getOrderStatusConfig()).nonSale },
+});
 
 /**
  * Vínculo real promoción <-> pedido: una fila de `order_promotions` es la
@@ -50,7 +51,8 @@ const VALID_SALES_WHERE = {
  */
 const usageInclude = (
   periodWhere: Record<string, unknown>,
-  branchId?: string,
+  branchId: string | undefined,
+  salesWhere: { currentStatus: unknown },
 ) => [
   {
     model: OrderPromotion,
@@ -64,7 +66,7 @@ const usageInclude = (
         attributes: [],
         required: true,
         where: {
-          ...VALID_SALES_WHERE,
+          ...salesWhere,
           ...periodWhere,
           ...(branchId ? { branchId } : {}),
         },
@@ -131,7 +133,7 @@ const buildPeriodSqlClause = (
 export const getMoreUsedPromotions = async (query: PromotionsMoreUsedQuery) => {
   const { page, limit, branchId } = query;
   const periodWhere = buildPeriodFilter(query.period, query.month, query.week) ?? {};
-  const include = usageInclude(periodWhere, branchId);
+  const include = usageInclude(periodWhere, branchId, await validSalesWhere());
   const promoWhere: Record<string, unknown> = {};
   if (branchId) {
     promoWhere[Op.or as unknown as string] = [{ branchId: null }, { branchId }];
@@ -194,8 +196,13 @@ export const getLeastUsedPromotions = async (query: PromotionsLeastUsedQuery) =>
     promoWhere[Op.or as unknown as string] = [{ branchId: null }, { branchId }];
   }
 
-  const nonSaleStatusList = NON_SALE_ORDER_STATUSES.map((s) => `'${s}'`).join(', ');
-  const branchFilterSql = branchId ? `AND o.branch_id = '${branchId}'` : '';
+  const { nonSale } = await getOrderStatusConfig();
+  const nonSaleFilterSql = nonSale.length
+    ? `AND o.current_status NOT IN (${nonSale.map((s) => sequelize.escape(s)).join(', ')})`
+    : '';
+  const branchFilterSql = branchId
+    ? `AND o.branch_id = ${sequelize.escape(branchId)}`
+    : '';
   const periodFilterSql = buildPeriodSqlClause(query.period, query.month, query.week, 'o.creation_date');
 
   const ordersCountSql = `(
@@ -203,7 +210,7 @@ export const getLeastUsedPromotions = async (query: PromotionsLeastUsedQuery) =>
     FROM order_promotions AS op
     INNER JOIN orders AS o ON o.id = op.order_id
     WHERE op.promotion_id = "Promotion"."id"
-      AND o.current_status NOT IN (${nonSaleStatusList})
+      ${nonSaleFilterSql}
       ${branchFilterSql}
       ${periodFilterSql}
   )`;
@@ -213,7 +220,7 @@ export const getLeastUsedPromotions = async (query: PromotionsLeastUsedQuery) =>
     FROM order_promotions AS op
     INNER JOIN orders AS o ON o.id = op.order_id
     WHERE op.promotion_id = "Promotion"."id"
-      AND o.current_status NOT IN (${nonSaleStatusList})
+      ${nonSaleFilterSql}
       ${branchFilterSql}
       ${periodFilterSql}
   )`;
@@ -262,7 +269,7 @@ export const getTopRevenuePromotions = async (query: PromotionsTopRevenueQuery) 
   const periodWhere = buildPeriodFilter(query.period, query.month, query.week) ?? {};
 
   const orderWhere: Record<string, unknown> = {
-    ...VALID_SALES_WHERE,
+    ...(await validSalesWhere()),
     ...periodWhere,
   };
   if (branchId) {
@@ -384,7 +391,7 @@ export const getPromotionSalesImpact = async (
   const periodWhere = buildPeriodFilter(query.period, query.month, query.week) ?? {};
   const promotionWhere = promotionId ? { promotionId } : {};
   const usageWhere = {
-    ...VALID_SALES_WHERE,
+    ...(await validSalesWhere()),
     ...periodWhere,
     ...(branchId ? { branchId } : {}),
   };

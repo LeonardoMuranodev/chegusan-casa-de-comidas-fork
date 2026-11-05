@@ -25,6 +25,10 @@ export const listPublicOrderStatuses = async (_req: Request, res: Response) => {
     isCancellation: s.isCancellation,
     clientCancellable: s.clientCancellable,
     isActive: s.isActive,
+    isInitial: s.isInitial,
+    isCompleted: s.isCompleted,
+    triggersDeliveryEta: s.triggersDeliveryEta,
+    isArchived: s.isArchived,
     transitions: config.transitions.get(s.name) ?? [],
   }));
   res.json({ data });
@@ -60,4 +64,9 @@ export const setOrderStatusActive = async (req: Request, res: Response) => {
 export const deleteOrderStatus = async (req: Request, res: Response) => {
   await orderStatusService.removeOrderStatus(req.params.id);
   res.status(204).send();
+};
+
+export const restoreOrderStatus = async (req: Request, res: Response) => {
+  const data = await orderStatusService.restoreOrderStatus(req.params.id);
+  res.json({ data });
 };

@@ -211,7 +211,7 @@ export default function AdminStockPage() {
   // Si no hay sucursales activas en el sistema
   if (!isLoadingBranches && branches.length === 0) {
     return (
-      <div className="space-y-8">
+      <>
         <SectionHeader
           level="h1"
           title="Control de Stock por Sucursal"
@@ -229,17 +229,24 @@ export default function AdminStockPage() {
             </Button>
           </div>
         </div>
-      </div>
+      </>
     );
   }
 
-  return (
-    <div className="space-y-8">
-      <SectionHeader
-        level="h1"
-        title="Control de Stock por Sucursal"
-        subtitle="Administrá existencias, umbrales de alerta y disponibilidad por cada punto de despacho."
-      />
+  // Barra única de filtros: el selector de pestaña vive acá (y no en una fila
+  // aparte) para que todos los desplegables queden alineados. Se reutiliza en
+  // ambas pestañas, así siempre se puede volver de "Ingredientes".
+  const filtersBar = (
+    <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
+      {tab === "productos" && (
+        <div className="flex-1 max-w-md">
+          <InputSearch
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Buscar por nombre de producto..."
+          />
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <InputSelect
@@ -250,10 +257,68 @@ export default function AdminStockPage() {
             { value: "ingredientes", label: "Ingredientes" },
           ]}
           aria-label="Tipo de stock"
-          size="md"
+          size="sm"
           containerClassName="w-full sm:w-auto sm:min-w-[190px]"
         />
+
+        {tab === "productos" && (
+          <>
+            <InputSelect
+              value={categoryId}
+              onChange={(value) => updateParam("categoryId", value)}
+              options={[
+                { value: "", label: "Todas las categorías" },
+                ...(categoriesData?.data.map((category) => ({
+                  value: category.id,
+                  label: category.name,
+                })) || []),
+              ]}
+              placeholder="Todas las categorías"
+              size="sm"
+              containerClassName="w-full sm:w-auto sm:min-w-[190px]"
+            />
+
+            <InputSelect
+              value={alertFilter}
+              onChange={(value) => updateParam("alert", value)}
+              options={ALERT_FILTERS.map((f) => ({
+                value: f.value,
+                label: f.label,
+                dotClass: f.dot,
+              }))}
+              size="sm"
+              containerClassName="w-full sm:w-auto sm:min-w-[190px]"
+            />
+
+            {(search || categoryId || alertFilter !== "all") && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const next = new URLSearchParams();
+                  if (selectedBranchId) next.set("branchId", selectedBranchId);
+                  setSearchParams(next);
+                  setSearchInput("");
+                }}
+                className="text-xs font-bold"
+              >
+                <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                Limpiar filtros
+              </Button>
+            )}
+          </>
+        )}
       </div>
+    </div>
+  );
+
+  return (
+    <>
+      <SectionHeader
+        level="h1"
+        title="Control de Stock por Sucursal"
+        subtitle="Administrá existencias, umbrales de alerta y disponibilidad por cada punto de despacho."
+      />
 
       {/* Selector de Sucursal y Tarjeta de Ubicación */}
       <div className="bg-surface/60 backdrop-blur-xl border border-cream/13 rounded-28 p-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 shadow-[2px_4px_16px_rgba(0,0,0,0.3)]">
@@ -300,9 +365,8 @@ export default function AdminStockPage() {
         )}
       </div>
 
-      {tab === "productos" ? (
-        <>
       {/* Mini Dashboard de Métricas Globales de la Sucursal */}
+      {tab === "productos" && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           type="button"
@@ -380,64 +444,13 @@ export default function AdminStockPage() {
           <span className="text-[11px] text-rose-400/70 font-semibold">0 unidades disponibles</span>
         </button>
       </div>
+      )}
 
-      {/* Barra de Filtros */}
-      <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
-        <div className="flex-1 max-w-md">
-          <InputSearch
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Buscar por nombre de producto..."
-          />
-        </div>
+      {/* Barra de Filtros — misma posición y espaciado en ambas pestañas */}
+      {filtersBar}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <InputSelect
-            value={categoryId}
-            onChange={(value) => updateParam("categoryId", value)}
-            options={[
-              { value: "", label: "Todas las categorías" },
-              ...(categoriesData?.data.map((category) => ({
-                value: category.id,
-                label: category.name,
-              })) || []),
-            ]}
-            placeholder="Todas las categorías"
-            size="sm"
-            containerClassName="w-full sm:w-auto sm:min-w-[190px]"
-          />
-
-          <InputSelect
-            value={alertFilter}
-            onChange={(value) => updateParam("alert", value)}
-            options={ALERT_FILTERS.map((f) => ({
-              value: f.value,
-              label: f.label,
-              dotClass: f.dot,
-            }))}
-            size="sm"
-            containerClassName="w-full sm:w-auto sm:min-w-[190px]"
-          />
-
-          {(search || categoryId || alertFilter !== "all") && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const next = new URLSearchParams();
-                if (selectedBranchId) next.set("branchId", selectedBranchId);
-                setSearchParams(next);
-                setSearchInput("");
-              }}
-              className="text-xs font-bold"
-            >
-              <RotateCcw className="w-3.5 h-3.5 mr-1" />
-              Limpiar filtros
-            </Button>
-          )}
-        </div>
-      </div>
-
+      {tab === "productos" ? (
+        <>
       {/* Tabla Interactiva de Stock */}
       <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">
         {isFetching && !isLoading && (
@@ -687,6 +700,6 @@ export default function AdminStockPage() {
       ) : (
         <BranchIngredientsPanel branchId={effectiveBranchId} />
       )}
-    </div>
+    </>
   );
 }

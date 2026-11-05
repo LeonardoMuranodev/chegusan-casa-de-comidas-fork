@@ -2,16 +2,19 @@ import { useEffect, useState } from "react";
 import { Timer } from "lucide-react";
 import Card from "../ui/Card";
 import type { OrderDto } from "../../services/orders";
+import { isTerminalEstado } from "../../services/orderStatuses";
 import { countdownText, minutesUntilDelivery } from "../../utils/estimate";
 
 type Props = {
   order?: OrderDto;
+  /** Rol terminal resuelto con el catálogo (los nombres son configurables). */
+  isTerminal?: boolean;
 };
 
 // Countdown en minutos enteros hasta estimatedDeliveryAt. Al llegar a cero
 // muestra "Llega pronto". En retiro (sin viaje) usa wording de "listo".
 // No renderiza nada para pedidos terminales o sin estimación (p.ej. viejos).
-export default function EstimateCountdown({ order }: Props) {
+export default function EstimateCountdown({ order, isTerminal }: Props) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -20,7 +23,10 @@ export default function EstimateCountdown({ order }: Props) {
     return () => clearInterval(timer);
   }, [order?.estimatedDeliveryAt]);
 
-  if (!order || order.currentStatus === "Entregado" || order.currentStatus === "Cancelado") {
+  if (
+    !order ||
+    (isTerminal ?? isTerminalEstado(order.currentStatus))
+  ) {
     return null;
   }
   const minutes = minutesUntilDelivery(order.estimatedDeliveryAt);

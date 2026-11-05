@@ -226,15 +226,17 @@ export const getOrdersByStatus = async (query: OrdersByStatusQuery) => {
 /**
  * GET /admin/reports/orders/avg-delivery-time — tiempo promedio de entrega.
  * Opcional branchId para filtrar por sucursal.
- * Calcula diferencia entre creationDate y primer status_histories con status='Entregado'.
+ * Calcula diferencia entre creationDate y el primer historial en un estado
+ * marcado como completado del catálogo.
  */
 export const getAvgDeliveryTime = async (query: AvgDeliveryTimeQuery) => {
   const { period, month, week, branchId } = query;
+  const { completed } = await getOrderStatusConfig();
 
   const periodWhere = buildPeriodFilter(period, month, week) ?? {};
 
   const whereClause = {
-    currentStatus: 'Entregado',
+    currentStatus: { [Op.in]: completed },
     ...periodWhere,
     ...(branchId ? { branchId } : {}),
   };
@@ -255,7 +257,7 @@ export const getAvgDeliveryTime = async (query: AvgDeliveryTimeQuery) => {
   }
 
   const deliveredRows = (await StatusHistory.findAll({
-    where: { orderId: { [Op.in]: orderIds }, status: 'Entregado' },
+    where: { orderId: { [Op.in]: orderIds }, status: { [Op.in]: completed } },
     attributes: ['orderId', 'dateTime'],
     order: [['dateTime', 'ASC']],
     raw: true,
@@ -331,10 +333,11 @@ interface OrderTiming {
 
 /**
  * GET /admin/reports/orders/status-times — tiempo promedio entre cambios de
- * estado y tiempo promedio Confirmado → Entregado.
+ * estado y tiempo promedio confirmación → entrega.
  *
- * Sólo considera pedidos entregados. El período se aplica sobre la fecha del
- * primer historial con estado 'Entregado', no sobre la creación del pedido.
+ * Sólo considera pedidos en un estado completado del catálogo. El período se
+ * aplica sobre la fecha del primer historial completado, no sobre la creación
+ * del pedido.
  */
 export const getOrderStatusTimes = async (
   query: OrderStatusTimesQuery,
@@ -366,7 +369,7 @@ export const getOrderStatusTimes = async (
 
   const deliveredRows = (await StatusHistory.findAll({
     attributes: ['orderId', 'dateTime'],
-    where: { status: 'Entregado', ...deliveryPeriodWhere },
+    where: { status: { [Op.in]: config.completed }, ...deliveryPeriodWhere },
     order: [['dateTime', 'ASC']],
     raw: true,
   })) as unknown as Array<{ orderId: string | null; dateTime: Date }>;
@@ -383,7 +386,7 @@ export const getOrderStatusTimes = async (
 
   const orders = (await Order.findAll({
     attributes: ['id', 'branchId'],
-    where: { id: { [Op.in]: orderIds }, currentStatus: 'Entregado' },
+    where: { id: { [Op.in]: orderIds }, currentStatus: { [Op.in]: config.completed } },
     include: [
       {
         model: Branch,
@@ -442,8 +445,12 @@ export const getOrderStatusTimes = async (
       const from = histories[index];
       const to = histories[index + 1];
       if (!from.status || !to.status || from.status === to.status) continue;
-      // La creación registra Pendiente y Confirmado de forma automática.
-      if (from.status === 'Pendiente' && to.status === 'Confirmado') continue;
+      // La creación registra el inicial y el confirmado de forma automática.
+      if (
+        from.status === config.initial?.name &&
+        to.status === config.confirmed?.name
+      )
+        continue;
       if (config.byName.get(from.status)?.isCancellation) continue;
       if (config.byName.get(to.status)?.isCancellation) continue;
 
@@ -462,8 +469,12 @@ export const getOrderStatusTimes = async (
       }
     }
 
-    const confirmedAt = histories.find((history) => history.status === 'Confirmado');
-    const deliveredAt = histories.find((history) => history.status === 'Entregado');
+    const confirmedAt = config.confirmed
+      ? histories.find((history) => history.status === config.confirmed!.name)
+      : undefined;
+    const deliveredAt = histories.find((history) =>
+      config.completed.includes(history.status),
+    );
     const confirmedToDeliveredSeconds =
       confirmedAt && deliveredAt
         ? Math.floor((deliveredAt.dateTime.getTime() - confirmedAt.dateTime.getTime()) / 1000)
@@ -574,11 +585,12 @@ export const getOrderStatusTimes = async (
  */
 export const getCancelledOrders = async (query: CancelledOrdersQuery) => {
   const { period, month, week, page = 1, limit = 20, branchId } = query;
+  const { cancellations } = await getOrderStatusConfig();
 
   const periodWhere = buildPeriodFilter(period, month, week) ?? {};
 
   const whereClause = {
-    currentStatus: 'Cancelado',
+    currentStatus: { [Op.in]: cancellations },
     ...periodWhere,
     ...(branchId ? { branchId } : {}),
   };

@@ -507,6 +507,17 @@ const resolveItemCustomizations = (
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
   const lowStockAlerts: { productName: string; remainingStock: number; minStockAlert: number }[] = [];
+  const statusConfig = await getOrderStatusConfig();
+  const initialStatus = statusConfig.initial?.name;
+  if (!initialStatus) {
+    throw new ApiError(
+      'ORDER_STATUS_NOT_CONFIGURED',
+      'No hay un estado inicial configurado para los pedidos.',
+      500,
+    );
+  }
+  const confirmedStatus = statusConfig.confirmed?.name ?? null;
+
   const order = await sequelize.transaction(async (t) => {
     const productIds = input.items.map((i) => i.productId);
     // lock UPDATE (SELECT ... FOR UPDATE) sobre los productos: evita que dos pedidos
@@ -984,7 +995,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
             as: 'order',
             where: {
               userId: authUserId,
-              currentStatus: { [Op.notIn]: ['Cancelado', 'Rechazado'] },
+              currentStatus: { [Op.notIn]: statusConfig.nonSale },
             },
           }],
           transaction: t,
@@ -1070,7 +1081,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         deliveryAddress: snapshotAddress,
         deliveryLatitude: snapshotLat,
         deliveryLongitude: snapshotLng,
-        currentStatus: 'Pendiente',
+        currentStatus: initialStatus,
         total: finalOrderTotal,
         discount: Number(discount.toFixed(2)),
         paymentMethod: input.paymentMethod ?? null,
@@ -1144,19 +1155,25 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     }
 
     const now = new Date();
-    // El offset de 1 ms no es un instante inventado: rompe el empate entre las dos
-    // filas para que ORDER BY dateTime sea determinista. Sin el, Postgres no garantiza
-    // el orden relativo entre Pendiente y Confirmado y la duracion entre ambos sale 0
-    // o negativa. No usar el mismo `now` en las dos filas.
-    await StatusHistory.bulkCreate(
-      [
-        { orderId: order.id, status: 'Pendiente', dateTime: now },
-        { orderId: order.id, status: 'Confirmado', dateTime: new Date(now.getTime() + 1) },
-      ],
+    // El offset de 1 ms no es un instante inventado: rompe el empate entre las
+    // filas para que ORDER BY dateTime sea determinista. No usar el mismo `now`
+    // en las dos filas.
+    const historyRows = [
+      { orderId: order.id, status: initialStatus, dateTime: now },
+    ];
+    if (confirmedStatus) {
+      historyRows.push({
+        orderId: order.id,
+        status: confirmedStatus,
+        dateTime: new Date(now.getTime() + 1),
+      });
+    }
+    await StatusHistory.bulkCreate(historyRows, { transaction: t });
+
+    await order.update(
+      { currentStatus: confirmedStatus ?? initialStatus },
       { transaction: t },
     );
-
-    await order.update({ currentStatus: 'Confirmado' }, { transaction: t });
 
     return Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
@@ -1416,8 +1433,9 @@ const applyStatusChange = async (
 ) => {
   const statusDef = config.byName.get(nextStatus);
   // Al salir a la calle el prep ya no cuenta: el ETA pasa a ser ahora + viaje.
-  // Si el viaje es desconocido (retiro o sin ruta) se conserva el ETA original.
-  if (nextStatus === 'En camino') {
+  // El rol `triggersDeliveryEta` marca cuál es ese estado (configurable). Si
+  // el viaje es desconocido (retiro o sin ruta) se conserva el ETA original.
+  if (statusDef?.triggersDeliveryEta) {
     const typed = order as unknown as { estimatedTripMin: number | null };
     if (typed.estimatedTripMin != null) {
       await order.update(
@@ -1523,8 +1541,14 @@ export const cancelOrderByClient = async (id: string, authUserId: string) => {
       );
     }
 
-    const cancellationStatus =
-      config.statuses.find((s) => s.isCancellation)?.name ?? 'Cancelado';
+    const cancellationStatus = config.cancellation?.name;
+    if (!cancellationStatus) {
+      throw new ApiError(
+        'ORDER_STATUS_NOT_CONFIGURED',
+        'No hay un estado de cancelación configurado.',
+        500,
+      );
+    }
     await applyStatusChange(order, cancellationStatus, t, config);
 
     const cancelledOrder = await Order.findByPk(order.id, {
@@ -1556,13 +1580,13 @@ export const cancelOrderByClient = async (id: string, authUserId: string) => {
       if (io) {
         io.to('admins').emit('order:updated', {
           orderId: cancelledOrder.id,
-          status: 'Cancelado',
+          status: cancellationStatus,
           branchId: cancelledOrder.branchId,
         });
         if (cancelledOrder.userId) {
           io.to(`user_${cancelledOrder.userId}`).emit('order:updated', {
             orderId: cancelledOrder.id,
-            status: 'Cancelado',
+            status: cancellationStatus,
           });
         }
       }
@@ -1822,6 +1846,7 @@ export const getBirthdayBenefitStatus = async (userId?: string | null): Promise<
 
   const currentYear = new Date().getFullYear();
   const startOfYear = new Date(currentYear, 0, 1);
+  const { nonSale } = await getOrderStatusConfig();
   const usedCount = await OrderPromotion.count({
     where: {
       promotionType: 'birthday',
@@ -1832,7 +1857,7 @@ export const getBirthdayBenefitStatus = async (userId?: string | null): Promise<
       as: 'order',
       where: {
         userId,
-        currentStatus: { [Op.notIn]: ['Cancelado', 'Rechazado'] },
+        currentStatus: { [Op.notIn]: nonSale },
       },
     }],
   });

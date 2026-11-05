@@ -156,7 +156,7 @@ export default function AdminReclamosPage() {
   }, [fetchClaims]);
 
   return (
-    <div className="space-y-6">
+    <>
       <SectionHeader
         level="h1"
         title="Reclamos y Sugerencias"
@@ -357,7 +357,7 @@ export default function AdminReclamosPage() {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
