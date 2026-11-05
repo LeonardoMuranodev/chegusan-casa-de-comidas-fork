@@ -180,7 +180,7 @@ export default function AdminSucursalesPage() {
               role="row"
               className="hidden md:grid grid-cols-[3rem_1.2fr_1.6fr_1fr_0.9fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
-              <span role="columnheader">Imagen</span>
+              <span role="columnheader">Foto</span>
               <span role="columnheader">Nombre</span>
               <span role="columnheader">Dirección</span>
               <span role="columnheader">Teléfono</span>

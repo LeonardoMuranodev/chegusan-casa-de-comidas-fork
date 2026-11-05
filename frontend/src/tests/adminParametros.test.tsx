@@ -64,34 +64,52 @@ describe("AdminParametrosPage", () => {
     } as any);
   });
 
-  it("renders page header and tabs correctly", () => {
+  it("renders page header and section selector correctly", () => {
     renderWithClient(<AdminParametrosPage />);
 
     expect(screen.getByText("Parámetros del Sistema")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Venta y Carrito/i })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Logística/i })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Promociones/i })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Cumpleaños/i })).toBeInTheDocument();
+    const sectionSelect = screen.getByRole("button", {
+      name: "Sección de configuración",
+    });
+    expect(sectionSelect).toHaveTextContent("Venta y Carrito");
+
+    fireEvent.click(sectionSelect);
+    expect(
+      screen.getByRole("option", { name: /Logística y Cobertura/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: /Reglas de Promociones/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: /Beneficio de Cumpleaños/i }),
+    ).toBeInTheDocument();
   });
 
-  it("navigates through tabs when clicked", () => {
+  it("navigates through sections when selecting an option", () => {
     renderWithClient(<AdminParametrosPage />);
 
-    // Default tab is checkout: should see delivery cost
+    const selectSection = (label: RegExp) => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Sección de configuración" }),
+      );
+      fireEvent.click(screen.getByRole("option", { name: label }));
+    };
+
+    // Default section is checkout: should see delivery cost
     expect(screen.getByText(/Costo Base de Envío/i)).toBeInTheDocument();
 
-    // Click logistics tab
-    fireEvent.click(screen.getByRole("tab", { name: /Logística/i }));
+    // Select logistics
+    selectSection(/Logística y Cobertura/i);
     expect(screen.getByText(/Radio Máximo de Cobertura/i)).toBeInTheDocument();
     expect(screen.getByText(/Pausar Tienda Temporalmente/i)).toBeInTheDocument();
 
-    // Click promotions tab
-    fireEvent.click(screen.getByRole("tab", { name: /Promociones/i }));
+    // Select promotions
+    selectSection(/Reglas de Promociones/i);
     expect(screen.getByText(/Mayor Beneficio al Cliente/i)).toBeInTheDocument();
     expect(screen.getByText(/Tope Máximo de Descuento por Pedido/i)).toBeInTheDocument();
 
-    // Click birthday tab
-    fireEvent.click(screen.getByRole("tab", { name: /Cumpleaños/i }));
+    // Select birthday
+    selectSection(/Beneficio de Cumpleaños/i);
     expect(screen.getByText(/Activar Beneficio de Cumpleaños/i)).toBeInTheDocument();
     expect(screen.getByText(/Fidelización por Cumpleaños/i)).toBeInTheDocument();
   });

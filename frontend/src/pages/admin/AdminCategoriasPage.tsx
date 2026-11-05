@@ -183,7 +183,7 @@ export default function AdminCategoriasPage() {
               role="row"
               className="hidden md:grid grid-cols-[3rem_1.4fr_0.6fr_0.8fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
-              <span role="columnheader">Imagen</span>
+              <span role="columnheader">Foto</span>
               <span role="columnheader">Nombre</span>
               <span role="columnheader">Productos</span>
               <span role="columnheader">Estado</span>

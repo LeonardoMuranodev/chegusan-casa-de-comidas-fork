@@ -9,7 +9,11 @@ import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import { useBranches } from "../../services/branches";
-import { useDeletePromotion, usePromotions } from "../../services/promotions";
+import {
+  useDeletePromotion,
+  usePromotions,
+  useUpdatePromotion,
+} from "../../services/promotions";
 
 const ACTIVE_FILTERS = [
   { value: "", label: "Todos los estados", dot: "bg-cream/25" },
@@ -41,6 +45,7 @@ export default function AdminPromocionesPage() {
   const { data: branchesData } = useBranches({ limit: 100, isActive: true });
 
   const deletePromotion = useDeletePromotion();
+  const updatePromotion = useUpdatePromotion();
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -51,6 +56,38 @@ export default function AdminPromocionesPage() {
     }
     if (key !== "page") next.set("page", "1");
     setSearchParams(next);
+  };
+
+  const handleToggleActive = async (target: {
+    id: string;
+    name: string;
+    isActive: boolean;
+  }) => {
+    if (!target.isActive) {
+      updatePromotion.mutate(
+        { id: target.id, isActive: true },
+        {
+          onError: (err) => {
+            void alert({ title: "Atención", message: getErrorMessage(err) });
+          },
+        },
+      );
+      return;
+    }
+    const ok = await confirm({
+      title: "Desactivar promoción",
+      message: `¿Seguro que querés desactivar "${target.name}"? Dejará de mostrarse en la tienda hasta que la actives de nuevo.`,
+      confirmLabel: "Desactivar",
+    });
+    if (!ok) return;
+    updatePromotion.mutate(
+      { id: target.id, isActive: false },
+      {
+        onError: (err) => {
+          void alert({ title: "Atención", message: getErrorMessage(err) });
+        },
+      },
+    );
   };
 
   const handleDelete = async (target: { id: string; name: string }) => {
@@ -157,6 +194,13 @@ export default function AdminPromocionesPage() {
                 isActive={promo.isActive}
                 branchName={promo.branch?.name ?? "Global"}
               onEdit={() => navigate(`/admin/promociones/${promo.id}/editar`)}
+              onToggleActive={() =>
+                handleToggleActive({
+                  id: promo.id,
+                  name: promo.name,
+                  isActive: promo.isActive,
+                })
+              }
               onDelete={() =>
                 handleDelete({ id: promo.id, name: promo.name })
               }
