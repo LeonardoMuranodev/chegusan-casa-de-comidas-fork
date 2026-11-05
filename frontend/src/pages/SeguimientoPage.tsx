@@ -15,7 +15,7 @@ import { useAuth } from "../context/AuthContext";
 import { useModal } from "../context/ModalContext";
 import { ApiError, getErrorMessage } from "../services/api";
 import { useCancelOrder, useOrder } from "../services/orders";
-import { useClientCancellableEstados } from "../services/orderStatuses";
+import { useClientCancellableEstados, useTerminalEstados } from "../services/orderStatuses";
 import { formatBranchAddress } from "../utils/format";
 import { isUuid, isValidationIdError } from "../utils/uuid";
 import NotFoundPage from "./NotFoundPage";
@@ -33,6 +33,7 @@ export default function SeguimientoPage() {
   } = useOrder(isInvalidId ? "" : (id ?? ""));
   const cancelOrder = useCancelOrder();
   const isClientCancellableEstado = useClientCancellableEstados();
+  const isTerminalEstado = useTerminalEstados();
   const { confirm, alert } = useModal();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -175,7 +176,10 @@ export default function SeguimientoPage() {
         </Card>
 
         <div className="grid gap-6">
-          <EstimateCountdown order={order} />
+          <EstimateCountdown
+            order={order}
+            isTerminal={order ? isTerminalEstado(order.currentStatus) : false}
+          />
           <OrderSummaryCard order={order} />
           <DeliveryInfo
             deliveryAddress={order?.deliveryAddress ?? order?.user?.address}

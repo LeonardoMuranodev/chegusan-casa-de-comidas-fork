@@ -10,13 +10,13 @@ const crypto = require('crypto');
  * @type {import('sequelize-cli').Migration}
  */
 const STATUS_SEED = [
-  { name: 'Pendiente', color: '#6B7280', sortOrder: 0, clientCancellable: true },
+  { name: 'Pendiente', color: '#6B7280', sortOrder: 0, clientCancellable: true, isInitial: true },
   { name: 'Confirmado', color: '#3B82F6', sortOrder: 1, clientCancellable: true },
   { name: 'En preparacion', display: 'En preparaci\u00f3n', color: '#FCD34D', sortOrder: 2 },
   { name: 'Listo para entregar', color: '#8B5CF6', sortOrder: 3 },
   { name: 'Despachado', color: '#0D9488', sortOrder: 4 },
-  { name: 'En camino', color: '#6366F1', sortOrder: 5 },
-  { name: 'Entregado', color: '#10B981', sortOrder: 6, isTerminal: true },
+  { name: 'En camino', color: '#6366F1', sortOrder: 5, triggersDeliveryEta: true },
+  { name: 'Entregado', color: '#10B981', sortOrder: 6, isTerminal: true, isCompleted: true },
   { name: 'Cancelado', color: '#F43F5E', sortOrder: 7, isTerminal: true, isCancellation: true, countsAsSale: false },
 ];
 
@@ -61,6 +61,11 @@ module.exports = {
             client_cancellable: Boolean(s.clientCancellable),
             is_system: true,
             is_active: true,
+            is_initial: Boolean(s.isInitial),
+            is_completed: Boolean(s.isCompleted),
+            triggers_delivery_eta: Boolean(s.triggersDeliveryEta),
+            is_archived: false,
+            archived_at: null,
             created_at: new Date(),
             updated_at: new Date(),
           },

@@ -15,6 +15,12 @@ const statusFlagsSchema = {
   countsAsSale: z.boolean().optional(),
   clientCancellable: z.boolean().optional(),
   isActive: z.boolean().optional(),
+  /** Rol: estado en el que nacen los pedidos nuevos. */
+  isInitial: z.boolean().optional(),
+  /** Rol: estado que cuenta como entrega completada en reportes. */
+  isCompleted: z.boolean().optional(),
+  /** Rol: estado que recalcula el ETA (salida a la calle). */
+  triggersDeliveryEta: z.boolean().optional(),
 };
 
 export const createOrderStatusSchema = z.object({

@@ -255,13 +255,14 @@ export const getProductsByBranch = async (query: ProductsByBranchQuery) => {
 };
 
 /**
- * Cantidad de pedidos atendidos: solo estado Entregado (no todo lo no
- * cancelado), con desglose por sucursal. Acepta el mismo filtro de período
- * que el resto de reportes.
+ * Cantidad de pedidos atendidos: sólo estados marcados como completados en el
+ * catálogo (no todo lo no cancelado), con desglose por sucursal. Acepta el
+ * mismo filtro de período que el resto de reportes.
  */
 export const getAttendedOrders = async (query: AttendedOrdersQuery) => {
   const periodWhere = buildPeriodFilter(query.period, query.month, query.week) ?? {};
-  const where = { currentStatus: 'Entregado', ...periodWhere };
+  const { completed } = await getOrderStatusConfig();
+  const where = { currentStatus: { [Op.in]: completed }, ...periodWhere };
 
   const [total, grouped] = await Promise.all([
     Order.count({ where }),

@@ -86,6 +86,9 @@ export default function AdminEstadoPedidoFormPage() {
       countsAsSale: true,
       clientCancellable: false,
       isActive: true,
+      isInitial: false,
+      isCompleted: false,
+      triggersDeliveryEta: false,
       transitions: [],
     },
   });
@@ -103,6 +106,9 @@ export default function AdminEstadoPedidoFormPage() {
         countsAsSale: existing.countsAsSale,
         clientCancellable: existing.clientCancellable,
         isActive: existing.isActive,
+        isInitial: existing.isInitial,
+        isCompleted: existing.isCompleted,
+        triggersDeliveryEta: existing.triggersDeliveryEta,
         transitions: existing.transitions ?? [],
       });
     }
@@ -111,7 +117,9 @@ export default function AdminEstadoPedidoFormPage() {
   // Al crear, el orden propuesto continúa el último del catálogo cargado.
   useEffect(() => {
     if (isEditing || !allStatuses?.length || watched.name) return;
-    const max = Math.max(...allStatuses.map((status) => status.sortOrder));
+    const active = allStatuses.filter((status) => !status.isArchived);
+    if (!active.length) return;
+    const max = Math.max(...active.map((status) => status.sortOrder));
     setValue("sortOrder", max + 1, { shouldDirty: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditing, allStatuses]);
@@ -128,6 +136,9 @@ export default function AdminEstadoPedidoFormPage() {
         countsAsSale: data.countsAsSale,
         clientCancellable: data.clientCancellable,
         isActive: data.isActive,
+        isInitial: data.isInitial,
+        isCompleted: data.isCompleted,
+        triggersDeliveryEta: data.triggersDeliveryEta,
         transitions: data.transitions,
       };
       if (isEditing && id) await updateStatus.mutateAsync({ id, ...payload });
@@ -178,11 +189,62 @@ export default function AdminEstadoPedidoFormPage() {
       </div>
     );
 
-  // Los candidatos a destino son todos los estados del catálogo menos el propio.
+  // Los candidatos a destino son los estados vigentes del catálogo menos el
+  // propio. Los archivados no se ofrecen como destino nuevo; si un pedido
+  // quedó parado en uno, sus salidas se conservan.
   const candidates = (allStatuses ?? []).filter(
-    (status) => status.name !== watched.name,
+    (status) => status.name !== watched.name && !status.isArchived,
   );
-  const nameLocked = Boolean(isEditing && existing?.isSystem);
+
+  const toggleCancellation = () => {
+    const next = !watched.isCancellation;
+    setValue("isCancellation", next);
+    if (!next) return;
+    setValue("isTerminal", true);
+    setValue("countsAsSale", false);
+    setValue("clientCancellable", false);
+    setValue("isCompleted", false);
+    setValue("isInitial", false);
+    setValue("triggersDeliveryEta", false);
+    setValue("transitions", []);
+  };
+
+  const toggleCompleted = () => {
+    const next = !watched.isCompleted;
+    setValue("isCompleted", next);
+    if (!next) return;
+    setValue("isTerminal", true);
+    setValue("countsAsSale", true);
+    setValue("clientCancellable", false);
+    setValue("isCancellation", false);
+    setValue("isInitial", false);
+    setValue("triggersDeliveryEta", false);
+  };
+
+  const toggleInitial = () => {
+    const next = !watched.isInitial;
+    setValue("isInitial", next);
+    if (!next) return;
+    setValue("isTerminal", false);
+    setValue("isCancellation", false);
+    setValue("isCompleted", false);
+    setValue("triggersDeliveryEta", false);
+    setValue("isActive", true);
+  };
+
+  const toggleTerminal = () => {
+    const next = !watched.isTerminal;
+    setValue("isTerminal", next);
+    if (next) {
+      setValue("transitions", []);
+      setValue("clientCancellable", false);
+    } else {
+      // Un estado no terminal no puede ser la entrega completada ni una
+      // cancelación: ambos roles fuerzan terminal.
+      setValue("isCompleted", false);
+      setValue("isCancellation", false);
+    }
+  };
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -219,15 +281,14 @@ export default function AdminEstadoPedidoFormPage() {
             label="Nombre"
             required
             placeholder="Ej: Retira en local"
-            disabled={nameLocked}
-            aria-describedby={nameLocked ? "name-locked-hint" : undefined}
             {...register("name")}
             error={errors.name?.message as string}
           />
-          {nameLocked && (
-            <p id="name-locked-hint" className="text-xs text-white/50 -mt-2">
-              Es un estado del sistema: no se puede renombrar porque sus nombres
-              se usan en pedidos e historiales existentes.
+          {isEditing && existing?.usage && (
+            <p className="text-xs text-white/50 -mt-2">
+              En uso: {existing.usage.orders} pedido(s) y{" "}
+              {existing.usage.histories} registro(s) de historial. Renombrarlo
+              actualiza esas referencias.
             </p>
           )}
 
@@ -279,6 +340,35 @@ export default function AdminEstadoPedidoFormPage() {
 
           <div className="grid gap-3">
             <span className="text-xs font-bold tracking-widest text-white/70">
+              Rol en el flujo
+            </span>
+            <ToggleRow
+              id="toggle-inicial"
+              label="Estado inicial"
+              hint="Los pedidos nuevos nacen en este estado. Solo puede haber uno."
+              checked={watched.isInitial}
+              onChange={toggleInitial}
+            />
+            <ToggleRow
+              id="toggle-completado"
+              label="Entrega completada"
+              hint="Cuenta como pedido entregado en reportes. Debe ser terminal y contar como venta."
+              checked={watched.isCompleted}
+              onChange={toggleCompleted}
+            />
+            <ToggleRow
+              id="toggle-eta"
+              label="Dispara el ETA de entrega"
+              hint="Al entrar acá se recalcula la hora estimada (salida a la calle)."
+              checked={watched.triggersDeliveryEta}
+              onChange={() =>
+                setValue("triggersDeliveryEta", !watched.triggersDeliveryEta)
+              }
+            />
+          </div>
+
+          <div className="grid gap-3">
+            <span className="text-xs font-bold tracking-widest text-white/70">
               Señales del estado
             </span>
             <ToggleRow
@@ -286,16 +376,14 @@ export default function AdminEstadoPedidoFormPage() {
               label="Estado terminal"
               hint="No tiene transiciones: el pedido no avanza más."
               checked={watched.isTerminal}
-              onChange={() => setValue("isTerminal", !watched.isTerminal)}
+              onChange={toggleTerminal}
             />
             <ToggleRow
               id="toggle-cancelacion"
               label="Es una cancelación"
               hint="Corta el flujo en el timeline y no cuenta como venta."
               checked={watched.isCancellation}
-              onChange={() =>
-                setValue("isCancellation", !watched.isCancellation)
-              }
+              onChange={toggleCancellation}
             />
             <ToggleRow
               id="toggle-venta"
@@ -329,7 +417,11 @@ export default function AdminEstadoPedidoFormPage() {
             <p className="text-xs text-white/50">
               ¿Hacia qué estados puede pasar un pedido desde este?
             </p>
-            {candidates.length === 0 ? (
+            {watched.isTerminal ? (
+              <p className="text-xs text-white/50">
+                Un estado terminal no tiene transiciones de salida.
+              </p>
+            ) : candidates.length === 0 ? (
               <p className="text-xs text-white/50">Cargando estados…</p>
             ) : (
               candidates.map((status) => (

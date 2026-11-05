@@ -1167,6 +1167,9 @@ router.get(
  *               countsAsSale: { type: boolean, default: true }
  *               clientCancellable: { type: boolean, default: false }
  *               isActive: { type: boolean, default: true }
+ *               isInitial: { type: boolean, default: false }
+ *               isCompleted: { type: boolean, default: false }
+ *               triggersDeliveryEta: { type: boolean, default: false }
  *               transitions:
  *                 type: array
  *                 items: { type: string }
@@ -1212,12 +1215,15 @@ router.post(
  *               countsAsSale: { type: boolean }
  *               clientCancellable: { type: boolean }
  *               isActive: { type: boolean }
+ *               isInitial: { type: boolean }
+ *               isCompleted: { type: boolean }
+ *               triggersDeliveryEta: { type: boolean }
  *               transitions: { type: array, items: { type: string } }
  *     responses:
  *       200:
  *         description: Estado actualizado
  *       400:
- *         description: Estado del sistema no renombrable
+ *         description: Combinación de roles inválida o invariante del catálogo incumplida
  *       404:
  *         description: Estado no encontrado
  */
@@ -1267,10 +1273,13 @@ router.patch(
  * /admin/order-statuses/{id}:
  *   delete:
  *     tags: [OrderStatuses]
- *     summary: Eliminar un estado de pedido sin uso
+ *     summary: Archivar un estado de pedido (borrado lógico)
  *     description: >-
- *       Sólo elimina estados que ningún pedido ni historial referencia.
- *       Si está en uso responde 400 ORDER_STATUS_IN_USE: hay que desactivarlo.
+ *       El estado deja de ofrecerse en el flujo y en el catálogo, pero la fila
+ *       se conserva para que pedidos e historiales existentes sigan
+ *       resolviendo. Se puede restaurar con POST /{id}/restore.
+ *       No se puede archivar el estado inicial, el último completado activo ni
+ *       la última cancelación activa.
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - in: path
@@ -1279,9 +1288,9 @@ router.patch(
  *         schema: { type: string, format: uuid }
  *     responses:
  *       204:
- *         description: Estado eliminado
+ *         description: Estado archivado
  *       400:
- *         description: Estado en uso por pedidos o historial
+ *         description: El estado tiene un rol protegido que quedaría sin reemplazo
  *       404:
  *         description: Estado no encontrado
  */
@@ -1289,6 +1298,30 @@ router.delete(
   '/order-statuses/:id',
   validate(orderStatusParamsSchema, 'params'),
   asyncHandler(orderStatusController.deleteOrderStatus),
+);
+
+/**
+ * @swagger
+ * /admin/order-statuses/{id}/restore:
+ *   post:
+ *     tags: [OrderStatuses]
+ *     summary: Restaurar un estado de pedido archivado
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Estado restaurado
+ *       404:
+ *         description: Estado no encontrado
+ */
+router.post(
+  '/order-statuses/:id/restore',
+  validate(orderStatusParamsSchema, 'params'),
+  asyncHandler(orderStatusController.restoreOrderStatus),
 );
 
 /**

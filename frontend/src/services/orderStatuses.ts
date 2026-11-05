@@ -25,6 +25,14 @@ export interface OrderStatusDto {
   isCancellation: boolean;
   clientCancellable: boolean;
   isActive: boolean;
+  /** Estado en el que nacen los pedidos nuevos. */
+  isInitial: boolean;
+  /** Estado que cuenta como entrega completada en reportes. */
+  isCompleted: boolean;
+  /** Estado que recalcula el ETA al salir a la calle. */
+  triggersDeliveryEta: boolean;
+  /** Borrado lógico: no se ofrece, pero resuelve pedidos e historiales viejos. */
+  isArchived: boolean;
   /** Nombres de los estados alcanzables desde este. */
   transitions: string[];
 }
@@ -33,6 +41,9 @@ export interface OrderStatusDto {
 export interface AdminOrderStatusDto extends OrderStatusDto {
   countsAsSale: boolean;
   isSystem: boolean;
+  archivedAt: string | null;
+  /** Referencias actuales a este estado (pedidos e historial). */
+  usage?: { orders: number; histories: number };
 }
 
 /**
@@ -50,6 +61,10 @@ export const FALLBACK_ORDER_STATUSES: OrderStatusDto[] = ORDER_STATUSES.map(
     isCancellation: name === "Cancelado",
     clientCancellable: CLIENT_CANCELLABLE_STATUSES.includes(name),
     isActive: true,
+    isInitial: name === "Pendiente",
+    isCompleted: name === "Entregado",
+    triggersDeliveryEta: name === "En camino",
+    isArchived: false,
     transitions: ORDER_STATUS_TRANSITIONS[name] ?? [],
   }),
 );
@@ -63,16 +78,34 @@ const toDto = (raw: Record<string, unknown>): OrderStatusDto => ({
   isCancellation: Boolean(raw.isCancellation),
   clientCancellable: Boolean(raw.clientCancellable),
   isActive: Boolean(raw.isActive),
+  isInitial: Boolean(raw.isInitial),
+  isCompleted: Boolean(raw.isCompleted),
+  triggersDeliveryEta: Boolean(raw.triggersDeliveryEta),
+  isArchived: Boolean(raw.isArchived),
   transitions: Array.isArray(raw.transitions)
     ? (raw.transitions as string[]).map(String)
     : [],
 });
 
-const toAdminDto = (raw: Record<string, unknown>): AdminOrderStatusDto => ({
-  ...toDto(raw),
-  countsAsSale: Boolean(raw.countsAsSale),
-  isSystem: Boolean(raw.isSystem),
-});
+const toAdminDto = (raw: Record<string, unknown>): AdminOrderStatusDto => {
+  const usage = raw.usage as
+    | { orders?: unknown; histories?: unknown }
+    | undefined;
+  return {
+    ...toDto(raw),
+    countsAsSale: Boolean(raw.countsAsSale),
+    isSystem: Boolean(raw.isSystem),
+    archivedAt: (raw.archivedAt as string | null) ?? null,
+    ...(usage
+      ? {
+          usage: {
+            orders: Number(usage.orders ?? 0),
+            histories: Number(usage.histories ?? 0),
+          },
+        }
+      : {}),
+  };
+};
 
 /**
  * Catálogo público de estados. Nunca falla: si el request no responde o la
@@ -127,9 +160,15 @@ export const getFlowEstados = (
   statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
 ): PedidoEstado[] =>
   statuses
-    .filter((s) => s.isActive && !s.isCancellation)
+    .filter((s) => s.isActive && !s.isArchived && !s.isCancellation)
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((s) => s.name);
+
+/** Estados que disparan el ETA al entrar en ellos. */
+export const getDeliveryEtaEstados = (
+  statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
+): string[] =>
+  statuses.filter((s) => s.triggersDeliveryEta).map((s) => s.name);
 
 export const isTerminalEstado = (
   name: string,
@@ -250,6 +289,9 @@ export interface OrderStatusPayload {
   countsAsSale?: boolean;
   clientCancellable?: boolean;
   isActive?: boolean;
+  isInitial?: boolean;
+  isCompleted?: boolean;
+  triggersDeliveryEta?: boolean;
   transitions?: string[];
 }
 
@@ -307,6 +349,20 @@ export function useDeleteOrderStatusConfig() {
   return useMutation({
     mutationFn: (id: string) =>
       api.delete(`/admin/order-statuses/${id}`),
+    onSuccess: () => invalidateCatalog(qc),
+  });
+}
+
+/** Restaura un estado archivado (borrado lógico reversible). */
+export function useRestoreOrderStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api
+        .post<{ data: AdminOrderStatusDto }>(
+          `/admin/order-statuses/${id}/restore`,
+        )
+        .then((response) => response.data.data),
     onSuccess: () => invalidateCatalog(qc),
   });
 }

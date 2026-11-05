@@ -1,4 +1,5 @@
-import { Pencil, Plus, Trash2, ToggleLeft, ToggleRight } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Plus, ToggleLeft, ToggleRight } from "lucide-react";
+import { useState } from "react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
@@ -9,6 +10,7 @@ import { getErrorMessage } from "../../services/api";
 import {
   useAdminOrderStatuses,
   useDeleteOrderStatusConfig,
+  useRestoreOrderStatus,
   useSetOrderStatusActive,
 } from "../../services/orderStatuses";
 
@@ -16,7 +18,17 @@ export default function AdminEstadosPedidoPage() {
   const { confirm, alert } = useModal();
   const { data, isLoading, error, refetch } = useAdminOrderStatuses();
   const setStatusActive = useSetOrderStatusActive();
-  const deleteStatus = useDeleteOrderStatusConfig();
+  const archiveStatus = useDeleteOrderStatusConfig();
+  const restoreStatus = useRestoreOrderStatus();
+  const [showArchived, setShowArchived] = useState(false);
+
+  const visibleStatuses = (data ?? [])
+    .filter((status) => showArchived || !status.isArchived)
+    .sort(
+      (a, b) =>
+        Number(a.isArchived) - Number(b.isArchived) ||
+        a.sortOrder - b.sortOrder,
+    );
 
   const handleSetStatus = async (target: {
     id: string;
@@ -52,16 +64,35 @@ export default function AdminEstadosPedidoPage() {
 
   const handleDelete = async (target: { id: string; name: string }) => {
     const ok = await confirm({
-      title: "Eliminar estado",
-      message: `¿Seguro que querés eliminar ${target.name}? Solo se puede si ningún pedido lo usa; si está en uso, desactivalo en su lugar.`,
-      confirmLabel: "Eliminar",
+      title: "Archivar estado",
+      message: `¿Seguro que querés archivar ${target.name}? Deja de ofrecerse en el flujo y en los filtros, pero los pedidos e historiales existentes lo siguen resolviendo. Podés restaurarlo después.`,
+      confirmLabel: "Archivar",
     });
     if (!ok) return;
-    deleteStatus.mutate(target.id, {
+    archiveStatus.mutate(target.id, {
       onError: (err) => {
-        void alert({ title: "No se pudo eliminar", message: getErrorMessage(err) });
+        void alert({ title: "No se pudo archivar", message: getErrorMessage(err) });
       },
     });
+  };
+
+  const handleRestore = (target: { id: string; name: string }) => {
+    restoreStatus.mutate(target.id, {
+      onError: (err) => {
+        void alert({ title: "No se pudo restaurar", message: getErrorMessage(err) });
+      },
+    });
+  };
+
+  const statusBadges = (status: (typeof visibleStatuses)[number]) => {
+    const badges: { key: string; label: string; variant: "primary" | "gray" | "secondary" }[] = [];
+    if (status.isArchived) badges.push({ key: "archived", label: "Archivado", variant: "gray" });
+    else badges.push({ key: "active", label: status.isActive ? "Activo" : "Inactivo", variant: status.isActive ? "primary" : "gray" });
+    if (status.isInitial) badges.push({ key: "initial", label: "Inicial", variant: "secondary" });
+    if (status.isCompleted) badges.push({ key: "completed", label: "Completado", variant: "secondary" });
+    if (status.triggersDeliveryEta) badges.push({ key: "eta", label: "ETA", variant: "secondary" });
+    if (status.isSystem) badges.push({ key: "system", label: "Sistema", variant: "gray" });
+    return badges;
   };
 
   return (
@@ -71,15 +102,20 @@ export default function AdminEstadosPedidoPage() {
         title="Estados de pedido"
         subtitle="Configurá los estados por los que puede pasar un pedido y sus transiciones."
         action={
-          <Button
-            to="/admin/estados-pedidos/nuevo"
-            variant="primary"
-            size="md"
-            className="self-start"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Nuevo estado
-          </Button>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 self-start">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => setShowArchived((value) => !value)}
+            >
+              <Archive className="w-4 h-4" aria-hidden="true" />
+              {showArchived ? "Ocultar archivados" : "Ver archivados"}
+            </Button>
+            <Button to="/admin/estados-pedidos/nuevo" variant="primary" size="md">
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Nuevo estado
+            </Button>
+          </div>
         }
       />
 
@@ -104,12 +140,14 @@ export default function AdminEstadosPedidoPage() {
               onRetry={() => refetch()}
             />
           </div>
-        ) : !data?.length ? (
+        ) : !visibleStatuses.length ? (
           <div
             role="status"
             className="p-8 text-center text-cream/40 text-sm font-bold"
           >
-            No hay estados para mostrar.
+            {showArchived
+              ? "No hay estados para mostrar."
+              : "No hay estados activos. Activá «Ver archivados» para restaurar uno."}
           </div>
         ) : (
           <div role="table" aria-label="Estados de pedido">
@@ -126,7 +164,14 @@ export default function AdminEstadosPedidoPage() {
               </span>
             </div>
             <div className="divide-y divide-white/10">
-              {data.map((status) => {
+              {visibleStatuses.map((status) => {
+                const badges = statusBadges(status);
+                const stateBadge =
+                  badges.find((badge) => badge.key === "active" || badge.key === "archived") ??
+                  { key: "active", label: "Activo", variant: "primary" as const };
+                const roleBadges = badges.filter(
+                  (badge) => badge.key !== "active" && badge.key !== "archived",
+                );
                 return (
                   <div
                     key={status.id}
@@ -150,13 +195,15 @@ export default function AdminEstadosPedidoPage() {
                         <span className="text-sm font-semibold truncate">
                           {status.name}
                         </span>
-                        {status.isSystem && (
-                          <Badge variant="gray">Sistema</Badge>
-                        )}
+                        {roleBadges.map((badge) => (
+                          <Badge key={badge.key} variant={badge.variant}>
+                            {badge.label}
+                          </Badge>
+                        ))}
                       </span>
                       <span className="md:hidden shrink-0">
-                        <Badge variant={status.isActive ? "primary" : "gray"}>
-                          {status.isActive ? "Activo" : "Inactivo"}
+                        <Badge variant={stateBadge.variant}>
+                          {stateBadge.label}
                         </Badge>
                       </span>
                     </div>
@@ -171,10 +218,16 @@ export default function AdminEstadosPedidoPage() {
                           ? status.transitions.join(", ")
                           : "—"}
                       </span>
+                      {status.usage && (
+                        <span className="text-[11px] text-white/40 block">
+                          {status.usage.orders} pedido(s) ·{" "}
+                          {status.usage.histories} historial(es)
+                        </span>
+                      )}
                     </div>
                     <div role="cell" className="hidden md:block">
-                      <Badge variant={status.isActive ? "primary" : "gray"}>
-                        {status.isActive ? "Activo" : "Inactivo"}
+                      <Badge variant={stateBadge.variant}>
+                        {stateBadge.label}
                       </Badge>
                     </div>
                     <div
@@ -191,49 +244,70 @@ export default function AdminEstadosPedidoPage() {
                             ),
                             to: `/admin/estados-pedidos/${status.id}/editar`,
                           },
-                          ...(status.isActive
+                          ...(status.isArchived
                             ? [
                                 {
-                                  label: "Desactivar",
+                                  label: "Restaurar",
                                   icon: (
-                                    <ToggleLeft
+                                    <ArchiveRestore
                                       className="w-4 h-4"
                                       aria-hidden="true"
                                     />
                                   ),
                                   onClick: () =>
-                                    handleSetStatus({
+                                    handleRestore({
                                       id: status.id,
                                       name: status.name,
-                                      active: true,
                                     }),
                                 },
                               ]
                             : [
+                                status.isActive
+                                  ? {
+                                      label: "Desactivar",
+                                      icon: (
+                                        <ToggleLeft
+                                          className="w-4 h-4"
+                                          aria-hidden="true"
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        handleSetStatus({
+                                          id: status.id,
+                                          name: status.name,
+                                          active: true,
+                                        }),
+                                    }
+                                  : {
+                                      label: "Activar",
+                                      icon: (
+                                        <ToggleRight
+                                          className="w-4 h-4"
+                                          aria-hidden="true"
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        handleSetStatus({
+                                          id: status.id,
+                                          name: status.name,
+                                          active: false,
+                                        }),
+                                    },
                                 {
-                                  label: "Activar",
+                                  label: "Archivar",
                                   icon: (
-                                    <ToggleRight
+                                    <Archive
                                       className="w-4 h-4"
                                       aria-hidden="true"
                                     />
                                   ),
                                   onClick: () =>
-                                    handleSetStatus({
+                                    handleDelete({
                                       id: status.id,
                                       name: status.name,
-                                      active: false,
                                     }),
                                 },
                               ]),
-                          {
-                            label: "Eliminar",
-                            icon: (
-                              <Trash2 className="w-4 h-4" aria-hidden="true" />
-                            ),
-                            onClick: () =>
-                              handleDelete({ id: status.id, name: status.name }),
-                          },
                         ]}
                       />
                     </div>
