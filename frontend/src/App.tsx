@@ -79,6 +79,7 @@ const AdminIngredienteFormPage = lazy(
   () => import("./pages/admin/AdminIngredienteFormPage"),
 );
 const AdminParametrosPage = lazy(() => import("./pages/admin/AdminParametrosPage"));
+const AdminCuponesPage = lazy(() => import("./pages/admin/AdminCuponesPage"));
 const AdminStockPage = lazy(
   () => import("./pages/admin/AdminStockPage"),
 );
@@ -494,14 +495,22 @@ function App() {
               </Suspense>
             }
           />
-                          <Route
-                  path="parametros"
-                  element={
-                    <Suspense fallback={<PageLoader />}>
-                      <AdminParametrosPage />
-                    </Suspense>
-                  }
-                />
+          <Route
+            path="parametros"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminParametrosPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="cupones"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <AdminCuponesPage />
+              </Suspense>
+            }
+          />
                 <Route path="*" element={<AdminNotFound />} />
         </Route>
       </Routes>

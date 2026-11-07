@@ -18,6 +18,7 @@ export class Order extends Model {
   declare estimatedPrepMin: number | null;
   declare estimatedTripMin: number | null;
   declare estimatedDeliveryAt: Date | null;
+  declare kitchenNote: string | null;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -106,6 +107,11 @@ Order.init(
       type: DataTypes.INTEGER,
       allowNull: true,
       field: 'estimated_trip_min',
+    },
+    kitchenNote: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      field: 'kitchen_note',
     },
     estimatedDeliveryAt: {
       type: DataTypes.DATE,

@@ -81,6 +81,8 @@ export const createOrderSchema = z.object({
   expectedBranchId: z.string().uuid().optional().nullable(),
   addressId: z.string().uuid().optional().nullable(),
   deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
+  kitchenNote: z.string().trim().max(250, 'La nota para la cocina no puede superar los 250 caracteres.').optional().nullable(),
+  couponCode: z.string().trim().toUpperCase().max(50).optional().nullable(),
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
   userId: z.string().uuid().optional().nullable(),
@@ -90,6 +92,8 @@ export const estimatePreviewSchema = z.object({
   items: z.array(orderItemSchema).min(1).max(50),
   branchId: z.string().uuid().optional().nullable(),
   deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
+  kitchenNote: z.string().trim().max(250, 'La nota para la cocina no puede superar los 250 caracteres.').optional().nullable(),
+  couponCode: z.string().trim().toUpperCase().max(50).optional().nullable(),
 });
 
 export const orderParamsSchema = z.object({

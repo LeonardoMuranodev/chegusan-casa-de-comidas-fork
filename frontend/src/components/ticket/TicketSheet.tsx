@@ -150,6 +150,13 @@ export default function TicketSheet({
         <Row label="Entrega" value={order.deliveryAddress.trim()} />
       )}
 
+      {order?.kitchenNote?.trim() && (
+        <div className="mt-2 p-2 rounded bg-ink/5 border border-ink/20 text-xs">
+          <p className="font-bold tracking-wider uppercase text-[10px]">Nota para la cocina:</p>
+          <p className="whitespace-pre-line font-medium mt-0.5">{order.kitchenNote.trim()}</p>
+        </div>
+      )}
+
       <div className="text-center mt-4">
         <p className="font-bold">¡Gracias por tu compra!</p>
         <p className="text-[10px] text-ink/60 mt-2">

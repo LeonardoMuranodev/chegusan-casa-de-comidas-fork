@@ -9,7 +9,7 @@ import Card from "../../components/ui/Card";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
-import { Printer } from "lucide-react";
+import { ChefHat, Printer } from "lucide-react";
 import {
   useOrder,
   useUpdateOrderStatus,
@@ -274,6 +274,24 @@ export default function AdminOrderDetailPage() {
           </p>
         )}
       </Card>
+
+      {order.kitchenNote && (
+        <Card className="rounded-20 border border-amber-500/40 bg-amber-500/10" padding="p-5">
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-amber-500/20 p-2 text-amber-300 shrink-0 mt-0.5">
+              <ChefHat className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="font-display font-bold text-amber-300 tracking-wider uppercase text-sm">
+                Nota para la cocina
+              </h2>
+              <p className="mt-1 text-sm text-cream whitespace-pre-line leading-relaxed">
+                "{order.kitchenNote}"
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <Card className="rounded-20" padding="p-5">
         <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">

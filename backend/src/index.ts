@@ -18,6 +18,7 @@ import geocodeRoutes from './routes/geocode.routes';
 import routeRoutes from './routes/route.routes';
 import orderStatusRoutes from './routes/orderStatus.routes';
 import settingRoutes from './routes/setting.routes';
+import couponRoutes from './routes/coupon.routes';
 import notificationRoutes from './routes/notification.routes';
 import http from 'http';
 import { initSocket } from './socket';
@@ -58,6 +59,7 @@ app.use('/api/routes', routeRoutes);
 app.use('/api/order-statuses', orderStatusRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/settings', settingRoutes);
+app.use('/api/coupons', couponRoutes);
 app.use('/api/notifications', notificationRoutes);
 
 app.use((_req: Request, res: Response) => {

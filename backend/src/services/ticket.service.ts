@@ -106,6 +106,7 @@ export interface TicketOrderData {
   branch?: TicketBranch | null;
   user?: TicketOrderUser | null;
   deliveryAddress?: string | null;
+  kitchenNote?: string | null;
   orderDetails?: TicketOrderDetail[];
   appliedPromotions?: TicketAppliedPromotion[] | null;
 }
