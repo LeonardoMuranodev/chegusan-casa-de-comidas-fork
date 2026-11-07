@@ -112,8 +112,13 @@ export default function AdminCuponesPage() {
       setFormError("El porcentaje de descuento no puede ser superior a 100%.");
       return;
     }
-    if (formStartDate && formEndDate && formStartDate > formEndDate) {
-      setFormError("La fecha de inicio no puede ser posterior a la de finalización.");
+    const todayStr = new Date().toISOString().split("T")[0];
+    if (formStartDate && formStartDate < todayStr && !editingCoupon) {
+      setFormError("La fecha de inicio no puede ser anterior a la fecha de hoy.");
+      return;
+    }
+    if (formStartDate && formEndDate && formEndDate < formStartDate) {
+      setFormError("La fecha de expiración no puede ser anterior a la fecha de inicio.");
       return;
     }
 
@@ -500,18 +505,24 @@ export default function AdminCuponesPage() {
                   <label className="block font-bold text-cream/70 mb-1">Fecha Inicio Vigencia</label>
                   <input
                     type="date"
+                    min={new Date().toISOString().split("T")[0]}
                     value={formStartDate}
                     onChange={(e) => setFormStartDate(e.target.value)}
-                    className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:border-brand focus:outline-none"
+                    onClick={(e) => e.currentTarget.showPicker?.()}
+                    style={{ colorScheme: "dark" }}
+                    className="w-full bg-black/60 border border-white/20 rounded-xl px-3 py-2 text-white [color-scheme:dark] cursor-pointer focus:border-brand focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="block font-bold text-cream/70 mb-1">Fecha Expiración</label>
                   <input
                     type="date"
+                    min={formStartDate || new Date().toISOString().split("T")[0]}
                     value={formEndDate}
                     onChange={(e) => setFormEndDate(e.target.value)}
-                    className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:border-brand focus:outline-none"
+                    onClick={(e) => e.currentTarget.showPicker?.()}
+                    style={{ colorScheme: "dark" }}
+                    className="w-full bg-black/60 border border-white/20 rounded-xl px-3 py-2 text-white [color-scheme:dark] cursor-pointer focus:border-brand focus:outline-none"
                   />
                 </div>
               </div>

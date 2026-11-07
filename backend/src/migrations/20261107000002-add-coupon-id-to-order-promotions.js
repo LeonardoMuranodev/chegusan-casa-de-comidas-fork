@@ -21,3 +21,4 @@ module.exports = {
     await queryInterface.removeColumn('order_promotions', 'coupon_id');
   },
 };
+

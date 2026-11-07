@@ -37,13 +37,26 @@ export const createCouponSchema = z
   )
   .refine(
     (data) => {
-      if (data.startDate && data.endDate && data.startDate > data.endDate) {
+      const todayStr = new Date().toISOString().split('T')[0];
+      if (data.startDate && data.startDate < todayStr) {
         return false;
       }
       return true;
     },
     {
-      message: 'La fecha de inicio no puede ser posterior a la fecha de fin.',
+      message: 'La fecha de inicio no puede ser anterior a la fecha de hoy.',
+      path: ['startDate'],
+    },
+  )
+  .refine(
+    (data) => {
+      if (data.startDate && data.endDate && data.endDate < data.startDate) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: 'La fecha de expiración no puede ser anterior a la fecha de inicio.',
       path: ['endDate'],
     },
   );

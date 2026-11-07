@@ -3,11 +3,13 @@ import type { Paginated } from "./product";
 export const PROMOTION_TYPES = ["two_for_one", "off_15", "happy_hour", "combo"] as const;
 export type PromotionType = (typeof PROMOTION_TYPES)[number];
 
-export const PROMOTION_TYPE_LABELS: Record<PromotionType, string> = {
+export const PROMOTION_TYPE_LABELS: Record<string, string> = {
   two_for_one: "2x1",
   off_15: "15% OFF",
   happy_hour: "HAPPY HOUR",
   combo: "COMBO",
+  birthday: "CUMPLEAÑOS",
+  coupon: "CUPÓN",
 };
 
 export const PROMOTION_TYPE_COLORS: Record<PromotionType, string> = {

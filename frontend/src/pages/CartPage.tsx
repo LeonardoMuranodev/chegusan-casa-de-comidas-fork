@@ -61,7 +61,6 @@ function CartPage() {
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<ValidateCouponResponse["coupon"] | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
-  const [couponSuccessMessage, setCouponSuccessMessage] = useState<string | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [coords, setCoords] = useState<LatLng | null>(null);
@@ -169,7 +168,6 @@ function CartPage() {
   const handleApplyCoupon = async () => {
     if (!couponInput.trim()) return;
     setCouponError(null);
-    setCouponSuccessMessage(null);
     setIsValidatingCoupon(true);
     try {
       const res = await validateCoupon({
@@ -177,7 +175,6 @@ function CartPage() {
         subtotal,
       });
       setAppliedCoupon(res.coupon);
-      setCouponSuccessMessage(res.message);
     } catch (err) {
       setAppliedCoupon(null);
       setCouponError(getErrorMessage(err));
@@ -190,7 +187,6 @@ function CartPage() {
     setAppliedCoupon(null);
     setCouponInput("");
     setCouponError(null);
-    setCouponSuccessMessage(null);
   };
 
   const handleConfirm = (overrideBranchId?: string) => {
@@ -209,7 +205,7 @@ function CartPage() {
         paymentMethod: "Efectivo",
         deliveryAddress: trimmed.length >= 5 ? trimmed : undefined,
           kitchenNote: kitchenNote.trim() || undefined,
-          couponCode: appliedCoupon?.code || undefined,
+          couponCode: appliedCoupon?.code || (couponInput.trim() ? couponInput.trim().toUpperCase() : undefined),
         addressId: selectedAddressId || undefined,
         latitude: coords?.latitude ?? undefined,
         longitude: coords?.longitude ?? undefined,
@@ -362,7 +358,7 @@ function CartPage() {
     ? "Fuera de zona de cobertura"
     : estimateError
     ? "No se puede confirmar"
-    : "Confirmar pedido";
+    : `Confirmar pedido · AR$ ${formatPrice(finalTotal)}`;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
@@ -686,7 +682,6 @@ function CartPage() {
                       onChange={(e) => {
                         setCouponInput(e.target.value.toUpperCase());
                         setCouponError(null);
-                        setCouponSuccessMessage(null);
                       }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
@@ -734,9 +729,13 @@ function CartPage() {
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  {couponSuccessMessage && (
-                    <p className="text-[10px] text-emerald-400/90 pl-1">
-                      {couponSuccessMessage}
+                  {effectiveCouponDiscount > 0 ? (
+                    <p className="text-[11px] text-emerald-400/90 pl-1 font-semibold">
+                      ¡Descuento aplicado! Ahorrás AR$ {formatPrice(effectiveCouponDiscount)} en este pedido.
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-amber-300/90 pl-1">
+                      Cupón válido, pero se alcanzó el tope máximo de descuento del local ({maxDiscountPercent}%).
                     </p>
                   )}
                 </div>
@@ -788,11 +787,32 @@ function CartPage() {
               )}
             </div>
 
+            {totalDiscount > 0 && (
+              <div className="flex justify-between items-center text-xs text-emerald-400 font-medium">
+                <span>Ahorro total en este pedido:</span>
+                <span className="font-bold tabular-nums">− AR$ {formatPrice(totalDiscount)}</span>
+              </div>
+            )}
+
             <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">
-              <span className="font-display font-bold text-lg">Total</span>
-              <span className="font-body font-extrabold text-2xl tabular-nums">
-                AR$ {formatPrice(finalTotal)}
-              </span>
+              <div>
+                <span className="font-display font-bold text-lg block">Total</span>
+                {totalDiscount > 0 && (
+                  <span className="text-[11px] text-emerald-400 font-semibold block">
+                    Con descuento aplicado
+                  </span>
+                )}
+              </div>
+              <div className="text-right">
+                {totalDiscount > 0 && (
+                  <span className="line-through text-white/40 text-sm block tabular-nums">
+                    AR$ {formatPrice(subtotal + deliveryCost)}
+                  </span>
+                )}
+                <span className={`font-body font-extrabold text-2xl tabular-nums ${totalDiscount > 0 ? "text-emerald-400" : ""}`}>
+                  AR$ {formatPrice(finalTotal)}
+                </span>
+              </div>
             </div>
             <Button
               onClick={() => handleConfirm()}
