@@ -428,6 +428,16 @@ type ResolvedCustomization = {
   priceDelta: number;
 };
 
+const formatDateDMY = (dateStr?: string | null): string => {
+  if (!dateStr) return '';
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    const [year, month, day] = parts;
+    return `${day}/${month}/${year}`;
+  }
+  return dateStr;
+};
+
 type ResolvedItem = {
   item: CreateOrderInput['items'][number];
   unitPrice: number;
@@ -1039,10 +1049,10 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       }
       const todayStr = new Date().toISOString().split('T')[0];
       if (coupon.startDate && todayStr < coupon.startDate) {
-        throw new ApiError('COUPON_NOT_STARTED', `Este cupón recién estará vigente desde el ${coupon.startDate}.`, 400);
+        throw new ApiError('COUPON_NOT_STARTED', `Este cupón recién estará vigente desde el ${formatDateDMY(coupon.startDate)}.`, 400);
       }
       if (coupon.endDate && todayStr > coupon.endDate) {
-        throw new ApiError('COUPON_EXPIRED', `Este cupón expiró el ${coupon.endDate}.`, 400);
+        throw new ApiError('COUPON_EXPIRED', `Este cupón expiró el ${formatDateDMY(coupon.endDate)}.`, 400);
       }
       if (coupon.maxUsesGlobal != null && coupon.currentUses >= coupon.maxUsesGlobal) {
         throw new ApiError('COUPON_GLOBAL_LIMIT_EXCEEDED', 'Este cupón ha agotado su cupo máximo de usos disponibles.', 400);

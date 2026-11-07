@@ -109,6 +109,16 @@ export interface CouponValidationResult {
   message: string;
 }
 
+const formatDateDMY = (dateStr?: string | null): string => {
+  if (!dateStr) return '';
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    const [year, month, day] = parts;
+    return `${day}/${month}/${year}`;
+  }
+  return dateStr;
+};
+
 export const validateCoupon = async (
   input: ValidateCouponInput,
   userId?: string | null,
@@ -127,11 +137,11 @@ export const validateCoupon = async (
 
   const todayStr = new Date().toISOString().split('T')[0];
   if (coupon.startDate && todayStr < coupon.startDate) {
-    throw new ApiError('COUPON_NOT_STARTED', `Este cupón recién estará vigente a partir del ${coupon.startDate}.`, 400);
+    throw new ApiError('COUPON_NOT_STARTED', `Este cupón recién estará vigente a partir del ${formatDateDMY(coupon.startDate)}.`, 400);
   }
 
   if (coupon.endDate && todayStr > coupon.endDate) {
-    throw new ApiError('COUPON_EXPIRED', `Este cupón expiró el ${coupon.endDate}.`, 400);
+    throw new ApiError('COUPON_EXPIRED', `Este cupón expiró el ${formatDateDMY(coupon.endDate)}.`, 400);
   }
 
   if (coupon.maxUsesGlobal != null && coupon.currentUses >= coupon.maxUsesGlobal) {

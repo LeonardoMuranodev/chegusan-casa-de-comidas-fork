@@ -12,6 +12,16 @@ export function formatDate(value: string | Date): string {
   return esARDate.format(date);
 }
 
+export function formatDateDMY(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  const parts = dateStr.split("-");
+  if (parts.length === 3) {
+    const [year, month, day] = parts;
+    return `${day}/${month}/${year}`;
+  }
+  return dateStr;
+}
+
 export function formatPrice(value: number | string): string {
   const n = typeof value === "string" ? Number(value) : value;
   if (Number.isNaN(n)) return String(value);

@@ -17,7 +17,7 @@ import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
-import { formatPrice } from "../../utils/format";
+import { formatDateDMY, formatPrice } from "../../utils/format";
 import {
   Coupon,
   CreateCouponPayload,
@@ -309,9 +309,9 @@ export default function AdminCuponesPage() {
 
                     <div role="cell" className="text-xs text-cream/80">
                       {coupon.startDate || coupon.endDate ? (
-                        <span>
-                          {coupon.startDate ? coupon.startDate : "Inicio"} al{" "}
-                          {coupon.endDate ? coupon.endDate : "Siempre"}
+                        <span className="tabular-nums">
+                          {coupon.startDate ? formatDateDMY(coupon.startDate) : "Inicio"} al{" "}
+                          {coupon.endDate ? formatDateDMY(coupon.endDate) : "Siempre"}
                         </span>
                       ) : (
                         <span className="text-cream/50">Sin límite de fecha</span>
