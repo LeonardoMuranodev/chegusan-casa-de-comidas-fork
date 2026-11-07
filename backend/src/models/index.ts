@@ -1,3 +1,4 @@
+import { Coupon } from './Coupon';
 import { SystemSetting } from './SystemSetting';
 import { Notification } from './Notification';
 import { sequelize } from '../config/database';
@@ -162,7 +163,12 @@ Product.belongsToMany(Branch, {
 User.hasMany(Notification, { foreignKey: 'userId', as: 'notifications', onDelete: 'CASCADE' });
 Notification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
+// Relaciones de Cupones
+Coupon.hasMany(OrderPromotion, { foreignKey: 'couponId', as: 'orderPromotions' });
+OrderPromotion.belongsTo(Coupon, { foreignKey: 'couponId', as: 'coupon' });
+
 export {
+  Coupon,
   SystemSetting,
   Notification,
   sequelize,

@@ -280,7 +280,18 @@ export interface AppliedBirthdayPromotion {
   source: 'birthday';
 }
 
-export type AppliedPromotion = AppliedLinePromotion | AppliedComboPromotion | AppliedBirthdayPromotion;
+export interface AppliedCouponPromotion {
+  promotionId: string | null;
+  couponId: string;
+  name: string;
+  type: 'coupon';
+  discountPercent: number | null;
+  amount: number;
+  units: number;
+  source: 'coupon';
+}
+
+export type AppliedPromotion = AppliedLinePromotion | AppliedComboPromotion | AppliedBirthdayPromotion | AppliedCouponPromotion;
 
 interface BestLinePromotion {
   promotion: PublicPromotion;

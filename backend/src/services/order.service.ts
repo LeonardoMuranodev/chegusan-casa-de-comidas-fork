@@ -1,6 +1,6 @@
 import { isBranchOpenNow } from '../utils/schedule';
 import { notifyAdmin, notifyUser, broadcastStockUpdate } from '../socket';
-import { Branch, BranchIngredient, BranchSchedule, BranchProduct, Ingredient, Order, OrderDetail, OrderDetailCustomization, OrderDetailIngredient, OrderPromotion, ProductIngredient, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
+import { Branch, Coupon, BranchIngredient, BranchSchedule, BranchProduct, Ingredient, Order, OrderDetail, OrderDetailCustomization, OrderDetailIngredient, OrderPromotion, ProductIngredient, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
 import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
 import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus } from '../schemas/order.schema';
 import { getOrderStatusConfig, OrderStatusConfig } from './orderStatus.service';
@@ -371,7 +371,7 @@ const resolveMainAddressCoords = async (authUserId: string) => {
   }
 };
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'deliveryLatitude', 'deliveryLongitude', 'currentStatus', 'total', 'discount', 'paymentMethod', 'creationDate', 'estimatedPrepMin', 'estimatedTripMin', 'estimatedDeliveryAt', 'createdAt', 'updatedAt'];
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'deliveryLatitude', 'deliveryLongitude', 'currentStatus', 'total', 'discount', 'paymentMethod', 'kitchenNote', 'creationDate', 'estimatedPrepMin', 'estimatedTripMin', 'estimatedDeliveryAt', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
@@ -1022,6 +1022,87 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       }
     }
 
+    // Descuento por Cupón de Descuento
+    if (input.couponCode) {
+      const codeClean = input.couponCode.trim().toUpperCase();
+      const coupon = await Coupon.findOne({
+        where: { code: codeClean },
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+
+      if (!coupon) {
+        throw new ApiError('COUPON_NOT_FOUND', 'El código de descuento ingresado no existe.', 400);
+      }
+      if (!coupon.isActive) {
+        throw new ApiError('COUPON_INACTIVE', 'Este cupón se encuentra inactivo.', 400);
+      }
+      const todayStr = new Date().toISOString().split('T')[0];
+      if (coupon.startDate && todayStr < coupon.startDate) {
+        throw new ApiError('COUPON_NOT_STARTED', `Este cupón recién estará vigente desde el ${coupon.startDate}.`, 400);
+      }
+      if (coupon.endDate && todayStr > coupon.endDate) {
+        throw new ApiError('COUPON_EXPIRED', `Este cupón expiró el ${coupon.endDate}.`, 400);
+      }
+      if (coupon.maxUsesGlobal != null && coupon.currentUses >= coupon.maxUsesGlobal) {
+        throw new ApiError('COUPON_GLOBAL_LIMIT_EXCEEDED', 'Este cupón ha agotado su cupo máximo de usos disponibles.', 400);
+      }
+      if (coupon.minOrderAmount > 0 && total < coupon.minOrderAmount) {
+        throw new ApiError(
+          'COUPON_MIN_AMOUNT_NOT_MET',
+          `Este cupón requiere una compra mínima de $${Number(coupon.minOrderAmount).toLocaleString('es-AR')} (tu subtotal actual es $${Number(total).toLocaleString('es-AR')}).`,
+          400,
+        );
+      }
+      if (authUserId) {
+        const userUsageCount = await OrderPromotion.count({
+          where: {
+            couponId: coupon.id,
+            promotionType: 'coupon',
+          },
+          include: [
+            {
+              model: Order,
+              as: 'order',
+              where: {
+                userId: authUserId,
+                currentStatus: { [Op.notIn]: statusConfig.nonSale },
+              },
+            },
+          ],
+          transaction: t,
+        });
+
+        if (userUsageCount >= coupon.maxUsesPerUser) {
+          throw new ApiError(
+            'COUPON_USER_LIMIT_EXCEEDED',
+            `Ya has utilizado este cupón en un pedido anterior (límite: ${coupon.maxUsesPerUser} uso por persona).`,
+            400,
+          );
+        }
+      }
+
+      let couponAmount = coupon.discountType === 'percentage'
+        ? round2((total * coupon.discountValue) / 100)
+        : Math.min(total, Number(coupon.discountValue));
+
+      if (couponAmount > 0) {
+        appliedPromotions.push({
+          promotionId: null,
+          couponId: coupon.id,
+          name: `Cupón (${coupon.code})`,
+          type: 'coupon',
+          discountPercent: coupon.discountType === 'percentage' ? coupon.discountValue : null,
+          amount: couponAmount,
+          units: 1,
+          source: 'coupon',
+        });
+        discount = round2(discount + couponAmount);
+        await coupon.increment('currentUses', { by: 1, transaction: t });
+      }
+    }
+
+
     // Tope máximo de descuento general según configuración
     const maxDiscountAllowed = round2((total * settings.maxOrderDiscountPercent) / 100);
     if (discount > maxDiscountAllowed) {
@@ -1085,6 +1166,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         total: finalOrderTotal,
         discount: Number(discount.toFixed(2)),
         paymentMethod: input.paymentMethod ?? null,
+        kitchenNote: input.kitchenNote?.trim() || null,
         creationDate: creationBase,
         estimatedPrepMin,
         estimatedTripMin,
@@ -1098,6 +1180,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         appliedPromotions.map((promotion) => ({
           orderId: order.id,
           promotionId: promotion.promotionId,
+          couponId: (promotion as any).couponId ?? null,
           promotionName: promotion.name,
           promotionType: promotion.type,
           discountPercent: promotion.discountPercent,
@@ -1498,6 +1581,24 @@ const applyStatusChange = async (
       });
     }
   }
+
+
+    if (statusDef?.isCancellation) {
+      // Restituir uso de cupón si el pedido tenía uno
+      const couponPromos = await OrderPromotion.findAll({
+        where: { orderId: order.id, promotionType: 'coupon' },
+        attributes: ['couponId'],
+        transaction: t,
+      });
+      for (const cp of couponPromos) {
+        if (cp.couponId) {
+          const coupon = await Coupon.findByPk(cp.couponId, { transaction: t });
+          if (coupon && coupon.currentUses > 0) {
+            await coupon.decrement('currentUses', { by: 1, transaction: t });
+          }
+        }
+      }
+    }
 
   await StatusHistory.create(
     { orderId: order.id, status: nextStatus, dateTime: new Date() },

@@ -70,6 +70,7 @@ export interface OrderDto {
   discount: number;
   currentStatus: PedidoEstado;
   paymentMethod: string | null;
+  kitchenNote?: string | null;
   creationDate: string;
   estimatedPrepMin?: number | null;
   estimatedTripMin?: number | null;
@@ -150,6 +151,8 @@ export function useCreateOrder() {
       expectedBranchId?: string | null;
       addressId?: string | null;
       deliveryAddress?: string | null;
+      kitchenNote?: string | null;
+      couponCode?: string | null;
       latitude?: number | null;
       longitude?: number | null;
       userId?: string | null;

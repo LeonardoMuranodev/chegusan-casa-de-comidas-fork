@@ -6,11 +6,12 @@ export class OrderPromotion extends Model {
   declare id: string;
   declare orderId: string;
   declare promotionId: string | null;
+  declare couponId: string | null;
   declare promotionName: string;
   declare promotionType: string;
   declare discountPercent: number | null;
   declare discountAmount: number;
-  declare source: 'line' | 'combo';
+  declare source: 'line' | 'combo' | 'birthday' | 'coupon';
   declare units: number;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
@@ -37,6 +38,14 @@ OrderPromotion.init(
       allowNull: true,
       field: 'promotion_id',
       references: { model: 'promotions', key: 'id' },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
+    },
+    couponId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      field: 'coupon_id',
+      references: { model: 'coupons', key: 'id' },
       onUpdate: 'CASCADE',
       onDelete: 'SET NULL',
     },

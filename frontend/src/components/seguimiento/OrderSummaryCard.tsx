@@ -58,6 +58,12 @@ export default function OrderSummaryCard({ order }: Props) {
             />
           </div>
         )}
+        {order.kitchenNote && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+            <span className="font-semibold block text-amber-300 mb-0.5">Nota para la cocina:</span>
+            <p className="italic text-cream/90 whitespace-pre-line">"{order.kitchenNote}"</p>
+          </div>
+        )}
         <div className="border-t border-white/10 pt-3 flex justify-between items-center">
           <span className="font-display font-bold">Total</span>
           <span className="font-extrabold text-xl">

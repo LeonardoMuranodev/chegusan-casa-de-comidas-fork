@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, MapPin, Trash2, PauseCircle, Cake, Truck, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ArrowRight, MapPin, Trash2, PauseCircle, Cake, Truck, AlertTriangle, Utensils, Tag, X } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import CardCart from "../components/carrito/CardCart";
 import EmptyCart from "../components/carrito/EmptyCart";
@@ -24,6 +24,7 @@ import { lineDiscount, twoForOneHint } from "../utils/promotion";
 import { lineUnitPrice } from "../utils/customization";
 import { usePublicBranches } from "../services/branches";
 import { useSettings, useBirthdayStatus } from "../services/settings";
+import { validateCoupon, type ValidateCouponResponse } from "../services/coupons";
 
 const DeliveryMapPicker = lazy(() => import("../components/map/DeliveryMapPicker"));
 
@@ -54,6 +55,14 @@ function CartPage() {
   const queryClient = useQueryClient();
   const { data: birthdayStatus } = useBirthdayStatus(user?.id);
 
+    // Estado de Nota de Cocina y Cupón de Descuento
+  const [kitchenNote, setKitchenNote] = useState("");
+  const [showKitchenNote, setShowKitchenNote] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<ValidateCouponResponse["coupon"] | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponSuccessMessage, setCouponSuccessMessage] = useState<string | null>(null);
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [coords, setCoords] = useState<LatLng | null>(null);
   const [savedAddresses, setSavedAddresses] = useState<addressService.Address[]>([]);
@@ -157,6 +166,33 @@ function CartPage() {
     return <Navigate to="/login" replace />;
   }
 
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) return;
+    setCouponError(null);
+    setCouponSuccessMessage(null);
+    setIsValidatingCoupon(true);
+    try {
+      const res = await validateCoupon({
+        code: couponInput.trim().toUpperCase(),
+        subtotal,
+      });
+      setAppliedCoupon(res.coupon);
+      setCouponSuccessMessage(res.message);
+    } catch (err) {
+      setAppliedCoupon(null);
+      setCouponError(getErrorMessage(err));
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponError(null);
+    setCouponSuccessMessage(null);
+  };
+
   const handleConfirm = (overrideBranchId?: string) => {
     if (!isAuthenticated) {
       navigate("/login");
@@ -172,6 +208,8 @@ function CartPage() {
         })),
         paymentMethod: "Efectivo",
         deliveryAddress: trimmed.length >= 5 ? trimmed : undefined,
+          kitchenNote: kitchenNote.trim() || undefined,
+          couponCode: appliedCoupon?.code || undefined,
         addressId: selectedAddressId || undefined,
         latitude: coords?.latitude ?? undefined,
         longitude: coords?.longitude ?? undefined,
@@ -265,7 +303,22 @@ function CartPage() {
     effectiveBirthdayDiscount = Math.max(0, maxAllowedDiscount - promoDiscount);
   }
 
-  const totalDiscount = promoDiscount + effectiveBirthdayDiscount;
+  let rawCouponDiscount = 0;
+  if (appliedCoupon) {
+    if (appliedCoupon.discountType === "percentage") {
+      rawCouponDiscount = Math.round(((subtotal * appliedCoupon.discountValue) / 100) * 100) / 100;
+    } else {
+      rawCouponDiscount = Math.min(subtotal, appliedCoupon.discountValue);
+    }
+  }
+
+  let effectiveCouponDiscount = rawCouponDiscount;
+  const currentDiscounts = promoDiscount + effectiveBirthdayDiscount;
+  if (currentDiscounts + effectiveCouponDiscount > maxAllowedDiscount) {
+    effectiveCouponDiscount = Math.max(0, maxAllowedDiscount - currentDiscounts);
+  }
+
+  const totalDiscount = promoDiscount + effectiveBirthdayDiscount + effectiveCouponDiscount;
   const finalTotal = Math.max(0, subtotal - totalDiscount + deliveryCost);
 
   const isEstimateClosed =
@@ -476,6 +529,17 @@ function CartPage() {
                 </span>
               </div>
             )}
+            {effectiveCouponDiscount > 0 && appliedCoupon && (
+              <div className="flex justify-between items-center text-emerald-400">
+                <span className="flex items-center gap-1.5 font-bold">
+                  <Tag className="w-3.5 h-3.5" />
+                  Cupón ({appliedCoupon.code})
+                </span>
+                <span className="font-bold tabular-nums">
+                  − AR$ {formatPrice(effectiveCouponDiscount)}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between items-center">
               <span className="text-white/60">Envío</span>
               {deliveryCost === 0 ? (
@@ -610,6 +674,120 @@ function CartPage() {
                 )}
               </p>
             </div>
+
+            {/* Bloque interactivo de Cupón de Descuento */}
+            <div className="pt-2 border-t border-white/10">
+              {!appliedCoupon ? (
+                <div className="space-y-1.5">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        setCouponError(null);
+                        setCouponSuccessMessage(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleApplyCoupon();
+                        }
+                      }}
+                      placeholder="CÓDIGO DE CUPÓN"
+                      className="flex-1 min-w-0 bg-black/50 border border-white/15 rounded-xl px-3 py-1.5 text-xs font-mono uppercase text-cream placeholder:text-cream/30 focus:outline-none focus:border-brand"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={!couponInput.trim() || isValidatingCoupon}
+                      onClick={handleApplyCoupon}
+                    >
+                      {isValidatingCoupon ? "..." : "Aplicar"}
+                    </Button>
+                  </div>
+                  {couponError && (
+                    <p className="text-[11px] text-rose-400 flex items-center gap-1 animate-slide-in">
+                      <AlertTriangle className="w-3 h-3 shrink-0" />
+                      {couponError}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 text-xs text-emerald-300 animate-slide-in">
+                    <span className="flex items-center gap-1.5 font-medium min-w-0">
+                      <Tag className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span className="font-mono font-bold">{appliedCoupon.code}</span>
+                      <span className="text-emerald-400/80 truncate">
+                        ({appliedCoupon.discountType === "percentage" ? `${appliedCoupon.discountValue}% OFF` : `AR$ ${formatPrice(appliedCoupon.discountValue)}`})
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="text-white/50 hover:text-white p-0.5 rounded transition-colors ml-2"
+                      aria-label="Quitar cupón"
+                      title="Quitar cupón"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  {couponSuccessMessage && (
+                    <p className="text-[10px] text-emerald-400/90 pl-1">
+                      {couponSuccessMessage}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+
+            {/* Bloque Colapsable de Nota para la Cocina (Minimalista) */}
+            <div className="pt-1">
+              {!showKitchenNote && !kitchenNote ? (
+                <button
+                  type="button"
+                  onClick={() => setShowKitchenNote(true)}
+                  className="text-xs text-cream/70 hover:text-white flex items-center gap-1.5 transition-colors group py-1"
+                >
+                  <Utensils className="w-3.5 h-3.5 text-brand group-hover:scale-110 transition-transform" />
+                  <span>+ Agregar nota para la cocina (opcional)</span>
+                </button>
+              ) : (
+                <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-1.5 animate-slide-in">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="font-bold text-cream/80 flex items-center gap-1.5">
+                      <Utensils className="w-3.5 h-3.5 text-brand" />
+                      Nota para la cocina
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setKitchenNote("");
+                        setShowKitchenNote(false);
+                      }}
+                      className="text-[11px] text-white/40 hover:text-rose-400 transition-colors"
+                    >
+                      Descartar
+                    </button>
+                  </div>
+                  <textarea
+                    value={kitchenNote}
+                    onChange={(e) => setKitchenNote(e.target.value.slice(0, 200))}
+                    placeholder="Ej: Bien cocida, sin orégano, cortar en 8 porciones..."
+                    rows={2}
+                    maxLength={200}
+                    className="w-full bg-black/60 border border-white/15 rounded-xl p-2 text-xs text-cream placeholder:text-cream/30 focus:outline-none focus:border-brand resize-none"
+                  />
+                  <div className="text-[10px] text-cream/40 text-right">
+                    {kitchenNote.length} / 200
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">
               <span className="font-display font-bold text-lg">Total</span>
               <span className="font-body font-extrabold text-2xl tabular-nums">

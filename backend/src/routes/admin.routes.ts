@@ -1,3 +1,4 @@
+import * as couponController from '../controllers/coupon.controller';
 import * as settingsController from '../controllers/settings.controller';
 import { updateSettingsSchema } from '../schemas/settings.schema';
 import { Router } from 'express';
@@ -2586,5 +2587,14 @@ router.put(
 // Parámetros y Configuración Global del Sistema
 router.get('/settings', asyncHandler(settingsController.getAdminSettings));
 router.put('/settings', validate(updateSettingsSchema), asyncHandler(settingsController.updateAdminSettings));
+
+
+// Gestión de Cupones de Descuento
+router.get('/coupons', asyncHandler(couponController.listAdminCoupons));
+router.get('/coupons/:id', asyncHandler(couponController.getAdminCoupon));
+router.post('/coupons', asyncHandler(couponController.createAdminCoupon));
+router.put('/coupons/:id', asyncHandler(couponController.updateAdminCoupon));
+router.patch('/coupons/:id/toggle', asyncHandler(couponController.toggleAdminCoupon));
+router.delete('/coupons/:id', asyncHandler(couponController.deleteAdminCoupon));
 
 export default router;

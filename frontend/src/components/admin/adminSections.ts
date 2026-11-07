@@ -10,6 +10,7 @@ import {
   Sliders,
   Store,
   Tag,
+  Ticket,
   Users,
   Utensils,
 } from "lucide-react";
@@ -66,6 +67,7 @@ export const ADMIN_SECTION_GROUPS: AdminSectionGroup[] = [
         icon: Carrot,
       },
       { to: "/admin/promociones", label: "Promociones", end: false, icon: Tag },
+      { to: "/admin/cupones", label: "Cupones", end: false, icon: Ticket },
     ],
   },
   {
