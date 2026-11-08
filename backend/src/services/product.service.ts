@@ -20,7 +20,10 @@ import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { buildProductPromotionsMap } from './promotion.service';
-import { getGlobalMaxAvailabilityMap } from './availability.service';
+import {
+  getBranchAvailabilityMap,
+  getGlobalMaxAvailabilityMap,
+} from './availability.service';
 
 const PRODUCT_ATTRIBUTES = [
   'id',
@@ -241,7 +244,19 @@ export const listProducts = async (
     outOfStock,
     sort = 'name',
     order = 'asc',
+    branchId,
   } = query;
+
+  // Con branchId el reporte es operativo de una sucursal: validamos que exista
+  // antes de calcular nada y restringimos el universo a los productos que esa
+  // sucursal ofrece (branch_products). Si no, todo producto no asignado daría
+  // 0 unidades y aparecería como agotado sin serlo.
+  if (branchId) {
+    const branch = await Branch.findByPk(branchId, { attributes: ['id'] });
+    if (!branch) {
+      throw new ApiError('BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404);
+    }
+  }
 
   const where: Record<string | symbol, unknown> = {};
   if (categoryId) where.categoryId = categoryId;
@@ -252,17 +267,28 @@ export const listProducts = async (
   // El stock ya no es una columna editable: se calcula desde la receta y los
   // ingredientes de cada sucursal. Filtramos y ordenamos en memoria para que
   // los filtros y el valor mostrado salgan de la misma fuente.
-  const products = await Product.findAll({
+  let products = await Product.findAll({
     where,
     attributes: PRODUCT_ATTRIBUTES,
     include: [{ ...CATEGORY_INCLUDE, where: { isActive: true }, required: true }],
   });
 
+  if (branchId) {
+    const assigned = await BranchProduct.findAll({
+      where: { branchId },
+      attributes: ['productId'],
+    });
+    const assignedIds = new Set(assigned.map((row) => row.productId));
+    products = products.filter((product) => assignedIds.has(product.id));
+  }
+
   const productIds = products.map((product) => product.id);
   const [availability, optionRows, recipeRows] = await Promise.all([
     // El admin ve el stock real aunque las sucursales estén cerradas; el
     // catálogo público sólo considera sucursales abiertas ahora.
-    getGlobalMaxAvailabilityMap(productIds, options.onlyOpen ?? true),
+    branchId
+      ? getBranchAvailabilityMap(branchId, productIds)
+      : getGlobalMaxAvailabilityMap(productIds, options.onlyOpen ?? true),
     ProductOption.findAll({
       where: { productId: { [Op.in]: productIds } },
       attributes: ['productId'],

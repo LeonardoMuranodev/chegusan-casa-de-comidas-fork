@@ -3,6 +3,7 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import cookie from 'cookie';
 import { verifyAccessToken } from './utils/jwt';
 import { logger } from './utils/logger';
+import { env } from './config/env';
 import { Notification, NotificationType } from './models/Notification';
 
 let io: SocketIOServer | null = null;
@@ -23,7 +24,7 @@ export interface PromotionChangedPayload {
 }
 
 export const initSocket = (server: http.Server): SocketIOServer => {
-  const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:5173';
+  const allowedOrigin = env.frontendUrl;
 
   io = new SocketIOServer(server, {
     cors: {

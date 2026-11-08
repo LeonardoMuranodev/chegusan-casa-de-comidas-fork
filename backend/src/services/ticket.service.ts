@@ -23,7 +23,6 @@ export interface TicketCustomization {
 interface TicketOrderDetail {
   quantity: number;
   unitPrice: number;
-  observations?: string | null;
   product?: TicketProduct | null;
   customizations?: TicketCustomization[] | null;
 }
@@ -106,7 +105,7 @@ export interface TicketOrderData {
   branch?: TicketBranch | null;
   user?: TicketOrderUser | null;
   deliveryAddress?: string | null;
-  kitchenNote?: string | null;
+  observations?: string | null;
   orderDetails?: TicketOrderDetail[];
   appliedPromotions?: TicketAppliedPromotion[] | null;
 }
@@ -247,7 +246,6 @@ export const generateOrderPdf = (order: TicketOrderData): Promise<Buffer> =>
       const customizations = sortCustomizations(detail.customizations ?? []);
       ensureSpace(3 + customizations.length);
       const name = detail.product?.name || 'Producto';
-      const obs = detail.observations?.trim();
       doc
         .font('Helvetica-Bold')
         .fontSize(7.5)
@@ -260,12 +258,6 @@ export const generateOrderPdf = (order: TicketOrderData): Promise<Buffer> =>
             width: contentWidth,
             lineBreak: true,
           });
-      }
-      if (obs) {
-        doc
-          .font('Helvetica-Oblique')
-          .fontSize(6.5)
-          .text(`   (${obs})`, { width: contentWidth, lineBreak: true });
       }
       const subtotalLine = fmtMoney(Number(detail.unitPrice) * detail.quantity);
       const qtyInfo = `${detail.quantity} × ${fmtMoney(Number(detail.unitPrice))}`;
@@ -312,6 +304,9 @@ export const generateOrderPdf = (order: TicketOrderData): Promise<Buffer> =>
     labelValue('Método de pago', order.paymentMethod || '—');
     if (order.deliveryAddress?.trim()) {
       labelValue('Dirección de entrega', order.deliveryAddress.trim());
+    }
+    if (order.observations?.trim()) {
+      labelValue('Observaciones', order.observations.trim());
     }
     if (order.user?.first_name) {
       const fullName = [order.user.first_name, order.user.last_name].filter(Boolean).join(' ');

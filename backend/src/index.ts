@@ -1,5 +1,5 @@
+import { env } from './config/env';
 import express, { Express, Request, Response } from 'express';
-import dotenv from 'dotenv';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSpec } from './config/swagger';
@@ -26,13 +26,9 @@ import cookieParser from 'cookie-parser';
 import { loggerMiddleware, attachReqId } from './middlewares/logger.middleware';
 import { logger } from './utils/logger';
 
-import path from 'path';
-
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-
 const app: Express = express();
 app.disable('x-powered-by');
-const port = process.env.PORT || 3000;
+const port = env.port;
 
 app.use(loggerMiddleware);
 app.use(attachReqId);
@@ -83,7 +79,7 @@ const start = async (): Promise<void> => {
   });
 };
 
-if (process.env.NODE_ENV !== 'test') {
+if (!env.isTest) {
   start();
 }
 

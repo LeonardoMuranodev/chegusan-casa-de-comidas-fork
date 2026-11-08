@@ -23,7 +23,7 @@ let clientCookie: string;
 let clientUser: User;
 let testProduct: Product;
 
-describe('Coupons & Kitchen Note Tests', () => {
+describe('Coupons Tests', () => {
   beforeAll(async () => {
     await sequelize.sync({ force: true });
 
@@ -169,7 +169,7 @@ describe('Coupons & Kitchen Note Tests', () => {
     expect(notFoundRes.body.error.code).toBe('COUPON_NOT_FOUND');
   });
 
-  it('crea un pedido con Nota de Cocina y Cupón de Descuento aplicado', async () => {
+  it('crea un pedido con observaciones y cupón de descuento aplicado', async () => {
     const orderRes = await request(app)
       .post('/api/orders')
       .set('Cookie', clientCookie)
@@ -178,14 +178,14 @@ describe('Coupons & Kitchen Note Tests', () => {
         items: [{ productId: testProduct.id, quantity: 1 }],
         paymentMethod: 'Efectivo',
         deliveryAddress: 'Av. Corrientes 1300, CABA',
-        kitchenNote: 'Por favor bien cocida y cortar en 8 porciones',
+        observations: 'Por favor bien cocida y cortar en 8 porciones',
         couponCode: 'PROMO20',
       });
 
     if (orderRes.status !== 201) console.log("ORDER_FAIL_BODY:", JSON.stringify(orderRes.body));
     expect(orderRes.status).toBe(201);
     const order = orderRes.body.data;
-    expect(order.kitchenNote).toBe('Por favor bien cocida y cortar en 8 porciones');
+    expect(order.observations).toBe('Por favor bien cocida y cortar en 8 porciones');
     expect(order.discount).toBe(2000); // 20% de $10.000
     expect(order.total).toBe(8500); // $10.000 - $2.000 + $500 delivery
 
@@ -209,7 +209,7 @@ describe('Coupons & Kitchen Note Tests', () => {
     expect(secondOrderRes.body.error.code).toBe('COUPON_USER_LIMIT_EXCEEDED');
 
     // Cancelar el primer pedido: debe devolver el uso del cupón
-    await cancelOrderByClient(order.id, clientUser.id);
+    await cancelOrderByClient(order.id, clientUser.id, 'Prueba de cancelación con cupón');
 
     const couponAfterCancel = await Coupon.findOne({ where: { code: 'PROMO20' } });
     expect(couponAfterCancel?.currentUses).toBe(0);

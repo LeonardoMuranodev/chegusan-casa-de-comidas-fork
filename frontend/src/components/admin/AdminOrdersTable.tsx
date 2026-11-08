@@ -19,6 +19,7 @@ import RowActions from "../ui/RowActions";
 import Modal from "../ui/Modal";
 import Checkbox from "../ui/Checkbox";
 import { formatDate, formatPrice } from "../../utils/format";
+import { cancellationReasonPrompt } from "../../utils/cancellationReason";
 
 interface ChooserState {
   order: AdminOrderDto;
@@ -52,7 +53,7 @@ export default function AdminOrdersTable({
 }: {
   orders: AdminOrderDto[];
 }) {
-  const { alert } = useModal();
+  const { alert, prompt } = useModal();
   const updateStatus = useUpdateOrderStatus();
   const transitionsMap = useTransitionsMap();
   const advanceTarget = useAdvanceTarget();
@@ -75,7 +76,20 @@ export default function AdminOrdersTable({
   const advance = async (orderId: string, target: string) => {
     if (updateStatus.isPending || busy) return;
     try {
-      await updateStatus.mutateAsync({ id: orderId, status: target });
+      let reason: string | undefined;
+      if (isCancellation(target)) {
+        const prompted = await prompt(
+          cancellationReasonPrompt(String(orderId).slice(0, 8).toUpperCase()),
+        );
+        if (prompted === null) return;
+        reason = prompted;
+      }
+
+      await updateStatus.mutateAsync({
+        id: orderId,
+        status: target,
+        ...(reason ? { reason } : {}),
+      });
       await alert({
         title: "Estado actualizado",
         message: `El pedido pasó a "${target}".`,
@@ -154,8 +168,27 @@ export default function AdminOrdersTable({
     setBusy(true);
     let previous = chooser.order.currentStatus;
     try {
+      const cancellationStep = newStatuses.find((name) => isCancellation(name));
+      let cancellationReason: string | undefined;
+      if (cancellationStep) {
+        const prompted = await prompt(
+          cancellationReasonPrompt(chooser.shortId),
+        );
+        if (prompted === null) {
+          setBusy(false);
+          return;
+        }
+        cancellationReason = prompted;
+      }
+
       for (const next of newStatuses) {
-        await updateStatus.mutateAsync({ id: chooser.order.id, status: next });
+        await updateStatus.mutateAsync({
+          id: chooser.order.id,
+          status: next,
+          ...(cancellationReason && isCancellation(next)
+            ? { reason: cancellationReason }
+            : {}),
+        });
         previous = next;
       }
       setChooser(null);

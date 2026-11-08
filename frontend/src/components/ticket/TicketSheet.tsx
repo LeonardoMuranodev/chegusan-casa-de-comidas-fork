@@ -100,11 +100,6 @@ export default function TicketSheet({
                 AR$ {formatPrice(Number(detail.unitPrice) * detail.quantity)}
               </span>
             </div>
-            {detail.observations?.trim() && (
-              <p className="italic text-ink/60 text-xs">
-                ({detail.observations.trim()})
-              </p>
-            )}
             <CustomizationList
               customizations={detail.customizations}
               className="text-[11px] text-ink/70"
@@ -112,6 +107,18 @@ export default function TicketSheet({
           </div>
         ))}
       </div>
+
+      {order?.observations?.trim() && (
+        <>
+          <div className="border-t-2 border-dashed border-ink/30 my-3" />
+          <p className="font-bold tracking-[0.18em] text-xs text-center">
+            OBSERVACIONES
+          </p>
+          <p className="mt-2 whitespace-pre-line text-xs italic text-ink/70">
+            {order.observations.trim()}
+          </p>
+        </>
+      )}
 
       <div className="border-t-2 border-dashed border-ink/30 my-3" />
 
@@ -148,13 +155,6 @@ export default function TicketSheet({
 
       {order?.deliveryAddress?.trim() && (
         <Row label="Entrega" value={order.deliveryAddress.trim()} />
-      )}
-
-      {order?.kitchenNote?.trim() && (
-        <div className="mt-2 p-2 rounded bg-ink/5 border border-ink/20 text-xs">
-          <p className="font-bold tracking-wider uppercase text-[10px]">Nota para la cocina:</p>
-          <p className="whitespace-pre-line font-medium mt-0.5">{order.kitchenNote.trim()}</p>
-        </div>
       )}
 
       <div className="text-center mt-4">

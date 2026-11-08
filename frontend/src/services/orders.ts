@@ -69,8 +69,11 @@ export interface OrderDto {
   total: number;
   discount: number;
   currentStatus: PedidoEstado;
+  /** Motivo de cancelación; cadena vacía cuando el pedido no fue cancelado. */
+  cancellationReason?: string;
+  /** Observación libre del cliente para todo el pedido; null si no dejó ninguna. */
+  observations?: string | null;
   paymentMethod: string | null;
-  kitchenNote?: string | null;
   creationDate: string;
   estimatedPrepMin?: number | null;
   estimatedTripMin?: number | null;
@@ -98,7 +101,6 @@ export interface OrderDto {
     id: string;
     quantity: number;
     unitPrice: number;
-    observations: string | null;
     product?: { id: string; name: string; price: number };
     /** Snapshot histórico: nombre y precio de las opciones al momento de la compra. */
     customizations?: {
@@ -143,15 +145,14 @@ export function useCreateOrder() {
       items: {
         productId: string;
         quantity: number;
-        observations?: string | null;
         optionIds?: string[];
       }[];
+      observations?: string | null;
       paymentMethod?: string | null;
       branchId?: string | null;
       expectedBranchId?: string | null;
       addressId?: string | null;
       deliveryAddress?: string | null;
-      kitchenNote?: string | null;
       couponCode?: string | null;
       latitude?: number | null;
       longitude?: number | null;
@@ -298,15 +299,28 @@ export function useAdminOrders(query: AdminOrdersQuery = {}) {
 export function useUpdateOrderStatus() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: PedidoEstado }) =>
+    mutationFn: ({
+      id,
+      status,
+      reason,
+    }: {
+      id: string;
+      status: PedidoEstado;
+      /** Obligatorio sólo cuando `status` es Cancelado (15-250 caracteres). */
+      reason?: string;
+    }) =>
       api
-        .patch<{ data: OrderDto }>(`/admin/orders/${id}/status`, { status })
+        .patch<{ data: OrderDto }>(`/admin/orders/${id}/status`, {
+          status,
+          ...(reason ? { reason } : {}),
+        })
         .then((response) => response.data.data),
     onSuccess: (order) => {
       qc.invalidateQueries({ queryKey: ["order", order.id] });
       qc.invalidateQueries({ queryKey: ["adminOrders"] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["orderStats"] });
+      qc.invalidateQueries({ queryKey: ["reports", "orders"] });
     },
   });
 }
@@ -314,15 +328,16 @@ export function useUpdateOrderStatus() {
 export function useCancelOrder() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) =>
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       api
-        .patch<{ data: OrderDto }>(`/orders/${id}/cancel`)
+        .patch<{ data: OrderDto }>(`/orders/${id}/cancel`, { reason })
         .then((response) => response.data.data),
     onSuccess: (order) => {
       qc.invalidateQueries({ queryKey: ["order", order.id] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["orderStats"] });
       qc.invalidateQueries({ queryKey: ["adminOrders"] });
+      qc.invalidateQueries({ queryKey: ["reports", "orders"] });
       // La cancelación devuelve stock, así que el catálogo puede quedar desactualizado.
       qc.invalidateQueries({ queryKey: ["products"] });
       qc.invalidateQueries({ queryKey: ["product"] });

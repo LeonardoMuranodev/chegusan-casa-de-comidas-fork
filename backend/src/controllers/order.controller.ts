@@ -1,5 +1,10 @@
 import { Request, Response } from 'express';
-import { ListOrdersQuery, UpdateOrderStatusInput, EstimatePreviewInput } from '../schemas/order.schema';
+import {
+  CancelOrderInput,
+  ListOrdersQuery,
+  UpdateOrderStatusInput,
+  EstimatePreviewInput,
+} from '../schemas/order.schema';
 import * as orderService from '../services/order.service';
 import type { TopProductsPeriod } from '../services/order.service';
 
@@ -62,8 +67,12 @@ export const getOrder = async (req: Request, res: Response) => {
 };
 
 export const updateOrderStatus = async (req: Request, res: Response) => {
-  const { status } = req.body as UpdateOrderStatusInput;
-  const order = await orderService.updateOrderStatus(req.params.id, status);
+  const { status, reason } = req.body as UpdateOrderStatusInput;
+  const order = await orderService.updateOrderStatus(
+    req.params.id,
+    status,
+    reason,
+  );
   res.json({ data: order });
 };
 
@@ -72,6 +81,11 @@ export const cancelOrder = async (req: Request, res: Response) => {
   if (!userId) {
     throw new Error('cancelOrder requiere requireAuth: no hay usuario en la request.');
   }
-  const order = await orderService.cancelOrderByClient(req.params.id, userId);
+  const { reason } = req.body as CancelOrderInput;
+  const order = await orderService.cancelOrderByClient(
+    req.params.id,
+    userId,
+    reason,
+  );
   res.json({ data: order });
 };

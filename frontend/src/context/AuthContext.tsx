@@ -15,6 +15,8 @@ export interface User {
   last_name?: string;
   email: string;
   rol: string;
+  /** Sucursal asignada al usuario (null si no está atado a una). */
+  branchId?: string | null;
   phone?: string;
   address?: string;
   birth_date?: string;

@@ -50,8 +50,10 @@ export default function Modal({
     const prevFocus = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
 
-    // Foco inicial en el primer control disponible (la X de cierre).
-    const firstFocusable = getFocusable(panel!)[0];
+    // Foco inicial: el control marcado con data-autofocus (por ejemplo el
+    // textarea de un prompt) o, si no hay, el primer control disponible.
+    const preferred = panel?.querySelector<HTMLElement>("[data-autofocus]");
+    const firstFocusable = preferred ?? (panel ? getFocusable(panel)[0] : undefined);
     if (firstFocusable) firstFocusable.focus();
     else panel?.focus();
 

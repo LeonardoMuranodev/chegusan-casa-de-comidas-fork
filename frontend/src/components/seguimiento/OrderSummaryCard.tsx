@@ -44,6 +44,14 @@ export default function OrderSummaryCard({ order }: Props) {
             </span>
           </div>
         ))}
+        {order.observations?.trim() && (
+          <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-xs">
+            <span className="font-bold">Observaciones: </span>
+            <span className="whitespace-pre-line text-white/80">
+              {order.observations.trim()}
+            </span>
+          </div>
+        )}
         {Number(order.discount) > 0 && (
           <div className="grid gap-1.5">
             <div className="flex justify-between">
@@ -56,12 +64,6 @@ export default function OrderSummaryCard({ order }: Props) {
               promotions={order.appliedPromotions}
               className="pl-2 border-l border-emerald-400/20"
             />
-          </div>
-        )}
-        {order.kitchenNote && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-            <span className="font-semibold block text-amber-300 mb-0.5">Nota para la cocina:</span>
-            <p className="italic text-cream/90 whitespace-pre-line">"{order.kitchenNote}"</p>
           </div>
         )}
         <div className="border-t border-white/10 pt-3 flex justify-between items-center">

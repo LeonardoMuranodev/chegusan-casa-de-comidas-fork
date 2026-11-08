@@ -22,7 +22,7 @@ const options: any = {
       { name: 'Products', description: 'Gestion del catalogo de productos' },
       { name: 'Orders', description: 'Gestion de pedidos e historial' },
       { name: 'Users', description: 'Gestion de usuarios (solo administradores)' },
-      { name: 'Roles', description: 'Gestion de roles (solo administradores)' },
+      { name: 'Roles', description: 'Listado de roles disponibles (solo administradores)' },
       { name: 'Branches', description: 'Gestion de sucursales (solo administradores, listado público para catálogo)' },
       { name: 'Categories', description: 'Gestion de categorías (solo administradores, listado público para catálogo)' },
       { name: 'Promotions', description: 'Gestion de promociones (solo administradores)' },

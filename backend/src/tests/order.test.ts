@@ -9,6 +9,9 @@ import {
   type OrderStatus,
 } from '../schemas/order.schema';
 
+/** Motivo válido (>= 15 caracteres) reutilizado por las cancelaciones de prueba. */
+const CANCEL_REASON = 'Motivo de cancelación de prueba';
+
 describe('Order Controller Tests', () => {
   let userCookie: string;
   let adminCookie: string;
@@ -117,8 +120,7 @@ describe('Order Controller Tests', () => {
           items: [
             {
               productId: testProductId,
-              quantity: 1,
-              observations: 'Sin cebolla'
+              quantity: 1
             }
           ]
         });
@@ -126,6 +128,49 @@ describe('Order Controller Tests', () => {
       expect(response.status).toBe(201);
       expect(response.body.data).toHaveProperty('id');
       expect(response.body.data.currentStatus).toBe('Confirmado');
+    });
+
+    it('guarda la observación del pedido', async () => {
+      const observations = 'Entregar en portería, tocar timbre 3B';
+      const response = await request(app)
+        .post('/api/orders')
+        .set('Cookie', userCookie)
+        .send({
+          branchId: testBranchId,
+          paymentMethod: 'Efectivo',
+          observations,
+          items: [{ productId: testProductId, quantity: 5 }]
+        });
+
+      expect(response.status).toBe(201);
+      expect(response.body.data.observations).toBe(observations);
+    });
+
+    it('rechaza observaciones de más de 250 caracteres', async () => {
+      const response = await request(app)
+        .post('/api/orders')
+        .set('Cookie', userCookie)
+        .send({
+          branchId: testBranchId,
+          observations: 'a'.repeat(251),
+          items: [{ productId: testProductId, quantity: 5 }]
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('deja las observaciones en null cuando no se envían', async () => {
+      const response = await request(app)
+        .post('/api/orders')
+        .set('Cookie', userCookie)
+        .send({
+          branchId: testBranchId,
+          items: [{ productId: testProductId, quantity: 5 }]
+        });
+
+      expect(response.status).toBe(201);
+      expect(response.body.data.observations).toBeNull();
     });
 
     it('should fail if details are missing', async () => {
@@ -156,11 +201,11 @@ describe('Order Controller Tests', () => {
         creationDate: new Date(),
       });
 
-    const setStatus = (id: string, status: string) =>
+    const setStatus = (id: string, status: string, reason = CANCEL_REASON) =>
       request(app)
         .patch(`/api/admin/orders/${id}/status`)
         .set('Cookie', adminCookie)
-        .send({ status });
+        .send({ status, reason });
 
     const ADVANCES: [OrderStatus, OrderStatus][] = [
       ['Pendiente', 'Confirmado'],
@@ -255,6 +300,64 @@ describe('Order Controller Tests', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.data.currentStatus).toBe('Cancelado');
+    });
+
+    it('debe guardar el motivo de cancelación', async () => {
+      const order = await makeOrder('Confirmado');
+
+      const response = await setStatus(order.id, 'Cancelado', CANCEL_REASON);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.cancellationReason).toBe(CANCEL_REASON);
+    });
+
+    it('debe aceptar un motivo de exactamente 15 caracteres', async () => {
+      const order = await makeOrder('Confirmado');
+
+      const response = await setStatus(order.id, 'Cancelado', '123456789012345');
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.cancellationReason).toBe('123456789012345');
+    });
+
+    it('debe aceptar un motivo de exactamente 250 caracteres', async () => {
+      const order = await makeOrder('Confirmado');
+      const reason = 'a'.repeat(250);
+
+      const response = await setStatus(order.id, 'Cancelado', reason);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.cancellationReason).toBe(reason);
+    });
+
+    it('debe rechazar cancelar sin motivo', async () => {
+      const order = await makeOrder('Confirmado');
+
+      const response = await setStatus(order.id, 'Cancelado', '');
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.issues[0].field).toBe('reason');
+    });
+
+    it('debe rechazar un motivo de 14 caracteres', async () => {
+      const order = await makeOrder('Confirmado');
+
+      const response = await setStatus(order.id, 'Cancelado', '12345678901234');
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.issues[0].field).toBe('reason');
+    });
+
+    it('debe rechazar un motivo de 251 caracteres', async () => {
+      const order = await makeOrder('Confirmado');
+
+      const response = await setStatus(order.id, 'Cancelado', 'a'.repeat(251));
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.issues[0].field).toBe('reason');
     });
 
     it.each(REJECTED)('debe rechazar pasar de %s a %s', async (from, to) => {
@@ -553,8 +656,11 @@ describe('Order Controller Tests', () => {
         creationDate: new Date(),
       });
 
-    const cancel = (id: string, cookie = userCookie) =>
-      request(app).patch(`/api/orders/${id}/cancel`).set('Cookie', cookie);
+    const cancel = (id: string, cookie = userCookie, reason = CANCEL_REASON) =>
+      request(app)
+        .patch(`/api/orders/${id}/cancel`)
+        .set('Cookie', cookie)
+        .send({ reason });
 
     it('debe permitir al cliente cancelar su propio pedido Pendiente', async () => {
       const order = await makeOrder('Pendiente');
@@ -572,6 +678,35 @@ describe('Order Controller Tests', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.data.currentStatus).toBe('Cancelado');
+    });
+
+    it('debe guardar el motivo indicado por el cliente', async () => {
+      const order = await makeOrder('Pendiente');
+
+      const response = await cancel(order.id, userCookie, CANCEL_REASON);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.cancellationReason).toBe(CANCEL_REASON);
+    });
+
+    it('debe rechazar la cancelación sin motivo', async () => {
+      const order = await makeOrder('Pendiente');
+
+      const response = await cancel(order.id, userCookie, '');
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.issues[0].field).toBe('reason');
+    });
+
+    it('debe rechazar un motivo de 14 caracteres', async () => {
+      const order = await makeOrder('Pendiente');
+
+      const response = await cancel(order.id, userCookie, '12345678901234');
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.issues[0].field).toBe('reason');
     });
 
     it('debe registrar la cancelacion en el historial', async () => {

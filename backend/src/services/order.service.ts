@@ -2,9 +2,9 @@ import { isBranchOpenNow } from '../utils/schedule';
 import { notifyAdmin, notifyUser, broadcastStockUpdate } from '../socket';
 import { Branch, Coupon, BranchIngredient, BranchSchedule, BranchProduct, Ingredient, Order, OrderDetail, OrderDetailCustomization, OrderDetailIngredient, OrderPromotion, ProductIngredient, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
 import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
-import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus } from '../schemas/order.schema';
+import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus, cancellationReasonSchema } from '../schemas/order.schema';
 import { getOrderStatusConfig, OrderStatusConfig } from './orderStatus.service';
-import { ZodError, ZodIssueCode } from 'zod';
+import { ZodError, ZodIssueCode, z } from 'zod';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { geocodeAddress } from '../utils/geocode';
@@ -371,12 +371,12 @@ const resolveMainAddressCoords = async (authUserId: string) => {
   }
 };
 
-const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'deliveryLatitude', 'deliveryLongitude', 'currentStatus', 'total', 'discount', 'paymentMethod', 'kitchenNote', 'creationDate', 'estimatedPrepMin', 'estimatedTripMin', 'estimatedDeliveryAt', 'createdAt', 'updatedAt'];
+const ORDER_ATTRIBUTES = ['id', 'userId', 'branchId', 'addressId', 'deliveryAddress', 'deliveryLatitude', 'deliveryLongitude', 'currentStatus', 'cancellationReason', 'observations', 'total', 'discount', 'paymentMethod', 'creationDate', 'estimatedPrepMin', 'estimatedTripMin', 'estimatedDeliveryAt', 'createdAt', 'updatedAt'];
 
 const ORDER_DETAIL_INCLUDE = {
   model: OrderDetail,
   as: 'orderDetails',
-  attributes: ['id', 'productId', 'quantity', 'unitPrice', 'observations'],
+  attributes: ['id', 'productId', 'quantity', 'unitPrice'],
   include: [
     { model: Product, as: 'product', attributes: ['id', 'name', 'price'] },
     {
@@ -1173,10 +1173,10 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         deliveryLatitude: snapshotLat,
         deliveryLongitude: snapshotLng,
         currentStatus: initialStatus,
+        observations: input.observations?.trim() || null,
         total: finalOrderTotal,
         discount: Number(discount.toFixed(2)),
         paymentMethod: input.paymentMethod ?? null,
-        kitchenNote: input.kitchenNote?.trim() || null,
         creationDate: creationBase,
         estimatedPrepMin,
         estimatedTripMin,
@@ -1212,7 +1212,6 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         productId: resolved.item.productId,
         quantity: resolved.item.quantity,
         unitPrice: resolved.unitPrice,
-        observations: resolved.item.observations ?? null,
       })),
       { transaction: t, returning: true },
     );
@@ -1413,7 +1412,24 @@ export const getOrderById = async (id: string, authUserId?: string, isAdmin?: bo
   return order;
 };
 
-export const updateOrderStatus = async (id: string, nextStatus: string) => {
+/**
+ * Valida el motivo cuando el pedido pasa a un estado de cancelación.
+ * Lanza el ZodError original para que el errorHandler responda con el mismo
+ * formato 400 VALIDATION_ERROR que el resto de los bodies.
+ */
+const parseCancellationReason = (reason?: string): string => {
+  // Se valida dentro de un objeto para que el issue tenga path 'reason' y el
+  // errorHandler devuelva issues[0].field === 'reason'.
+  const parsed = z.object({ reason: cancellationReasonSchema }).safeParse({ reason });
+  if (!parsed.success) throw parsed.error;
+  return parsed.data.reason;
+};
+
+export const updateOrderStatus = async (
+  id: string,
+  nextStatus: string,
+  reason?: string,
+) => {
   const config = await getOrderStatusConfig();
   // Estado fuera del catálogo configurado: mismo contrato de error que el
   // z.enum histórico (400 VALIDATION_ERROR con issues[0].field === 'status').
@@ -1443,7 +1459,12 @@ export const updateOrderStatus = async (id: string, nextStatus: string) => {
       );
     }
 
-    await applyStatusChange(order, nextStatus, t, config);
+    const isCancellation = config.byName.get(nextStatus)?.isCancellation ?? false;
+    const normalizedReason = isCancellation
+      ? parseCancellationReason(reason)
+      : '';
+
+    await applyStatusChange(order, nextStatus, t, config, normalizedReason);
 
     const updatedOrder = await Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
@@ -1523,24 +1544,28 @@ const applyStatusChange = async (
   nextStatus: string,
   t: Transaction,
   config: OrderStatusConfig,
+  reason = '',
 ) => {
   const statusDef = config.byName.get(nextStatus);
+  const isCancellation = statusDef?.isCancellation ?? false;
+
   // Al salir a la calle el prep ya no cuenta: el ETA pasa a ser ahora + viaje.
   // El rol `triggersDeliveryEta` marca cuál es ese estado (configurable). Si
   // el viaje es desconocido (retiro o sin ruta) se conserva el ETA original.
+  const changes: Record<string, unknown> = { currentStatus: nextStatus };
   if (statusDef?.triggersDeliveryEta) {
     const typed = order as unknown as { estimatedTripMin: number | null };
     if (typed.estimatedTripMin != null) {
-      await order.update(
-        { currentStatus: nextStatus, estimatedDeliveryAt: new Date(Date.now() + typed.estimatedTripMin * 60_000) },
-        { transaction: t },
+      changes.estimatedDeliveryAt = new Date(
+        Date.now() + typed.estimatedTripMin * 60_000,
       );
-    } else {
-      await order.update({ currentStatus: nextStatus }, { transaction: t });
     }
-  } else {
-    await order.update({ currentStatus: nextStatus }, { transaction: t });
   }
+  // El motivo ya viene validado (15-250) desde updateOrderStatus o
+  // cancelOrderByClient; en transiciones normales se ignora.
+  if (isCancellation) changes.cancellationReason = reason;
+
+  await order.update(changes, { transaction: t });
 
   // Si el pedido pasa a un estado marcado como cancelación se libera el stock.
   // Los ingredientes se restituyen desde el snapshot del pedido; los detalles
@@ -1630,7 +1655,11 @@ const applyStatusChange = async (
  * estado ya en 'Cancelado' y cae en la validación de estado: el stock se restituye
  * exactamente una vez.
  */
-export const cancelOrderByClient = async (id: string, authUserId: string) => {
+export const cancelOrderByClient = async (
+  id: string,
+  authUserId: string,
+  reason?: string,
+) => {
   const config = await getOrderStatusConfig();
   return sequelize.transaction(async (t) => {
     const order = await Order.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
@@ -1660,7 +1689,14 @@ export const cancelOrderByClient = async (id: string, authUserId: string) => {
         500,
       );
     }
-    await applyStatusChange(order, cancellationStatus, t, config);
+    const normalizedReason = parseCancellationReason(reason);
+    await applyStatusChange(
+      order,
+      cancellationStatus,
+      t,
+      config,
+      normalizedReason,
+    );
 
     const cancelledOrder = await Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,

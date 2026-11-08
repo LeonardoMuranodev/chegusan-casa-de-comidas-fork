@@ -36,11 +36,15 @@ export interface ProductPayload {
 
 // Admin usa las mismas rutas /products (GET público, POST/PATCH/DELETE protegidos con requireRole administrador)
 // Reutiliza backend/src/routes/product.routes.ts
-export function useAdminProducts(query: AdminProductsQuery = {}) {
+export function useAdminProducts(
+  query: AdminProductsQuery = {},
+  options: { enabled?: boolean } = {},
+) {
   const {
     page = 1,
     limit = 20,
     categoryId,
+    branchId,
     isAvailable,
     search,
     stockMax,
@@ -54,6 +58,7 @@ export function useAdminProducts(query: AdminProductsQuery = {}) {
       page,
       limit,
       categoryId,
+      branchId,
       isAvailable,
       search,
       stockMax,
@@ -68,6 +73,7 @@ export function useAdminProducts(query: AdminProductsQuery = {}) {
             page,
             limit,
             categoryId,
+            branchId,
             isAvailable,
             search,
             stockMax,
@@ -78,6 +84,7 @@ export function useAdminProducts(query: AdminProductsQuery = {}) {
         })
         .then((response) => response.data),
     staleTime: 0,
+    enabled: options.enabled ?? true,
   });
 }
 

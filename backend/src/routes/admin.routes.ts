@@ -4,7 +4,6 @@ import { updateSettingsSchema } from '../schemas/settings.schema';
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate';
-import { createRoleSchema, roleParamsSchema, updateRoleSchema } from '../schemas/role.schema';
 import {
   createUserSchema,
   setUserStatusSchema,
@@ -58,6 +57,7 @@ import {
 import {
   ordersByBranchQuerySchema,
   ordersByStatusQuerySchema,
+  ordersByDayQuerySchema,
   avgDeliveryTimeQuerySchema,
   orderStatusTimesQuerySchema,
   cancelledOrdersQuerySchema,
@@ -316,7 +316,7 @@ router.patch(
  * /admin/roles:
  *   get:
  *     tags: [Roles]
- *     summary: Listar roles del sistema
+ *     summary: Listar roles disponibles
  *     security:
  *       - bearerAuth: []
  *     responses:
@@ -326,103 +326,6 @@ router.patch(
  *         description: Accion solo para administradores
  */
 router.get('/roles', asyncHandler(roleController.listRoles));
-
-/**
- * @swagger
- * /admin/roles:
- *   post:
- *     tags: [Roles]
- *     summary: Crear un nuevo rol (roles dinamicos)
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [name]
- *             properties:
- *               name: { type: string, minLength: 2, maxLength: 50 }
- *     responses:
- *       201:
- *         description: Rol creado
- *       403:
- *         description: Accion solo para administradores
- *       409:
- *         description: Ya existe un rol con ese nombre
- */
-router.post('/roles', validate(createRoleSchema), asyncHandler(roleController.createRole));
-
-/**
- * @swagger
- * /admin/roles/{id}:
- *   patch:
- *     tags: [Roles]
- *     summary: Renombrar un rol
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema: { type: string, format: uuid }
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [name]
- *             properties:
- *               name: { type: string, minLength: 2, maxLength: 50 }
- *     responses:
- *       200:
- *         description: Rol actualizado
- *       403:
- *         description: Accion solo para administradores
- *       404:
- *         description: Rol no encontrado
- *       409:
- *         description: Ya existe un rol con ese nombre
- */
-router.patch(
-  '/roles/:id',
-  validate(roleParamsSchema, 'params'),
-  validate(updateRoleSchema),
-  asyncHandler(roleController.updateRole),
-);
-
-/**
- * @swagger
- * /admin/roles/{id}:
- *   delete:
- *     tags: [Roles]
- *     summary: Eliminar un rol (con guardas)
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema: { type: string, format: uuid }
- *     responses:
- *       204:
- *         description: Rol eliminado
- *       400:
- *         description: Rol de sistema no puede eliminarse
- *       403:
- *         description: Accion solo para administradores
- *       404:
- *         description: Rol no encontrado
- *       409:
- *         description: Rol asignado a usuarios
- */
-router.delete(
-  '/roles/:id',
-  validate(roleParamsSchema, 'params'),
-  asyncHandler(roleController.deleteRole),
-);
 
 /**
  * @swagger
@@ -1083,6 +986,14 @@ router.patch(
  *                 type: string
  *                 enum: [Pendiente, Confirmado, En preparación, Listo para entregar, Despachado, En camino, Entregado, Cancelado]
  *                 example: En preparación
+ *               reason:
+ *                 type: string
+ *                 description: >-
+ *                   Motivo de cancelación. Obligatorio cuando `status` es un
+ *                   estado de cancelación; se ignora en las demás transiciones.
+ *                 minLength: 15
+ *                 maxLength: 250
+ *                 example: El cliente pidió cancelar por demora
  *     responses:
  *       200:
  *         description: Pedido actualizado con su historial
@@ -1843,6 +1754,76 @@ router.get(
 
 /**
  * @swagger
+ * /admin/reports/orders/by-day:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Pedidos por día
+ *     description: >
+ *       Cantidad de pedidos agrupados por día calendario en la zona
+ *       America/Argentina/Buenos_Aires. Incluye todos los pedidos (también
+ *       cancelados) y rellena con 0 los días sin actividad. Sin `period`
+ *       devuelve el mes actual.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *       - in: query
+ *         name: branchId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filtrar por sucursal
+ *     responses:
+ *       200:
+ *         description: Pedidos por día
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       date: { type: string, format: date }
+ *                       ordersCount: { type: integer }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     ordersCount: { type: integer }
+ *                     days: { type: integer }
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/orders/by-day',
+  validate(ordersByDayQuerySchema, 'query'),
+  asyncHandler(ordersReportController.getOrdersByDayController),
+);
+
+/**
+ * @swagger
  * /admin/reports/orders/avg-delivery-time:
  *   get:
  *     tags: [Reports]
@@ -2078,7 +2059,15 @@ router.get(
  *                       date: { type: string, format: date-time }
  *                       branchName: { type: string }
  *                       total: { type: integer }
- *                       cancellationReason: { type: string, nullable: true }
+ *                       cancellationReason:
+ *                         type: string
+ *                         minLength: 15
+ *                         maxLength: 250
+ *                         description: >-
+ *                           Motivo registrado al cancelar. Nunca es null: los
+ *                           pedidos cancelados antes de esta funcionalidad
+ *                           devuelven "Sin motivo registrado".
+ *                         example: El cliente pidió cancelar por demora
  *                 pagination:
  *                   type: object
  *                   properties:

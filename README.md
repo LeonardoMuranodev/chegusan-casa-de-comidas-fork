@@ -200,7 +200,13 @@ cp .env.example .env
 Luego editar `.env` reemplazando al menos:
 
 - `JWT_SECRET` → un secreto seguro (por ejemplo, el resultado de `openssl rand -hex 32`).
+- `JWT_REFRESH_SECRET` → otro secreto distinto del anterior (por ejemplo, `openssl rand -hex 32`).
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_PHONE` → las credenciales del administrador inicial.
+
+> El backend carga el `.env` de la raíz por ruta absoluta, así que funciona
+> tanto con `docker compose up` como con `npm run dev` desde `backend/`.
+> Si faltan `DATABASE_URL`, `JWT_SECRET` o `JWT_REFRESH_SECRET`, el arranque
+> falla con un mensaje indicando cuáles faltan.
 
 El archivo `.env` está excluido de Git (`.gitignore`), por lo que las credenciales
 no se comparten con el repositorio.
@@ -336,7 +342,6 @@ PostgreSQL ni aplica migraciones. Para usarlo:
 2. **Backend** (`backend/`):
    ```bash
    cd backend
-   cp .env.example .env        # apunta DATABASE_URL a localhost
    npm install
    npm run db:migrate
    npm run db:seed:all         # roles, admin, estados y categorías
@@ -360,9 +365,12 @@ PostgreSQL ni aplica migraciones. Para usarlo:
 | Variable | Descripción | Requerida |
 |---|---|---|
 | `PORT` | Puerto del servidor Express (default `3000`). | No |
-| `DATABASE_URL` | Cadena de conexión a PostgreSQL (con Docker apunta al servicio `db`). | Sí |
-| `JWT_SECRET` | Secreto para firmar los tokens JWT. Debe cambiarse en entornos distintos de desarrollo. | Sí |
+| `DATABASE_URL` | Cadena de conexión a PostgreSQL. Con Docker apunta al servicio `db`; para `npm run dev` local, a `localhost`. | Sí |
+| `JWT_SECRET` | Secreto para firmar los access tokens. Debe cambiarse en entornos distintos de desarrollo. | Sí |
+| `JWT_REFRESH_SECRET` | Secreto para firmar los refresh tokens. Debe ser distinto de `JWT_SECRET`. | Sí |
 | `NODE_ENV` | Entorno de ejecución (default `development`). | No |
+| `FRONTEND_URL` | URL del frontend para CORS, Socket.IO y recuperación de contraseña (default `http://localhost:5173`). | No |
+| `LOG_LEVEL` | Nivel de logs de pino (default `info`). | No |
 | `VITE_API_URL` | URL base de la API para el frontend (default `http://localhost:3000`). | No |
 | `ADMIN_EMAIL` | Email del administrador inicial (seed). | No (default `admin@chegusan.ar`) |
 | `ADMIN_PASSWORD` | Contraseña del administrador inicial (seed). | No (default `Admin123`) |

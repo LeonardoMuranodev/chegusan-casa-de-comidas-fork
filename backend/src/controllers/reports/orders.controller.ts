@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import {
   getOrdersByBranch,
   getOrdersByStatus,
+  getOrdersByDay,
   getAvgDeliveryTime,
   getOrderStatusTimes,
   getCancelledOrders,
@@ -9,6 +10,7 @@ import {
 import type {
   OrdersByBranchQuery,
   OrdersByStatusQuery,
+  OrdersByDayQuery,
   AvgDeliveryTimeQuery,
   OrderStatusTimesQuery,
   CancelledOrdersQuery,
@@ -21,6 +23,11 @@ export const getOrdersByBranchController = async (req: Request, res: Response) =
 
 export const getOrdersByStatusController = async (req: Request, res: Response) => {
   const result = await getOrdersByStatus(req.query as unknown as OrdersByStatusQuery);
+  res.json(result);
+};
+
+export const getOrdersByDayController = async (req: Request, res: Response) => {
+  const result = await getOrdersByDay(req.query as unknown as OrdersByDayQuery);
   res.json(result);
 };
 

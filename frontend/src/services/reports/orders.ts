@@ -48,6 +48,26 @@ export interface OrdersByStatusResponse {
   };
 }
 
+export interface OrdersByDayQuery {
+  period?: ReportPeriod;
+  month?: string;
+  week?: number;
+  branchId?: string;
+}
+
+export interface OrdersByDayDto {
+  date: string;
+  ordersCount: number;
+}
+
+export interface OrdersByDayResponse {
+  data: OrdersByDayDto[];
+  totals: {
+    ordersCount: number;
+    days: number;
+  };
+}
+
 export interface AvgDeliveryTimeQuery {
   period?: ReportPeriod;
   month?: string;
@@ -115,7 +135,7 @@ export interface CancelledOrdersDto {
   date: string;
   branchName: string;
   total: number;
-  cancellationReason: string | null;
+  cancellationReason: string;
 }
 
 export interface CancelledOrdersTotals {
@@ -171,6 +191,19 @@ export function useOrdersByStatus(query: OrdersByStatusQuery = {}) {
       api
         .get<OrdersByStatusResponse>(`${BASE_PATH}/by-status`, {
           params: periodParams(query),
+        })
+        .then((response) => response.data),
+  });
+}
+
+export function useOrdersByDay(query: OrdersByDayQuery = {}) {
+  const { period, month, week, branchId } = query;
+  return useQuery({
+    queryKey: ["reports", "orders", "by-day", period, month, week, branchId],
+    queryFn: () =>
+      api
+        .get<OrdersByDayResponse>(`${BASE_PATH}/by-day`, {
+          params: { ...periodParams(query), ...(branchId ? { branchId } : {}) },
         })
         .then((response) => response.data),
   });

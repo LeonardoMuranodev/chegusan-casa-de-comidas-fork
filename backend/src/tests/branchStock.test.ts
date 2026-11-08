@@ -409,7 +409,8 @@ describe('Branch Stock Management & Smart Routing Tests', () => {
       // Cancelar pedido
       const cancelRes = await request(app)
         .patch(`/api/orders/${orderId}/cancel`)
-        .set('Cookie', clientCookie);
+        .set('Cookie', clientCookie)
+        .send({ reason: 'Motivo de cancelación de prueba' });
 
       expect(cancelRes.status).toBe(200);
 
