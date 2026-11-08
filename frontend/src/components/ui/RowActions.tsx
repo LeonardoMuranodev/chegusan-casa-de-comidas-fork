@@ -24,6 +24,13 @@ interface MenuCoords {
 }
 
 const MENU_GAP = 4;
+const MENU_MAX_HEIGHT = 280;
+const MENU_ITEM_HEIGHT = 36;
+const MENU_PADDING = 12;
+
+function estimateMenuHeight(itemCount: number) {
+  return Math.min(MENU_MAX_HEIGHT, itemCount * MENU_ITEM_HEIGHT + MENU_PADDING);
+}
 
 /**
  * Menú kebab por fila con la estética del InputSelect:
@@ -41,19 +48,27 @@ export default function RowActions({ label, items }: RowActionsProps) {
     if (focusButton) buttonRef.current?.focus();
   };
 
-  // Posición fija bajo el trigger, alineada a la derecha.
+  // Posición junto al trigger, alineada a la derecha.
   // Por portal: ningún ancestro con overflow la recorte.
-  // Siempre pegado al botón, aunque se salga de la tabla/viewport.
   const updateCoords = () => {
     const el = buttonRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const width = Math.max(rect.width, 190);
-    setCoords({
-      top: rect.bottom + MENU_GAP,
-      left: rect.right - width,
-      minWidth: width,
-    });
+    const neededHeight = estimateMenuHeight(items.length);
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const shouldOpenUp =
+      spaceBelow < neededHeight + MENU_GAP &&
+      rect.top > neededHeight + MENU_GAP;
+    const rawTop = shouldOpenUp
+      ? rect.top - neededHeight - MENU_GAP
+      : rect.bottom + MENU_GAP;
+    const top = Math.min(
+      Math.max(rawTop, MENU_GAP),
+      Math.max(window.innerHeight - neededHeight - MENU_GAP, MENU_GAP),
+    );
+    const left = Math.max(rect.right - width, MENU_GAP);
+    setCoords({ top, left, minWidth: width });
   };
 
   useLayoutEffect(() => {
