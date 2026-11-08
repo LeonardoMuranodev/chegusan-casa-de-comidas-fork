@@ -16,6 +16,7 @@ import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
+import { useScrollLock } from "../../hooks/useScrollLock";
 import { getErrorMessage } from "../../services/api";
 import { formatDateDMY, formatPrice } from "../../utils/format";
 import {
@@ -54,6 +55,7 @@ export default function AdminCuponesPage() {
 
   // Estado para el modal de alta / edición
   const [modalOpen, setModalOpen] = useState(false);
+  useScrollLock(modalOpen);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
   const [formCode, setFormCode] = useState("");
   const [formDescription, setFormDescription] = useState("");

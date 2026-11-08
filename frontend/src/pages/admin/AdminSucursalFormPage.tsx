@@ -22,6 +22,7 @@ import AddressFields from "../../components/AddressFields";
 import AddressMapField from "../../components/map/AddressMapField";
 import { branchIconActive } from "../../components/map/leafletIcons";
 import { ApiError, getErrorMessage } from "../../services/api";
+import { useScrollLock } from "../../hooks/useScrollLock";
 import {
   useBranch,
   useBranches,
@@ -64,6 +65,7 @@ export default function AdminSucursalFormPage() {
   const [activeDayTab, setActiveDayTab] = useState<number>(1);
   // Estado para el modal de copiar horarios
   const [showCopyModal, setShowCopyModal] = useState<boolean>(false);
+  useScrollLock(showCopyModal);
   const [copyTargetDays, setCopyTargetDays] = useState<number[]>([]);
   const [copySuccessMessage, setCopySuccessMessage] = useState<string | null>(null);
 
