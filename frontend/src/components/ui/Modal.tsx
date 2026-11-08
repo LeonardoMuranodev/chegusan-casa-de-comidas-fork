@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import Button from "./Button";
+import { useScrollLock } from "../../hooks/useScrollLock";
 
 export interface ModalAction {
   label: string;
@@ -41,6 +42,9 @@ export default function Modal({
   onCloseRef.current = onClose;
   const titleId = useId();
   const messageId = useId();
+
+  // Bloquea el scroll del fondo mientras el modal está montado.
+  useScrollLock();
 
   useEffect(() => {
     const prevFocus = document.activeElement as HTMLElement | null;

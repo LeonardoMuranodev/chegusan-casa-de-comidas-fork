@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { useState, type ReactNode } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { useScrollLock } from '../hooks/useScrollLock';
+import Modal from '../components/ui/Modal';
 
 function Lock({ active = true }: { active?: boolean }) {
   useScrollLock(active);
@@ -88,6 +89,43 @@ describe('useScrollLock', () => {
     expect(document.body.style.overflow).toBe('hidden');
 
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('');
+  });
+});
+
+describe('Modal — bloqueo de scroll', () => {
+  afterEach(() => {
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+  });
+
+  it('bloquea el scroll del fondo mientras está abierto', () => {
+    const { unmount } = render(
+      <Modal title="Aviso" message="Mensaje" onClose={() => {}} />,
+    );
+
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.documentElement.style.overflow).toBe('hidden');
+
+    unmount();
+    expect(document.body.style.overflow).toBe('');
+    expect(document.documentElement.style.overflow).toBe('');
+  });
+
+  it('bloquea el scroll al abrirse y lo restaura al cerrarse con Escape', () => {
+    function Host() {
+      const [open, setOpen] = useState(true);
+      if (!open) return null;
+      return (
+        <Modal title="Aviso" message="Mensaje" onClose={() => setOpen(false)} />
+      );
+    }
+    render(<Host />);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.body.style.overflow).toBe('');

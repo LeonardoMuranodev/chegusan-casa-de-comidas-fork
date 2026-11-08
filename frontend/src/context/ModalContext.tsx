@@ -2,7 +2,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useState,
   type ReactNode,
 } from "react";
@@ -96,18 +95,6 @@ export function ModalProvider({ children }: { children: ReactNode }) {
   const openDeleteAccount = useCallback((onError?: (message: string) => void) => {
     setDeleteState({ busy: false, onError });
   }, []);
-
-  const anyOpen = !!dialog || logoutOpen || !!deleteState;
-
-  // Bloquea el scroll del fondo mientras haya un diálogo abierto.
-  useEffect(() => {
-    if (!anyOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [anyOpen]);
 
   const handleLogout = useCallback(async () => {
     try {
