@@ -60,13 +60,15 @@ export default function RowActions({ label, items }: RowActionsProps) {
     const shouldOpenUp =
       spaceBelow < neededHeight + MENU_GAP &&
       rect.top > neededHeight + MENU_GAP;
-    setCoords({
-      top: shouldOpenUp
-        ? rect.top - neededHeight - MENU_GAP
-        : rect.bottom + MENU_GAP,
-      left: rect.right - width,
-      minWidth: width,
-    });
+    const rawTop = shouldOpenUp
+      ? rect.top - neededHeight - MENU_GAP
+      : rect.bottom + MENU_GAP;
+    const top = Math.min(
+      Math.max(rawTop, MENU_GAP),
+      Math.max(window.innerHeight - neededHeight - MENU_GAP, MENU_GAP),
+    );
+    const left = Math.max(rect.right - width, MENU_GAP);
+    setCoords({ top, left, minWidth: width });
   };
 
   useLayoutEffect(() => {
