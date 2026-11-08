@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
+import { useScrollLock } from "../../hooks/useScrollLock";
 import Brand from "../Brand";
 import { NAV_LINKS } from "./navLinks";
 
@@ -36,11 +37,12 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  // Diálogo mobile: foco inicial, trap de Tab, Escape y scroll-lock.
+  // Diálogo mobile: bloquea el scroll del fondo mientras está montado.
+  useScrollLock();
+
+  // Diálogo mobile: foco inicial, trap de Tab y Escape.
   useEffect(() => {
     overlayRef.current?.querySelector<HTMLElement>("button")?.focus();
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -69,7 +71,6 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
-      document.body.style.overflow = prevOverflow;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

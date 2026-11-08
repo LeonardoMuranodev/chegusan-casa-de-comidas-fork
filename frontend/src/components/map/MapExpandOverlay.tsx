@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useScrollLock } from "../../hooks/useScrollLock";
 
 interface MapExpandOverlayProps {
   onClose: () => void;
@@ -30,6 +31,10 @@ export default function MapExpandOverlay({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  // Bloquea el scroll del fondo mientras el mapa está ampliado
+  // (body y <html>: en mobile el scrollbar vive en el elemento raíz).
+  useScrollLock();
+
   useEffect(() => {
     const prevFocus = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
@@ -42,19 +47,8 @@ export default function MapExpandOverlay({
     };
     document.addEventListener("keydown", onKeyDown, true);
 
-    // Bloquea el scroll del fondo mientras el mapa está ampliado. Se bloquea
-    // también el elemento raíz: en mobile el scrollbar vive en <html> y el
-    // overflow del body no lo frena.
-    const root = document.documentElement;
-    const prevRootOverflow = root.style.overflow;
-    const prevBodyOverflow = document.body.style.overflow;
-    root.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
-      root.style.overflow = prevRootOverflow;
-      document.body.style.overflow = prevBodyOverflow;
       prevFocus?.focus?.();
     };
   }, []);
