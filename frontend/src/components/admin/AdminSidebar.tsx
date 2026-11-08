@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { useModal } from "../../context/ModalContext";
+import { useScrollLock } from "../../hooks/useScrollLock";
 import { ADMIN_SECTION_GROUPS } from "./adminSections";
 
 interface AdminSidebarProps {
@@ -22,6 +23,9 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
     onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
+
+  // Drawer mobile: bloquea el scroll del fondo mientras está abierto.
+  useScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
