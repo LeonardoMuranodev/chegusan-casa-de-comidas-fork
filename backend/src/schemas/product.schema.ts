@@ -65,6 +65,9 @@ export const productQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   categoryId: z.string().uuid().optional(),
+  // Cuando viene, el stock (y los filtros stockMax/outOfStock) se calculan
+  // para esa sucursal en lugar del máximo global entre sucursales.
+  branchId: z.string().uuid().optional(),
   isAvailable: z.enum(['true', 'false']).optional(),
   isFeatured: z.enum(['true', 'false']).optional(),
   search: z.string().trim().max(200).optional(),

@@ -1,11 +1,12 @@
-import { Op } from 'sequelize';
+import { Op, QueryTypes } from 'sequelize';
 import { Branch, Order, OrderDetail, Product, StatusHistory, sequelize } from '../../models';
 import { getOrderStatusConfig } from '../orderStatus.service';
-import { buildPeriodFilter } from '../../utils/reportPeriod';
+import { buildPeriodFilter, resolveReportRange } from '../../utils/reportPeriod';
 import { buildPaginatedResponse } from '../../utils/pagination';
 import type {
   OrdersByBranchQuery,
   OrdersByStatusQuery,
+  OrdersByDayQuery,
   AvgDeliveryTimeQuery,
   OrderStatusTimesQuery,
   CancelledOrdersQuery,
@@ -39,6 +40,20 @@ export interface OrdersByStatusResponse {
   data: OrdersByStatusRow[];
   totals: {
     ordersCount: number;
+  };
+}
+
+export interface OrdersByDayRow {
+  /** Fecha calendario en formato YYYY-MM-DD (zona America/Argentina/Buenos_Aires). */
+  date: string;
+  ordersCount: number;
+}
+
+export interface OrdersByDayResponse {
+  data: OrdersByDayRow[];
+  totals: {
+    ordersCount: number;
+    days: number;
   };
 }
 
@@ -86,7 +101,7 @@ export interface CancelledOrdersRow {
   date: string;
   branchName: string;
   total: number;
-  cancellationReason: string | null;
+  cancellationReason: string;
 }
 
 export interface CancelledOrdersTotals {
@@ -220,6 +235,89 @@ export const getOrdersByStatus = async (query: OrdersByStatusQuery) => {
   return {
     data,
     totals: { ordersCount: total },
+  };
+};
+
+const pad2 = (value: number): string => String(value).padStart(2, '0');
+
+/** Clave YYYY-MM-DD en la zona local del proceso (Docker fija America/Argentina/Buenos_Aires). */
+const toDateKey = (date: Date): string =>
+  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+
+/**
+ * GET /admin/reports/orders/by-day — pedidos agrupados por día.
+ *
+ * Cuenta todos los pedidos (incluidos los cancelados) y rellena con 0 los días
+ * sin actividad para que la serie sea continua. Los días se calculan en la
+ * zona America/Argentina/Buenos_Aires.
+ */
+export const getOrdersByDay = async (
+  query: OrdersByDayQuery,
+): Promise<OrdersByDayResponse> => {
+  const { period, month, week, branchId } = query;
+
+  // Sin período explícito se usa el mes actual: una serie histórica completa
+  // podría devolver miles de puntos y no es lo que muestra el dashboard.
+  const range = resolveReportRange(period ?? 'month', month, week);
+  if (!range) {
+    return { data: [], totals: { ordersCount: 0, days: 0 } };
+  }
+
+  const replacements: Record<string, unknown> = {
+    start: range.start,
+    end: range.end,
+  };
+  let branchSql = '';
+  if (branchId) {
+    branchSql = 'AND branch_id = :branchId';
+    replacements.branchId = branchId;
+  }
+
+  const rows = (await sequelize.query(
+    `
+    SELECT
+      to_char(timezone('America/Argentina/Buenos_Aires', creation_date), 'YYYY-MM-DD') AS day,
+      COUNT(*)::int AS "ordersCount"
+    FROM orders
+    WHERE creation_date >= :start
+      AND creation_date < :end
+      ${branchSql}
+    GROUP BY day
+    ORDER BY day ASC
+    `,
+    { replacements, type: QueryTypes.SELECT },
+  )) as Array<{ day: string; ordersCount: number }>;
+
+  const counts = new Map(
+    rows.map((row) => [row.day, Number(row.ordersCount ?? 0)]),
+  );
+
+  // Serie continua: se recorren las fechas del rango y se completa con 0.
+  // Se itera en UTC sobre claves YYYY-MM-DD para evitar corrimientos por DST.
+  // `range.end` es exclusivo, así que se resta 1 ms para no agregar el día
+  // siguiente como bucket vacío.
+  const last = new Date(Math.min(range.end.getTime(), Date.now()) - 1);
+  const lastKey = toDateKey(last);
+  const [startYear, startMonth, startDay] = toDateKey(range.start)
+    .split('-')
+    .map(Number);
+
+  const data: OrdersByDayRow[] = [];
+  for (
+    let cursor = new Date(Date.UTC(startYear, startMonth - 1, startDay));
+    cursor.toISOString().slice(0, 10) <= lastKey;
+    cursor.setUTCDate(cursor.getUTCDate() + 1)
+  ) {
+    const key = cursor.toISOString().slice(0, 10);
+    data.push({ date: key, ordersCount: counts.get(key) ?? 0 });
+  }
+
+  return {
+    data,
+    totals: {
+      ordersCount: data.reduce((sum, row) => sum + row.ordersCount, 0),
+      days: data.length,
+    },
   };
 };
 
@@ -596,7 +694,7 @@ export const getCancelledOrders = async (query: CancelledOrdersQuery) => {
   };
 
   const rows = await Order.findAll({
-    attributes: ['id', 'creationDate', 'total'],
+    attributes: ['id', 'creationDate', 'total', 'cancellationReason'],
     where: whereClause,
     include: [
       {
@@ -618,12 +716,15 @@ export const getCancelledOrders = async (query: CancelledOrdersQuery) => {
     where: whereClause,
   });
 
-  const data: CancelledOrdersRow[] = (rows as unknown as Array<{ id: string; creationDate: Date; total: number; branch: { name: string } }>).map((row) => ({
+  const data: CancelledOrdersRow[] = (rows as unknown as Array<{ id: string; creationDate: Date; total: number; cancellationReason: string | null; branch: { name: string } }>).map((row) => ({
     orderId: row.id,
     date: row.creationDate.toISOString(),
     branchName: row.branch?.name ?? '—',
     total: Math.round(row.total ?? 0),
-    cancellationReason: null, // TODO: agregar campo reason si existe en status_histories
+    // El backend nunca devuelve null: los pedidos cancelados antes de esta
+    // funcionalidad no tienen motivo y se muestra un texto explícito.
+    cancellationReason:
+      row.cancellationReason?.trim() || 'Sin motivo registrado',
   }));
 
   const totalsRow = await Order.findOne({

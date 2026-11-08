@@ -338,7 +338,9 @@ describe('Consumo de ingredientes en pedidos', () => {
     expect(quantities.get(baconId)).toBe(2);
 
     const cancelled = await auth(
-      request(app).patch(`/api/orders/${created.body.data.id}/cancel`),
+      request(app)
+        .patch(`/api/orders/${created.body.data.id}/cancel`)
+        .send({ reason: 'Motivo de cancelación de prueba' }),
       clientCookie,
     );
     expect(cancelled.status).toBe(200);
@@ -416,7 +418,9 @@ describe('Consumo de ingredientes en pedidos', () => {
     expect(await ingredientStock(cebollaId)).toBe(8);
 
     const cancelled = await auth(
-      request(app).patch(`/api/orders/${created.body.data.id}/cancel`),
+      request(app)
+        .patch(`/api/orders/${created.body.data.id}/cancel`)
+        .send({ reason: 'Motivo de cancelación de prueba' }),
       clientCookie,
     );
     expect(cancelled.status).toBe(200);
@@ -445,7 +449,9 @@ describe('Consumo de ingredientes en pedidos', () => {
     ).toBe(0);
 
     const cancelled = await auth(
-      request(app).patch(`/api/orders/${created.body.data.id}/cancel`),
+      request(app)
+        .patch(`/api/orders/${created.body.data.id}/cancel`)
+        .send({ reason: 'Motivo de cancelación de prueba' }),
       clientCookie,
     );
     expect(cancelled.status).toBe(200);

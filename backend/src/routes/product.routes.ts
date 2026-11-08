@@ -32,6 +32,13 @@ const router = Router();
  *         name: categoryId
  *         schema: { type: string, format: uuid }
  *       - in: query
+ *         name: branchId
+ *         description: >-
+ *           Calcula stock y filtros (stockMax/outOfStock) para esa sucursal.
+ *           El universo se limita a los productos asignados a la sucursal.
+ *           Sin branchId se usa el máximo global entre sucursales.
+ *         schema: { type: string, format: uuid }
+ *       - in: query
  *         name: isAvailable
  *         schema: { type: boolean }
  *       - in: query

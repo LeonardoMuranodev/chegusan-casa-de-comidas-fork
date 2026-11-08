@@ -2,10 +2,14 @@ import { Op } from 'sequelize';
 
 export type ReportPeriod = 'day' | 'week' | 'month';
 
-const PERIOD_DAYS: Record<Extract<ReportPeriod, 'day' | 'week'>, number> = {
-  day: 1,
-  week: 7,
-};
+// Sólo 'week' sin mes usa un rango rodante de días. 'day' es calendario desde
+// hace M-08: "Día" significa el día de hoy (00:00 local -> ahora), igual que
+// mes y semana, para que la UI no prometa algo distinto de lo que calcula.
+const PERIOD_DAYS = { week: 7 } as const;
+
+/** Inicio del día calendario en la zona horaria del proceso (00:00 local). */
+export const startOfToday = (now: Date = new Date()): Date =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
 /**
  * Resuelve el rango [start, end) de un mes en formato YYYY-MM.
@@ -70,7 +74,14 @@ export const resolveReportRange = (
     };
   }
 
-  const days = PERIOD_DAYS[period];
+  // Día calendario: 00:00 local -> ahora. Antes era "ahora - 24 h", lo que
+  // contradecía el label "el día de hoy" de la UI.
+  if (period === 'day') {
+    const end = new Date();
+    return { start: startOfToday(end), end, days: 1 };
+  }
+
+  const days = PERIOD_DAYS.week;
   const end = new Date();
   const start = new Date(end.getTime() - days * 24 * 60 * 60 * 1000);
   return { start, end, days };
@@ -104,7 +115,11 @@ export const buildPeriodFilter = (
     return { [field]: { [Op.gte]: range.start, [Op.lt]: range.end } };
   }
 
-  const days = PERIOD_DAYS[period];
+  if (period === 'day') {
+    return { [field]: { [Op.gte]: startOfToday() } };
+  }
+
+  const days = PERIOD_DAYS.week;
   return {
     [field]: {
       [Op.gte]: new Date(Date.now() - days * 24 * 60 * 60 * 1000),

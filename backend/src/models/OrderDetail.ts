@@ -8,7 +8,6 @@ export class OrderDetail extends Model {
   declare productId: string | null;
   declare quantity: number;
   declare unitPrice: number;
-  declare observations: string | null;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -40,10 +39,6 @@ OrderDetail.init(
       get() {
         return decimalGetter.call(this, 'unitPrice');
       },
-    },
-    observations: {
-      type: DataTypes.STRING(500),
-      allowNull: true,
     },
   },
   {

@@ -6,6 +6,7 @@ import { useModal } from "../../context/ModalContext";
 import Card from "../ui/Card";
 import OrderRow from "./OrderRow";
 import { useRepeatOrder } from "../../hooks/useRepeatOrder";
+import { cancellationReasonPrompt } from "../../utils/cancellationReason";
 
 function toPedido(order: OrderDto) {
   const fecha = new Date(order.creationDate).toLocaleString("es-AR", {
@@ -35,7 +36,7 @@ function toPedido(order: OrderDto) {
 export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
   const repeatOrder = useRepeatOrder();
   const cancelOrder = useCancelOrder();
-  const { confirm, alert } = useModal();
+  const { confirm, alert, prompt } = useModal();
   const inFlight = useRef(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
@@ -56,7 +57,10 @@ export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
       });
       if (!ok) return;
 
-      await cancelOrder.mutateAsync(order.id);
+      const reason = await prompt(cancellationReasonPrompt(shortId));
+      if (reason === null) return;
+
+      await cancelOrder.mutateAsync({ id: order.id, reason });
       await alert({
         title: "Pedido cancelado",
         message: `El pedido #${shortId} se canceló correctamente.`,

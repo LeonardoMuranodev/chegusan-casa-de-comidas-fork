@@ -55,10 +55,16 @@ function deferred<T>() {
 
 let confirmCall: ReturnType<typeof deferred<boolean>>;
 
-function setup(currentStatus: string = "Confirmado") {
+const REASON = "Motivo de cancelación de prueba";
+
+function setup(
+  currentStatus: string = "Confirmado",
+  promptResult: string | null = REASON,
+) {
   const confirm = vi.fn(() => confirmCall.promise);
   const alert = vi.fn().mockResolvedValue(undefined);
-  mockedUseModal.mockReturnValue({ confirm, alert } as never);
+  const prompt = vi.fn().mockResolvedValue(promptResult);
+  mockedUseModal.mockReturnValue({ confirm, alert, prompt } as never);
 
   const mutateAsync = vi.fn().mockResolvedValue({} as never);
   const isPending = { value: false };
@@ -87,7 +93,7 @@ function setup(currentStatus: string = "Confirmado") {
   );
 
   render(<AdminOrderDetailPage />, { wrapper: Wrapper });
-  return { confirm, alert, mutateAsync };
+  return { confirm, alert, prompt, mutateAsync };
 }
 
 beforeEach(() => {
@@ -132,7 +138,24 @@ describe("AdminOrderDetailPage transiciones", () => {
     expect(mutateAsync).toHaveBeenCalledWith({
       id: "order-1",
       status: "Cancelado",
+      reason: REASON,
     });
+  });
+
+  it("no transiciona si el usuario no indica el motivo", async () => {
+    const { mutateAsync, alert } = setup("Confirmado", null);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Cancelar pedido" }));
+    confirmCall.resolve(true);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Cancelar pedido" }),
+      ).toBeEnabled(),
+    );
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
   });
 
   it("no transiciona si el usuario cierra el diálogo", async () => {

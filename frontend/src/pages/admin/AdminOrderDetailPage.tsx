@@ -9,7 +9,7 @@ import Card from "../../components/ui/Card";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
-import { ChefHat, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import {
   useOrder,
   useUpdateOrderStatus,
@@ -20,11 +20,12 @@ import {
 } from "../../services/orderStatuses";
 import type { PedidoEstado } from "../../types/pedido";
 import { formatPrice } from "../../utils/format";
+import { cancellationReasonPrompt } from "../../utils/cancellationReason";
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: order, isLoading, error } = useOrder(id ?? "");
-  const { confirm, alert } = useModal();
+  const { confirm, alert, prompt } = useModal();
   const updateStatus = useUpdateOrderStatus();
   const transitionsMap = useTransitionsMap();
   const inFlight = useRef(false);
@@ -92,6 +93,7 @@ export default function AdminOrderDetailPage() {
     inFlight.current = true;
     setBusy(true);
     try {
+      let reason: string | undefined;
       if (isCancellationEstado(next)) {
         const ok = await confirm({
           title: "Cancelar pedido",
@@ -100,9 +102,17 @@ export default function AdminOrderDetailPage() {
           cancelLabel: "Volver",
         });
         if (!ok) return;
+
+        const prompted = await prompt(cancellationReasonPrompt(shortId));
+        if (prompted === null) return;
+        reason = prompted;
       }
 
-      await updateStatus.mutateAsync({ id: order.id, status: next });
+      await updateStatus.mutateAsync({
+        id: order.id,
+        status: next,
+        ...(reason ? { reason } : {}),
+      });
       await alert({
         title: "Estado actualizado",
         message: `El pedido pasó a "${next}".`,
@@ -245,6 +255,28 @@ export default function AdminOrderDetailPage() {
         </Card>
       </div>
 
+      {isCancellationEstado(order.currentStatus) && (
+        <Card className="rounded-20" padding="p-5">
+          <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
+            Motivo de cancelación
+          </h2>
+          <p className="text-sm text-white font-semibold whitespace-pre-line">
+            {order.cancellationReason?.trim() || "Sin motivo registrado"}
+          </p>
+        </Card>
+      )}
+
+      {order.observations?.trim() && (
+        <Card className="rounded-20" padding="p-5">
+          <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
+            Observaciones del pedido
+          </h2>
+          <p className="text-sm text-white font-semibold whitespace-pre-line">
+            {order.observations.trim()}
+          </p>
+        </Card>
+      )}
+
       <Card className="rounded-20" padding="p-5">
         <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
           Tiempo estimado de entrega
@@ -275,24 +307,6 @@ export default function AdminOrderDetailPage() {
         )}
       </Card>
 
-      {order.kitchenNote && (
-        <Card className="rounded-20 border border-amber-500/40 bg-amber-500/10" padding="p-5">
-          <div className="flex items-start gap-3">
-            <div className="rounded-xl bg-amber-500/20 p-2 text-amber-300 shrink-0 mt-0.5">
-              <ChefHat className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 className="font-display font-bold text-amber-300 tracking-wider uppercase text-sm">
-                Nota para la cocina
-              </h2>
-              <p className="mt-1 text-sm text-cream whitespace-pre-line leading-relaxed">
-                "{order.kitchenNote}"
-              </p>
-            </div>
-          </div>
-        </Card>
-      )}
-
       <Card className="rounded-20" padding="p-5">
         <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
           Ítems del pedido
@@ -309,11 +323,6 @@ export default function AdminOrderDetailPage() {
                 </span>
                 <span className="text-white ml-2">x{detail.quantity}</span>
                 <CustomizationList customizations={detail.customizations} />
-                {detail.observations && (
-                  <div className="text-xs text-white mt-0.5">
-                    {detail.observations}
-                  </div>
-                )}
               </div>
               <span className="text-white font-semibold tabular-nums">
                 AR$ {formatPrice(Number(detail.unitPrice) * detail.quantity)}

@@ -67,7 +67,6 @@ export const CLIENT_CANCELLABLE_STATUSES: OrderStatus[] = ['Pendiente', 'Confirm
 const orderItemSchema = z.object({
   productId: z.string().uuid(),
   quantity: z.number().int().min(1).max(100),
-  observations: z.string().max(500).optional().nullable(),
   // Ids de product_options elegidos por el cliente. El backend valida que
   // pertenezcan al producto, estén disponibles y respeten las reglas de
   // selección; los precios nunca llegan de acá (se recalculan desde la BD).
@@ -76,12 +75,19 @@ const orderItemSchema = z.object({
 
 export const createOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1).max(50),
+  // Observación libre del cliente para todo el pedido. Es opcional: si llega
+  // vacía se guarda como null y no se muestra en ticket/detalle.
+  observations: z
+    .string()
+    .trim()
+    .max(250, 'Las observaciones no pueden superar los 250 caracteres.')
+    .optional()
+    .nullable(),
   paymentMethod: z.string().min(1).max(100).optional().nullable(),
   branchId: z.string().uuid().optional().nullable(),
   expectedBranchId: z.string().uuid().optional().nullable(),
   addressId: z.string().uuid().optional().nullable(),
   deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
-  kitchenNote: z.string().trim().max(250, 'La nota para la cocina no puede superar los 250 caracteres.').optional().nullable(),
   couponCode: z.string().trim().toUpperCase().max(50).optional().nullable(),
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
@@ -92,7 +98,6 @@ export const estimatePreviewSchema = z.object({
   items: z.array(orderItemSchema).min(1).max(50),
   branchId: z.string().uuid().optional().nullable(),
   deliveryAddress: z.string().trim().min(5).max(255).optional().nullable(),
-  kitchenNote: z.string().trim().max(250, 'La nota para la cocina no puede superar los 250 caracteres.').optional().nullable(),
   couponCode: z.string().trim().toUpperCase().max(50).optional().nullable(),
 });
 
@@ -110,15 +115,53 @@ export const orderQuerySchema = z.object({
   search: z.string().max(100).optional(),
 });
 
+/**
+ * Motivo de cancelación: obligatorio cuando el destino es un estado de
+ * cancelación. El mínimo se valida en el servicio (no en el schema del body)
+ * para no pisar los errores de dominio (transición inválida, pedido no
+ * cancelable) con un 400 de validación.
+ */
+export const cancellationReasonSchema = z
+  .string({
+    required_error: 'El motivo de cancelación es obligatorio.',
+    invalid_type_error: 'El motivo de cancelación es obligatorio.',
+  })
+  .trim()
+  .min(15, 'El motivo debe tener al menos 15 caracteres.')
+  .max(250, 'El motivo no puede superar los 250 caracteres.');
+
 export const updateOrderStatusSchema = z.object({
   // Ver comentario en orderQuerySchema: la pertenencia al catálogo dinámico
   // se valida en updateOrderStatus para poder responder 400 VALIDATION_ERROR
   // con issues[0].field === 'status' cuando el estado no existe.
   status: z.string().trim().min(1, 'El estado no puede estar vacío.').max(50),
+  // Solo se usa cuando `status` es una cancelación; en el resto se ignora.
+  reason: z
+    .string()
+    .trim()
+    .max(250, 'El motivo no puede superar los 250 caracteres.')
+    .optional(),
 });
+
+/**
+ * Body del PATCH /orders/:id/cancel. El preprocess permite seguir llamando al
+ * endpoint sin body (tests/consumidores viejos): el servicio devuelve el error
+ * de validación del motivo cuando la cancelación es elegible.
+ */
+export const cancelOrderSchema = z.preprocess(
+  (value) => value ?? {},
+  z.object({
+    reason: z
+      .string()
+      .trim()
+      .max(250, 'El motivo no puede superar los 250 caracteres.')
+      .optional(),
+  }),
+);
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type EstimatePreviewInput = z.infer<typeof estimatePreviewSchema>;
 export type OrderParamsInput = z.infer<typeof orderParamsSchema>;
 export type ListOrdersQuery = z.infer<typeof orderQuerySchema>;
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+export type CancelOrderInput = z.infer<typeof cancelOrderSchema>;

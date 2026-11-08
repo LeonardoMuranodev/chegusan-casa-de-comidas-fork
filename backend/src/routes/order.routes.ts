@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import * as orderController from '../controllers/order.controller';
 import { validate } from '../middlewares/validate';
-import { createOrderSchema, estimatePreviewSchema, orderParamsSchema, orderQuerySchema } from '../schemas/order.schema';
+import { cancelOrderSchema, createOrderSchema, estimatePreviewSchema, orderParamsSchema, orderQuerySchema } from '../schemas/order.schema';
 import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 
@@ -30,7 +30,7 @@ const router = Router();
  *                   properties:
  *                     productId: { type: string, format: uuid }
  *                     quantity: { type: integer, minimum: 1 }
- *                     observations: { type: string, maxLength: 500, nullable: true }
+ *               observations: { type: string, maxLength: 250, nullable: true, description: "Observación opcional para todo el pedido" }
  *               paymentMethod: { type: string, maxLength: 100, nullable: true, example: "Efectivo" }
  *               branchId: { type: string, format: uuid, nullable: true }
  *               addressId: { type: string, format: uuid, nullable: true }
@@ -159,11 +159,25 @@ router.get('/stats/top-products', requireAuth, asyncHandler(orderController.getT
  *       pedido esté en 'Pendiente' o 'Confirmado'. A partir de 'En preparación'
  *       la cancelación queda en manos del administrador. Restituye el stock
  *       reservado al crear el pedido y registra el cambio en el historial.
+ *       El motivo es obligatorio y debe tener entre 15 y 250 caracteres.
  *     parameters:
  *       - in: path
  *         name: id
  *         required: true
  *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [reason]
+ *             properties:
+ *               reason:
+ *                 type: string
+ *                 minLength: 15
+ *                 maxLength: 250
+ *                 example: El cliente ya no desea recibir el pedido
  *     responses:
  *       200:
  *         description: Pedido cancelado
@@ -181,6 +195,7 @@ router.patch(
   requireAuth,
   requireRole(['usuario', 'administrador']),
   validate(orderParamsSchema, 'params'),
+  validate(cancelOrderSchema, 'body'),
   asyncHandler(orderController.cancelOrder),
 );
 

@@ -11,6 +11,10 @@ export class Order extends Model {
   declare deliveryLatitude: number | null;
   declare deliveryLongitude: number | null;
   declare currentStatus: string;
+  /** Motivo de cancelación; cadena vacía cuando el pedido no fue cancelado. */
+  declare cancellationReason: string;
+  /** Observación libre del cliente para todo el pedido; null si no dejó ninguna. */
+  declare observations: string | null;
   declare total: number;
   declare discount: number;
   declare paymentMethod: string | null;
@@ -18,7 +22,6 @@ export class Order extends Model {
   declare estimatedPrepMin: number | null;
   declare estimatedTripMin: number | null;
   declare estimatedDeliveryAt: Date | null;
-  declare kitchenNote: string | null;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -73,6 +76,16 @@ Order.init(
       allowNull: false,
       defaultValue: 'Pendiente',
     },
+    cancellationReason: {
+      type: DataTypes.STRING(250),
+      allowNull: false,
+      defaultValue: '',
+      field: 'cancellation_reason',
+    },
+    observations: {
+      type: DataTypes.STRING(250),
+      allowNull: true,
+    },
     total: {
       type: DataTypes.DECIMAL(10, 2),
       allowNull: false,
@@ -107,11 +120,6 @@ Order.init(
       type: DataTypes.INTEGER,
       allowNull: true,
       field: 'estimated_trip_min',
-    },
-    kitchenNote: {
-      type: DataTypes.STRING(255),
-      allowNull: true,
-      field: 'kitchen_note',
     },
     estimatedDeliveryAt: {
       type: DataTypes.DATE,

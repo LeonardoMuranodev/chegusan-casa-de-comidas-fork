@@ -47,7 +47,6 @@ const createOrderWith = async (
     productId,
     quantity,
     unitPrice,
-    observations: null,
   });
 
   return order;
@@ -210,7 +209,6 @@ describe('Reportes admin de productos por unidades', () => {
         productId,
         quantity,
         unitPrice,
-        observations: null,
       });
     }
 

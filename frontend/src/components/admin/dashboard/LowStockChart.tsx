@@ -9,6 +9,8 @@ import {
   YAxis,
 } from "recharts";
 import { useAdminProducts } from "../../../services/adminProducts";
+import StockBranchSelect from "./shared/StockBranchSelect";
+import { useStockBranchSelection } from "./shared/useStockBranchSelection";
 
 const THRESHOLDS = [5, 10, 20];
 
@@ -18,14 +20,20 @@ function truncateName(name: string) {
 
 export default function LowStockChart() {
   const [threshold, setThreshold] = useState<number>(10);
+  const { branchId, setBranchId, branchName, branches, ready } =
+    useStockBranchSelection();
 
-  const { data, isLoading } = useAdminProducts({
-    page: 1,
-    limit: 50,
-    stockMax: threshold,
-    sort: "stock",
-    order: "asc",
-  });
+  const { data, isLoading } = useAdminProducts(
+    {
+      page: 1,
+      limit: 50,
+      branchId: branchId || undefined,
+      stockMax: threshold,
+      sort: "stock",
+      order: "asc",
+    },
+    { enabled: ready },
+  );
 
   const rows =
     data?.data.map((product) => ({
@@ -38,30 +46,42 @@ export default function LowStockChart() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-cream/60">
           Productos con menos de{" "}
-          <strong className="text-cream">{threshold} u.</strong> de stock,
-          ordenados de menor a mayor.
+          <strong className="text-cream">{threshold} u.</strong>
+          {branchName ? (
+            <>
+              {" "}en <strong className="text-cream">{branchName}</strong>
+            </>
+          ) : null}
+          , ordenados de menor a mayor.
         </p>
-        <div
-          className="flex items-center gap-1 rounded-full bg-white/10 border-1.5 border-cream/15 p-1"
-          role="group"
-          aria-label={`Umbral de stock bajo: ${threshold} unidades`}
-        >
-          {THRESHOLDS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={value === threshold}
-              onClick={() => setThreshold(value)}
-              className={[
-                "rounded-full px-3 py-1 text-xs font-bold transition-colors",
-                value === threshold
-                  ? "bg-brand text-white shadow"
-                  : "text-cream/70 hover:text-cream hover:bg-white/5",
-              ].join(" ")}
-            >
-              {value}&nbsp;u
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <StockBranchSelect
+            value={branchId}
+            branches={branches}
+            onChange={setBranchId}
+          />
+          <div
+            className="flex items-center gap-1 rounded-full bg-white/10 border-1.5 border-cream/15 p-1"
+            role="group"
+            aria-label={`Umbral de stock bajo: ${threshold} unidades`}
+          >
+            {THRESHOLDS.map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={value === threshold}
+                onClick={() => setThreshold(value)}
+                className={[
+                  "rounded-full px-3 py-1 text-xs font-bold transition-colors",
+                  value === threshold
+                    ? "bg-brand text-white shadow"
+                    : "text-cream/70 hover:text-cream hover:bg-white/5",
+                ].join(" ")}
+              >
+                {value}&nbsp;u
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -70,7 +90,8 @@ export default function LowStockChart() {
       ) : rows.length === 0 ? (
         <div className="h-64 grid place-items-center rounded-xl bg-white/5 border-1.5 border-cream/10 px-4">
           <p className="text-sm text-cream/50 text-center">
-            Ningún producto con menos de {threshold} u. de stock.
+            Ningún producto con menos de {threshold} u.
+            {branchName ? ` en ${branchName}` : ""}.
           </p>
         </div>
       ) : (

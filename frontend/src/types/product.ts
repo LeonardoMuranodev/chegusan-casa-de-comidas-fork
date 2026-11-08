@@ -93,6 +93,8 @@ export interface ProductsQuery {
   page?: number;
   limit?: number;
   categoryId?: string;
+  /** Calcula stock y filtros para esa sucursal (default: máximo global). */
+  branchId?: string;
   isAvailable?: boolean;
   isFeatured?: boolean;
   search?: string;

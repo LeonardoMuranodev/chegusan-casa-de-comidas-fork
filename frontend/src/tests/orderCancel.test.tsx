@@ -32,10 +32,17 @@ const baseOrder = {
 const makeOrder = (id: string, currentStatus: OrderDto["currentStatus"]) =>
   ({ ...baseOrder, id, currentStatus }) as OrderDto;
 
-function setup(orders: OrderDto[], confirmValue = true) {
+const REASON = "Motivo de cancelación de prueba";
+
+function setup(
+  orders: OrderDto[],
+  confirmValue = true,
+  promptValue: string | null = REASON,
+) {
   const confirm = vi.fn().mockResolvedValue(confirmValue);
   const alert = vi.fn().mockResolvedValue(undefined);
-  mockedUseModal.mockReturnValue({ confirm, alert } as never);
+  const prompt = vi.fn().mockResolvedValue(promptValue);
+  mockedUseModal.mockReturnValue({ confirm, alert, prompt } as never);
 
   const mutateAsync = vi.fn().mockResolvedValue(baseOrder);
   mockedUseCancelOrder.mockReturnValue({
@@ -52,7 +59,7 @@ function setup(orders: OrderDto[], confirmValue = true) {
     </QueryClientProvider>,
   );
 
-  return { confirm, alert, mutateAsync };
+  return { confirm, alert, prompt, mutateAsync };
 }
 
 async function openMenu(id: string) {
@@ -118,7 +125,12 @@ describe("OrdersTable cancelar pedido", () => {
 
     await user.click(screen.getByRole("menuitem", { name: "Cancelar pedido" }));
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith("order-1"));
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({
+        id: "order-1",
+        reason: REASON,
+      }),
+    );
     expect(confirm).toHaveBeenCalledOnce();
     await waitFor(() =>
       expect(alert).toHaveBeenCalledWith(
@@ -131,6 +143,20 @@ describe("OrdersTable cancelar pedido", () => {
     const { mutateAsync, alert } = setup(
       [makeOrder("order-1", "Confirmado")],
       false,
+    );
+    const user = await openMenu("order-1");
+
+    await user.click(screen.getByRole("menuitem", { name: "Cancelar pedido" }));
+
+    await waitFor(() => expect(alert).not.toHaveBeenCalled());
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("no cancela si el usuario no indica el motivo", async () => {
+    const { mutateAsync, alert } = setup(
+      [makeOrder("order-1", "Confirmado")],
+      true,
+      null,
     );
     const user = await openMenu("order-1");
 

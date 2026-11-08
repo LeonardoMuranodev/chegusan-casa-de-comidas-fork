@@ -28,6 +28,12 @@ export function formatPrice(value: number | string): string {
   return esAR.format(n);
 }
 
+/** Recorta nombres largos para ejes de gráficos, conservando el original aparte. */
+export function truncateName(value: string, maxLength = 20): string {
+  if (value.length <= maxLength) return value;
+  return `${value.slice(0, maxLength).trimEnd()}…`;
+}
+
 export function formatBranchAddress(branch: {
   street?: string | null;
   number?: string | null;

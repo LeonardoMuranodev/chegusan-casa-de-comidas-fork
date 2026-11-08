@@ -58,10 +58,13 @@ const orders = [
   { ...baseOrder, id: "order-2", currentStatus: "Entregado" },
 ] as AdminOrderDto[];
 
-function setup() {
+const REASON = "Motivo de cancelación de prueba";
+
+function setup(promptResult: string | null = REASON) {
   const alert = vi.fn().mockResolvedValue(undefined);
   const confirm = vi.fn().mockResolvedValue(true);
-  mockedUseModal.mockReturnValue({ confirm, alert } as never);
+  const prompt = vi.fn().mockResolvedValue(promptResult);
+  mockedUseModal.mockReturnValue({ confirm, alert, prompt } as never);
 
   const mutateAsync = vi.fn().mockResolvedValue({} as never);
   mockedUseUpdateOrderStatus.mockReturnValue({
@@ -80,7 +83,7 @@ function setup() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { alert, confirm, mutateAsync };
+  return { alert, confirm, prompt, mutateAsync };
 }
 
 async function openMenu(shortId: string) {
@@ -211,9 +214,24 @@ describe("AdminOrdersTable avance de estado", () => {
     expect(mutateAsync).toHaveBeenCalledWith({
       id: "order-1",
       status: "Cancelado",
+      reason: REASON,
     });
     // El modal ya es la confirmación: no hay doble pregunta.
     expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("no cancela si el usuario no indica el motivo", async () => {
+    const { alert, mutateAsync } = setup(null);
+    const user = await openChooser("ORDER-1");
+
+    await user.click(screen.getByRole("checkbox", { name: "Cancelado" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Confirmar" })).toBeEnabled(),
+    );
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
   });
 
   it("no aplica nada si la selección salta un estado intermedio", async () => {

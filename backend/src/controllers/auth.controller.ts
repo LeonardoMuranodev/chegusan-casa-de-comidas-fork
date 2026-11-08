@@ -4,18 +4,19 @@ import { generateTokens } from '../utils/jwt';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import crypto from 'crypto';
 import { sendPasswordRecoveryEmail } from '../services/mailer.service';
+import { env } from '../config/env';
 
 function setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
     res.cookie('accessToken', accessToken, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: env.isProduction,
         sameSite: 'lax',
         maxAge: 15 * 60 * 1000
     });
 
     res.cookie('refreshToken', refreshToken, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: env.isProduction,
         sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000
     });
@@ -170,10 +171,9 @@ export const forgotPassword = async (req: Request, res: Response) => {
     if (user) {
         // Enviar correo
         const resetLink = `${req.protocol}://${req.get('host')}/reset-password?token=${resetToken}`;
-        // Nota: en producción req.get('host') podría apuntar a la API en lugar del frontend, 
+        // Nota: en producción req.get('host') podría apuntar a la API en lugar del frontend,
         // lo ideal es leer desde una variable de entorno FRONTEND_URL.
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-        const finalResetLink = `${frontendUrl}/reset-password?token=${resetToken}`;
+        const finalResetLink = `${env.frontendUrl}/reset-password?token=${resetToken}`;
         await sendPasswordRecoveryEmail(email, finalResetLink);
     }
 

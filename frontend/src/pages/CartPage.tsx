@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, MapPin, Trash2, PauseCircle, Cake, Truck, AlertTriangle, Utensils, Tag, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, MapPin, Trash2, PauseCircle, Cake, Truck, AlertTriangle, Tag, X } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import CardCart from "../components/carrito/CardCart";
 import EmptyCart from "../components/carrito/EmptyCart";
@@ -55,14 +55,13 @@ function CartPage() {
   const queryClient = useQueryClient();
   const { data: birthdayStatus } = useBirthdayStatus(user?.id);
 
-    // Estado de Nota de Cocina y Cupón de Descuento
-  const [kitchenNote, setKitchenNote] = useState("");
-  const [showKitchenNote, setShowKitchenNote] = useState(false);
+  // Estado de Cupón de Descuento
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<ValidateCouponResponse["coupon"] | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [orderObservations, setOrderObservations] = useState("");
   const [coords, setCoords] = useState<LatLng | null>(null);
   const [savedAddresses, setSavedAddresses] = useState<addressService.Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
@@ -195,6 +194,7 @@ function CartPage() {
       return;
     }
     const trimmed = deliveryAddress.trim();
+    const observations = orderObservations.trim();
     createOrder(
       {
         items: items.map(({ product, quantity, options }) => ({
@@ -202,10 +202,10 @@ function CartPage() {
           quantity,
           ...(options.length > 0 ? { optionIds: options.map((o) => o.id) } : {}),
         })),
+        ...(observations ? { observations } : {}),
         paymentMethod: "Efectivo",
         deliveryAddress: trimmed.length >= 5 ? trimmed : undefined,
-          kitchenNote: kitchenNote.trim() || undefined,
-          couponCode: appliedCoupon?.code || (couponInput.trim() ? couponInput.trim().toUpperCase() : undefined),
+        couponCode: appliedCoupon?.code || (couponInput.trim() ? couponInput.trim().toUpperCase() : undefined),
         addressId: selectedAddressId || undefined,
         latitude: coords?.latitude ?? undefined,
         longitude: coords?.longitude ?? undefined,
@@ -215,6 +215,7 @@ function CartPage() {
       {
         onSuccess: (order) => {
           setIsNavigatingToTracking(true);
+          setOrderObservations("");
           clearCart();
           queryClient.invalidateQueries({ queryKey: ["birthday-status"] });
           navigate(`/seguimiento/${order.id}`);
@@ -742,49 +743,30 @@ function CartPage() {
               )}
             </div>
 
-
-            {/* Bloque Colapsable de Nota para la Cocina (Minimalista) */}
-            <div className="pt-1">
-              {!showKitchenNote && !kitchenNote ? (
-                <button
-                  type="button"
-                  onClick={() => setShowKitchenNote(true)}
-                  className="text-xs text-cream/70 hover:text-white flex items-center gap-1.5 transition-colors group py-1"
-                >
-                  <Utensils className="w-3.5 h-3.5 text-brand group-hover:scale-110 transition-transform" />
-                  <span>+ Agregar nota para la cocina (opcional)</span>
-                </button>
-              ) : (
-                <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-1.5 animate-slide-in">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-cream/80 flex items-center gap-1.5">
-                      <Utensils className="w-3.5 h-3.5 text-brand" />
-                      Nota para la cocina
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setKitchenNote("");
-                        setShowKitchenNote(false);
-                      }}
-                      className="text-[11px] text-white/40 hover:text-rose-400 transition-colors"
-                    >
-                      Descartar
-                    </button>
-                  </div>
-                  <textarea
-                    value={kitchenNote}
-                    onChange={(e) => setKitchenNote(e.target.value.slice(0, 200))}
-                    placeholder="Ej: Bien cocida, sin orégano, cortar en 8 porciones..."
-                    rows={2}
-                    maxLength={200}
-                    className="w-full bg-black/60 border border-white/15 rounded-xl p-2 text-xs text-cream placeholder:text-cream/30 focus:outline-none focus:border-brand resize-none"
-                  />
-                  <div className="text-[10px] text-cream/40 text-right">
-                    {kitchenNote.length} / 200
-                  </div>
-                </div>
-              )}
+            <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-2">
+              <label
+                htmlFor="orderObservations"
+                className="text-xs font-bold tracking-wide uppercase text-cream/70"
+              >
+                Observaciones del pedido{" "}
+                <span className="normal-case font-normal text-cream/50">(opcional)</span>
+              </label>
+              <textarea
+                id="orderObservations"
+                value={orderObservations}
+                onChange={(e) => setOrderObservations(e.target.value)}
+                maxLength={250}
+                rows={3}
+                placeholder="Ej.: timbre roto, entregar en portería..."
+                aria-describedby="orderObservationsCounter"
+                className="w-full resize-none rounded-xl border border-white/15 bg-black px-3 py-2 text-xs text-cream placeholder:text-cream/40 focus:outline-none focus:border-brand/60"
+              />
+              <span
+                id="orderObservationsCounter"
+                className="text-right text-[11px] text-cream/50 tabular-nums"
+              >
+                {orderObservations.length}/250
+              </span>
             </div>
 
             {totalDiscount > 0 && (
