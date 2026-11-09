@@ -3,7 +3,7 @@ import { twMerge } from "tailwind-merge";
 
 import type { ButtonHTMLAttributes } from "react";
 
-type Variant = "primary" | "secondary" | "link";
+type Variant = "primary" | "secondary" | "danger" | "link";
 type Size = "sm" | "md" | "lg" | "icon" | "iconSm";
 
 const variantStyles: Record<Variant, string> = {
@@ -11,6 +11,8 @@ const variantStyles: Record<Variant, string> = {
     "bg-brand text-white hover:bg-brand-hover border border-brand hover:border-brand-hover shadow-sm",
   secondary:
     "bg-white text-ink border-1.5 border-white hover:bg-zinc-200 hover:border-white",
+  danger:
+    "bg-red-600 text-white border border-red-600 hover:bg-red-500 hover:border-red-500 shadow-sm",
   link: "bg-transparent text-cream underline decoration-1 underline-offset-2 hover:text-brand border-0 shadow-none p-0 font-bold text-xs rounded-none justify-start text-left",
 };
 
