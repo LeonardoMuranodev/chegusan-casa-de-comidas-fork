@@ -14,6 +14,7 @@ import {
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
@@ -217,18 +218,19 @@ export default function AdminStockPage() {
           title="Control de Stock por Sucursal"
           subtitle="Administrá existencias, umbrales de alerta y disponibilidad por cada punto de despacho."
         />
-        <div className="bg-surface/60 backdrop-blur-xl border border-cream/13 rounded-28 p-12 text-center shadow-xl space-y-4">
-          <Store className="w-12 h-12 text-cream/30 mx-auto" />
-          <h2 className="text-xl font-bold text-cream">No hay sucursales activas</h2>
-          <p className="text-sm text-cream/60 max-w-md mx-auto">
-            Para gestionar el stock de productos, primero debés tener al menos una sucursal activa en el sistema.
-          </p>
-          <div className="pt-2">
+        <EmptyState
+          variant="panel"
+          size="lg"
+          icon={Store}
+          title="No hay sucursales activas"
+          description="Para gestionar el stock de productos, primero debés tener al menos una sucursal activa en el sistema."
+          action={
             <Button to="/admin/sucursales" variant="primary">
               Ir a Gestión de Sucursales
             </Button>
-          </div>
-        </div>
+          }
+          className="bg-surface/60 backdrop-blur-xl border border-cream/13 shadow-xl"
+        />
       </>
     );
   }
@@ -475,9 +477,10 @@ export default function AdminStockPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div role="status" className="p-12 text-center text-cream/40 text-sm font-bold">
-            No se encontraron productos para los filtros seleccionados.
-          </div>
+          <EmptyState
+            title="No se encontraron productos para los filtros seleccionados."
+            className="p-12"
+          />
         ) : (
           <div role="table" aria-label="Control de Stock">
             <div

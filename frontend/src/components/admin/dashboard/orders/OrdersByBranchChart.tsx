@@ -3,10 +3,7 @@ import { useOrdersByBranch } from '../../../../services/reports/orders';
 import PeriodSelector, { periodDescription } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
 import { useReportPeriodParams } from '../shared/useReportPeriodParams';
-
-function truncateName(name: string) {
-  return name.length > 18 ? `${name.slice(0, 18)}…` : name;
-}
+import { truncateName } from '../../../../utils/format';
 
 export default function OrdersByBranchChart() {
   const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
@@ -18,8 +15,8 @@ export default function OrdersByBranchChart() {
     week: period === 'week' ? week : undefined,
   });
 
-  const rows = (data?.data ?? []).map((item: any) => ({
-    name: truncateName(item.branchName),
+  const rows = (data?.data ?? []).map((item) => ({
+    name: truncateName(item.branchName, 18),
     fullName: item.branchName,
     orders: item.ordersCount,
     revenue: item.revenue,

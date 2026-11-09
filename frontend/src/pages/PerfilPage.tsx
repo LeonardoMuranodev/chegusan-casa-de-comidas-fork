@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldPath } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import SectionHeader from "../components/ui/SectionHeader";
 import { useAuth } from "../context/AuthContext";
 import { useModal } from "../context/ModalContext";
-import { getErrorMessage } from "../services/api";
+import { getApiError, getErrorMessage } from "../services/api";
 import * as authService from "../services/auth";
 import AddressManager from "../components/AddressManager";
 import PerfilAvatarCard, {
@@ -80,10 +80,13 @@ export default function PerfilPage() {
       updateUser(updatedUser);
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 3000);
-    } catch (err: any) {
-      if (err.issues && Array.isArray(err.issues)) {
-        err.issues.forEach((issue: any) => {
-          setProfileError(issue.field as any, { message: issue.message });
+    } catch (err) {
+      const apiError = getApiError(err);
+      if (apiError?.issues && apiError.issues.length > 0) {
+        apiError.issues.forEach((issue) => {
+          setProfileError(issue.field as FieldPath<ProfileFormData>, {
+            message: issue.message,
+          });
         });
       } else {
         setServerError(getErrorMessage(err));
@@ -101,13 +104,16 @@ export default function PerfilPage() {
       setPasswordSuccess(true);
       resetPassword();
       setTimeout(() => setPasswordSuccess(false), 3000);
-    } catch (err: any) {
-      if (err.issues && Array.isArray(err.issues)) {
-        err.issues.forEach((issue: any) => {
-          setPasswordError(issue.field as any, { message: issue.message });
+    } catch (err) {
+      const apiError = getApiError(err);
+      if (apiError?.issues && apiError.issues.length > 0) {
+        apiError.issues.forEach((issue) => {
+          setPasswordError(issue.field as FieldPath<PasswordFormData>, {
+            message: issue.message,
+          });
         });
-      } else if (err.code === "INVALID_CREDENTIALS") {
-        setPasswordError("currentPassword", { message: err.message });
+      } else if (apiError?.code === "INVALID_CREDENTIALS") {
+        setPasswordError("currentPassword", { message: apiError.message });
       } else {
         setServerError(getErrorMessage(err));
       }

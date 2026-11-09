@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { UserPlus } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldPath } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import Button from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
@@ -9,7 +9,7 @@ import { InputPassword } from "../components/ui/InputPassword";
 import SectionHeader from "../components/ui/SectionHeader";
 import AddressMapField from "../components/map/AddressMapField";
 import { useAuth } from "../context/AuthContext";
-import { ApiError, getErrorMessage } from "../services/api";
+import { getApiError, getErrorMessage } from "../services/api";
 import * as authService from "../services/auth";
 import {
   registerSchema,
@@ -39,20 +39,25 @@ export default function SignUpPage() {
       const responseData = await authService.register(data);
       authenticateUser(responseData);
       navigate("/");
-    } catch (err: any) {
-      if (err instanceof ApiError) {
-        if (err.code === "VALIDATION_ERROR" && err.issues) {
-          err.issues.forEach((issue: any) => {
-            const fieldMap: any = { first_name: "name", last_name: "lastName" };
-            const targetField = fieldMap[issue.field] || issue.field;
+    } catch (err) {
+      const apiError = getApiError(err);
+      if (apiError) {
+        if (apiError.code === "VALIDATION_ERROR" && apiError.issues) {
+          apiError.issues.forEach((issue) => {
+            const fieldMap: Record<string, FieldPath<RegisterFormData>> = {
+              first_name: "name",
+              last_name: "lastName",
+            };
+            const targetField =
+              fieldMap[issue.field] ?? (issue.field as FieldPath<RegisterFormData>);
             setError(targetField, { type: "server", message: issue.message });
           });
           setServerError("Por favor, revisa los campos marcados en rojo.");
-        } else if (err.code === "EMAIL_ALREADY_EXISTS") {
-          setError("email", { type: "server", message: err.message });
+        } else if (apiError.code === "EMAIL_ALREADY_EXISTS") {
+          setError("email", { type: "server", message: apiError.message });
           setServerError("Por favor, revisa los campos marcados en rojo.");
         } else {
-          setServerError(err.message);
+          setServerError(apiError.message);
         }
       } else {
         setServerError(getErrorMessage(err));

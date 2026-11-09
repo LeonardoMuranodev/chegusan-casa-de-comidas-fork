@@ -77,7 +77,7 @@ export default function ReclamoFormPage() {
 
       setSubmitted(true);
       reset();
-    } catch (err: any) {
+    } catch (err) {
       if (err instanceof ApiError) {
         setServerError(err.message);
       } else {

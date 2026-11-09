@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { usePromotionsSalesImpact } from '../../../../services/reports/promotions';
 import { usePromotionsMoreUsed } from '../../../../services/reports/promotions';
 import { useBranches } from '../../../../services/branches';
-import { formatPrice } from '../../../../utils/format';
+import { formatCurrency, formatCurrencyShort } from '../../../../utils/format';
 import PeriodSelector, {
   currentMonth,
   currentWeek,
@@ -130,7 +130,7 @@ export default function PromotionsSalesImpactChart() {
             <XAxis
               type="number"
               tick={{ fill: 'rgba(255,255,255,0.55)', fontSize: 11 }}
-              tickFormatter={(value) => `$${formatPrice(value)}`}
+              tickFormatter={(value) => formatCurrencyShort(value)}
             />
             <YAxis
               type="category"
@@ -148,7 +148,7 @@ export default function PromotionsSalesImpactChart() {
                 fontSize: 12,
               }}
               labelStyle={{ color: '#fff', fontWeight: 700 }}
-              formatter={(value, name) => [`AR$ ${formatPrice(Number(value))}`, name]}
+              formatter={(value, name) => [formatCurrency(Number(value)), name]}
             />
             <Bar
               dataKey="value"
@@ -168,11 +168,11 @@ export default function PromotionsSalesImpactChart() {
           </div>
           <div className="rounded-xl bg-white/5 p-4 text-center border border-white/10">
             <p className="text-xs text-cream/60 mb-1">Bruto</p>
-            <p className="font-bold text-cream text-lg">AR$ {formatPrice(impact.grossTotal)}</p>
+            <p className="font-bold text-cream text-lg">{formatCurrency(impact.grossTotal)}</p>
           </div>
           <div className="rounded-xl bg-white/5 p-4 text-center border border-white/10">
             <p className="text-xs text-cream/60 mb-1">Descuento</p>
-            <p className="font-bold text-brand text-lg">AR$ {formatPrice(impact.discountTotal)}</p>
+            <p className="font-bold text-brand text-lg">{formatCurrency(impact.discountTotal)}</p>
           </div>
           <div className="rounded-xl bg-white/5 p-4 text-center border border-white/10">
             <p className="text-xs text-cream/60 mb-1">Impacto</p>

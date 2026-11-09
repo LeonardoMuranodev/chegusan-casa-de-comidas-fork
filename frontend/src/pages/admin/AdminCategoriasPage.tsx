@@ -4,12 +4,14 @@ import { LayoutGrid, Pencil, Plus, ToggleLeft, ToggleRight } from "lucide-react"
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
 import {
   useCategories,
@@ -29,7 +31,8 @@ const STATUS_FILTERS = [
 
 export default function AdminCategoriasPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { confirm, alert } = useModal();
+  const { alert } = useModal();
+  const { confirmAction } = useConfirm();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -88,7 +91,7 @@ export default function AdminCategoriasPage() {
       );
       return;
     }
-    const ok = await confirm({
+    const ok = await confirmAction({
       title: "Desactivar categoría",
       message: `¿Seguro que querés desactivar ${target.name}? Se ocultará del catálogo, sus productos quedarán ocultos y no se podrán crear productos en ella.`,
       confirmLabel: "Desactivar",
@@ -171,12 +174,7 @@ export default function AdminCategoriasPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div
-            role="status"
-            className="p-8 text-center text-cream/40 text-sm font-bold"
-          >
-            No hay categorías para mostrar.
-          </div>
+          <EmptyState title="No hay categorías para mostrar." />
         ) : (
           <div role="table" aria-label="Categorías">
             <div

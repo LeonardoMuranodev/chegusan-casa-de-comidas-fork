@@ -11,12 +11,14 @@ import {
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
 import {
   getIngredientProducts,
@@ -36,7 +38,8 @@ const STATUS_FILTERS = [
 
 export default function AdminIngredientesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { confirm, alert } = useModal();
+  const { alert } = useModal();
+  const { confirmAction, confirmDelete } = useConfirm();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -97,7 +100,7 @@ export default function AdminIngredientesPage() {
       return;
     }
     const products = await getIngredientProducts(target.id).catch(() => []);
-    const ok = await confirm({
+    const ok = await confirmAction({
       title: "Desactivar ingrediente",
       message: products.length
         ? products.length === 1
@@ -125,7 +128,7 @@ export default function AdminIngredientesPage() {
   };
 
   const handleDelete = async (target: { id: string; name: string }) => {
-    const ok = await confirm({
+    const ok = await confirmDelete({
       title: "Eliminar ingrediente",
       message: `¿Seguro que querés eliminar ${target.name}? Si no está en ninguna receta se desactivará del catálogo.`,
       confirmLabel: "Eliminar",
@@ -200,12 +203,7 @@ export default function AdminIngredientesPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div
-            role="status"
-            className="p-8 text-center text-cream/40 text-sm font-bold"
-          >
-            No hay ingredientes para mostrar.
-          </div>
+          <EmptyState title="No hay ingredientes para mostrar." />
         ) : (
           <div role="table" aria-label="Ingredientes">
             <div

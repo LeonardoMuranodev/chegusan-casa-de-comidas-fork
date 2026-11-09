@@ -14,6 +14,7 @@ import {
 import PeriodSelector, { periodDescription } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
 import { useReportPeriodParams } from '../shared/useReportPeriodParams';
+import { truncateName } from '../../../../utils/format';
 
 export interface BranchTimingRow {
   name: string;
@@ -34,9 +35,6 @@ const TOOLTIP_CONTENT_STYLE = {
 
 const toMinutes = (seconds: number) => Math.round((seconds / 60) * 10) / 10;
 
-const truncateName = (name: string) =>
-  name.length > 22 ? `${name.slice(0, 22)}…` : name;
-
 export function buildBranchRows(
   data: OrderStatusTimesResponse | undefined,
 ): BranchTimingRow[] {
@@ -52,7 +50,7 @@ export function buildBranchRows(
       isTotal: true,
     },
     ...data.branches.map((branch) => ({
-      name: truncateName(branch.branchName),
+      name: truncateName(branch.branchName, 22),
       fullName: branch.branchName,
       minutes: toMinutes(branch.confirmedToDelivered.avgSeconds),
       formatted: branch.confirmedToDelivered.avgFormatted,

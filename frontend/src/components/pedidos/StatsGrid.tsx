@@ -1,7 +1,7 @@
 import { useOrderStats } from "../../services/orders";
 import Card from "../ui/Card";
 import { StatsSkeleton } from "../ui/Skeleton";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency } from "../../utils/format";
 
 export default function StatsGrid() {
   const { data: stats, isLoading } = useOrderStats();
@@ -25,7 +25,7 @@ export default function StatsGrid() {
           GASTO TOTAL
         </div>
         <div className="font-body font-extrabold text-2xl mt-1 text-white tabular-nums">
-          AR$ {formatPrice(stats?.totalSpent ?? 0)}
+          {formatCurrency(stats?.totalSpent ?? 0)}
         </div>
       </Card>
       <Card className="rounded-20 px-5 py-4" padding="px-5 py-4">
@@ -33,7 +33,7 @@ export default function StatsGrid() {
           TICKET PROMEDIO
         </div>
         <div className="font-body font-extrabold text-2xl mt-1 text-white tabular-nums">
-          AR$ {formatPrice(stats?.averageTicket ?? 0)}
+          {formatCurrency(stats?.averageTicket ?? 0)}
         </div>
       </Card>
       <Card className="rounded-20 px-5 py-4" padding="px-5 py-4">

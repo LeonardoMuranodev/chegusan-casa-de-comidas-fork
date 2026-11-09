@@ -104,9 +104,18 @@ export interface ProductsQuery {
   order?: "asc" | "desc";
 }
 
+export interface ValidationIssue {
+  /** Campo del formulario o del payload que falló la validación. */
+  field: string;
+  message: string;
+  code?: string;
+}
+
 export interface ApiErrorPayload {
   code: string;
   message: string;
+  issues?: ValidationIssue[];
+  details?: Record<string, unknown>;
 }
 
 export interface ApiErrorResponse {

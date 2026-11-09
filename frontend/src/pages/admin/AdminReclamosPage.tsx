@@ -8,9 +8,11 @@ import {
   MessageSquareWarning,
   RefreshCw,
   XCircle,
+  type LucideIcon,
 } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
@@ -23,7 +25,7 @@ import { formatDate } from "../../utils/format";
 
 export const STATUS_CONFIG: Record<
   string,
-  { label: string; variant: "sun" | "blue" | "emerald" | "gray"; icon: any }
+  { label: string; variant: "sun" | "blue" | "emerald" | "gray"; icon: LucideIcon }
 > = {
   PENDIENTE: {
     label: "Pendiente",
@@ -232,12 +234,11 @@ export default function AdminReclamosPage() {
             {error}
           </div>
         ) : claims.length === 0 ? (
-          <div className="p-12 text-center">
-            <MessageSquareWarning className="w-8 h-8 text-cream/20 mx-auto mb-2" aria-hidden="true" />
-            <p className="text-xs font-bold uppercase tracking-wider text-cream/50">
-              No se encontraron reclamos con los filtros seleccionados
-            </p>
-          </div>
+          <EmptyState
+            icon={MessageSquareWarning}
+            title="No se encontraron reclamos con los filtros seleccionados"
+            className="p-12"
+          />
         ) : (
           <div role="table" aria-label="Reclamos">
             <div

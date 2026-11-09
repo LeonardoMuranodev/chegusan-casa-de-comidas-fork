@@ -10,10 +10,7 @@ import PeriodSelector, {
 } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
 import ReportSelect from '../shared/ReportSelect';
-
-function truncateName(name: string) {
-  return name.length > 20 ? `${name.slice(0, 20)}…` : name;
-}
+import { truncateName } from '../../../../utils/format';
 
 export default function PromotionsMoreUsedChart() {
   const [period, setPeriod] = useState<ReportPeriod>('month');
@@ -33,7 +30,7 @@ export default function PromotionsMoreUsedChart() {
   });
 
   const rows = (data?.data ?? []).map((item) => ({
-    name: truncateName(item.name),
+    name: truncateName(item.name, 20),
     fullName: item.name,
     type: item.type,
     ordersCount: item.ordersCount,

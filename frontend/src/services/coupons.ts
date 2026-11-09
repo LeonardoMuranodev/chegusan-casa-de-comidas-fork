@@ -48,7 +48,7 @@ export interface CreateCouponPayload {
   isActive?: boolean;
 }
 
-export interface UpdateCouponPayload extends Partial<CreateCouponPayload> {}
+export type UpdateCouponPayload = Partial<CreateCouponPayload>;
 
 export interface ValidateCouponPayload {
   code: string;

@@ -4,55 +4,6 @@ import type { Paginated } from "../types/user";
 import type { PedidoEstado } from "../types/pedido";
 import type { ProductOptionType } from "../types/product";
 
-export const ORDER_STATUS_TRANSITIONS: Record<PedidoEstado, PedidoEstado[]> = {
-  Pendiente: ["Confirmado", "Cancelado"],
-  Confirmado: ["En preparación", "Cancelado"],
-  "En preparación": ["Listo para entregar", "Cancelado"],
-  "Listo para entregar": ["Despachado", "Cancelado"],
-  Despachado: ["En camino", "Cancelado"],
-  "En camino": ["Entregado"],
-  Entregado: [],
-  Cancelado: [],
-};
-
-export const ORDER_STATUS_FLOW: PedidoEstado[] = [
-  "Pendiente",
-  "Confirmado",
-  "En preparación",
-  "Listo para entregar",
-  "Despachado",
-  "En camino",
-  "Entregado",
-];
-
-export const ORDER_STATUSES: PedidoEstado[] = [...ORDER_STATUS_FLOW, "Cancelado"];
-
-/**
- * Estados en los que el cliente (dueño del pedido) puede cancelarlo.
- * Espejo de CLIENT_CANCELLABLE_STATUSES del backend: a partir de
- * "En preparación" la cancelación queda en manos del administrador.
- */
-export const CLIENT_CANCELLABLE_STATUSES: PedidoEstado[] = [
-  "Pendiente",
-  "Confirmado",
-];
-
-export const isClientCancellable = (estado: PedidoEstado): boolean =>
-  CLIENT_CANCELLABLE_STATUSES.includes(estado);
-
-export const isPedidoEstado = (value: string): value is PedidoEstado =>
-  (ORDER_STATUSES as string[]).includes(value);
-
-/**
- * Siguiente estado del flujo lineal (avance normal, nunca Cancelado).
- * Devuelve null en estados terminales (Entregado, Cancelado) o desconocidos.
- */
-export function getNextFlowState(status: PedidoEstado): PedidoEstado | null {
-  const index = ORDER_STATUS_FLOW.indexOf(status);
-  if (index === -1 || index === ORDER_STATUS_FLOW.length - 1) return null;
-  return ORDER_STATUS_FLOW[index + 1];
-}
-
 export interface AppliedPromotionDto {
   id: string;
   promotionId: string | null;

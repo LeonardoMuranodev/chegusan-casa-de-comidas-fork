@@ -17,12 +17,12 @@ import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
 import { InputTime } from "../../components/ui/InputTime";
 import InputToggle from "../../components/ui/InputToggle";
+import Modal from "../../components/ui/Modal";
 import SectionHeader from "../../components/ui/SectionHeader";
 import AddressFields from "../../components/AddressFields";
 import AddressMapField from "../../components/map/AddressMapField";
 import { branchIconActive } from "../../components/map/leafletIcons";
 import { ApiError, getErrorMessage } from "../../services/api";
-import { useScrollLock } from "../../hooks/useScrollLock";
 import {
   useBranch,
   useBranches,
@@ -65,7 +65,6 @@ export default function AdminSucursalFormPage() {
   const [activeDayTab, setActiveDayTab] = useState<number>(1);
   // Estado para el modal de copiar horarios
   const [showCopyModal, setShowCopyModal] = useState<boolean>(false);
-  useScrollLock(showCopyModal);
   const [copyTargetDays, setCopyTargetDays] = useState<number[]>([]);
   const [copySuccessMessage, setCopySuccessMessage] = useState<string | null>(null);
 
@@ -205,7 +204,7 @@ export default function AdminSucursalFormPage() {
     const sourceShifts = schedules.filter((s) => s.dayOfWeek === activeDayTab);
 
     // Filtrar los días de destino para reemplazarlos
-    let updated = schedules.filter((s) => !copyTargetDays.includes(s.dayOfWeek));
+    const updated = schedules.filter((s) => !copyTargetDays.includes(s.dayOfWeek));
 
     // Si el día fuente está abierto, clonar sus turnos a cada día de destino
     if (sourceShifts.length > 0) {
@@ -563,36 +562,30 @@ export default function AdminSucursalFormPage() {
         </form>
       </div>
 
-      {/* Modal / Diálogo para Copiar Horarios */}
+      {/* Modal para copiar horarios */}
       {showCopyModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+        <Modal
+          title={`Copiar horarios de ${activeDayObj.name}`}
+          message={`Seleccioná a qué días querés replicar la configuración de turnos de ${activeDayObj.name}:`}
+          onClose={() => setShowCopyModal(false)}
+          actions={[
+            {
+              label: "Cancelar",
+              variant: "secondary",
+              onClick: () => setShowCopyModal(false),
+            },
+            {
+              label: "Aplicar copia",
+              onClick: handleApplyCopy,
+              disabled: copyTargetDays.length === 0,
+            },
+          ]}
         >
-          <div className="bg-surface border border-white/15 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Copy className="w-4 h-4 text-brand" />
-                Copiar horarios de {activeDayObj.name}
-              </h3>
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setShowCopyModal(false)}
-                className="text-white/50 hover:text-white text-sm cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-white/70">
-              Seleccioná a qué días querés replicar la configuración de turnos de{" "}
-              <strong className="text-brand">{activeDayObj.name}</strong>:
-            </p>
-
-            <div className="flex flex-wrap gap-2 pt-1 pb-2">
-              <button
-                type="button"
+                data-autofocus
                 onClick={() => setCopyTargetDays([1, 2, 3, 4, 5].filter((d) => d !== activeDayTab))}
                 className="px-2.5 py-1 rounded-full text-2xs font-semibold bg-white/10 hover:bg-white/15 text-white/80 border border-white/15 cursor-pointer"
               >
@@ -639,26 +632,8 @@ export default function AdminSucursalFormPage() {
                 );
               })}
             </div>
-
-            <div className="flex gap-2 pt-2 border-t border-white/10">
-              <Button
-                variant="secondary"
-                onClick={() => setShowCopyModal(false)}
-                className="flex-1"
-              >
-                Cancelar
-              </Button>
-              <Button
-                variant="primary"
-                onClick={handleApplyCopy}
-                disabled={copyTargetDays.length === 0}
-                className="flex-1"
-              >
-                Aplicar copia
-              </Button>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

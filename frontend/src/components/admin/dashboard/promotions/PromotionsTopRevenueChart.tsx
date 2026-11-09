@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { usePromotionsTopRevenue } from '../../../../services/reports/promotions';
 import { useBranches } from '../../../../services/branches';
-import { formatPrice } from '../../../../utils/format';
+import { formatCurrency, formatCurrencyShort, truncateName } from '../../../../utils/format';
 import PeriodSelector, {
   currentMonth,
   currentWeek,
@@ -11,10 +11,6 @@ import PeriodSelector, {
 } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
 import ReportSelect from '../shared/ReportSelect';
-
-function truncateName(name: string) {
-  return name.length > 20 ? `${name.slice(0, 20)}…` : name;
-}
 
 export default function PromotionsTopRevenueChart() {
   const [period, setPeriod] = useState<ReportPeriod>('month');
@@ -34,7 +30,7 @@ export default function PromotionsTopRevenueChart() {
   });
 
   const rows = (data?.data ?? []).map((item) => ({
-    name: truncateName(item.name),
+    name: truncateName(item.name, 20),
     fullName: item.name,
     type: item.type,
     ordersCount: item.ordersCount,
@@ -104,7 +100,7 @@ export default function PromotionsTopRevenueChart() {
             <XAxis
               type="number"
               tick={{ fill: 'rgba(255,255,255,0.55)', fontSize: 11 }}
-              tickFormatter={(value) => `$${formatPrice(value)}`}
+              tickFormatter={(value) => formatCurrencyShort(value)}
             />
             <YAxis
               type="category"
@@ -134,11 +130,11 @@ export default function PromotionsTopRevenueChart() {
                 const pedidos = payload?.ordersCount ?? 0;
                 if (name === 'Facturación') {
                   return [
-                    `AR$ ${formatPrice(Number(value))} (Neto: AR$ ${formatPrice(neto)} · Bonificado: AR$ ${formatPrice(desc)} · ${pedidos} pedidos)`,
+                    `${formatCurrency(Number(value))} (Neto: ${formatCurrency(neto)} · Bonificado: ${formatCurrency(desc)} · ${pedidos} pedidos)`,
                     name,
                   ];
                 }
-                return [`AR$ ${formatPrice(Number(value))}`, name];
+                return [formatCurrency(Number(value)), name];
               }}
             />
             <Bar

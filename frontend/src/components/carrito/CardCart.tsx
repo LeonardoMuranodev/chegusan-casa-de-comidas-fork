@@ -2,7 +2,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import TwoForOneHint from "../TwoForOneHint";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency, formatPrice } from "../../utils/format";
 import type { Product, ProductOption } from "../../types/product";
 import type { TwoForOneHintInfo } from "../../utils/promotion";
 import { customizationLabel, lineUnitPrice, sortCustomizations } from "../../utils/customization";
@@ -91,15 +91,14 @@ export default function CardCart({
               {promo.amount > 0 ? (
                 <>
                   <span className="line-through text-white/40 mr-1.5">
-                    AR$ {formatPrice(unitPrice)}
+                    {formatCurrency(unitPrice)}
                   </span>
-                  AR${" "}
-                  {formatPrice(
+                  {formatCurrency(
                     Math.max(0, unitPrice - promo.amount / quantity),
                   )}
                 </>
               ) : (
-                <>AR$ {formatPrice(unitPrice)}</>
+                formatCurrency(unitPrice)
               )}
             </div>
           </div>
@@ -148,7 +147,7 @@ export default function CardCart({
                   {formatPrice(lineTotal)}
                 </span>
               )}
-              AR$ {formatPrice(lineTotal - promo.amount)}
+              {formatCurrency(lineTotal - promo.amount)}
             </span>
           </div>
         </div>

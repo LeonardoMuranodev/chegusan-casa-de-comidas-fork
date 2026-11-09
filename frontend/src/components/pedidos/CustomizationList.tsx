@@ -1,5 +1,5 @@
 import type { OrderDto } from "../../services/orders";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency } from "../../utils/format";
 import { customizationLabel, sortCustomizations } from "../../utils/customization";
 
 type Customization = NonNullable<
@@ -24,7 +24,7 @@ export default function CustomizationList({
         <li key={customization.optionId ?? `${customization.name}-${index}`}>
           {customizationLabel(customization)}
           {Number(customization.priceDelta) > 0 &&
-            ` (+ AR$ ${formatPrice(customization.priceDelta)})`}
+            ` (+ ${formatCurrency(customization.priceDelta)})`}
         </li>
       ))}
     </ul>

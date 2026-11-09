@@ -3,7 +3,9 @@ import type { OrderDto } from "../../services/orders";
 import { useCancelOrder } from "../../services/orders";
 import { getErrorMessage } from "../../services/api";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import Card from "../ui/Card";
+import EmptyState from "../ui/EmptyState";
 import OrderRow from "./OrderRow";
 import { useRepeatOrder } from "../../hooks/useRepeatOrder";
 import { cancellationReasonPrompt } from "../../utils/cancellationReason";
@@ -36,7 +38,8 @@ function toPedido(order: OrderDto) {
 export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
   const repeatOrder = useRepeatOrder();
   const cancelOrder = useCancelOrder();
-  const { confirm, alert, prompt } = useModal();
+  const { alert, prompt } = useModal();
+  const { confirmAction } = useConfirm();
   const inFlight = useRef(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
@@ -49,8 +52,9 @@ export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
     setCancellingId(order.id);
     const shortId = String(order.id).slice(0, 8).toUpperCase();
     try {
-      const ok = await confirm({
+      const ok = await confirmAction({
         title: "Cancelar pedido",
+        tone: "danger",
         message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
         confirmLabel: "Sí, cancelar",
         cancelLabel: "Volver",
@@ -80,12 +84,11 @@ export default function OrdersTable({ orders }: { orders: OrderDto[] }) {
 
   if (orders.length === 0) {
     return (
-      <div
-        role="status"
-        className="mt-6 bg-cream/8 rounded-28 p-10 text-center"
-      >
-        <p className="text-sm text-white/60">No hay pedidos aún.</p>
-      </div>
+      <EmptyState
+        variant="panel"
+        title="No hay pedidos aún."
+        className="mt-6"
+      />
     );
   }
 

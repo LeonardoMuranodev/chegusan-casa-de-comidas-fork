@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import {
   ShoppingBag,
   Truck,
@@ -18,6 +18,7 @@ import { InputSelect } from "../../components/ui/InputSelect";
 import InputToggle from "../../components/ui/InputToggle";
 import ErrorState from "../../components/ui/ErrorState";
 import Badge from "../../components/ui/Badge";
+import { CURRENCY_SYMBOL } from "../../utils/format";
 import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import { useAdminSettings, useUpdateSettings, AdminSettings } from "../../services/settings";
@@ -33,6 +34,7 @@ export default function AdminParametrosPage() {
   const updateSettingsMutation = useUpdateSettings();
 
   const {
+    control,
     register,
     handleSubmit,
     setValue,
@@ -201,7 +203,7 @@ export default function AdminParametrosPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-xs font-bold text-cream uppercase tracking-wider mb-2">
-                    Costo Base de Envío (AR$)
+                    Costo Base de Envío ({CURRENCY_SYMBOL})
                   </label>
                   <Input
                     type="number"
@@ -217,7 +219,7 @@ export default function AdminParametrosPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-cream uppercase tracking-wider mb-2">
-                    Envío Gratis a partir de (AR$)
+                    Envío Gratis a partir de ({CURRENCY_SYMBOL})
                   </label>
                   <Input
                     type="number"
@@ -233,7 +235,7 @@ export default function AdminParametrosPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-cream uppercase tracking-wider mb-2">
-                    Monto Mínimo de Compra (AR$)
+                    Monto Mínimo de Compra ({CURRENCY_SYMBOL})
                   </label>
                   <Input
                     type="number"
@@ -249,7 +251,7 @@ export default function AdminParametrosPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-cream uppercase tracking-wider mb-2">
-                    Monto Máximo de Compra (AR$)
+                    Monto Máximo de Compra ({CURRENCY_SYMBOL})
                   </label>
                   <Input
                     type="number"
@@ -483,16 +485,21 @@ export default function AdminParametrosPage() {
               {formValues.birthdayDiscountEnabled && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
                   <div>
-                    <label className="block text-xs font-bold text-cream uppercase tracking-wider mb-2">
-                      Tipo de Beneficio
-                    </label>
-                    <select
-                      {...register("birthdayDiscountType")}
-                      className="w-full bg-black border-1.5 border-white/20 text-cream rounded-xl px-4 py-2.5 text-sm font-body focus:outline-none focus:border-brand transition-colors"
-                    >
-                      <option value="percentage">Porcentaje de Descuento (%)</option>
-                      <option value="fixed">Monto Fijo de Regalo (AR$)</option>
-                    </select>
+                    <Controller
+                      control={control}
+                      name="birthdayDiscountType"
+                      render={({ field }) => (
+                        <InputSelect
+                          label="Tipo de Beneficio"
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={[
+                            { value: "percentage", label: "Porcentaje de Descuento (%)" },
+                            { value: "fixed", label: `Monto Fijo de Regalo (${CURRENCY_SYMBOL})` },
+                          ]}
+                        />
+                      )}
+                    />
                     <p className="text-xs text-cream/40 mt-1.5">
                       Elegí si se descuenta un porcentaje sobre el subtotal o un valor en pesos directo.
                     </p>
@@ -500,7 +507,7 @@ export default function AdminParametrosPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-cream uppercase tracking-wider mb-2">
-                      Valor del Beneficio ({formValues.birthdayDiscountType === "percentage" ? "%" : "AR$"})
+                      Valor del Beneficio ({formValues.birthdayDiscountType === "percentage" ? "%" : CURRENCY_SYMBOL})
                     </label>
                     <Input
                       type="number"

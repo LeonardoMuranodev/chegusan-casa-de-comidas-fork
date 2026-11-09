@@ -1,14 +1,18 @@
 import { Suspense, lazy } from "react";
-import type { UseFormSetValue, UseFormWatch } from "react-hook-form";
+import type {
+  FieldValues,
+  UseFormSetValue,
+  UseFormWatch,
+} from "react-hook-form";
 import { useAddressMapSync } from "./useAddressMapSync";
 import type { MarkerIcon } from "./leafletIcons";
 import type { MapBranch } from "./DeliveryMapPicker";
 
 const DeliveryMapPicker = lazy(() => import("./DeliveryMapPicker"));
 
-interface AddressMapFieldProps {
-  setValue: UseFormSetValue<any>;
-  watch: UseFormWatch<any>;
+interface AddressMapFieldProps<T extends FieldValues> {
+  setValue: UseFormSetValue<T>;
+  watch: UseFormWatch<T>;
   /** Sucursales a mostrar como contexto. */
   branches?: MapBranch[];
   /** Icono del marcador arrastrable (ej. el pin de sucursal en rojo). */
@@ -26,7 +30,7 @@ interface AddressMapFieldProps {
  * Mapa para un formulario de dirección. Se conecta al formulario con
  * `setValue`/`watch` y mantiene calle/número/localidad y el pin sincronizados.
  */
-export default function AddressMapField({
+export default function AddressMapField<T extends FieldValues>({
   setValue,
   watch,
   branches = [],
@@ -35,8 +39,8 @@ export default function AddressMapField({
   geocodeFromText = true,
   fillTextFromMap = true,
   showInactiveBranches = false,
-}: AddressMapFieldProps) {
-  const { coords, onMapChange, focusKey, resolving } = useAddressMapSync({
+}: AddressMapFieldProps<T>) {
+  const { coords, onMapChange, focusKey, resolving } = useAddressMapSync<T>({
     setValue,
     watch,
     geocodeFromText,

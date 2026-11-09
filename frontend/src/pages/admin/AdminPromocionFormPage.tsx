@@ -127,7 +127,7 @@ export default function AdminPromocionFormPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === "VALIDATION_ERROR" && err.issues) {
-          err.issues.forEach((issue: any) => {
+          err.issues.forEach((issue) => {
             const target = String(issue.field || "name");
             setError(target as keyof PromotionFormData, {
               type: "server",

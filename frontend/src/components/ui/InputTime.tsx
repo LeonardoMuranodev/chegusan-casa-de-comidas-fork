@@ -40,7 +40,7 @@ export function InputTime({
     onFocus: (e: React.FocusEvent<HTMLInputElement>) =>
       e.currentTarget.select(),
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      let digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+      const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
       if (e.target.value !== digits) e.target.value = digits;
       emitPart(part, digits);
     },

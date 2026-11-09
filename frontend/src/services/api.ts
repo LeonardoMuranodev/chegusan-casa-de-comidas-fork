@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { ApiErrorResponse } from "../types/product";
+import type { ApiErrorResponse, ValidationIssue } from "../types/product";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
@@ -14,15 +14,15 @@ export const api = axios.create({
 export class ApiError extends Error {
   code: string;
   status?: number;
-  issues?: any[];
-  details?: Record<string, any>;
+  issues?: ValidationIssue[];
+  details?: Record<string, unknown>;
 
   constructor(
     code: string,
     message: string,
     status?: number,
-    issues?: any[],
-    details?: Record<string, any>,
+    issues?: ValidationIssue[],
+    details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "ApiError";
@@ -68,11 +68,16 @@ api.interceptors.response.use(
     const payload = data?.error;
     const message = payload?.message ?? "Ocurrió un error inesperado.";
     const code = payload?.code ?? "UNKNOWN_ERROR";
-    const issues = (payload as any)?.issues;
-    const details = (payload as any)?.details;
+    const issues = payload?.issues;
+    const details = payload?.details;
     return Promise.reject(new ApiError(code, message, status, issues, details));
   },
 );
+
+/** Devuelve el `ApiError` si la excepción viene de nuestra API, o `null` si no. */
+export function getApiError(error: unknown): ApiError | null {
+  return error instanceof ApiError ? error : null;
+}
 
 export function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;

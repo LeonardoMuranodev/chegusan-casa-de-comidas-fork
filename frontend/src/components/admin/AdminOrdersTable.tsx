@@ -15,10 +15,11 @@ import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import type { PedidoEstado } from "../../types/pedido";
 import OrderBadge from "../pedidos/OrderBadge";
+import EmptyState from "../ui/EmptyState";
 import RowActions from "../ui/RowActions";
 import Modal from "../ui/Modal";
 import Checkbox from "../ui/Checkbox";
-import { formatDate, formatPrice } from "../../utils/format";
+import { formatCurrency, formatDate } from "../../utils/format";
 import { cancellationReasonPrompt } from "../../utils/cancellationReason";
 
 interface ChooserState {
@@ -211,14 +212,7 @@ export default function AdminOrdersTable({
   };
 
   if (orders.length === 0) {
-    return (
-      <div
-        role="status"
-        className="p-8 text-center text-cream/40 text-sm font-bold"
-      >
-        No hay pedidos para mostrar.
-      </div>
-    );
+    return <EmptyState title="No hay pedidos para mostrar." />;
   }
 
   return (
@@ -294,7 +288,7 @@ export default function AdminOrdersTable({
                 role="cell"
                 className="font-body font-semibold tabular-nums text-sm min-w-0 max-md:order-5 max-md:col-start-1"
               >
-                AR$ {formatPrice(Number(order.total))}
+                {formatCurrency(Number(order.total))}
               </div>
               <div
                 role="cell"

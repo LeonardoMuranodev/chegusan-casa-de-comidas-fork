@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useInactiveCustomers } from "../../../../services/reports/customers";
-import { formatPrice } from "../../../../utils/format";
+import { formatCurrency, formatDate } from "../../../../utils/format";
 import ReportChartShell from "../shared/ReportChartShell";
 import ReportSelect from "../shared/ReportSelect";
 import CustomerMetricCard from "./CustomerMetricCard";
@@ -10,18 +10,6 @@ const DAYS_OPTIONS = [
   { value: "30", label: "30 días" },
   { value: "60", label: "60 días" },
 ];
-
-const dateFormatter = new Intl.DateTimeFormat("es-AR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
-
-function formatDate(value: string | null) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : dateFormatter.format(date);
-}
 
 export default function InactiveCustomersSection() {
   const [days, setDays] = useState(15);
@@ -124,7 +112,7 @@ export default function InactiveCustomersSection() {
                         {row.ordersCount}
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">
-                        AR$ {formatPrice(row.totalSpent)}
+                        {formatCurrency(row.totalSpent)}
                       </td>
                       <td className="px-3 py-3">
                         <span

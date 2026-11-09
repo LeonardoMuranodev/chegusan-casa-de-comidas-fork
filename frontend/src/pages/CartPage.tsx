@@ -9,6 +9,7 @@ import ComboSuggestion from "../components/combo/ComboSuggestion";
 import AddressSearchBox from "../components/map/AddressSearchBox";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
+import { InputSelect } from "../components/ui/InputSelect";
 import Modal from "../components/ui/Modal";
 import SectionHeader from "../components/ui/SectionHeader";
 import { PageLoaderSkeleton } from "../components/ui/Skeleton";
@@ -18,7 +19,7 @@ import * as addressService from "../services/address";
 import { ApiError, getErrorMessage } from "../services/api";
 import { reversePlace, type GeocodedPlace, type LatLng } from "../services/geocode";
 import { useCreateOrder, useEstimatePreview } from "../services/orders";
-import { formatPrice } from "../utils/format";
+import { formatCurrency } from "../utils/format";
 import { useDebouncedValue } from "../utils/estimate";
 import { lineDiscount, twoForOneHint } from "../utils/promotion";
 import { lineUnitPrice } from "../utils/customization";
@@ -344,7 +345,7 @@ function CartPage() {
     : isStorePaused
     ? "Local en pausa temporal"
     : isUnderMinAmount
-    ? `Mínimo AR$ ${formatPrice(minOrderAmount)}`
+    ? `Mínimo ${formatCurrency(minOrderAmount)}`
     : isOverMaxAmount
     ? "Supera el monto máximo permitido"
     : isOverMaxItems
@@ -359,7 +360,7 @@ function CartPage() {
     ? "Fuera de zona de cobertura"
     : estimateError
     ? "No se puede confirmar"
-    : `Confirmar pedido · AR$ ${formatPrice(finalTotal)}`;
+    : `Confirmar pedido · ${formatCurrency(finalTotal)}`;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
@@ -406,7 +407,7 @@ function CartPage() {
               <strong className="text-white">
                 {settings?.birthdayDiscountType === "percentage"
                   ? `${settings?.birthdayDiscountValue}% OFF`
-                  : `AR$ ${formatPrice(settings?.birthdayDiscountValue ?? 0)} OFF`}
+                  : `${formatCurrency(settings?.birthdayDiscountValue ?? 0)} OFF`}
               </strong>{" "}
               en tu pedido. Se aplicará automáticamente al confirmar tu compra (válido 1 vez al año).
             </p>
@@ -480,7 +481,7 @@ function CartPage() {
             <div className="flex justify-between">
               <span className="text-white/60">Subtotal</span>
               <span className="font-bold">
-                AR$ {formatPrice(getSubtotal())}
+                {formatCurrency(getSubtotal())}
               </span>
             </div>
             {combosApplied ? (
@@ -492,7 +493,7 @@ function CartPage() {
                       {combo.sets > 1 ? ` ×${combo.sets}` : ""}
                     </span>
                     <span className="font-bold text-emerald-400">
-                      − AR$ {formatPrice(combo.amount)}
+                      − {formatCurrency(combo.amount)}
                     </span>
                   </div>
                 ))}
@@ -500,7 +501,7 @@ function CartPage() {
                   <div className="flex justify-between">
                     <span className="text-white/60">Otras promos</span>
                     <span className="font-bold text-emerald-400">
-                      − AR$ {formatPrice(getDiscount() - combosTotal)}
+                      − {formatCurrency(getDiscount() - combosTotal)}
                     </span>
                   </div>
                 )}
@@ -510,7 +511,7 @@ function CartPage() {
                 <div className="flex justify-between">
                   <span className="text-white/60">Descuentos</span>
                   <span className="font-bold text-emerald-400">
-                    − AR$ {formatPrice(getDiscount())}
+                    − {formatCurrency(getDiscount())}
                   </span>
                 </div>
               )
@@ -519,10 +520,10 @@ function CartPage() {
               <div className="flex justify-between items-center text-sun">
                 <span className="flex items-center gap-1.5 font-bold">
                   <Cake className="w-3.5 h-3.5" />
-                  Beneficio Cumpleaños ({birthdayStatus?.discountType === "percentage" ? `${birthdayStatus.discountValue}% OFF` : `AR$ ${formatPrice(birthdayStatus?.discountValue ?? 0)}`})
+                  Beneficio Cumpleaños ({birthdayStatus?.discountType === "percentage" ? `${birthdayStatus.discountValue}% OFF` : `${formatCurrency(birthdayStatus?.discountValue ?? 0)}`})
                 </span>
                 <span className="font-bold tabular-nums">
-                  − AR$ {formatPrice(effectiveBirthdayDiscount)}
+                  − {formatCurrency(effectiveBirthdayDiscount)}
                 </span>
               </div>
             )}
@@ -533,7 +534,7 @@ function CartPage() {
                   Cupón ({appliedCoupon.code})
                 </span>
                 <span className="font-bold tabular-nums">
-                  − AR$ {formatPrice(effectiveCouponDiscount)}
+                  − {formatCurrency(effectiveCouponDiscount)}
                 </span>
               </div>
             )}
@@ -543,7 +544,7 @@ function CartPage() {
                 <span className="font-bold text-emerald-400">Gratis</span>
               ) : (
                 <span className="font-bold tabular-nums">
-                  AR$ {formatPrice(deliveryCost)}
+                  {formatCurrency(deliveryCost)}
                 </span>
               )}
             </div>
@@ -556,7 +557,7 @@ function CartPage() {
                     {isFreeDelivery ? "¡Tenés envío gratis!" : "Envío gratis"}
                   </span>
                   <span className="font-bold text-cyan tabular-nums">
-                    {isFreeDelivery ? "Alcanzado" : `Faltan AR$ ${formatPrice(freeDeliveryRemaining)}`}
+                    {isFreeDelivery ? "Alcanzado" : `Faltan ${formatCurrency(freeDeliveryRemaining)}`}
                   </span>
                 </div>
                 <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
@@ -572,7 +573,7 @@ function CartPage() {
               <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 text-xs text-amber-200 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>
-                  Monto mínimo de compra: <strong>AR$ {formatPrice(minOrderAmount)}</strong> (faltan AR$ {formatPrice(minOrderAmount - subtotal)}).
+                  Monto mínimo de compra: <strong>{formatCurrency(minOrderAmount)}</strong> (faltan {formatCurrency(minOrderAmount - subtotal)}).
                 </span>
               </div>
             )}
@@ -581,7 +582,7 @@ function CartPage() {
               <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-2.5 text-xs text-rose-200 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
                 <span>
-                  Supera el monto máximo permitido de <strong>AR$ {formatPrice(maxOrderAmount)}</strong>.
+                  Supera el monto máximo permitido de <strong>{formatCurrency(maxOrderAmount)}</strong>.
                 </span>
               </div>
             )}
@@ -608,20 +609,18 @@ function CartPage() {
                 Dirección de entrega
               </label>
               {savedAddresses.length > 0 && (
-                <select
+                <InputSelect
                   aria-label="Direcciones guardadas"
                   value={selectedAddressId}
-                  onChange={(e) => handleSavedSelect(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-black px-3 py-2 text-xs text-cream"
-                >
-                  <option value="">Escribir otra dirección...</option>
-                  {savedAddresses.map((addr) => (
-                    <option key={addr.id} value={addr.id}>
-                      {formatSavedAddress(addr)}
-                      {addr.isMain ? " (Principal)" : ""}
-                    </option>
-                  ))}
-                </select>
+                  onChange={handleSavedSelect}
+                  options={[
+                    { value: "", label: "Escribir otra dirección..." },
+                    ...savedAddresses.map((addr) => ({
+                      value: addr.id,
+                      label: `${formatSavedAddress(addr)}${addr.isMain ? " (Principal)" : ""}`,
+                    })),
+                  ]}
+                />
               )}
               <AddressSearchBox
                 value={deliveryAddress}
@@ -717,7 +716,7 @@ function CartPage() {
                       <Tag className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                       <span className="font-mono font-bold">{appliedCoupon.code}</span>
                       <span className="text-emerald-400/80 truncate">
-                        ({appliedCoupon.discountType === "percentage" ? `${appliedCoupon.discountValue}% OFF` : `AR$ ${formatPrice(appliedCoupon.discountValue)}`})
+                        ({appliedCoupon.discountType === "percentage" ? `${appliedCoupon.discountValue}% OFF` : `${formatCurrency(appliedCoupon.discountValue)}`})
                       </span>
                     </span>
                     <button
@@ -732,7 +731,7 @@ function CartPage() {
                   </div>
                   {effectiveCouponDiscount > 0 ? (
                     <p className="text-[11px] text-emerald-400/90 pl-1 font-semibold">
-                      ¡Descuento aplicado! Ahorrás AR$ {formatPrice(effectiveCouponDiscount)} en este pedido.
+                      ¡Descuento aplicado! Ahorrás {formatCurrency(effectiveCouponDiscount)} en este pedido.
                     </p>
                   ) : (
                     <p className="text-[11px] text-amber-300/90 pl-1">
@@ -772,7 +771,7 @@ function CartPage() {
             {totalDiscount > 0 && (
               <div className="flex justify-between items-center text-xs text-emerald-400 font-medium">
                 <span>Ahorro total en este pedido:</span>
-                <span className="font-bold tabular-nums">− AR$ {formatPrice(totalDiscount)}</span>
+                <span className="font-bold tabular-nums">− {formatCurrency(totalDiscount)}</span>
               </div>
             )}
 
@@ -788,11 +787,11 @@ function CartPage() {
               <div className="text-right">
                 {totalDiscount > 0 && (
                   <span className="line-through text-white/40 text-sm block tabular-nums">
-                    AR$ {formatPrice(subtotal + deliveryCost)}
+                    {formatCurrency(subtotal + deliveryCost)}
                   </span>
                 )}
                 <span className={`font-body font-extrabold text-2xl tabular-nums ${totalDiscount > 0 ? "text-emerald-400" : ""}`}>
-                  AR$ {formatPrice(finalTotal)}
+                  {formatCurrency(finalTotal)}
                 </span>
               </div>
             </div>

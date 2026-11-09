@@ -101,7 +101,9 @@ export function showDesktopNotification(payload: DesktopNotificationPayload): No
     setTimeout(() => {
       try {
         notification.close();
-      } catch {}
+      } catch {
+        // La notificación pudo haberse cerrado sola antes del timeout.
+      }
     }, 6000);
 
     return notification;

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { UseFormSetValue, UseFormWatch } from "react-hook-form";
+import type {
+  FieldValues,
+  Path,
+  UseFormSetValue,
+  UseFormWatch,
+} from "react-hook-form";
 import { reversePlace, searchPlaces, type LatLng } from "../../services/geocode";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 
@@ -13,9 +18,12 @@ export const ADDRESS_FIELDS = {
   longitude: "longitude",
 } as const;
 
-export interface AddressMapSyncOptions {
-  setValue: UseFormSetValue<any>;
-  watch: UseFormWatch<any>;
+type AddressFieldName =
+  (typeof ADDRESS_FIELDS)[keyof typeof ADDRESS_FIELDS];
+
+export interface AddressMapSyncOptions<T extends FieldValues> {
+  setValue: UseFormSetValue<T>;
+  watch: UseFormWatch<T>;
   /** Geocodifica el texto mientras se escribe. */
   geocodeFromText?: boolean;
   /** Rellena los campos de texto al mover el pin. */
@@ -43,24 +51,33 @@ export interface AddressMapSync {
  *
  * El `origin` evita que las dos direcciones se alimenten entre sí en loop.
  */
-export function useAddressMapSync({
+export function useAddressMapSync<T extends FieldValues>({
   setValue,
   watch,
   geocodeFromText = true,
   fillTextFromMap = true,
   debounceMs = 700,
-}: AddressMapSyncOptions): AddressMapSync {
+}: AddressMapSyncOptions<T>): AddressMapSync {
   const [focusKey, setFocusKey] = useState(0);
   const [resolving, setResolving] = useState(false);
   // Texto exacto que el mapa acaba de escribir: sirve para no geocodificar
   // de vuelta lo que el propio mapa puso.
   const lastTextFromMapRef = useRef<string | null>(null);
 
-  const street = watch(ADDRESS_FIELDS.street) ?? "";
-  const number = watch(ADDRESS_FIELDS.number) ?? "";
-  const city = watch(ADDRESS_FIELDS.city) ?? "";
-  const latitude = watch(ADDRESS_FIELDS.latitude);
-  const longitude = watch(ADDRESS_FIELDS.longitude);
+  // Nombres estables de los campos de dirección; el cast los adapta al
+  // formulario concreto que usa el hook.
+  const setFieldValue = useCallback(
+    (name: AddressFieldName, value: string | number) => {
+      setValue(name as Path<T>, value as never, { shouldDirty: true });
+    },
+    [setValue],
+  );
+
+  const street = String(watch(ADDRESS_FIELDS.street as Path<T>) ?? "");
+  const number = String(watch(ADDRESS_FIELDS.number as Path<T>) ?? "");
+  const city = String(watch(ADDRESS_FIELDS.city as Path<T>) ?? "");
+  const latitude = watch(ADDRESS_FIELDS.latitude as Path<T>);
+  const longitude = watch(ADDRESS_FIELDS.longitude as Path<T>);
 
   const coords: LatLng | null =
     typeof latitude === "number" && typeof longitude === "number"
@@ -94,8 +111,8 @@ export function useAddressMapSync({
         const results = await searchPlaces(text, 1);
         const place = results[0];
         if (cancelled || !place) return;
-        setValue(ADDRESS_FIELDS.latitude, place.latitude, { shouldDirty: true });
-        setValue(ADDRESS_FIELDS.longitude, place.longitude, { shouldDirty: true });
+        setFieldValue(ADDRESS_FIELDS.latitude, place.latitude);
+        setFieldValue(ADDRESS_FIELDS.longitude, place.longitude);
         setFocusKey((k) => k + 1);
       } catch {
         // Sin geocoding no se mueve el pin: la dirección queda como está.
@@ -105,13 +122,13 @@ export function useAddressMapSync({
     return () => {
       cancelled = true;
     };
-  }, [debouncedQuery, cityPart, geocodeFromText, setValue]);
+  }, [debouncedQuery, cityPart, geocodeFromText, setFieldValue]);
 
   // Mapa -> texto
   const onMapChange = useCallback(
     (next: LatLng) => {
-      setValue(ADDRESS_FIELDS.latitude, next.latitude, { shouldDirty: true });
-      setValue(ADDRESS_FIELDS.longitude, next.longitude, { shouldDirty: true });
+      setFieldValue(ADDRESS_FIELDS.latitude, next.latitude);
+      setFieldValue(ADDRESS_FIELDS.longitude, next.longitude);
       if (!fillTextFromMap) return;
 
       setResolving(true);
@@ -119,16 +136,16 @@ export function useAddressMapSync({
         try {
           const place = await reversePlace(next.latitude, next.longitude);
           if (place.street) {
-            setValue(ADDRESS_FIELDS.street, place.street, { shouldDirty: true });
+            setFieldValue(ADDRESS_FIELDS.street, place.street);
           }
           if (place.number) {
-            setValue(ADDRESS_FIELDS.number, place.number, { shouldDirty: true });
+            setFieldValue(ADDRESS_FIELDS.number, place.number);
           }
           if (place.city) {
-            setValue(ADDRESS_FIELDS.city, place.city, { shouldDirty: true });
+            setFieldValue(ADDRESS_FIELDS.city, place.city);
           }
           if (place.postalCode) {
-            setValue(ADDRESS_FIELDS.postalCode, place.postalCode, { shouldDirty: true });
+            setFieldValue(ADDRESS_FIELDS.postalCode, place.postalCode);
           }
           // Se guarda el texto compuesto que queda en el formulario para
           // recognize el próximo ciclo y no geocodificarlo de vuelta.
@@ -147,7 +164,7 @@ export function useAddressMapSync({
         }
       })();
     },
-    [fillTextFromMap, setValue, street, number, city],
+    [fillTextFromMap, setFieldValue, street, number, city],
   );
 
   return { coords, onMapChange, focusKey, resolving };
