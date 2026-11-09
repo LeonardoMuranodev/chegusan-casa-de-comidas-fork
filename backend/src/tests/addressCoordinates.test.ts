@@ -39,7 +39,7 @@ describe('Coordenadas de dirección', () => {
     role = await Role.create({ name: 'usuario' });
 
     const hashedPassword = await bcrypt.hash('Password123!', 10);
-    const user = await User.create({
+    await User.create({
       first_name: 'Coords',
       last_name: 'User',
       email: 'coords@example.com',

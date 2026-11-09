@@ -1,14 +1,11 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { TooltipContentProps } from 'recharts';
 import { useCancelledOrders } from '../../../../services/reports/orders';
 import PeriodSelector, { periodDescription } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
 import { useReportPeriodParams } from '../shared/useReportPeriodParams';
-import { formatDate, formatPrice } from '../../../../utils/format';
-
-function truncateName(name: string) {
-  return name.length > 20 ? `${name.slice(0, 20)}…` : name;
-}
+import { formatCurrency, formatDate, truncateName } from '../../../../utils/format';
 
 interface CancelledRow {
   name: string;
@@ -19,7 +16,10 @@ interface CancelledRow {
   reason: string;
 }
 
-function CancelledTooltip({ active, payload }: any) {
+function CancelledTooltip({
+  active,
+  payload,
+}: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null;
   const row = payload[0].payload as CancelledRow;
   return (
@@ -28,7 +28,7 @@ function CancelledTooltip({ active, payload }: any) {
         {row.branchName} #{row.shortId}
       </p>
       <p className="mt-1 text-cream/70">Fecha: {formatDate(row.date)}</p>
-      <p className="text-cream/70">Total: AR$ {formatPrice(row.total)}</p>
+      <p className="text-cream/70">Total: {formatCurrency(row.total)}</p>
       <p className="mt-1 whitespace-pre-line">
         <span className="font-bold">Motivo:</span> {row.reason}
       </p>
@@ -50,7 +50,7 @@ export default function CancelledOrdersChart() {
   });
 
   const rows: CancelledRow[] = (data?.data ?? []).map((item) => ({
-    name: `${truncateName(item.branchName)} #${item.orderId.slice(0, 8)}`,
+    name: `${truncateName(item.branchName, 20)} #${item.orderId.slice(0, 8)}`,
     shortId: item.orderId.slice(0, 8).toUpperCase(),
     branchName: item.branchName,
     total: item.total,
@@ -142,7 +142,7 @@ export default function CancelledOrdersChart() {
                       {formatDate(row.date)}
                     </td>
                     <td className="px-3 py-3 text-right font-bold tabular-nums text-brand">
-                      AR$ {formatPrice(row.total)}
+                      {formatCurrency(row.total)}
                     </td>
                     <td className="px-3 py-3 text-xs text-cream/70">
                       {row.reason}

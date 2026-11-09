@@ -9,12 +9,15 @@ import { useNavigate } from "react-router-dom";
 import { api, getErrorMessage } from "../services/api";
 import { useAuth } from "./AuthContext";
 import { useCart } from "./CartContext";
-import Modal from "../components/ui/Modal";
+import ConfirmDialog, {
+  type ConfirmTone,
+} from "../components/ui/ConfirmDialog";
 import { InputTextarea } from "../components/ui/InputTextarea";
 
-interface ConfirmOptions {
+export interface ConfirmOptions {
   title: string;
   message: string;
+  tone?: ConfirmTone;
   confirmLabel?: string;
   cancelLabel?: string;
   /** Contenido extra bajo el mensaje (por ejemplo, una lista de productos). */
@@ -61,6 +64,7 @@ interface DialogState {
   title: string;
   message: string;
   children?: ReactNode;
+  tone: ConfirmTone;
   confirmLabel: string;
   cancelLabel: string | null;
   busy: boolean;
@@ -103,7 +107,8 @@ export function ModalProvider({ children }: { children: ReactNode }) {
         title: opts.title,
         message: opts.message,
         children: opts.children,
-        confirmLabel: opts.confirmLabel ?? "Eliminar",
+        tone: opts.tone ?? "default",
+        confirmLabel: opts.confirmLabel ?? "Confirmar",
         cancelLabel: opts.cancelLabel ?? "Cancelar",
         busy: false,
         busyLabel: "",
@@ -117,6 +122,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
       setDialog({
         title: opts.title,
         message: opts.message,
+        tone: "default",
         confirmLabel: opts.buttonLabel ?? "Aceptar",
         cancelLabel: null,
         busy: false,
@@ -191,48 +197,24 @@ export function ModalProvider({ children }: { children: ReactNode }) {
     >
       {children}
       {dialog && (
-        <Modal
+        <ConfirmDialog
           title={dialog.title}
           message={dialog.message}
           children={dialog.children}
-          onClose={() => {
-            const resolve = dialog.resolve;
-            const wasConfirm = dialog.cancelLabel !== null;
+          tone={dialog.tone}
+          confirmLabel={dialog.confirmLabel}
+          cancelLabel={dialog.cancelLabel}
+          busy={dialog.busy}
+          busyLabel={dialog.busyLabel}
+          onConfirm={() => {
             setDialog(null);
-            resolve(!wasConfirm);
+            dialog.resolve(true);
           }}
-          actions={
-            dialog.cancelLabel
-              ? [
-                  {
-                    label: dialog.cancelLabel,
-                    variant: "secondary",
-                    onClick: () => {
-                      setDialog(null);
-                      dialog.resolve(false);
-                    },
-                  },
-                  {
-                    label: dialog.busy ? dialog.busyLabel : dialog.confirmLabel,
-                    variant: "primary",
-                    disabled: dialog.busy,
-                    onClick: () => {
-                      setDialog(null);
-                      dialog.resolve(true);
-                    },
-                  },
-                ]
-              : [
-                  {
-                    label: dialog.confirmLabel,
-                    variant: "primary",
-                    onClick: () => {
-                      setDialog(null);
-                      dialog.resolve(true);
-                    },
-                  },
-                ]
-          }
+          onCancel={() => {
+            const wasAlert = dialog.cancelLabel === null;
+            setDialog(null);
+            dialog.resolve(wasAlert);
+          }}
         />
       )}
       {promptState && (() => {
@@ -241,36 +223,23 @@ export function ModalProvider({ children }: { children: ReactNode }) {
         const tooLong = trimmed.length > promptState.maxLength;
         const canConfirm = !tooShort && !tooLong;
         return (
-          <Modal
+          <ConfirmDialog
             title={promptState.title}
             message={promptState.message}
-            onClose={() => {
+            confirmLabel={promptState.confirmLabel}
+            cancelLabel={promptState.cancelLabel}
+            confirmDisabled={!canConfirm}
+            onCancel={() => {
               const resolve = promptState.resolve;
               setPromptState(null);
               resolve(null);
             }}
-            actions={[
-              {
-                label: promptState.cancelLabel,
-                variant: "secondary",
-                onClick: () => {
-                  const resolve = promptState.resolve;
-                  setPromptState(null);
-                  resolve(null);
-                },
-              },
-              {
-                label: promptState.confirmLabel,
-                variant: "primary",
-                disabled: !canConfirm,
-                onClick: () => {
-                  if (!canConfirm) return;
-                  const resolve = promptState.resolve;
-                  setPromptState(null);
-                  resolve(trimmed);
-                },
-              },
-            ]}
+            onConfirm={() => {
+              if (!canConfirm) return;
+              const resolve = promptState.resolve;
+              setPromptState(null);
+              resolve(trimmed);
+            }}
           >
             <InputTextarea
               label={promptState.label}
@@ -302,46 +271,30 @@ export function ModalProvider({ children }: { children: ReactNode }) {
                 {promptState.value.length}/{promptState.maxLength}
               </span>
             </div>
-          </Modal>
+          </ConfirmDialog>
         );
       })()}
       {logoutOpen && (
-        <Modal
+        <ConfirmDialog
           title="¿Cerrar sesión?"
           message="Se detendrá tu sesión actual de pedidos."
-          onClose={() => setLogoutOpen(false)}
-          actions={[
-            {
-              label: "Cancelar",
-              variant: "secondary",
-              onClick: () => setLogoutOpen(false),
-            },
-            { label: "Cerrar sesión", variant: "primary", onClick: handleLogout },
-          ]}
+          confirmLabel="Cerrar sesión"
+          onConfirm={handleLogout}
+          onCancel={() => setLogoutOpen(false)}
         />
       )}
       {deleteState && (
-        <Modal
-          danger
+        <ConfirmDialog
+          tone="danger"
           title="¿Eliminar cuenta?"
           message="Esta acción es permanente y no se puede deshacer. Se borrarán todos tus datos personales."
-          onClose={() => {
+          confirmLabel="Eliminar"
+          busy={deleteState.busy}
+          busyLabel="Eliminando..."
+          onConfirm={handleDeleteAccount}
+          onCancel={() => {
             if (!deleteState.busy) setDeleteState(null);
           }}
-          actions={[
-            {
-              label: "Cancelar",
-              variant: "secondary",
-              disabled: deleteState.busy,
-              onClick: () => setDeleteState(null),
-            },
-            {
-              label: deleteState.busy ? "Eliminando..." : "Eliminar",
-              variant: "primary",
-              disabled: deleteState.busy,
-              onClick: handleDeleteAccount,
-            },
-          ]}
         />
       )}
     </ModalContext.Provider>

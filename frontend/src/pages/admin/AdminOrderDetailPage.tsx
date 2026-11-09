@@ -8,6 +8,7 @@ import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
 import { Printer } from "lucide-react";
 import {
@@ -19,13 +20,14 @@ import {
   useTransitionsMap,
 } from "../../services/orderStatuses";
 import type { PedidoEstado } from "../../types/pedido";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency } from "../../utils/format";
 import { cancellationReasonPrompt } from "../../utils/cancellationReason";
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: order, isLoading, error } = useOrder(id ?? "");
-  const { confirm, alert, prompt } = useModal();
+  const { alert, prompt } = useModal();
+  const { confirmAction } = useConfirm();
   const updateStatus = useUpdateOrderStatus();
   const transitionsMap = useTransitionsMap();
   const inFlight = useRef(false);
@@ -95,8 +97,9 @@ export default function AdminOrderDetailPage() {
     try {
       let reason: string | undefined;
       if (isCancellationEstado(next)) {
-        const ok = await confirm({
+        const ok = await confirmAction({
           title: "Cancelar pedido",
+          tone: "danger",
           message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
           confirmLabel: "Sí, cancelar",
           cancelLabel: "Volver",
@@ -325,7 +328,7 @@ export default function AdminOrderDetailPage() {
                 <CustomizationList customizations={detail.customizations} />
               </div>
               <span className="text-white font-semibold tabular-nums">
-                AR$ {formatPrice(Number(detail.unitPrice) * detail.quantity)}
+                {formatCurrency(Number(detail.unitPrice) * detail.quantity)}
               </span>
             </li>
           ))}
@@ -335,7 +338,7 @@ export default function AdminOrderDetailPage() {
             <div className="flex justify-between items-center">
               <span className="text-cream/60">Descuentos</span>
               <span className="font-bold text-emerald-400">
-                − AR$ {formatPrice(Number(order.discount))}
+                − {formatCurrency(Number(order.discount))}
               </span>
             </div>
             <AppliedPromotionsList
@@ -347,7 +350,7 @@ export default function AdminOrderDetailPage() {
         <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center">
           <span className="font-display font-semibold text-white">Total</span>
           <span className="font-extrabold text-xl text-white">
-            AR$ {formatPrice(order.total)}
+            {formatCurrency(order.total)}
           </span>
         </div>
       </Card>

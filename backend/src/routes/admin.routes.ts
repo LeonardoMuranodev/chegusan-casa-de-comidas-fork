@@ -82,7 +82,7 @@ import * as ordersReportController from '../controllers/reports/orders.controlle
 import * as customersReportController from '../controllers/reports/customers.controller';
 import * as branchStockController from '../controllers/branchStock.controller';
 import * as ingredientController from '../controllers/ingredient.controller';
-import { branchStockQuerySchema, branchProductParamsSchema, updateBranchStockSchema, branchIngredientQuerySchema, branchIngredientParamsSchema, updateBranchIngredientSchema } from '../schemas/branchStock.schema';
+import { branchStockQuerySchema, updateBranchStockSchema, branchIngredientQuerySchema, branchIngredientParamsSchema, updateBranchIngredientSchema } from '../schemas/branchStock.schema';
 import { createIngredientSchema, ingredientParamsSchema, ingredientQuerySchema, updateIngredientSchema } from '../schemas/ingredient.schema';
 
 const router = Router();

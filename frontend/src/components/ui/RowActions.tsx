@@ -8,6 +8,10 @@ export interface RowActionItem {
   icon?: React.ReactNode;
   to?: string;
   onClick?: () => void;
+  /**
+   * Ítem destructivo: se pinta en rojo. En las páginas, el `onClick` debería
+   * pasar por `useConfirm().confirmDelete()`.
+   */
   danger?: boolean;
   disabled?: boolean;
 }
@@ -102,7 +106,6 @@ export default function RowActions({ label, items }: RowActionsProps) {
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open ]);
 
   // Sin acciones no hay menú: evita el trigger "vacío" que abre una caja sin

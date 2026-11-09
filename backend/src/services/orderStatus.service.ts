@@ -10,8 +10,7 @@ import { ApiError } from '../utils/ApiError';
 import {
   ORDER_STATUSES,
   ORDER_STATUS_TRANSITIONS,
-  CLIENT_CANCELLABLE_STATUSES,
-  NON_SALE_ORDER_STATUSES,
+  ORDER_STATUS_DEFINITIONS,
 } from '../schemas/order.schema';
 import type {
   CreateOrderStatusInput,
@@ -87,27 +86,26 @@ const CACHE_TTL_MS = 30_000;
 let cache: { value: OrderStatusConfig; loadedAt: number } | null = null;
 
 /**
- * Config por defecto: replica los valores hardcodeados históricos.
+ * Config por defecto: se arma desde `constants/orderStatuses.catalog.json`
+ * (vía `ORDER_STATUS_DEFINITIONS`), la misma definición que usa el seeder.
  * Es el fallback para BD sin migrar/sembrar (tests usan sync({force:true}) sin
  * seeders) y garantiza que el comportamiento sea idéntico al actual.
  */
 const buildFallbackConfig = (): OrderStatusDto[] =>
-  ORDER_STATUSES.map((name, index) => ({
+  ORDER_STATUS_DEFINITIONS.map((definition, index) => ({
     id: `fallback-${index}`,
-    name,
+    name: definition.name,
     color: null,
-    sortOrder: index,
-    isTerminal: (ORDER_STATUS_TRANSITIONS[name] ?? []).length === 0,
-    isCancellation: NON_SALE_ORDER_STATUSES.includes(name),
-    countsAsSale: !NON_SALE_ORDER_STATUSES.includes(name),
-    clientCancellable: CLIENT_CANCELLABLE_STATUSES.includes(name),
+    sortOrder: definition.sortOrder,
+    isTerminal: definition.isTerminal,
+    isCancellation: definition.isCancellation,
+    countsAsSale: definition.countsAsSale,
+    clientCancellable: definition.clientCancellable,
     isSystem: true,
     isActive: true,
-    isInitial: name === 'Pendiente',
-    isCompleted:
-      (ORDER_STATUS_TRANSITIONS[name] ?? []).length === 0 &&
-      !NON_SALE_ORDER_STATUSES.includes(name),
-    triggersDeliveryEta: name === 'En camino',
+    isInitial: definition.isInitial,
+    isCompleted: definition.isCompleted,
+    triggersDeliveryEta: definition.triggersDeliveryEta,
     isArchived: false,
     archivedAt: null,
   }));
@@ -412,7 +410,7 @@ const resolveFlags = (
   let isTerminal = input.isTerminal ?? current?.isTerminal ?? false;
   let countsAsSale = input.countsAsSale ?? current?.countsAsSale ?? true;
   let clientCancellable = input.clientCancellable ?? current?.clientCancellable ?? false;
-  let isCompleted = input.isCompleted ?? current?.isCompleted ?? false;
+  const isCompleted = input.isCompleted ?? current?.isCompleted ?? false;
 
   if (isCancellation) {
     isTerminal = true;

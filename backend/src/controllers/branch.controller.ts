@@ -1,8 +1,12 @@
 import { Request, Response } from 'express';
 import * as branchService from '../services/branch.service';
+import type { ListBranchesQuery } from '../schemas/branch.schema';
 
-export const listBranches = async (req: Request, res: Response) => {
-  const result = await branchService.listBranches(req.query as any);
+export const listBranches = async (
+  req: Request<unknown, unknown, unknown, ListBranchesQuery>,
+  res: Response,
+) => {
+  const result = await branchService.listBranches(req.query);
   res.json(result);
 };
 

@@ -5,7 +5,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
 import { api } from "../services/api";
 import { invalidatePromotionQueries } from "../services/promotions";
-import type { NotificationItem, NotificationType } from "../types/notification";
+import type {
+  NotificationItem,
+  NotificationType,
+  NotificationsResponse,
+} from "../types/notification";
 
 export interface ToastItem {
   id: string;
@@ -128,7 +132,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       });
 
-      s.on("authenticated", (_info) => {
+      s.on("authenticated", () => {
         devLog("[Socket] Confirmación de autenticación recibida");
       });
 
@@ -196,16 +200,19 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
 
         // 1. Inyección INMEDIATA en cache de React Query (0 ms de delay para la campana)
-        queryClient.setQueriesData({ queryKey: ["notifications"] }, (old: any) => {
-          if (!old) return old;
-          const currentData = Array.isArray(old.data) ? old.data : [];
-          if (currentData.some((n: any) => n.id === notification.id)) return old;
-          return {
-            ...old,
-            unreadCount: (old.unreadCount || 0) + 1,
-            data: [notification, ...currentData],
-          };
-        });
+        queryClient.setQueriesData<NotificationsResponse>(
+          { queryKey: ["notifications"] },
+          (old) => {
+            if (!old) return old;
+            const currentData = old.data ?? [];
+            if (currentData.some((n) => n.id === notification.id)) return old;
+            return {
+              ...old,
+              unreadCount: (old.unreadCount || 0) + 1,
+              data: [notification, ...currentData],
+            };
+          },
+        );
 
         // Refresco en background para asegurar sincronización con la BD
         queryClient.invalidateQueries({ queryKey: ["notifications"] });

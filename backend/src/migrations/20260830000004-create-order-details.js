@@ -9,7 +9,7 @@ module.exports = {
         primaryKey: true,
         allowNull: false,
       },
-      // TODO(Rodri): cambiar a allowNull:false y FK cuando existan orders/products definitivos
+      // order_id pasa a NOT NULL en 20261108000001-enforce-order-id-not-null.js
       order_id: {
         type: Sequelize.UUID,
         allowNull: true,

@@ -1,4 +1,9 @@
 import { api } from "./api";
+import type { RegisterFormData } from "../schemas/signUp.schemas";
+import type {
+  PasswordFormData,
+  ProfileFormData,
+} from "../schemas/perfil.schemas";
 
 export interface LoginCredentials {
   email: string;
@@ -10,7 +15,7 @@ export const login = async (credentials: LoginCredentials) => {
   return response.data;
 };
 
-export const register = async (userData: any) => {
+export const register = async (userData: RegisterFormData) => {
   const payload = {
     first_name: userData.name,
     last_name: userData.lastName,
@@ -29,12 +34,14 @@ export const register = async (userData: any) => {
   return response.data;
 };
 
-export const updateProfile = async (data: any) => {
+export const updateProfile = async (data: ProfileFormData) => {
   const response = await api.patch("/auth/profile", data);
   return response.data;
 };
 
-export const changePassword = async (data: any) => {
+export const changePassword = async (
+  data: Pick<PasswordFormData, "currentPassword" | "newPassword">,
+) => {
   const response = await api.patch("/auth/password", data);
   return response.data;
 };

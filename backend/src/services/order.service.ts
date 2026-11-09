@@ -2,7 +2,7 @@ import { isBranchOpenNow } from '../utils/schedule';
 import { notifyAdmin, notifyUser, broadcastStockUpdate } from '../socket';
 import { Branch, Coupon, BranchIngredient, BranchSchedule, BranchProduct, Ingredient, Order, OrderDetail, OrderDetailCustomization, OrderDetailIngredient, OrderPromotion, ProductIngredient, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
 import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
-import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, OrderStatus, cancellationReasonSchema } from '../schemas/order.schema';
+import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, cancellationReasonSchema } from '../schemas/order.schema';
 import { getOrderStatusConfig, OrderStatusConfig } from './orderStatus.service';
 import { ZodError, ZodIssueCode, z } from 'zod';
 import { ApiError } from '../utils/ApiError';
@@ -117,7 +117,7 @@ const resolveOrderBranch = async (
       ],
     });
     // Pre-filtro: sólo sucursales que estén abiertas en este momento
-    const openBranches = branches.filter((b) => isBranchOpenNow((b as any).schedules));
+    const openBranches = branches.filter((b) => isBranchOpenNow(b.schedules));
     return openBranches;
   };
 
@@ -135,7 +135,7 @@ const resolveOrderBranch = async (
     });
     if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal especificada no existe.', 400);
     if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
-    if (!isBranchOpenNow((branch as any).schedules)) {
+    if (!isBranchOpenNow(branch.schedules)) {
       throw new ApiError(
         'BRANCH_CLOSED',
         'La sucursal seleccionada se encuentra cerrada o en receso en este momento.',
@@ -313,7 +313,7 @@ const resolveOrderBranch = async (
           const productRow = await import('../models').then((m) =>
             m.Product.findByPk(item.productId, { attributes: ['name'] }),
           );
-          const productName = (productRow as any)?.name ?? item.productId;
+          const productName = productRow?.name ?? item.productId;
           if (maxAvailable === 0) {
             throw new ApiError(
               'PRODUCT_OUT_OF_STOCK',
@@ -516,6 +516,16 @@ const resolveItemCustomizations = (
 };
 
 export const createOrder = async (input: CreateOrderInput, authUserId?: string) => {
+  // El schema HTTP ya exige items.min(1), pero createOrder es el punto donde se
+  // persiste el pedido: sin esta guarda una llamada directa al servicio podría
+  // crear una orden sin ninguna línea (y sin productos asociados).
+  if (!input.items || input.items.length === 0) {
+    throw new ApiError(
+      'ORDER_ITEMS_REQUIRED',
+      'El pedido debe tener al menos un producto.',
+      400,
+    );
+  }
   const lowStockAlerts: { productName: string; remainingStock: number; minStockAlert: number }[] = [];
   const statusConfig = await getOrderStatusConfig();
   const initialStatus = statusConfig.initial?.name;
@@ -547,7 +557,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     // sucursal puede tomar el pedido), se rechaza con error tipificado para que el cliente lo confirme explícitamente en un modal.
     if (input.expectedBranchId && resolved.branchId !== input.expectedBranchId) {
       const newBranch = await Branch.findByPk(resolved.branchId, { attributes: ['id', 'name'] });
-      const newBranchName = (newBranch as any)?.name ?? 'otra sucursal';
+      const newBranchName = newBranch?.name ?? 'otra sucursal';
       throw new ApiError(
         'BRANCH_REASSIGNED',
         `La sucursal prevista originalmente cerró o no puede tomar el pedido. Este pedido será tomado por ${newBranchName}.`,
@@ -980,13 +990,15 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     }
 
     // Cálculo de descuentos con estrategia configurable (Mayor Beneficio o Acumulable)
-    let { total: discount, appliedPromotions } = computeOrderDiscount(
+    const discountResult = computeOrderDiscount(
       input.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
       productPrices,
       promotionsMap,
       drinkIds,
       settings.promotionStrategy,
     );
+    let discount = discountResult.total;
+    const appliedPromotions = discountResult.appliedPromotions;
 
     // Beneficio de Cumpleaños
     if (settings.birthdayDiscountEnabled && authUserId) {
@@ -1092,7 +1104,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         }
       }
 
-      let couponAmount = coupon.discountType === 'percentage'
+      const couponAmount = coupon.discountType === 'percentage'
         ? round2((total * coupon.discountValue) / 100)
         : Math.min(total, Number(coupon.discountValue));
 
@@ -1190,7 +1202,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
         appliedPromotions.map((promotion) => ({
           orderId: order.id,
           promotionId: promotion.promotionId,
-          couponId: (promotion as any).couponId ?? null,
+          couponId: promotion.source === 'coupon' ? promotion.couponId : null,
           promotionName: promotion.name,
           promotionType: promotion.type,
           discountPercent: promotion.discountPercent,
@@ -1370,7 +1382,7 @@ export const previewEstimate = async (input: EstimatePreviewInput, authUserId?: 
   const totalMinutes = prepMinutes + (tripMinutes ?? 0);
   return {
     branchId: resolved.branchId,
-    branchName: (branchRow as any)?.name ?? 'Sucursal',
+    branchName: branchRow?.name ?? 'Sucursal',
     prepMinutes,
     tripMinutes,
     totalMinutes,
@@ -1495,13 +1507,9 @@ export const updateOrderStatus = async (
           link: '/admin/pedidos',
           metadata: { orderId: updatedOrder.id, branchId: updatedOrder.branchId, status: nextStatus },
         });
-        const restoredProductIds: string[] = Array.from(
-          new Set(
-            (((updatedOrder as any).orderDetails || []) as { productId?: string }[])
-              .map((d) => (d as any).productId || (d as any).product?.id)
-              .filter((id): id is string => typeof id === 'string'),
-          ),
-        );
+        const restoredProductIds = [
+          ...new Set((updatedOrder.orderDetails ?? []).map((d) => d.productId)),
+        ].filter((id) => typeof id === 'string' && id.length > 0);
         broadcastStockUpdate({
           productIds: restoredProductIds,
           branchId: updatedOrder.branchId,
@@ -1738,13 +1746,9 @@ export const cancelOrderByClient = async (
         }
       }
 
-      const restoredProductIds: string[] = Array.from(
-        new Set(
-          (((cancelledOrder as any).orderDetails || []) as { productId?: string }[])
-            .map((d) => (d as any).productId || (d as any).product?.id)
-            .filter((id): id is string => typeof id === 'string'),
-        ),
-      );
+      const restoredProductIds = [
+        ...new Set((cancelledOrder.orderDetails ?? []).map((d) => d.productId)),
+      ].filter((id) => typeof id === 'string' && id.length > 0);
       broadcastStockUpdate({
         productIds: restoredProductIds,
         branchId: cancelledOrder.branchId,

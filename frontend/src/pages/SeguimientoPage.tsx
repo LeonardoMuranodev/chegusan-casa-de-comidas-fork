@@ -13,6 +13,7 @@ import SectionHeader from "../components/ui/SectionHeader";
 import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { useModal } from "../context/ModalContext";
+import { useConfirm } from "../hooks/useConfirm";
 import { ApiError, getErrorMessage } from "../services/api";
 import { useCancelOrder, useOrder } from "../services/orders";
 import { useClientCancellableEstados, useTerminalEstados, useCancellationEstados } from "../services/orderStatuses";
@@ -36,7 +37,8 @@ export default function SeguimientoPage() {
   const isClientCancellableEstado = useClientCancellableEstados();
   const isTerminalEstado = useTerminalEstados();
   const isCancellationEstado = useCancellationEstados();
-  const { confirm, alert, prompt } = useModal();
+  const { alert, prompt } = useModal();
+  const { confirmAction } = useConfirm();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
 
@@ -109,8 +111,9 @@ export default function SeguimientoPage() {
     setBusy(true);
     const shortId = order.id.slice(0, 8).toUpperCase();
     try {
-      const ok = await confirm({
+      const ok = await confirmAction({
         title: "Cancelar pedido",
+        tone: "danger",
         message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
         confirmLabel: "Sí, cancelar",
         cancelLabel: "Volver",

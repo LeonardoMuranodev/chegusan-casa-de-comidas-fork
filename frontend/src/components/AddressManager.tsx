@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MapPin, Plus, Trash2, Star } from "lucide-react";
 import Button from "./ui/Button";
 import * as addressService from "../services/address";
+import { getErrorMessage } from "../services/api";
 import AddressFields from "./AddressFields";
 import AddressMapField from "./map/AddressMapField";
 import {
@@ -39,9 +40,9 @@ export default function AddressManager({ userId }: AddressManagerProps) {
       const data = await addressService.getAddresses(userId);
       setAddresses(data);
       setError(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error("GET ADDRESSES ERROR:", err);
-      setError("Error al cargar las direcciones: " + (err.message || String(err)));
+      setError("Error al cargar las direcciones: " + getErrorMessage(err));
     } finally {
       if (showLoading) setLoading(false);
     }
@@ -58,9 +59,9 @@ export default function AddressManager({ userId }: AddressManagerProps) {
       reset();
       setShowAddForm(false);
       await loadAddresses(false);
-    } catch (err: any) {
+    } catch (err) {
       console.error("CREATE ADDRESS ERROR:", err);
-      setError(err.message || "Error al guardar la dirección.");
+      setError(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -70,8 +71,8 @@ export default function AddressManager({ userId }: AddressManagerProps) {
     try {
       await addressService.deleteAddress(id, userId);
       await loadAddresses(false);
-    } catch (err: any) {
-      setError(err.message || "Error al eliminar la dirección.");
+    } catch (err) {
+      setError(getErrorMessage(err));
     }
   };
 
@@ -79,8 +80,8 @@ export default function AddressManager({ userId }: AddressManagerProps) {
     try {
       await addressService.setMainAddress(id, userId);
       await loadAddresses(false);
-    } catch (err: any) {
-      setError(err.message || "Error al establecer como principal.");
+    } catch (err) {
+      setError(getErrorMessage(err));
     }
   };
 

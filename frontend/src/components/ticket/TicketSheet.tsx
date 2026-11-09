@@ -1,5 +1,5 @@
 import type { OrderDto } from "../../services/orders";
-import { formatBranchAddress, formatPrice } from "../../utils/format";
+import { formatBranchAddress, formatCurrency } from "../../utils/format";
 import AppliedPromotionsList from "../pedidos/AppliedPromotionsList";
 import CustomizationList from "../pedidos/CustomizationList";
 
@@ -94,10 +94,10 @@ export default function TicketSheet({
             <p className="font-bold">{detail.product?.name ?? "Producto"}</p>
             <div className="flex justify-between gap-3">
               <span>
-                {detail.quantity} × AR$ {formatPrice(detail.unitPrice)}
+                {detail.quantity} × {formatCurrency(detail.unitPrice)}
               </span>
               <span className="font-bold">
-                AR$ {formatPrice(Number(detail.unitPrice) * detail.quantity)}
+                {formatCurrency(Number(detail.unitPrice) * detail.quantity)}
               </span>
             </div>
             <CustomizationList
@@ -125,13 +125,13 @@ export default function TicketSheet({
       <div className="grid gap-1.5">
         <div className="flex justify-between">
           <span>Subtotal</span>
-          <span>AR$ {formatPrice(subtotal)}</span>
+          <span>{formatCurrency(subtotal)}</span>
         </div>
         {order != null && Number(order.discount) > 0 && (
           <>
             <div className="flex justify-between">
               <span>Descuentos (promos)</span>
-              <span>-AR$ {formatPrice(Number(order.discount))}</span>
+              <span>-{formatCurrency(Number(order.discount))}</span>
             </div>
             <AppliedPromotionsList
               promotions={order.appliedPromotions}
@@ -147,7 +147,7 @@ export default function TicketSheet({
       <div className="flex justify-between items-center text-lg">
         <span className="font-display font-black">TOTAL</span>
         <span className="font-black tabular-nums">
-          AR$ {formatPrice(order?.total ?? 0)}
+          {formatCurrency(order?.total ?? 0)}
         </span>
       </div>
 

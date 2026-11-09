@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import type { Product } from "../../types/product";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency } from "../../utils/format";
 
 export default function RelatedProductCard({ product }: { product: Product }) {
   return (
@@ -33,7 +33,7 @@ export default function RelatedProductCard({ product }: { product: Product }) {
           {product.name}
         </div>
         <div className="text-xs text-white/60 font-semibold">
-          AR$ {formatPrice(product.price)}
+          {formatCurrency(product.price)}
         </div>
         <span
           aria-hidden="true"

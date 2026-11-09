@@ -3,7 +3,7 @@ import {
   PROMOTION_TYPE_LABELS,
   type PromotionType,
 } from "../../types/promotion";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency } from "../../utils/format";
 
 type Props = {
   promotions?: AppliedPromotionDto[] | null;
@@ -62,7 +62,7 @@ export default function AppliedPromotionsList({
           <span
             className={`shrink-0 tabular-nums ${styles.amount}`}
           >
-            − AR$ {formatPrice(promotion.discountAmount)}
+            − {formatCurrency(promotion.discountAmount)}
           </span>
         </li>
       ))}

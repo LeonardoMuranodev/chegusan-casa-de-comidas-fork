@@ -56,7 +56,7 @@ const createOrder = async (options: {
 
 const addDetail = async (
   orderId: string,
-  productId: string | null,
+  productId: string,
   quantity: number,
   unitPrice = 100,
 ) => {
@@ -201,7 +201,6 @@ describe('Reportes admin de clientes', () => {
       creationDate: currentMonthDate(3, 21),
     });
     await addDetail(bOrder.id, pizza.id, 1);
-    await addDetail(bOrder.id, null, 1);
 
     const canceledOrder = await createOrder({
       userId: customerA.id,
@@ -352,7 +351,7 @@ describe('Reportes admin de clientes', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.totals).toEqual({
-      unitsSold: 11,
+      unitsSold: 10,
       ordersCount: 3,
     });
     expect(response.body.products[0]).toMatchObject({
@@ -361,8 +360,9 @@ describe('Reportes admin de clientes', () => {
       unitsSold: 6,
       ordersCount: 3,
       revenue: 600,
-      unitsPercentage: 54.5,
+      unitsPercentage: 60,
     });
+    expect(response.body.products).toHaveLength(2);
     expect(response.body.products).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -371,19 +371,13 @@ describe('Reportes admin de clientes', () => {
           unitsSold: 4,
           revenue: 400,
         }),
-        expect.objectContaining({
-          name: 'Producto eliminado',
-          categoryName: 'Sin categoría',
-          unitsSold: 1,
-          revenue: 100,
-        }),
       ]),
     );
     expect(response.body.categories[0]).toMatchObject({
       name: 'Pizzas',
       unitsSold: 6,
       revenue: 600,
-      unitsPercentage: 54.5,
+      unitsPercentage: 60,
     });
   });
 

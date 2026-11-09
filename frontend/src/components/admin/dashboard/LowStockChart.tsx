@@ -11,12 +11,9 @@ import {
 import { useAdminProducts } from "../../../services/adminProducts";
 import StockBranchSelect from "./shared/StockBranchSelect";
 import { useStockBranchSelection } from "./shared/useStockBranchSelection";
+import { truncateName } from "../../../utils/format";
 
 const THRESHOLDS = [5, 10, 20];
-
-function truncateName(name: string) {
-  return name.length > 14 ? `${name.slice(0, 14)}…` : name;
-}
 
 export default function LowStockChart() {
   const [threshold, setThreshold] = useState<number>(10);
@@ -37,7 +34,7 @@ export default function LowStockChart() {
 
   const rows =
     data?.data.map((product) => ({
-      name: truncateName(product.name),
+      name: truncateName(product.name, 14),
       stock: product.stock,
     })) ?? [];
 

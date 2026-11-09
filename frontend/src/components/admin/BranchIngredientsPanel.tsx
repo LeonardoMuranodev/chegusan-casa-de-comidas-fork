@@ -13,6 +13,7 @@ import {
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
 import ErrorState from "../ui/ErrorState";
+import EmptyState from "../ui/EmptyState";
 import { InputSearch } from "../ui/InputSearch";
 import { InputSelect } from "../ui/InputSelect";
 import Pagination from "../ui/Pagination";
@@ -355,12 +356,10 @@ export default function BranchIngredientsPanel({
             />
           </div>
         ) : !data?.data.length ? (
-          <div
-            role="status"
-            className="p-12 text-center text-cream/40 text-sm font-bold"
-          >
-            No se encontraron ingredientes para los filtros seleccionados.
-          </div>
+          <EmptyState
+            title="No se encontraron ingredientes para los filtros seleccionados."
+            className="p-12"
+          />
         ) : (
           <div role="table" aria-label="Stock de Ingredientes">
             <div

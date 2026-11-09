@@ -1,6 +1,7 @@
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../config/database';
 import { decimalGetter } from '../utils/decimalGetter';
+import type { OrderDetail } from './OrderDetail';
 
 export class Order extends Model {
   declare id: string;
@@ -24,6 +25,8 @@ export class Order extends Model {
   declare estimatedDeliveryAt: Date | null;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
+  /** Asociación `hasMany` cargada con `include: [{ as: 'orderDetails' }]`. */
+  declare orderDetails?: OrderDetail[];
 }
 
 Order.init(

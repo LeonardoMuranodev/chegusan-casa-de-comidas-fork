@@ -1,5 +1,5 @@
 import type { ProductOption, ProductOptionType } from "../../types/product";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency } from "../../utils/format";
 
 interface ProductOptionsSelectorProps {
   options: ProductOption[];
@@ -93,7 +93,7 @@ export default function ProductOptionsSelector({
                     <span>{label}</span>
                     {option.priceDelta > 0 && (
                       <span className="text-xs font-bold text-brand">
-                        + AR$ {formatPrice(option.priceDelta)}
+                        + {formatCurrency(option.priceDelta)}
                       </span>
                     )}
                   </label>

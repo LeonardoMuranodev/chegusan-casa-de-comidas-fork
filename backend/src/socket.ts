@@ -62,7 +62,7 @@ export const initSocket = (server: http.Server): SocketIOServer => {
       } else {
         logger.debug('[Socket] Conexión sin token en handshake, iniciando como invitado');
       }
-    } catch (err) {
+    } catch {
       logger.debug('[Socket] Token inválido o expirado en handshake, continuando como invitado');
     }
     next();

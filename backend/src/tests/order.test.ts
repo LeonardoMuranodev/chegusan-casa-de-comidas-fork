@@ -8,6 +8,7 @@ import {
   ORDER_STATUS_TRANSITIONS,
   type OrderStatus,
 } from '../schemas/order.schema';
+import { createOrder as createOrderService } from '../services/order.service';
 
 /** Motivo válido (>= 15 caracteres) reutilizado por las cancelaciones de prueba. */
 const CANCEL_REASON = 'Motivo de cancelación de prueba';
@@ -16,7 +17,6 @@ describe('Order Controller Tests', () => {
   let userCookie: string;
   let adminCookie: string;
   let testUserId: string;
-  let testAdminId: string;
   let testBranchId: string;
   let testProductId: string;
   let otherUserId: string;
@@ -88,7 +88,7 @@ describe('Order Controller Tests', () => {
     otherCookie = otherLoginRes.headers['set-cookie'][0];
 
     const adminRole = await Role.create({ name: 'administrador' });
-    const admin = await User.create({
+    await User.create({
       first_name: 'Test',
       last_name: 'Admin',
       email: 'orderadmin@example.com',
@@ -98,7 +98,6 @@ describe('Order Controller Tests', () => {
       roleId: adminRole.id,
       branchId: branch.id,
     });
-    testAdminId = admin.id;
 
     const adminLoginRes = await request(app).post('/api/auth/login').send({
       email: 'orderadmin@example.com',
@@ -186,6 +185,14 @@ describe('Order Controller Tests', () => {
         });
 
       expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('el servicio rechaza un pedido sin productos aunque no pase por el schema', async () => {
+      await expect(createOrderService({ items: [] })).rejects.toMatchObject({
+        code: 'ORDER_ITEMS_REQUIRED',
+        statusCode: 400,
+      });
     });
   });
 

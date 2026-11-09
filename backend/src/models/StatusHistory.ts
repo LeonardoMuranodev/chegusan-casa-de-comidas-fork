@@ -3,7 +3,7 @@ import { sequelize } from '../config/database';
 
 export class StatusHistory extends Model {
   declare id: string;
-  declare orderId: string | null;
+  declare orderId: string;
   declare status: string;
   declare dateTime: Date;
   declare readonly createdAt: Date;
@@ -18,10 +18,9 @@ StatusHistory.init(
       primaryKey: true,
       allowNull: false,
     },
-    // TODO(Rodri): cambiar a allowNull:false cuando exista orders
     orderId: {
       type: DataTypes.UUID,
-      allowNull: true,
+      allowNull: false,
     },
     status: {
       type: DataTypes.STRING(50),

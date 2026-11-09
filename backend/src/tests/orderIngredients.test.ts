@@ -25,7 +25,6 @@ const BRANCH_A_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const BRANCH_B_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 let clientCookie: string;
-let adminCookie: string;
 
 let burgerId: string;
 let soloAId: string;
@@ -138,10 +137,9 @@ describe('Consumo de ingredientes en pedidos', () => {
       .send({ email: 'client.pedidos@example.com', password: 'Password123!' });
     clientCookie = clientLogin.headers['set-cookie'][0];
 
-    const adminLogin = await request(app)
+    await request(app)
       .post('/api/auth/login')
       .send({ email: 'admin.pedidos@example.com', password: 'Password123!' });
-    adminCookie = adminLogin.headers['set-cookie'][0];
 
     const category = await Category.create({
       name: 'Pedidos Test',

@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Op, WhereOptions } from 'sequelize';
 import { Claim } from '../models/Claim';
 import { User } from '../models/User';
 import { ApiError } from '../utils/ApiError';
@@ -39,7 +39,9 @@ export const getClaims = async (filters: {
   limit?: number;
   offset?: number;
 }) => {
-  const where: any = {};
+  // `WhereOptions` no declara índices con símbolos (`Op.or`), aunque Sequelize
+  // los acepta en runtime; la firma extra sólo habilita esa clave.
+  const where: WhereOptions<Claim> & { [key: symbol]: unknown } = {};
 
   if (filters.status && filters.status !== 'TODOS') {
     where.status = filters.status;

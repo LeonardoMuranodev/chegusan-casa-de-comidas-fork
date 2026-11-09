@@ -1,10 +1,7 @@
 import type { ProductUnitsDto } from "../../../types/report";
+import { truncateName } from "../../../utils/format";
 
 export const UNITS_RANKING_LIMIT = 8;
-
-export function truncateName(name: string) {
-  return name.length > 18 ? `${name.slice(0, 18)}…` : name;
-}
 
 /**
  * Normaliza las filas del reporte para Recharts. El nombre se trunca para que
@@ -17,7 +14,7 @@ export function truncateName(name: string) {
  */
 export function buildUnitsRankingRows(data?: ProductUnitsDto[]) {
   return (data ?? []).map((item) => ({
-    name: `${truncateName(item.name)}${item.isInactive ? " (desactivado)" : ""}`,
+    name: `${truncateName(item.name, 18)}${item.isInactive ? " (desactivado)" : ""}`,
     fullName: item.name,
     unitsSold: item.unitsSold,
     revenue: item.revenue,

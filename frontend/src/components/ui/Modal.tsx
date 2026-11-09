@@ -5,7 +5,7 @@ import { useScrollLock } from "../../hooks/useScrollLock";
 
 export interface ModalAction {
   label: string;
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "danger";
   onClick: () => void;
   disabled?: boolean;
 }

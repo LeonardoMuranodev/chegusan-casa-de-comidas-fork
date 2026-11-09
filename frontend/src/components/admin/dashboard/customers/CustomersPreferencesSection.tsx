@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useCustomersPreferences } from "../../../../services/reports/customers";
-import { formatPrice } from "../../../../utils/format";
+import { formatCurrency, formatNumber } from "../../../../utils/format";
 import PeriodSelector, { periodDescription } from "../shared/PeriodSelector";
 import ReportChartShell from "../shared/ReportChartShell";
 import ReportSelect from "../shared/ReportSelect";
@@ -12,10 +12,6 @@ const LIMIT_OPTIONS = [
   { value: "10", label: "Top 10" },
   { value: "20", label: "Top 20" },
 ];
-
-const percentageFormatter = new Intl.NumberFormat("es-AR", {
-  maximumFractionDigits: 1,
-});
 
 function UnitsBar({ percentage }: { percentage: number }) {
   return (
@@ -120,13 +116,13 @@ export default function CustomersPreferencesSection() {
                           {row.ordersCount}
                         </td>
                         <td className="px-3 py-3 text-right tabular-nums">
-                          AR$ {formatPrice(row.revenue)}
+                          {formatCurrency(row.revenue)}
                         </td>
                         <td className="px-3 py-3">
                           <div className="flex items-center gap-2">
                             <UnitsBar percentage={row.unitsPercentage} />
                             <span className="text-xs tabular-nums text-cream/60">
-                              {percentageFormatter.format(row.unitsPercentage)}%
+                              {formatNumber(row.unitsPercentage, 1)}%
                             </span>
                           </div>
                         </td>
@@ -163,13 +159,13 @@ export default function CustomersPreferencesSection() {
                           {row.ordersCount}
                         </td>
                         <td className="px-3 py-3 text-right tabular-nums">
-                          AR$ {formatPrice(row.revenue)}
+                          {formatCurrency(row.revenue)}
                         </td>
                         <td className="px-3 py-3">
                           <div className="flex items-center gap-2">
                             <UnitsBar percentage={row.unitsPercentage} />
                             <span className="text-xs tabular-nums text-cream/60">
-                              {percentageFormatter.format(row.unitsPercentage)}%
+                              {formatNumber(row.unitsPercentage, 1)}%
                             </span>
                           </div>
                         </td>

@@ -18,7 +18,7 @@ interface AddressAttributes {
   updatedAt?: Date;
 }
 
-interface AddressCreationAttributes extends Optional<AddressAttributes, 'id' | 'createdAt' | 'updatedAt' | 'isMain'> {}
+type AddressCreationAttributes = Optional<AddressAttributes, 'id' | 'createdAt' | 'updatedAt' | 'isMain'>;
 
 export class Address extends Model<AddressAttributes, AddressCreationAttributes> implements AddressAttributes {
   declare public id: string;

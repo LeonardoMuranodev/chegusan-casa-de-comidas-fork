@@ -3,10 +3,12 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import PromotionCard from "../../components/admin/PromotionCard";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
 import { useBranches } from "../../services/branches";
 import {
@@ -28,7 +30,8 @@ const ACTIVE_FILTERS = [
 export default function AdminPromocionesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { confirm, alert } = useModal();
+  const { alert } = useModal();
+  const { confirmAction, confirmDelete } = useConfirm();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 12;
@@ -74,7 +77,7 @@ export default function AdminPromocionesPage() {
       );
       return;
     }
-    const ok = await confirm({
+    const ok = await confirmAction({
       title: "Desactivar promoción",
       message: `¿Seguro que querés desactivar "${target.name}"? Dejará de mostrarse en la tienda hasta que la actives de nuevo.`,
       confirmLabel: "Desactivar",
@@ -91,7 +94,7 @@ export default function AdminPromocionesPage() {
   };
 
   const handleDelete = async (target: { id: string; name: string }) => {
-    const ok = await confirm({
+    const ok = await confirmDelete({
       title: "Eliminar promoción",
       message: `¿Seguro que querés eliminar la promoción "${target.name}"? Esta acción no se puede deshacer.`,
       confirmLabel: "Eliminar",
@@ -176,9 +179,7 @@ export default function AdminPromocionesPage() {
           />
         </div>
       ) : !data?.data.length ? (
-        <div className="p-8 text-center text-cream/40 text-sm font-bold">
-          No hay promociones para mostrar.
-        </div>
+        <EmptyState title="No hay promociones para mostrar." />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {data.data.map((promo) => (

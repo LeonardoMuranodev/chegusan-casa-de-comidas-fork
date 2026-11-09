@@ -1,17 +1,36 @@
-import { UseFormRegister, FieldErrors } from "react-hook-form";
+import type {
+  FieldErrors,
+  FieldValues,
+  Path,
+  UseFormRegister,
+} from "react-hook-form";
 import { Input } from "./ui/Input";
 
-interface AddressFieldsProps {
-  register: UseFormRegister<any>;
-  errors: FieldErrors<any>;
+type AddressField =
+  | "street"
+  | "number"
+  | "city"
+  | "postalCode"
+  | "apartment"
+  | "instructions";
+
+interface AddressFieldsProps<T extends FieldValues> {
+  register: UseFormRegister<T>;
+  errors: FieldErrors<T>;
   showApartmentAndInstructions?: boolean;
 }
 
-export default function AddressFields({
+export default function AddressFields<T extends FieldValues>({
   register,
   errors,
   showApartmentAndInstructions = true,
-}: AddressFieldsProps) {
+}: AddressFieldsProps<T>) {
+  // Los nombres son estables; el cast sólo los adapta al formulario concreto.
+  const field = (name: AddressField) => name as Path<T>;
+  const errorMessage = (name: AddressField): string | undefined => {
+    const error = errors[field(name)];
+    return typeof error?.message === "string" ? error.message : undefined;
+  };
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
@@ -20,8 +39,8 @@ export default function AddressFields({
             label="Calle *"
             type="text"
             placeholder="Ej. Av. Corrientes"
-            {...register("street")}
-            error={errors.street?.message as string}
+            {...register(field("street"))}
+            error={errorMessage("street")}
           />
         </div>
 
@@ -29,8 +48,8 @@ export default function AddressFields({
           label="Número *"
           type="text"
           placeholder="Ej. 1234"
-          {...register("number")}
-          error={errors.number?.message as string}
+          {...register(field("number"))}
+          error={errorMessage("number")}
         />
 
         {showApartmentAndInstructions && (
@@ -38,8 +57,8 @@ export default function AddressFields({
             label="Depto/Piso"
             type="text"
             placeholder="Ej. 4 B"
-            {...register("apartment")}
-            error={errors.apartment?.message as string}
+            {...register(field("apartment"))}
+            error={errorMessage("apartment")}
           />
         )}
       </div>
@@ -49,16 +68,16 @@ export default function AddressFields({
           label="Localidad/Ciudad *"
           type="text"
           placeholder="Ej. CABA"
-          {...register("city")}
-          error={errors.city?.message as string}
+          {...register(field("city"))}
+          error={errorMessage("city")}
         />
 
         <Input
           label="Código Postal *"
           type="text"
           placeholder="Ej. C1043AAZ"
-          {...register("postalCode")}
-          error={errors.postalCode?.message as string}
+          {...register(field("postalCode"))}
+          error={errorMessage("postalCode")}
         />
       </div>
 
@@ -67,8 +86,8 @@ export default function AddressFields({
           label="Aclaraciones (opcional)"
           type="text"
           placeholder="Dejar en recepción..."
-          {...register("instructions")}
-          error={errors.instructions?.message as string}
+          {...register(field("instructions"))}
+          error={errorMessage("instructions")}
         />
       )}
     </div>

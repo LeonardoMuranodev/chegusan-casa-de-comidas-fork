@@ -1,8 +1,12 @@
 import { Request, Response } from 'express';
 import * as categoryService from '../services/category.service';
+import type { ListCategoriesQuery } from '../schemas/category.schema';
 
-export const listCategories = async (req: Request, res: Response) => {
-  const result = await categoryService.listCategories(req.query as any);
+export const listCategories = async (
+  req: Request<unknown, unknown, unknown, ListCategoriesQuery>,
+  res: Response,
+) => {
+  const result = await categoryService.listCategories(req.query);
   res.json(result);
 };
 

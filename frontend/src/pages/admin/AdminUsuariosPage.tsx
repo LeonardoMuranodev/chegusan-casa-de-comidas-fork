@@ -3,9 +3,11 @@ import { useSearchParams } from "react-router-dom";
 import { Pencil, ToggleLeft, ToggleRight, UserPlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
@@ -32,7 +34,8 @@ const STATUS_FILTERS = [
 export default function AdminUsuariosPage() {
   const { user: currentUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { confirm, alert } = useModal();
+  const { alert } = useModal();
+  const { confirmAction } = useConfirm();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -100,7 +103,7 @@ export default function AdminUsuariosPage() {
       );
       return;
     }
-    const ok = await confirm({
+    const ok = await confirmAction({
       title: "Desactivar usuario",
       message: `¿Seguro que querés desactivar a ${target.name}? No podrá iniciar sesión hasta que lo vuelvas a activar.`,
       confirmLabel: "Desactivar",
@@ -210,9 +213,7 @@ export default function AdminUsuariosPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div role="status" className="p-8 text-center text-cream/40 text-sm font-bold">
-            No hay usuarios para mostrar.
-          </div>
+          <EmptyState title="No hay usuarios para mostrar." />
         ) : (
           <div role="table" aria-label="Usuarios">
             <div

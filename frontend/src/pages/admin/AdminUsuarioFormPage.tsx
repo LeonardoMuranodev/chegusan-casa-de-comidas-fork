@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router-dom";
 
@@ -13,7 +13,7 @@ import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import AddressFields from "../../components/AddressFields";
 import AddressMapField from "../../components/map/AddressMapField";
-import { ApiError, getErrorMessage } from "../../services/api";
+import { getApiError, getErrorMessage } from "../../services/api";
 import { useCreateUser, useRoles } from "../../services/admin";
 
 import { createSchema, type CreateFormData } from "../../schemas/adminUsuario.schemas";
@@ -54,11 +54,12 @@ export default function AdminUsuarioFormPage() {
         data as Parameters<typeof createUser.mutateAsync>[0],
       );
       navigate("/admin/usuarios");
-    } catch (err: any) {
-      if (err instanceof ApiError) {
-        if (err.code === "VALIDATION_ERROR" && err.issues) {
-          err.issues.forEach((issue: any) => {
-            const fieldMap: Record<string, string> = {
+    } catch (err) {
+      const apiError = getApiError(err);
+      if (apiError) {
+        if (apiError.code === "VALIDATION_ERROR" && apiError.issues) {
+          apiError.issues.forEach((issue) => {
+            const fieldMap: Record<string, FieldPath<CreateFormData>> = {
               first_name: "first_name",
               last_name: "last_name",
               phone: "phone",
@@ -75,18 +76,19 @@ export default function AdminUsuarioFormPage() {
               bio: "bio",
               avatar_url: "avatar_url",
             };
-            const targetField = fieldMap[issue.field] || issue.field;
-            setError(targetField as any, {
+            const targetField =
+              fieldMap[issue.field] ?? (issue.field as FieldPath<CreateFormData>);
+            setError(targetField, {
               type: "server",
               message: issue.message,
             });
           });
           setServerError("Por favor, revisa los campos marcados en rojo.");
-        } else if (err.code === "EMAIL_ALREADY_EXISTS") {
-          setError("email", { type: "server", message: err.message });
+        } else if (apiError.code === "EMAIL_ALREADY_EXISTS") {
+          setError("email", { type: "server", message: apiError.message });
           setServerError("Por favor, revisa los campos marcados en rojo.");
         } else {
-          setServerError(err.message);
+          setServerError(apiError.message);
         }
       } else {
         setServerError(getErrorMessage(err));
@@ -254,9 +256,9 @@ export default function AdminUsuarioFormPage() {
             </label>
             <InputToggle
               id="toggle-activo"
-              checked={Boolean(watch("isActive" as any))}
+              checked={Boolean(watch("isActive"))}
               onChange={() =>
-                setValue("isActive" as any, !watch("isActive" as any), {
+                setValue("isActive", !watch("isActive"), {
                   shouldValidate: true,
                 })
               }

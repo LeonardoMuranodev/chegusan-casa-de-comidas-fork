@@ -31,7 +31,7 @@ function formatRelativeTime(dateStr: string): string {
 function isStockOut(item: NotificationItem): boolean {
   if (item.type !== "stock_alert") return false;
   if (item.title && (item.title.toLowerCase().includes("agotado") || item.title.toLowerCase().includes("agotada"))) return true;
-  if (item.metadata && (item.metadata as any).remainingStock === 0) return true;
+  if (item.metadata?.remainingStock === 0) return true;
   return false;
 }
 

@@ -4,18 +4,21 @@ import { Boxes, Eye, EyeOff, Pencil, Plus, Utensils } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
 import {
   useAdminProducts,
   useSetProductAvailability,
 } from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
+import { formatCurrency } from "../../utils/format";
 
 // Por defecto solo se muestran los productos activos; los desactivados se ven
 // eligiendo "Desactivados" en el filtro.
@@ -28,17 +31,10 @@ const STATUS_FILTERS = [
   },
 ];
 
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "Ars",
-    maximumFractionDigits: 0,
-  }).format(price);
-}
-
 export default function AdminProductosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { confirm, alert } = useModal();
+  const { alert } = useModal();
+  const { confirmAction } = useConfirm();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -111,7 +107,7 @@ export default function AdminProductosPage() {
       );
       return;
     }
-    const ok = await confirm({
+    const ok = await confirmAction({
       title: "Desactivar producto",
       message: `¿Seguro que querés desactivar ${target.name}? No aparecerá en el catálogo hasta que lo actives de nuevo.`,
       confirmLabel: "Desactivar",
@@ -212,12 +208,7 @@ export default function AdminProductosPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div
-            role="status"
-            className="p-8 text-center text-cream/40 text-sm font-bold"
-          >
-            No hay productos para mostrar.
-          </div>
+          <EmptyState title="No hay productos para mostrar." />
         ) : (
           <div role="table" aria-label="Productos">
             <div
@@ -283,7 +274,7 @@ export default function AdminProductosPage() {
                     role="cell"
                     className="col-span-2 md:col-span-1 text-sm font-semibold"
                   >
-                    {formatPrice(product.price)}
+                    {formatCurrency(product.price)}
                   </div>
                   <div role="cell" className="hidden md:block">
                     <Badge variant={getStatusVariant(product.isAvailable)}>

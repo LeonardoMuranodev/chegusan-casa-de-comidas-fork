@@ -5,6 +5,8 @@
   "scripts": {
     "start": "ts-node src/index.ts",
     "dev": "nodemon src/index.ts",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "db:migrate": "sequelize-cli db:migrate",
     "db:migrate:undo": "sequelize-cli db:migrate:undo",
     "db:seed:all": "sequelize-cli db:seed:all",
@@ -42,6 +44,7 @@
     "zod": "3.23.8"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/bcryptjs": "^2.4.6",
     "@types/cookie": "^0.6.0",
     "@types/cookie-parser": "1.4.7",
@@ -57,6 +60,8 @@
     "@types/swagger-jsdoc": "6.0.4",
     "@types/swagger-ui-express": "4.1.8",
     "@types/uuid": "^10.0.0",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0",
     "nodemon": "3.1.0",
     "pino-pretty": "^11.2.2",
     "sequelize-cli": "6.6.2",
@@ -64,6 +69,7 @@
     "supertest": "^7.0.0",
     "ts-node": "10.9.2",
     "typescript": "5.2.2",
+    "typescript-eslint": "^8.72.1",
     "vitest": "^2.1.1"
   },
   "allowScripts": {

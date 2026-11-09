@@ -1,20 +1,8 @@
 import { useState } from "react";
 import { useTopCustomers } from "../../../../services/reports/customers";
-import { formatPrice } from "../../../../utils/format";
+import { formatCurrency, formatDate } from "../../../../utils/format";
 import ReportChartShell from "../shared/ReportChartShell";
 import ReportSelect from "../shared/ReportSelect";
-
-const dateFormatter = new Intl.DateTimeFormat("es-AR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
-
-function formatDate(value: string | null) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : dateFormatter.format(date);
-}
 
 const TOP_OPTIONS = [
   { value: "10", label: "Top 10" },
@@ -79,10 +67,10 @@ export default function TopCustomersSection() {
                       {row.ordersCount}
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums">
-                      AR$ {formatPrice(row.averageTicket)}
+                      {formatCurrency(row.averageTicket)}
                     </td>
                     <td className="px-3 py-3 text-right font-bold tabular-nums text-brand">
-                      AR$ {formatPrice(row.totalSpent)}
+                      {formatCurrency(row.totalSpent)}
                     </td>
                     <td className="px-3 py-3 text-xs tabular-nums text-cream/60">
                       {formatDate(row.lastOrderDate)}
@@ -95,8 +83,8 @@ export default function TopCustomersSection() {
 
           {data && (
             <p className="text-xs text-cream/50">
-              {data.totals.customersCount} clientes con compras · AR${" "}
-              {formatPrice(data.totals.revenue)} facturados en total.
+              {data.totals.customersCount} clientes con compras ·{" "}
+              {formatCurrency(data.totals.revenue)} facturados en total.
             </p>
           )}
         </div>

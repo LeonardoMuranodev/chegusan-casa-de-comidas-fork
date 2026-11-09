@@ -122,8 +122,8 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 
 | Capa | Tecnologías |
 |---|---|
-| Frontend | React 18, Vite 6, TypeScript, Tailwind CSS, React Router, TanStack Query, Axios, React Hook Form, Zod, Vitest |
-| Backend | Node.js 20, Express, TypeScript, Sequelize, JWT (`jsonwebtoken`), `bcrypt`, Zod, Swagger, Nodemailer, Vitest |
+| Frontend | React 18, Vite 6, TypeScript, Tailwind CSS, React Router, TanStack Query, Axios, React Hook Form, Zod, Vitest, ESLint |
+| Backend | Node.js 20, Express, TypeScript, Sequelize, JWT (`jsonwebtoken`), `bcrypt`, Zod, Swagger, Nodemailer, Vitest, ESLint |
 | Base de datos | PostgreSQL 15 |
 | Infraestructura | Docker, Docker Compose |
 
@@ -207,6 +207,11 @@ Luego editar `.env` reemplazando al menos:
 > tanto con `docker compose up` como con `npm run dev` desde `backend/`.
 > Si faltan `DATABASE_URL`, `JWT_SECRET` o `JWT_REFRESH_SECRET`, el arranque
 > falla con un mensaje indicando cuáles faltan.
+
+> **Un solo archivo `.env`:** la única configuración que se lee es la de la
+> **raíz del repositorio**. No crees ni uses `backend/.env`: el backend, las
+> migraciones de Sequelize CLI y los seeders ignoran ese archivo. Si existe,
+> borralo para evitar que quede desactualizado y confunda.
 
 El archivo `.env` está excluido de Git (`.gitignore`), por lo que las credenciales
 no se comparten con el repositorio.
@@ -326,6 +331,24 @@ cd backend
 npm run test
 ```
 *(Los tests cubren navegación, UI/UX básico, autenticación de rutas, validaciones y lógica core).*
+
+---
+
+## Lint (ESLint)
+
+Ambos proyectos usan **ESLint 9** con flat config, siguiendo la configuración del template de Vite + TypeScript:
+
+| Proyecto | Config | Comandos |
+|---|---|---|
+| Frontend | `frontend/eslint.config.js` | `npm run lint` / `npm run lint:fix` |
+| Backend | `backend/eslint.config.mjs` | `npm run lint` / `npm run lint:fix` |
+
+```bash
+cd frontend && npm run lint
+cd backend && npm run lint
+```
+
+`npm run lint` falla sólo por errores; los avisos de `react-hooks/exhaustive-deps` y `react-refresh` quedan como warnings. En los archivos de test `@typescript-eslint/no-explicit-any` está desactivado.
 
 ---
 

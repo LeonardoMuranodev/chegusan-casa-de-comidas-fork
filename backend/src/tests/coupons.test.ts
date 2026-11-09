@@ -8,14 +8,11 @@ import {
   Role,
   User,
   SystemSetting,
-  Order,
-  OrderPromotion,
   Product,
   Category,
   Coupon,
 } from '../models/index';
-import { validateCoupon } from '../services/coupon.service';
-import { cancelOrderByClient, getOrderById } from '../services/order.service';
+import { cancelOrderByClient } from '../services/order.service';
 
 const BRANCH_ID = '33333333-3333-3333-3333-333333333333';
 let adminCookie: string;
@@ -78,7 +75,7 @@ describe('Coupons Tests', () => {
     const roleClient = await Role.create({ name: 'usuario', description: 'Cliente' });
 
     const passwordHash = await bcrypt.hash('secret123', 10);
-    const adminUser = await User.create({
+    await User.create({
       first_name: 'Admin',
       last_name: 'Coupons',
       email: 'admin.coupons@pizza.com',

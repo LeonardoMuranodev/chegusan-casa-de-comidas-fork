@@ -1,8 +1,7 @@
 import { Op, QueryTypes } from 'sequelize';
-import { Branch, Order, OrderDetail, Product, StatusHistory, sequelize } from '../../models';
+import { Branch, Order, StatusHistory, sequelize } from '../../models';
 import { getOrderStatusConfig } from '../orderStatus.service';
 import { buildPeriodFilter, resolveReportRange } from '../../utils/reportPeriod';
-import { buildPaginatedResponse } from '../../utils/pagination';
 import type {
   OrdersByBranchQuery,
   OrdersByStatusQuery,

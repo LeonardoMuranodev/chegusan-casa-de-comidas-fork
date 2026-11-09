@@ -16,7 +16,7 @@ import { useCart } from "../context/CartContext";
 import { ApiError } from "../services/api";
 import { isUuid, isValidationIdError } from "../utils/uuid";
 import { useProduct, useProducts } from "../services/products";
-import { formatPrice } from "../utils/format";
+import { formatCurrency } from "../utils/format";
 import { lineDiscount, twoForOneHint } from "../utils/promotion";
 import { combosForProduct } from "../utils/combo";
 import NotFoundPage from "./NotFoundPage";
@@ -227,11 +227,11 @@ export default function ProductoPage() {
             <div className="flex items-center gap-3">
               {promo.amount > 0 && (
                 <span className="line-through text-white/40 font-body font-semibold text-xl">
-                  AR$ {formatPrice(unitPrice)}
+                  {formatCurrency(unitPrice)}
                 </span>
               )}
               <span className="font-body font-extrabold text-3xl">
-                AR$ {formatPrice(discountedUnit)}
+                {formatCurrency(discountedUnit)}
               </span>
               {promo.amount > 0 && promo.label && (
                 <Badge variant="emerald">{promo.label}</Badge>
@@ -305,8 +305,7 @@ export default function ProductoPage() {
                   : remaining <= 0
                     ? "Máximo en carrito"
                     : "Agregar"}{" "}
-                · AR${" "}
-                {formatPrice(discountedTotal)}
+                · {formatCurrency(discountedTotal)}
               </Button>
             </div>
 

@@ -10,15 +10,21 @@ import {
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { getErrorMessage } from "../../services/api";
-import { formatDateDMY, formatPrice } from "../../utils/format";
+import {
+  CURRENCY_SYMBOL,
+  formatCurrency,
+  formatDateDMY,
+} from "../../utils/format";
 import {
   Coupon,
   CreateCouponPayload,
@@ -36,7 +42,8 @@ const STATUS_FILTERS = [
 ];
 
 export default function AdminCuponesPage() {
-  const { confirm, alert } = useModal();
+  const { alert } = useModal();
+  const { confirmDelete } = useConfirm();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -158,7 +165,7 @@ export default function AdminCuponesPage() {
   };
 
   const handleDelete = async (coupon: Coupon) => {
-    const ok = await confirm({
+    const ok = await confirmDelete({
       title: "Eliminar Cupón",
       message: `¿Estás seguro de que querés eliminar el cupón "${coupon.code}"? Si ya fue usado en pedidos, será desactivado para preservar el historial.`,
       confirmLabel: "Eliminar",
@@ -241,9 +248,7 @@ export default function AdminCuponesPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div role="status" className="p-8 text-center text-cream/40 text-sm font-bold">
-            No hay cupones registrados. Hacé clic en "Nuevo cupón" para crear uno.
-          </div>
+          <EmptyState title='No hay cupones registrados. Hacé clic en "Nuevo cupón" para crear uno.' />
         ) : (
           <div role="table" aria-label="Cupones de descuento">
             <div
@@ -291,11 +296,11 @@ export default function AdminCuponesPage() {
                       <span className="font-bold text-emerald-400 text-sm">
                         {coupon.discountType === "percentage"
                           ? `${coupon.discountValue}% OFF`
-                          : `AR$ ${formatPrice(coupon.discountValue)} OFF`}
+                          : `${formatCurrency(coupon.discountValue)} OFF`}
                       </span>
                       {coupon.minOrderAmount > 0 && (
                         <p className="text-[11px] text-cream/60 mt-0.5">
-                          Mín. AR$ {formatPrice(coupon.minOrderAmount)}
+                          Mín. {formatCurrency(coupon.minOrderAmount)}
                         </p>
                       )}
                     </div>
@@ -423,22 +428,22 @@ export default function AdminCuponesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-cream/70 mb-1">Tipo de Descuento *</label>
-                  <select
+                  <InputSelect
+                    label="Tipo de Descuento *"
                     value={formDiscountType}
-                    onChange={(e) => setFormDiscountType(e.target.value as "percentage" | "fixed")}
-                    className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:border-brand focus:outline-none"
-                  >
-                    <option value="percentage">Porcentaje (% OFF)</option>
-                    <option value="fixed">Monto Fijo (AR$ OFF)</option>
-                  </select>
+                    onChange={(value) => setFormDiscountType(value as "percentage" | "fixed")}
+                    options={[
+                      { value: "percentage", label: "Porcentaje (% OFF)" },
+                      { value: "fixed", label: `Monto Fijo (${CURRENCY_SYMBOL} OFF)` },
+                    ]}
+                  />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-cream/70 mb-1">
-                    {formDiscountType === "percentage" ? "Porcentaje de Descuento (%) *" : "Monto a Descontar (AR$) *"}
+                    {formDiscountType === "percentage" ? "Porcentaje de Descuento (%) *" : `Monto a Descontar (${CURRENCY_SYMBOL}) *`}
                   </label>
                   <input
                     type="number"
@@ -452,7 +457,7 @@ export default function AdminCuponesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-cream/70 mb-1">Compra Mínima (AR$)</label>
+                  <label className="block font-bold text-cream/70 mb-1">Compra Mínima ({CURRENCY_SYMBOL})</label>
                   <input
                     type="number"
                     step="0.01"

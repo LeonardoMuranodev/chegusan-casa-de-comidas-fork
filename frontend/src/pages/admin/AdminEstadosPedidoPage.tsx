@@ -3,9 +3,11 @@ import { useState } from "react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
 import {
   useAdminOrderStatuses,
@@ -15,7 +17,8 @@ import {
 } from "../../services/orderStatuses";
 
 export default function AdminEstadosPedidoPage() {
-  const { confirm, alert } = useModal();
+  const { alert } = useModal();
+  const { confirmAction } = useConfirm();
   const { data, isLoading, error, refetch } = useAdminOrderStatuses();
   const setStatusActive = useSetOrderStatusActive();
   const archiveStatus = useDeleteOrderStatusConfig();
@@ -46,7 +49,7 @@ export default function AdminEstadosPedidoPage() {
       );
       return;
     }
-    const ok = await confirm({
+    const ok = await confirmAction({
       title: "Desactivar estado",
       message: `¿Seguro que querés desactivar ${target.name}? Deja de ofrecerse en el flujo de pedidos y en los filtros, pero se conserva en los pedidos existentes.`,
       confirmLabel: "Desactivar",
@@ -63,7 +66,7 @@ export default function AdminEstadosPedidoPage() {
   };
 
   const handleDelete = async (target: { id: string; name: string }) => {
-    const ok = await confirm({
+    const ok = await confirmAction({
       title: "Archivar estado",
       message: `¿Seguro que querés archivar ${target.name}? Deja de ofrecerse en el flujo y en los filtros, pero los pedidos e historiales existentes lo siguen resolviendo. Podés restaurarlo después.`,
       confirmLabel: "Archivar",
@@ -141,14 +144,13 @@ export default function AdminEstadosPedidoPage() {
             />
           </div>
         ) : !visibleStatuses.length ? (
-          <div
-            role="status"
-            className="p-8 text-center text-cream/40 text-sm font-bold"
-          >
-            {showArchived
-              ? "No hay estados para mostrar."
-              : "No hay estados activos. Activá «Ver archivados» para restaurar uno."}
-          </div>
+          <EmptyState
+            title={
+              showArchived
+                ? "No hay estados para mostrar."
+                : "No hay estados activos. Activá «Ver archivados» para restaurar uno."
+            }
+          />
         ) : (
           <div role="table" aria-label="Estados de pedido">
             <div

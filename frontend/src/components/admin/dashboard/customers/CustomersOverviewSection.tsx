@@ -1,13 +1,9 @@
 import { useCustomersOverview } from "../../../../services/reports/customers";
-import { formatPrice } from "../../../../utils/format";
+import { formatCurrency, formatNumber } from "../../../../utils/format";
 import PeriodSelector, { periodDescription } from "../shared/PeriodSelector";
 import ReportChartShell from "../shared/ReportChartShell";
 import { useReportPeriodParams } from "../shared/useReportPeriodParams";
 import CustomerMetricCard from "./CustomerMetricCard";
-
-const numberFormatter = new Intl.NumberFormat("es-AR", {
-  maximumFractionDigits: 2,
-});
 
 function MetricBar({
   label,
@@ -81,22 +77,22 @@ export default function CustomersOverviewSection() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <CustomerMetricCard
                 label="Pedidos"
-                value={numberFormatter.format(data.scope.ordersCount)}
-                hint={`Facturación AR$ ${formatPrice(data.scope.revenue)}`}
+                value={formatNumber(data.scope.ordersCount)}
+                hint={`Facturación ${formatCurrency(data.scope.revenue)}`}
               />
               <CustomerMetricCard
                 label="Clientes"
-                value={numberFormatter.format(data.scope.customersCount)}
+                value={formatNumber(data.scope.customersCount)}
                 hint="Compradores únicos del período"
               />
               <CustomerMetricCard
                 label="Ticket promedio"
-                value={`AR$ ${formatPrice(data.ticket.averagePerOrder)}`}
+                value={formatCurrency(data.ticket.averagePerOrder)}
                 hint="Por pedido"
               />
               <CustomerMetricCard
                 label="Gasto promedio"
-                value={`AR$ ${formatPrice(data.ticket.averagePerCustomer)}`}
+                value={formatCurrency(data.ticket.averagePerCustomer)}
                 hint="Por cliente"
               />
             </div>
@@ -117,7 +113,7 @@ export default function CustomersOverviewSection() {
                       Por cliente
                     </p>
                     <p className="font-display text-xl font-bold tabular-nums text-cream">
-                      {numberFormatter.format(frequency.ordersPerCustomer)}
+                      {formatNumber(frequency.ordersPerCustomer)}
                     </p>
                     <p className="text-xs text-cream/50">pedidos</p>
                   </div>
@@ -128,7 +124,7 @@ export default function CustomersOverviewSection() {
                     <p className="font-display text-xl font-bold tabular-nums text-cream">
                       {frequency.weeklyRate === null
                         ? "—"
-                        : numberFormatter.format(frequency.weeklyRate)}
+                        : formatNumber(frequency.weeklyRate)}
                     </p>
                     <p className="text-xs text-cream/50">pedidos por semana</p>
                   </div>
@@ -139,7 +135,7 @@ export default function CustomersOverviewSection() {
                     <p className="font-display text-xl font-bold tabular-nums text-cream">
                       {frequency.monthlyRate === null
                         ? "—"
-                        : numberFormatter.format(frequency.monthlyRate)}
+                        : formatNumber(frequency.monthlyRate)}
                     </p>
                     <p className="text-xs text-cream/50">pedidos por mes</p>
                   </div>
@@ -149,7 +145,7 @@ export default function CustomersOverviewSection() {
                     <MetricBar
                       key={row.label}
                       label={row.label}
-                      value={`${numberFormatter.format(row.customers)} (${numberFormatter.format(row.percentage)}%)`}
+                      value={`${formatNumber(row.customers)} (${formatNumber(row.percentage)}%)`}
                       percentage={row.percentage}
                     />
                   ))}
@@ -170,20 +166,20 @@ export default function CustomersOverviewSection() {
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <p className="text-sm font-bold text-cream">Nuevos</p>
                       <p className="text-xs text-cream/60">
-                        {numberFormatter.format(newVsRecurring.new.customersCount)} clientes ·{" "}
-                        {numberFormatter.format(newVsRecurring.new.ordersCount)} pedidos
+                        {formatNumber(newVsRecurring.new.customersCount)} clientes ·{" "}
+                        {formatNumber(newVsRecurring.new.ordersCount)} pedidos
                       </p>
                     </div>
                     <div className="mt-2">
                       <MetricBar
                         label="Participación en pedidos"
-                        value={`${numberFormatter.format(newVsRecurring.new.ordersPercentage)}%`}
+                        value={`${formatNumber(newVsRecurring.new.ordersPercentage)}%`}
                         percentage={newVsRecurring.new.ordersPercentage}
                       />
                     </div>
                     <p className="mt-2 text-xs text-cream/50">
-                      Facturación AR$ {formatPrice(newVsRecurring.new.revenue)} (
-                      {numberFormatter.format(newVsRecurring.new.revenuePercentage)}% del total)
+                      Facturación {formatCurrency(newVsRecurring.new.revenue)} (
+                      {formatNumber(newVsRecurring.new.revenuePercentage)}% del total)
                     </p>
                   </div>
 
@@ -191,21 +187,21 @@ export default function CustomersOverviewSection() {
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <p className="text-sm font-bold text-cream">Recurrentes</p>
                       <p className="text-xs text-cream/60">
-                        {numberFormatter.format(newVsRecurring.recurring.customersCount)} clientes ·{" "}
-                        {numberFormatter.format(newVsRecurring.recurring.ordersCount)} pedidos
+                        {formatNumber(newVsRecurring.recurring.customersCount)} clientes ·{" "}
+                        {formatNumber(newVsRecurring.recurring.ordersCount)} pedidos
                       </p>
                     </div>
                     <div className="mt-2">
                       <MetricBar
                         label="Participación en pedidos"
-                        value={`${numberFormatter.format(newVsRecurring.recurring.ordersPercentage)}%`}
+                        value={`${formatNumber(newVsRecurring.recurring.ordersPercentage)}%`}
                         percentage={newVsRecurring.recurring.ordersPercentage}
                         tone="emerald"
                       />
                     </div>
                     <p className="mt-2 text-xs text-cream/50">
-                      Facturación AR$ {formatPrice(newVsRecurring.recurring.revenue)} (
-                      {numberFormatter.format(newVsRecurring.recurring.revenuePercentage)}% del total)
+                      Facturación {formatCurrency(newVsRecurring.recurring.revenue)} (
+                      {formatNumber(newVsRecurring.recurring.revenuePercentage)}% del total)
                     </p>
                   </div>
                 </div>

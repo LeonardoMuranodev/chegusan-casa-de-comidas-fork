@@ -60,7 +60,7 @@ export default function ResetPasswordPage() {
         response.message || "Contraseña actualizada correctamente.",
       );
       setTimeout(() => navigate("/login"), 3000);
-    } catch (err: any) {
+    } catch (err) {
       if (err instanceof ApiError) {
         setServerError(err.message);
       } else {

@@ -10,16 +10,9 @@ import PeriodSelector, {
 } from "../shared/PeriodSelector";
 import ReportChartShell from "../shared/ReportChartShell";
 import ReportSelect from "../shared/ReportSelect";
+import { truncateName } from "../../../../utils/format";
 
 const PAGE_LIMIT = 8;
-
-function truncateName(name: string) {
-  return name.length > 22 ? `${name.slice(0, 22)}…` : name;
-}
-
-function truncateLine(text: string, max = 20) {
-  return text.length > max ? `${text.slice(0, max)}…` : text;
-}
 
 interface CompareRow {
   branch: string;
@@ -38,8 +31,8 @@ function CompareTick(props: { x?: number | string; y?: number | string; index?: 
   const numY = typeof y === "number" ? y : 0;
   return (
     <text x={numX} y={numY} textAnchor="end" fill="rgba(255,255,255,0.7)" fontSize={11}>
-      <tspan x={numX} dy="-0.35em">{truncateLine(row.branch)}</tspan>
-      <tspan x={numX} dy="1.25em">{truncateLine(row.product)}</tspan>
+      <tspan x={numX} dy="-0.35em">{truncateName(row.branch, 20)}</tspan>
+      <tspan x={numX} dy="1.25em">{truncateName(row.product, 20)}</tspan>
     </text>
   );
 }
@@ -68,7 +61,7 @@ export default function ProductsByBranchChart() {
     name:
       mode === "compare"
         ? `${item.branchName} · ${item.productName}`
-        : truncateName(item.productName),
+        : truncateName(item.productName, 22),
     branch: item.branchName,
     product: item.productName,
     unitsSold: item.unitsSold,
