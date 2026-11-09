@@ -40,7 +40,18 @@ const resolveCoordinates = async (
   return { latitude: latitude ?? null, longitude: longitude ?? null };
 };
 
-export const createAddress = async (userId: string, input: any) => {
+export interface AddressInput {
+  street: string;
+  number: string;
+  city: string;
+  postalCode: string;
+  apartment?: string | null;
+  instructions?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export const createAddress = async (userId: string, input: AddressInput) => {
   const existingCount = await Address.count({ where: { userId } });
 
   const isDuplicate = await Address.findOne({
@@ -83,7 +94,11 @@ export const createAddress = async (userId: string, input: any) => {
   return address;
 };
 
-export const updateAddress = async (userId: string, addressId: string, input: any) => {
+export const updateAddress = async (
+  userId: string,
+  addressId: string,
+  input: Partial<AddressInput>,
+) => {
   const address = await findOrThrow(Address, addressId, 'NOT_FOUND', 'Dirección no encontrada');
   if (address.userId !== userId) throw new ApiError('FORBIDDEN', 'No puedes editar esta dirección', 403);
 

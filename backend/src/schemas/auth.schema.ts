@@ -120,3 +120,6 @@ export const changePasswordSchema = z.object({
     currentPassword: z.string().min(1, 'La contraseña actual es requerida.'),
     newPassword: passwordValidation,
 });
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

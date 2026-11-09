@@ -170,9 +170,8 @@ export const forgotPassword = async (req: Request, res: Response) => {
 
     if (user) {
         // Enviar correo
-        const resetLink = `${req.protocol}://${req.get('host')}/reset-password?token=${resetToken}`;
-        // Nota: en producción req.get('host') podría apuntar a la API en lugar del frontend,
-        // lo ideal es leer desde una variable de entorno FRONTEND_URL.
+        // En producción la API puede estar detrás de otro host: usamos la URL
+        // del frontend configurada por entorno en lugar de req.get('host').
         const finalResetLink = `${env.frontendUrl}/reset-password?token=${resetToken}`;
         await sendPasswordRecoveryEmail(email, finalResetLink);
     }

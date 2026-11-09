@@ -1,26 +1,45 @@
 import { z } from 'zod';
+import catalog from '../constants/orderStatuses.catalog.json';
 
 /**
- * Catálogo histórico de estados de pedido.
+ * Catálogo semilla de estados de pedido: ÚNICA definición de datos del backend.
  *
- * Los estados son configurables desde el panel de administración (tabla
- * `order_statuses`); estas constantes son el VALOR POR DEFECTO que replica el
- * seeder `20261015000000-seed-order-statuses.js` y sirve de fallback cuando la
- * tabla está vacía (tests con sync({force:true}) sin seeders, entorno sin
- * migrar). El runtime lee el catálogo desde `orderStatus.service`.
+ * Lo consumen el seeder `20261015000000-seed-order-statuses.js` (que puebla la
+ * tabla `order_statuses` y `order_status_transitions`) y el fallback del
+ * runtime (`orderStatus.service`) para tests con sync({force:true}) sin
+ * seeders o entornos sin migrar. En producción la fuente de verdad es la BD,
+ * que se administra desde el panel (`/admin/estados-pedido`).
+ *
+ * Si hay que agregar, quitar o cambiar un estado por defecto, se edita
+ * `constants/orderStatuses.catalog.json` y listo: schema y seeder quedan
+ * sincronizados.
  */
-export const ORDER_STATUSES = [
-  'Pendiente',
-  'Confirmado',
-  'En preparación',
-  'Listo para entregar',
-  'Despachado',
-  'En camino',
-  'Entregado',
-  'Cancelado',
-] as const;
+export interface OrderStatusDefinition {
+  name: string;
+  color: string | null;
+  sortOrder: number;
+  isTerminal: boolean;
+  isCancellation: boolean;
+  countsAsSale: boolean;
+  clientCancellable: boolean;
+  isInitial: boolean;
+  isCompleted: boolean;
+  triggersDeliveryEta: boolean;
+}
 
-export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const ORDER_STATUS_DEFINITIONS: readonly OrderStatusDefinition[] =
+  catalog.statuses;
+
+/**
+ * El catálogo es configurable desde el panel, así que el nombre de un estado
+ * es un string libre: la pertenencia se valida contra la BD en runtime. El
+ * frontend toma la misma decisión en `types/pedido.ts`.
+ */
+export type OrderStatus = string;
+
+export const ORDER_STATUSES: OrderStatus[] = ORDER_STATUS_DEFINITIONS.map(
+  (status) => status.name,
+);
 
 /**
  * Estados que NO cuentan como venta. Todo pedido que no esté en esta lista se
@@ -37,18 +56,24 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
  * Vive acá y no inline en cada consulta para que los reportes de productos y
  * el gráfico de facturación no diverjan si mañana cambia la definición.
  */
-export const NON_SALE_ORDER_STATUSES: OrderStatus[] = ['Cancelado'];
+export const NON_SALE_ORDER_STATUSES: OrderStatus[] =
+  ORDER_STATUS_DEFINITIONS.filter((status) => !status.countsAsSale).map(
+    (status) => status.name,
+  );
 
-export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  Pendiente: ['Confirmado', 'Cancelado'],
-  Confirmado: ['En preparación', 'Cancelado'],
-  'En preparación': ['Listo para entregar', 'Cancelado'],
-  'Listo para entregar': ['Despachado', 'Cancelado'],
-  Despachado: ['En camino', 'Cancelado'],
-  'En camino': ['Entregado'],
-  Entregado: [],
-  Cancelado: [],
-};
+const transitionsByStatus = ORDER_STATUS_DEFINITIONS.reduce<
+  Record<string, string[]>
+>((acc, status) => {
+  acc[status.name] = [];
+  return acc;
+}, {});
+
+for (const [from, to] of catalog.transitions as [string, string][]) {
+  transitionsByStatus[from]?.push(to);
+}
+
+export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> =
+  transitionsByStatus;
 
 /**
  * Estados desde los que un CLIENTE (dueño del pedido) puede cancelarlo.
@@ -62,7 +87,10 @@ export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
  * Vive acá y no inline en el servicio para que el frontend y el backend no
  * diverjan si mañana cambia la política.
  */
-export const CLIENT_CANCELLABLE_STATUSES: OrderStatus[] = ['Pendiente', 'Confirmado'];
+export const CLIENT_CANCELLABLE_STATUSES: OrderStatus[] =
+  ORDER_STATUS_DEFINITIONS.filter((status) => status.clientCancellable).map(
+    (status) => status.name,
+  );
 
 const orderItemSchema = z.object({
   productId: z.string().uuid(),

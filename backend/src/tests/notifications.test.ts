@@ -14,7 +14,6 @@ const BRANCH_ID = '11111111-1111-1111-1111-111111111111';
 
 let adminCookie: string;
 let clientCookie: string;
-let adminUser: User;
 let clientUser: User;
 
 describe('Notifications Endpoints & Logic Tests', () => {
@@ -38,7 +37,7 @@ describe('Notifications Endpoints & Logic Tests', () => {
     const adminRole = await Role.create({ name: 'administrador' });
     const clientRole = await Role.create({ name: 'usuario' });
 
-    adminUser = await User.create({
+    await User.create({
       first_name: 'Admin',
       last_name: 'Notif',
       email: 'admin.notif@example.com',

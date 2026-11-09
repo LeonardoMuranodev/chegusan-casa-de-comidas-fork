@@ -5,7 +5,6 @@ import { sequelize, User, Role, Branch } from '../models/index';
 import bcrypt from 'bcryptjs';
 
 describe('Auth Controller Tests', () => {
-  let userCookie: string;
 
   beforeAll(async () => {
     // Ensure database is clean
@@ -53,7 +52,6 @@ describe('Auth Controller Tests', () => {
       // Check for cookies
       const cookies = response.headers['set-cookie'];
       expect(cookies).toBeDefined();
-      userCookie = cookies[0]; // Save for authenticated requests if needed
     });
 
     it('should fail with incorrect password', async () => {

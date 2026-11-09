@@ -1,6 +1,7 @@
 import { DataTypes, Model } from "sequelize";
 import { sequelize } from "../config/database";
 import { decimalGetter } from "../utils/decimalGetter";
+import type { BranchSchedule } from "./BranchSchedule";
 
 export class Branch extends Model {
   declare id: string;
@@ -14,6 +15,8 @@ export class Branch extends Model {
   declare latitude: number | null;
   declare longitude: number | null;
   declare isActive: boolean;
+  /** Asociación `hasMany` cargada con `include: [{ as: 'schedules' }]`. */
+  declare schedules?: BranchSchedule[];
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
   declare deletedAt: Date | null;

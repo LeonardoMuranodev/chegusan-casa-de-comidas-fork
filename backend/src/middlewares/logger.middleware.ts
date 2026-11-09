@@ -5,6 +5,7 @@ import { Request, Response, NextFunction } from 'express';
 
 // Extendemos Request de Express para asegurar que TypeScript reconozca reqId
 declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- Express se augmenta mediante su namespace global.
   namespace Express {
     interface Request {
       reqId: string;

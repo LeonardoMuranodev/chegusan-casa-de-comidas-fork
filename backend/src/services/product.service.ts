@@ -329,7 +329,6 @@ export const listProducts = async (
   const total = data.length;
   const start = (page - 1) * limit;
   const paginated = data.slice(start, start + limit);
-  const paginatedIds = paginated.map((product) => product.id as string);
   const promotionsMap = await buildProductPromotionsMap();
 
   for (const product of paginated) {

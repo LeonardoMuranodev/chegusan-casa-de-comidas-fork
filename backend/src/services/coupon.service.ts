@@ -12,7 +12,9 @@ import {
 
 export const listCoupons = async (query: CouponQuery) => {
   const { page, limit, search, isActive } = query;
-  const where: any = {};
+  // `WhereOptions` no declara índices con símbolos (`Op.or`), aunque Sequelize
+  // los acepta en runtime; la firma extra sólo habilita esa clave.
+  const where: WhereOptions<Coupon> & { [key: symbol]: unknown } = {};
 
   if (search) {
     where[Op.or] = [

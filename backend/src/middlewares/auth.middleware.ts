@@ -24,7 +24,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         }
         req.user = payload;
         next();
-    } catch (error) {
+    } catch {
         return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Token inválido o expirado.' } });
     }
 };
@@ -96,7 +96,7 @@ export const requireRefreshToken = async (req: Request, res: Response, next: Nex
         const payload = verifyRefreshToken(refreshToken);
         res.locals.payload = payload;
         next();
-    } catch (err) {
+    } catch {
         res.clearCookie('accessToken');
         res.clearCookie('refreshToken');
         return res.status(401).json({ error: { message: 'Refresh token expirado. Vuelva a iniciar sesión.' } });
