@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {render, screen} from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import HeroVideo from '../components/home/HeroVideo';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import Header from '../components/Header';
@@ -18,6 +20,17 @@ vi.mock('../context/AuthContext', async (importOriginal) => {
     useAuth: vi.fn(),
   };
 });
+
+// Header y AdminHeader montan NotificationBell, que consulta con react-query.
+// Sin provider, el render explota con "No QueryClient set".
+function renderWithQuery(ui: ReactNode) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+  );
+}
 
 describe('componentes de homepage', () => {
 
@@ -83,7 +96,7 @@ describe('links con auth del navbar', () => {
       updateUser: vi.fn(),
     });
 
-    render(
+    renderWithQuery(
       <MemoryRouter>
         <CartProvider><ModalProvider>
           <Header />
@@ -157,7 +170,7 @@ describe('separación de vistas por rol', () => {
   }
 
   function renderStoreHeader() {
-    render(
+    renderWithQuery(
       <MemoryRouter>
         <CartProvider><ModalProvider>
             <Header />
@@ -193,7 +206,7 @@ describe('separación de vistas por rol', () => {
 
   it('el topbar admin muestra el logo centrado y el botón de menú', () => {
     mockUser('administrador');
-    render(
+    renderWithQuery(
       <MemoryRouter initialEntries={['/admin/productos']}>
         <CartProvider><ModalProvider>
           <AdminHeader onMenu={vi.fn()} />

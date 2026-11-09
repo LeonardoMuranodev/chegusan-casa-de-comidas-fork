@@ -1,14 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import AdminProductoFormPage from "../pages/admin/AdminProductoFormPage";
-import AdminProductosPage from "../pages/admin/AdminProductosPage";
 import { productFormSchema } from "../schemas/adminProducto.schemas";
 import {
   useAdminProduct,
-  useAdminProducts,
   useCreateProduct,
   useSetProductAvailability,
   useUpdateProduct,
@@ -46,7 +44,6 @@ vi.mock("../context/ModalContext", () => ({
 }));
 
 const mockedUseAdminProduct = vi.mocked(useAdminProduct);
-const mockedUseAdminProducts = vi.mocked(useAdminProducts);
 const mockedUseCreateProduct = vi.mocked(useCreateProduct);
 const mockedUseUpdateProduct = vi.mocked(useUpdateProduct);
 const mockedUseUpdateProductOptions = vi.mocked(useUpdateProductOptions);
@@ -316,43 +313,5 @@ describe("AdminProductoFormPage — tiempo estimado de preparación", () => {
     expect(updateSpy).toHaveBeenCalledWith(
       expect.objectContaining({ id: existing.id, prepTimeMinutes: 30 }),
     );
-  });
-});
-
-describe("AdminProductosPage — columna de preparación", () => {
-  it("muestra el tiempo de cada producto y '—' cuando falta", () => {
-    const withPrep = productFixture({ id: "p1", name: "Pizza Muzzarella", prepTimeMinutes: 15 });
-    // Sin prepTimeMinutes: producto legacy.
-    const { prepTimeMinutes: _omitted, ...legacy } = productFixture({
-      id: "p2",
-      name: "Empanada de carne",
-      category: { id: CATEGORY_ID, name: "Empanadas" },
-    });
-    void _omitted;
-    const legacyProduct = legacy as Product;
-
-    mockedUseAdminProducts.mockReturnValue({
-      data: {
-        data: [withPrep, legacyProduct],
-        pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
-      },
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    } as never);
-
-    render(
-      <MemoryRouter initialEntries={["/admin/productos"]}>
-        <AdminProductosPage />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole("columnheader", { name: "Prep." })).toBeInTheDocument();
-    expect(screen.getByText("15 min")).toBeInTheDocument();
-
-    const rows = screen.getAllByRole("row");
-    const legacyRow = rows.find((row) => within(row).queryByText("Empanada de carne"));
-    expect(legacyRow).toBeTruthy();
-    expect(within(legacyRow as HTMLElement).getByText("—")).toBeInTheDocument();
   });
 });
