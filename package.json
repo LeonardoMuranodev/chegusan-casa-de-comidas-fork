@@ -1,0 +1,13 @@
+{
+  "name": "des-app-grupo6-casa-de-comidas",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "prepare": "husky",
+    "lint": "npm --prefix backend run lint && npm --prefix frontend run lint",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
+}

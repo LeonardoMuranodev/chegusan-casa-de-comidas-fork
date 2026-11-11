@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { app } from '../index';
-import { sequelize, Branch, Category, Product, Promotion, Role, User } from '../models/index';
+import { sequelize, Branch, BranchProduct, Category, Product, Promotion, Role, User } from '../models/index';
 
 const BRANCH_A_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const BRANCH_B_ID = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
@@ -55,6 +55,7 @@ describe('Promociones por sucursal', () => {
       phone: '1111111111',
       active: true,
       roleId: adminRole.id,
+      branchId: BRANCH_A_ID,
     });
 
     const adminLogin = await request(app).post('/api/auth/login').send({
@@ -79,6 +80,10 @@ describe('Promociones por sucursal', () => {
       categoryId,
     });
     productId = product.id;
+    await BranchProduct.bulkCreate([
+      { branchId: BRANCH_A_ID, productId, stock: 50, isAvailable: true },
+      { branchId: BRANCH_B_ID, productId, stock: 50, isAvailable: true },
+    ]);
   });
 
   beforeEach(async () => {

@@ -12,6 +12,7 @@ import {
   User,
   sequelize,
 } from '../models';
+import { createTestSettings } from './testSettings';
 
 describe('Promociones aplicadas a pedidos', () => {
   let userCookie: string;
@@ -24,6 +25,7 @@ describe('Promociones aplicadas a pedidos', () => {
 
   beforeAll(async () => {
     await sequelize.sync({ force: true });
+    await createTestSettings();
 
     const branch = await Branch.create({
       name: 'Sucursal Promociones',

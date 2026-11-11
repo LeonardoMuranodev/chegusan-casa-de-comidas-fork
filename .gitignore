@@ -1,5 +1,6 @@
 # Dependencias
 node_modules/
+.husky/_/
 
 # Logs
 *.log

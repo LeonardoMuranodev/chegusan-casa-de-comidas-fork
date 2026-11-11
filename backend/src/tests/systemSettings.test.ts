@@ -136,6 +136,7 @@ describe('System Settings & Business Rules Tests', () => {
   describe('Prep Time respects basePrepTimeMinutes', () => {
     it('previewEstimate returns basePrepTimeMinutes even if product prep time is lower', async () => {
       const estimate = await previewEstimate({
+        branchId: BRANCH_ID,
         items: [{ productId: testProduct.id, quantity: 1 }],
         deliveryAddress: 'Av. Corrientes 1300, CABA',
       });

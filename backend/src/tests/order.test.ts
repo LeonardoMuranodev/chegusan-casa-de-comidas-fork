@@ -9,6 +9,7 @@ import {
   type OrderStatus,
 } from '../schemas/order.schema';
 import { createOrder as createOrderService } from '../services/order.service';
+import { createTestSettings } from './testSettings';
 
 /** Motivo válido (>= 15 caracteres) reutilizado por las cancelaciones de prueba. */
 const CANCEL_REASON = 'Motivo de cancelación de prueba';
@@ -24,6 +25,7 @@ describe('Order Controller Tests', () => {
 
   beforeAll(async () => {
     await sequelize.sync({ force: true });
+    await createTestSettings();
 
     const role = await Role.create({ name: 'usuario' });
     const branch = await Branch.create({ 
