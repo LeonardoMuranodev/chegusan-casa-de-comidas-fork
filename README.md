@@ -317,12 +317,13 @@ docker compose exec backend npm run menu:create
 
 ## Pruebas (Testing)
 
-El proyecto cuenta con un entorno de pruebas configurado usando **Vitest**. Para ejecutar las pruebas unitarias y de integración, puedes hacerlo de manera independiente en el frontend o backend:
+El proyecto usa **Vitest** en ambos paquetes. Estado actual: **408 pruebas de backend en 37 archivos** y **296 pruebas de frontend en 50 archivos**.
 
 ### Frontend
 ```bash
 cd frontend
-npm run test
+npm run test:run   # ejecución única, igual que en CI
+npm run test       # modo watch durante el desarrollo
 ```
 
 ### Backend
@@ -330,7 +331,8 @@ npm run test
 cd backend
 npm run test
 ```
-*(Los tests cubren navegación, UI/UX básico, autenticación de rutas, validaciones y lógica core).*
+
+La suite de backend requiere PostgreSQL accesible y las variables `TEST_DATABASE_URL` y `TEST_DATABASE_ADMIN_URL`. El `globalSetup` crea la base `app_pizza_test`, el setup aplica el esquema y un guard reemplaza las llamadas reales a Nominatim y OSRM, por lo que los tests no dependen de Internet. La cobertura y las pruebas E2E todavía no están integradas.
 
 ---
 
@@ -349,6 +351,26 @@ cd backend && npm run lint
 ```
 
 `npm run lint` falla sólo por errores; los avisos de `react-hooks/exhaustive-deps` y `react-refresh` quedan como warnings. En los archivos de test `@typescript-eslint/no-explicit-any` está desactivado.
+
+---
+
+## CI y hooks
+
+GitHub Actions ejecuta lint, build y tests de backend y frontend en cada pull request y en los push a `main` y `develop` (`.github/workflows/ci.yml`). El job de backend usa Node 20 con un PostgreSQL 15 efímero; el de frontend usa Node 24. Ambos fijan `TZ=America/Argentina/Buenos_Aires`. Cobertura y E2E todavía no están integrados.
+
+Husky activa un hook de pre-commit que ejecuta el lint de ambos paquetes. Para instalarlo, ejecutar una vez en la raíz del repositorio:
+
+```bash
+npm install
+```
+
+El hook queda en `.husky/pre-commit` y se puede ejecutar manualmente con:
+
+```bash
+npm run lint
+```
+
+También se puede compilar ambos paquetes con `npm run build` desde la raíz.
 
 ---
 

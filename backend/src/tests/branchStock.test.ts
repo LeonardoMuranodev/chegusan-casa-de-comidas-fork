@@ -11,6 +11,7 @@ import {
   Role,
   User,
 } from '../models/index';
+import { createTestSettings } from './testSettings';
 
 const BRANCH_A_ID = '11111111-1111-1111-1111-111111111111';
 const BRANCH_B_ID = '22222222-2222-2222-2222-222222222222';
@@ -24,6 +25,7 @@ let sodaId: string;
 describe('Branch Stock Management & Smart Routing Tests', () => {
   beforeAll(async () => {
     await sequelize.sync({ force: true });
+    await createTestSettings();
 
     // 1. Branches:
     // Branch A en Centro (-34.6037, -58.3816)
