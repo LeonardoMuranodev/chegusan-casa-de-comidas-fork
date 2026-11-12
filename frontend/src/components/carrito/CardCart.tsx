@@ -41,14 +41,14 @@ export default function CardCart({
   const sortedOptions = sortCustomizations(options);
 
   return (
-    <Card className="p-4 flex gap-4">
-      <div className="w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
+    <Card className="p-3 flex gap-3">
+      <div className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-2xl bg-zinc-900">
         {product.imageUrl ? (
           <img
             src={product.imageUrl}
             alt={product.name}
-            width={96}
-            height={96}
+            width={80}
+            height={80}
             className="w-full h-full object-cover"
             loading="lazy"
           />
@@ -59,20 +59,22 @@ export default function CardCart({
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-3">
           <div className="min-w-0">
-            <div
-              className="font-display font-bold truncate"
-              title={product.name}
-            >
-              {product.name}
-            </div>
-            {badge ? (
-              <span className="inline-flex items-center rounded-full border border-cyan-400/50 bg-cyan-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300 mt-1">
-                {badge}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className="truncate font-display text-sm font-bold"
+                title={product.name}
+              >
+                {product.name}
               </span>
-            ) : null}
-            <div className="text-xs text-white/80">
+              {badge ? (
+                <span className="shrink-0 inline-flex items-center rounded-full border border-cyan-400/50 bg-cyan-400/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-cyan-300">
+                  {badge}
+                </span>
+              ) : null}
+            </div>
+            <div className="text-[11px] leading-relaxed text-white/60">
               {product.description}
             </div>
             {sortedOptions.length > 0 && (
@@ -80,14 +82,14 @@ export default function CardCart({
                 {sortedOptions.map((option) => (
                   <span
                     key={option.id}
-                    className="inline-flex items-center rounded-full border border-white/20 bg-white/5 px-2 py-0.5 text-[11px] font-semibold text-white/80"
+                    className="inline-flex items-center rounded-full border border-white/20 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-white/80"
                   >
                     {customizationLabel(option)}
                   </span>
                 ))}
               </div>
             )}
-            <div className="text-xs font-bold mt-1 text-white tabular-nums">
+            <div className="text-[11px] font-bold mt-1 text-white tabular-nums">
               {promo.amount > 0 ? (
                 <>
                   <span className="line-through text-white/40 mr-1.5">
@@ -106,22 +108,24 @@ export default function CardCart({
             onClick={() => onRemove(lineId)}
             variant="secondary"
             size="iconSm"
+            className="h-8 w-8 bg-transparent border-cream/15 text-cream/70 hover:bg-cream/10 hover:border-error/50 hover:text-error"
             aria-label={`Eliminar ${product.name}`}
           >
-            <Trash2 className="w-5 h-5" />
+            <Trash2 className="w-4 h-4" />
           </Button>
         </div>
-        <div className="mt-3 flex items-center justify-between">
-          <div className="flex items-center bg-zinc-100 text-ink rounded-full p-1">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center bg-cream text-ink rounded-full p-1">
             <Button
               onClick={() => onUpdateQuantity(lineId, -1)}
               variant="secondary"
               size="iconSm"
+              className="h-7 w-7 bg-transparent border-0 shadow-none hover:bg-ink/10"
               aria-label={`Reducir cantidad de ${product.name}`}
             >
-              <Minus className="w-5 h-5" aria-hidden="true" />
+              <Minus className="w-3.5 h-3.5" aria-hidden="true" />
             </Button>
-            <span className="w-10 text-center font-body font-bold tabular-nums">
+            <span className="w-8 text-center font-body text-xs font-bold tabular-nums">
               {quantity}
             </span>
             <Button
@@ -129,13 +133,14 @@ export default function CardCart({
               disabled={!canIncrease}
               variant="secondary"
               size="iconSm"
+              className="h-7 w-7 bg-transparent border-0 shadow-none hover:bg-ink/10"
               aria-label={`Aumentar cantidad de ${product.name}`}
               title={canIncrease ? undefined : "Alcanzaste el stock disponible"}
             >
-              <Plus className="w-5 h-5" aria-hidden="true" />
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             </Button>
           </div>
-          <div className="font-body font-bold text-lg text-right">
+          <div className="font-body font-bold text-base text-right">
             {promo.amount > 0 && (
               <div className="block text-[10px] uppercase tracking-wider font-bold text-emerald-500 mb-0.5">
                 {promo.label}
@@ -151,7 +156,7 @@ export default function CardCart({
             </span>
           </div>
         </div>
-        {promoHint && <TwoForOneHint hint={promoHint} className="mt-3" />}
+        {promoHint && <TwoForOneHint hint={promoHint} className="mt-2" />}
       </div>
     </Card>
   );
