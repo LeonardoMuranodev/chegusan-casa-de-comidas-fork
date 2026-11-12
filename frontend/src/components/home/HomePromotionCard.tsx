@@ -1,26 +1,38 @@
-import { Sun, Moon, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import type { PublicPromotion, PromotionType } from "../../types/promotion";
-import { formatValidDays, formatTimeRange } from "../../utils/promotion";
+import type { PromotionType, PublicPromotion } from "../../types/promotion";
+import { formatTimeRange, formatValidDays } from "../../utils/promotion";
 
-const TYPE_COLORS: Record<PromotionType, { bg: string; border: string; glow: string; text: string }> = {
-  two_for_one: { bg: "bg-brand/15", border: "border-brand/40", glow: "shadow-brand/30", text: "text-brand" },
-  off_15: { bg: "bg-white/10", border: "border-white/20", glow: "shadow-white/20", text: "text-white" },
-  happy_hour: { bg: "bg-sun/15", border: "border-sun/40", glow: "shadow-sun/30", text: "text-sun" },
-  combo: { bg: "bg-cyan/15", border: "border-cyan/40", glow: "shadow-cyan/30", text: "text-cyan" },
-};
-
-const TYPE_LABELS: Record<PromotionType, string> = {
-  two_for_one: "2x1",
-  off_15: "15% OFF",
-  happy_hour: "HAPPY HOUR",
+/** Texto corto del sello circular (C4). */
+const SHORT_LABELS: Record<PromotionType, string> = {
+  two_for_one: "2X1",
+  off_15: "15%",
+  happy_hour: "HH",
   combo: "COMBO",
 };
 
-export default function HomePromotionCard({ promotion }: { promotion: PublicPromotion }) {
+interface HomePromotionCardProps {
+  promotion: PublicPromotion;
+  /** Versión chica para la columna lateral del bento. */
+  compact?: boolean;
+}
+
+export default function HomePromotionCard({
+  promotion,
+  compact = false,
+}: HomePromotionCardProps) {
   const navigate = useNavigate();
-  const colors = TYPE_COLORS[promotion.type];
   const isLive = promotion.isLive;
+
+  const liveIndicator = isLive ? (
+    <span className="inline-flex items-center gap-1.5 text-emerald-300">
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400"
+      />
+      ahora
+    </span>
+  ) : null;
 
   const handleClick = () => {
     navigate(`/catalogo?promo=${promotion.id}`);
@@ -33,8 +45,6 @@ export default function HomePromotionCard({ promotion }: { promotion: PublicProm
     }
   };
 
-  const dayLabels = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
-
   return (
     <article
       onClick={handleClick}
@@ -43,98 +53,113 @@ export default function HomePromotionCard({ promotion }: { promotion: PublicProm
       role="button"
       aria-label={`Ver productos de la promoción ${promotion.name}`}
       className={`
-        relative group overflow-hidden rounded-2xl
-        bg-cream/5 backdrop-blur-xl
-        ${colors.border} border
-        transition-all duration-300 ease-out
-        hover:-translate-y-1 hover:scale-[1.015] ${colors.glow}
+        group relative flex min-w-0 max-w-full cursor-pointer flex-col justify-between
+        overflow-hidden rounded-2xl border border-brand/40 bg-cream/5 text-cream
+        transition-colors duration-300 hover:border-brand/70 hover:bg-cream/8
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface
-        cursor-pointer
-        min-h-[280px]
-        max-w-full
+        ${compact ? "h-full p-5" : "p-6"}
       `}
     >
-      <div className="absolute inset-0 z-0">
-        {promotion.imageUrl ? (
-          <img
-            src={promotion.imageUrl}
-            alt=""
-            aria-hidden="true"
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="w-full h-full bg-surface flex items-center justify-center">
-            <svg className="w-20 h-20 text-cream/20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-surface/90 via-surface/20 to-transparent" />
-        <div className={`absolute inset-0 ${colors.bg}`} />
+      {/* Glow rojo, mismo tratamiento que C7 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-12 -top-14 h-44 w-44 rounded-full bg-brand opacity-25 blur-3xl"
+      />
+
+      <div className="relative flex items-start justify-between gap-4">
+        <h3
+          className={`
+            min-w-0 flex-1 break-words font-display font-extrabold leading-[0.92] tracking-tight text-cream [overflow-wrap:anywhere]
+            ${compact ? "text-xl" : "text-3xl sm:text-4xl lg:text-5xl"}
+          `}
+        >
+          {promotion.name}
+        </h3>
+
+        <span
+          className={`
+            relative flex shrink-0 -rotate-6 flex-col items-center justify-center overflow-hidden
+            rounded-full border border-dashed border-cream/50 text-center
+            ${compact ? "h-16 w-16" : "h-24 w-24"}
+          `}
+        >
+          {promotion.imageUrl && (
+            <img
+              src={promotion.imageUrl}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover opacity-55"
+            />
+          )}
+          <span
+            className={`
+              relative font-display font-extrabold leading-none text-cream
+              ${compact ? "text-sm" : "text-xl"}
+            `}
+          >
+            {SHORT_LABELS[promotion.type]}
+          </span>
+          {!compact && (
+            <span className="relative mt-1 font-mono text-[8px] uppercase tracking-[0.2em] text-cream/70">
+              promo
+            </span>
+          )}
+        </span>
       </div>
 
-      <div className="relative z-10 p-6 h-full flex flex-col justify-between min-w-0 max-w-full">
-        <div className="min-w-0 max-w-full">
-          <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-4">
-            <span className={`
-              inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider
-              ${colors.text} ${colors.bg} border ${colors.border}
-              shadow-sm
-            `}>
-              {TYPE_LABELS[promotion.type]}
-            </span>
-            {isLive && (
-              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shadow-emerald-500/20 animate-pulse">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                Vigente ahora
-              </span>
-            )}
-          </div>
+      <div className="relative min-w-0">
+        {promotion.description && !compact && (
+          <p className="line-clamp-2 max-w-sm break-words text-sm text-cream/50 [overflow-wrap:anywhere]">
+            {promotion.description}
+          </p>
+        )}
 
-          <h3 className="font-display font-bold text-2xl sm:text-4xl lg:text-5xl text-cream leading-tight mt-4 tracking-tight break-words [overflow-wrap:anywhere] max-w-full">
-            {promotion.name}
-          </h3>
-
-          {promotion.description && (
-            <p className="mt-3 text-sm text-cream/70 line-clamp-2 max-w-full break-words [overflow-wrap:anywhere] min-w-0">
-              {promotion.description}
+        {compact ? (
+          <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-cream/45">
+            <p className="flex flex-wrap items-center gap-x-1.5">
+              <span>{formatTimeRange(promotion.startTime, promotion.endTime)}</span>
+              {liveIndicator && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  {liveIndicator}
+                </>
+              )}
             </p>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-3 pt-4 min-w-0 max-w-full">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-cream/60 min-w-0">
-            <span className="flex items-center gap-1 min-w-0">
-              <Sun className="w-3.5 h-3.5 shrink-0 text-sun" aria-hidden="true" />
-              <span className="break-words [overflow-wrap:anywhere]">{formatTimeRange(promotion.startTime, promotion.endTime)}</span>
-            </span>
-            <span className="w-1 h-1 rounded-full bg-cream/20 shrink-0" aria-hidden="true" />
-            <span className="flex items-center gap-1 min-w-0">
-              <Moon className="w-3.5 h-3.5 shrink-0 text-cyan" aria-hidden="true" />
-              <span className="break-words [overflow-wrap:anywhere]">
-                {formatValidDays(promotion.validDays).replace(/,\s*/g, " • ")}
-              </span>
-            </span>
+            <p className="mt-1">{formatValidDays(promotion.validDays)}</p>
           </div>
+        ) : (
+          <p className="mt-4 flex flex-wrap items-center gap-x-2 font-mono text-[11px] uppercase tracking-[0.12em] text-cream/45">
+            <span>{formatTimeRange(promotion.startTime, promotion.endTime)}</span>
+            <span aria-hidden="true">—</span>
+            <span>{formatValidDays(promotion.validDays)}</span>
+            {liveIndicator && (
+              <>
+                <span aria-hidden="true">·</span>
+                {liveIndicator}
+              </>
+            )}
+          </p>
+        )}
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {promotion.validDays.map((day) => (
-              <span
-                key={day}
-                className={`
-                  px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider
-                  ${colors.text} ${colors.bg} border ${colors.border}
-                `}
-              >
-                {dayLabels[day]}
-              </span>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-end gap-2 text-sm font-bold text-cream/70 group-hover:gap-3 transition-gap">
-            <span>Ver productos</span>
-            <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-          </div>
+        <div
+          className={`
+            flex items-center justify-between border-t border-cream/10
+            ${compact ? "mt-3 pt-3" : "mt-4 pt-4"}
+          `}
+        >
+          <span className={`font-bold ${compact ? "text-xs" : "text-sm"}`}>
+            Ver productos
+          </span>
+          <span
+            className={`
+              flex items-center justify-center rounded-md bg-cream text-ink
+              transition-transform group-hover:translate-x-1
+              ${compact ? "h-8 w-8" : "h-10 w-10"}
+            `}
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </span>
         </div>
       </div>
     </article>

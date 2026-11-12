@@ -1,5 +1,3 @@
-import { useState } from "react";
-import Carousel from "../ui/Carousel";
 import BranchesShell from "./BranchesShell";
 import { formatBranchAddress, formatSchedule } from "../../utils/format";
 import { usePublicBranches } from "../../services/branches";
@@ -8,26 +6,34 @@ import type { Branch } from "../../types/branch";
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80";
 
+const TEXT_SHADOW = "drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]";
+const TEXT_SHADOW_SOFT = "drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]";
+
 export default function BranchesSection() {
   const { data, isLoading, isError } = usePublicBranches({
     isActive: true,
     limit: 20,
   });
-  const branches: Branch[] = data?.data ?? [];
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const branches: Branch[] = [...(data?.data ?? [])]
+    .sort((a, b) => {
+      const diff =
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      return diff !== 0 ? diff : a.name.localeCompare(b.name);
+    })
+    .slice(0, 4);
 
   if (isLoading) {
     return (
       <BranchesShell>
-        <div className="hidden md:flex gap-2 h-80 lg:h-95 w-full mt-6">
-          {[0, 1, 2].map((index) => (
-            <div
-              key={index}
-              className="grow w-40 lg:w-56 h-full rounded-20 overflow-hidden bg-white/5 border border-white/10 animate-pulse motion-reduce:animate-none"
-            />
-          ))}
+        <div
+          className="grid grid-cols-1 lg:grid-cols-4 lg:grid-rows-2 gap-3 sm:gap-4 mt-6 lg:h-[520px]"
+          aria-hidden="true"
+        >
+          <div className="min-h-[200px] lg:min-h-0 lg:col-span-2 lg:row-span-2 rounded-28 bg-white/5 border border-white/10 animate-pulse motion-reduce:animate-none" />
+          <div className="min-h-[200px] lg:min-h-0 lg:col-span-2 rounded-20 bg-white/5 border border-white/10 animate-pulse motion-reduce:animate-none" />
+          <div className="min-h-[200px] lg:min-h-0 rounded-20 bg-white/5 border border-white/10 animate-pulse motion-reduce:animate-none" />
+          <div className="min-h-[200px] lg:min-h-0 rounded-20 bg-white/5 border border-white/10 animate-pulse motion-reduce:animate-none" />
         </div>
-        <div className="md:hidden mt-6 h-80 rounded-20 bg-white/5 border border-white/10 animate-pulse motion-reduce:animate-none" />
       </BranchesShell>
     );
   }
@@ -44,85 +50,111 @@ export default function BranchesSection() {
     );
   }
 
+  const [featured, wide, ...smalls] = branches;
+
   return (
     <BranchesShell>
-      <div className="hidden md:flex items-stretch gap-2 h-80 lg:h-95 w-full mt-6">
-        {branches.map((branch, index) => (
+      <div className="grid grid-cols-1 lg:grid-cols-4 lg:grid-rows-2 gap-3 sm:gap-4 mt-6 lg:h-[520px]">
+        {/* Destacada */}
+        <article
+          className={`group relative min-h-[200px] lg:min-h-0 lg:row-span-2 overflow-hidden rounded-28 border border-white/10 ${
+            wide ? "lg:col-span-2" : "lg:col-span-4"
+          }`}
+        >
+          <img
+            src={featured.imageUrl || FALLBACK_IMAGE}
+            alt={`Sucursal ${featured.name}`}
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          />
+          <div className="absolute inset-0 bg-linear-to-t from-black/95 via-black/55 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8">
+            <h3
+              className={`font-display font-extrabold text-2xl sm:text-[32px] leading-none text-cream wrap-break-word ${TEXT_SHADOW}`}
+            >
+              {featured.name}
+            </h3>
+            <p
+              className={`text-[14px] sm:text-[15px] font-medium text-white mt-2 ${TEXT_SHADOW_SOFT}`}
+            >
+              {formatBranchAddress(featured)}
+            </p>
+            <p
+              className={`text-[13px] font-medium text-white/85 mt-1 font-mono ${TEXT_SHADOW_SOFT}`}
+            >
+              {formatSchedule(featured)}
+            </p>
+          </div>
+        </article>
+
+        {/* Secundaria ancha */}
+        {wide && (
+          <article
+            className={`group relative min-h-[200px] lg:min-h-0 lg:col-span-2 overflow-hidden rounded-20 border border-white/10 ${
+              smalls.length === 0 ? "lg:row-span-2" : ""
+            }`}
+          >
+            <img
+              src={wide.imageUrl || FALLBACK_IMAGE}
+              alt={`Sucursal ${wide.name}`}
+              loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            />
+            <div className="absolute inset-0 bg-linear-to-r from-black/95 via-black/55 to-transparent" />
+            <div className="absolute inset-y-0 left-0 flex flex-col justify-end p-5">
+              <h3
+                className={`font-display font-bold text-[24px] text-cream wrap-break-word ${TEXT_SHADOW}`}
+              >
+                {wide.name}
+              </h3>
+              <p
+                className={`text-[14px] font-medium text-white/90 mt-1 ${TEXT_SHADOW_SOFT}`}
+              >
+                {formatBranchAddress(wide)}
+              </p>
+              <p
+                className={`text-[13px] font-medium text-white/75 mt-1 font-mono ${TEXT_SHADOW_SOFT}`}
+              >
+                {formatSchedule(wide)}
+              </p>
+            </div>
+          </article>
+        )}
+
+        {/* Dos chicas */}
+        {smalls.map((branch) => (
           <article
             key={branch.id}
-            tabIndex={0}
-            aria-label={`Sucursal ${branch.name}: ${formatBranchAddress(branch)}, ${formatSchedule(branch)}`}
-            onMouseEnter={() => setHoveredIndex(index)}
-            onMouseLeave={() => setHoveredIndex(null)}
-            onFocus={() => setHoveredIndex(index)}
-            onBlur={() => setHoveredIndex(null)}
-            className="group relative grow w-40 lg:w-56 h-full rounded-20 overflow-hidden border-1.5 border-ink transition-[width] duration-500 ease-in-out motion-reduce:transition-none hover:w-full focus:w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+            className={`group relative min-h-[200px] lg:min-h-0 overflow-hidden rounded-20 border border-white/10 ${
+              smalls.length === 1 ? "lg:col-span-2" : ""
+            }`}
           >
             <img
               src={branch.imageUrl || FALLBACK_IMAGE}
-              className="w-full h-full object-cover"
               alt={`Sucursal ${branch.name}`}
               loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
-            <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/40 to-transparent group-hover:from-black/80 group-hover:via-black/50 group-focus-within:from-black/80 group-focus-within:via-black/50 transition-colors duration-500 motion-reduce:transition-none flex flex-col justify-end items-start p-5">
-              <div
-                className={`bg-black/30 backdrop-blur-[2px] rounded-2xl p-4 w-fit max-w-[90%] transition-opacity duration-300 motion-reduce:transition-none ${hoveredIndex !== null && hoveredIndex !== index ? "opacity-0" : "opacity-100"}`}
+            <div className="absolute inset-0 bg-linear-to-t from-black/95 via-black/55 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 p-5">
+              <h3
+                className={`font-display font-bold text-[24px] text-cream wrap-break-word ${TEXT_SHADOW}`}
               >
-                <div className="font-display font-extrabold text-2xl sm:text-3xl text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)] leading-tight wrap-break-word">
-                  {branch.name}
-                </div>
-                <p className="font-body text-base text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] mt-1">
-                  {formatBranchAddress(branch)}
-                </p>
-                <p className="font-body text-sm text-white/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] mt-0.5">
-                  {formatSchedule(branch)}
-                </p>
-              </div>
+                {branch.name}
+              </h3>
+              <p
+                className={`text-[14px] font-medium text-white/90 mt-1 ${TEXT_SHADOW_SOFT}`}
+              >
+                {formatBranchAddress(branch)}
+              </p>
+              <p
+                className={`text-[13px] font-medium text-white/75 mt-1 font-mono ${TEXT_SHADOW_SOFT}`}
+              >
+                {formatSchedule(branch)}
+              </p>
             </div>
           </article>
         ))}
-      </div>
-      <div className="md:hidden mt-6">
-        <Carousel
-          label="Nuestras sucursales"
-          prevLabel="Sucursal anterior"
-          nextLabel="Sucursal siguiente"
-          getDotLabel={(index) =>
-            `Ir a la sucursal ${branches[index]?.name ?? index + 1}`
-          }
-        >
-          {branches.map((branch) => (
-            <article
-              key={branch.id}
-              className="relative h-80 w-full overflow-hidden rounded-20 border border-ink"
-            >
-              <img
-                src={branch.imageUrl || FALLBACK_IMAGE}
-                className="absolute inset-0 h-full w-full object-cover"
-                alt={`Sucursal ${branch.name}`}
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-linear-to-b from-black/60 via-black/20 to-transparent flex flex-col justify-start items-center px-2 pt-6">
-                <div className="bg-black/30 backdrop-blur-[2px] rounded-xl px-2 py-2 w-full flex flex-row items-center justify-center gap-1 flex-nowrap text-center mx-auto whitespace-nowrap overflow-hidden">
-                  <span className="font-display font-extrabold text-base text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
-                    {branch.name}
-                  </span>
-                  <span className="hidden sm:inline w-1 h-1 rounded-full bg-white/60"></span>
-                  <span
-                    className="font-body text-sm text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] min-w-0 truncate"
-                    title={formatBranchAddress(branch)}
-                  >
-                    {formatBranchAddress(branch)}
-                  </span>
-                  <span className="hidden sm:inline w-1 h-1 rounded-full bg-white/60"></span>
-                  <span className="font-body text-sm text-white/90">
-                    {formatSchedule(branch)}
-                  </span>
-                </div>
-              </div>
-            </article>
-          ))}
-        </Carousel>
       </div>
     </BranchesShell>
   );
