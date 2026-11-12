@@ -82,72 +82,92 @@ export default function AdminSignInPage() {
 
       {/* Formulario */}
       <main className="relative flex min-h-screen flex-col items-center justify-center px-4 pt-24 pb-10 sm:px-8 lg:py-24">
-        {/* Header mobile: arriba de todo y centrado. */}
-        <div className="absolute inset-x-0 top-6 flex justify-center lg:hidden">
+        {/* Fondo mobile: identidad de Panel Central (grilla + glow). */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden bg-brand-deep lg:hidden"
+        >
+          <div
+            className="absolute inset-0 opacity-[0.08]"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, #fffbea 1px, transparent 1px), linear-gradient(to bottom, #fffbea 1px, transparent 1px)",
+              backgroundSize: "44px 44px",
+            }}
+          />
+          <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-brand/25 blur-3xl" />
+        </div>
+
+        {/* Brand mobile: arriba a la izquierda. */}
+        <div className="absolute left-5 top-8 lg:hidden">
           <Brand to="/" />
         </div>
 
-        <div className="w-full max-w-md">
-          <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
-            <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
-              <SectionHeader
-                title="Ingresar al panel"
-                subtitle="Usá tus credenciales de administrador."
-              />
-            </div>
+        <div className="relative w-full max-w-md">
+          <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.25em] text-cream/45">
+            Panel central
+          </p>
 
-            <form className="p-6 sm:p-8 grid gap-4" onSubmit={onSubmit} noValidate>
-              {serverError && (
-                <div
-                  role="alert"
-                  aria-live="assertive"
-                  className="flex w-full items-center justify-center rounded-full border-1.5 border-brand bg-ink-light/80 px-4 py-3 text-xs font-bold uppercase tracking-wider text-cream"
-                >
-                  {serverError}
-                </div>
-              )}
+          <SectionHeader
+            title="Ingresar al panel"
+            subtitle="Usá tus credenciales de administrador."
+          />
 
-              <Input
-                label="Email *"
-                type="email"
-                autoComplete="email"
-                spellCheck={false}
-                placeholder="juan@ejemplo.com"
-                {...register("email")}
-                error={errors.email?.message}
-              />
-
-              <InputPassword
-                label="Contraseña *"
-                placeholder="••••••••"
-                autoComplete="current-password"
-                {...register("password")}
-                error={errors.password?.message as string}
-              />
-
-              <Button
-                type="submit"
-                variant="primary"
-                className="w-full"
-                disabled={isSubmitting}
+          <form
+            className="mt-8 grid gap-4"
+            onSubmit={onSubmit}
+            noValidate
+          >
+            {serverError && (
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="flex w-full items-center justify-center rounded-full border-1.5 border-brand bg-ink-light/80 px-4 py-3 text-xs font-bold uppercase tracking-wider text-cream"
               >
-                {isSubmitting ? "Ingresando…" : "Ingresar al panel"}
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </form>
-          </div>
+                {serverError}
+              </div>
+            )}
 
-          {/* Centrado en mobile; en desktop sale del flujo para no desplazar el centrado. */}
-          <div className="mt-6 flex items-center justify-center lg:absolute lg:bottom-10 lg:left-8 lg:right-8 lg:mt-0 lg:justify-start">
+            <Input
+              label="Email *"
+              type="email"
+              autoComplete="email"
+              spellCheck={false}
+              placeholder="juan@ejemplo.com"
+              {...register("email")}
+              error={errors.email?.message}
+            />
+
+            <InputPassword
+              label="Contraseña *"
+              placeholder="••••••••"
+              autoComplete="current-password"
+              {...register("password")}
+              error={errors.password?.message as string}
+            />
+
             <Button
-              to="/"
-              variant="link"
-              className="inline-flex min-h-11 items-center gap-1.5 px-1"
+              type="submit"
+              variant="primary"
+              className="mt-2 w-full"
+              disabled={isSubmitting}
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Volver a la tienda
+              {isSubmitting ? "Ingresando…" : "Ingresar al panel"}
+              <LogIn className="h-4 w-4" aria-hidden="true" />
             </Button>
-          </div>
+          </form>
+        </div>
+
+        {/* Centrado en mobile; en desktop sale del flujo para no desplazar el centrado. */}
+        <div className="relative mt-6 flex items-center justify-center lg:absolute lg:bottom-10 lg:left-8 lg:right-8 lg:mt-0">
+          <Button
+            to="/"
+            variant="link"
+            className="inline-flex min-h-11 items-center gap-1.5 px-1"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Volver a la tienda
+          </Button>
         </div>
       </main>
     </div>
