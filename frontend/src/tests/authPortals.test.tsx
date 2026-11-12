@@ -198,7 +198,7 @@ describe('SignInPage por portal', () => {
     renderSignIn('customer');
 
     expect(
-      screen.getByRole('heading', { name: /ingresar/i }),
+      screen.getByRole('heading', { name: /hola de nuevo/i }),
     ).toBeInTheDocument();
     expect(screen.getByText(/olvidaste tu contraseña/i)).toBeInTheDocument();
     expect(screen.getByText(/no tenés cuenta/i)).toBeInTheDocument();

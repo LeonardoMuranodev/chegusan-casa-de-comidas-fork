@@ -1,8 +1,8 @@
 import { LogIn } from "lucide-react";
+import AuthPolaroidLayout from "../components/auth/AuthPolaroidLayout";
 import Button from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
-import SectionHeader from "../components/ui/SectionHeader";
 import { useSignInForm } from "../hooks/useSignInForm";
 
 /**
@@ -14,66 +14,80 @@ export default function SignInPage() {
     useSignInForm("customer");
 
   return (
-    <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 space-y-6">
-      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
-        <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
-          <SectionHeader title="Ingresar" subtitle="Accedé a tu cuenta." />
+    <AuthPolaroidLayout
+      kicker="Ingresar"
+      title="Hola de nuevo"
+      description="Ingresá con el email que usás para pedir."
+      headline={
+        <>
+          Volvé a pedir
+          <br />
+          lo de siempre.
+        </>
+      }
+      panelText="Tus favoritos, direcciones e historial, listos cuando entrás."
+      footer={
+        <p className="text-center text-[13px] font-bold text-cream/45">
+          ¿No tenés cuenta?{" "}
+          <Button to="/signup" variant="link" className="min-h-11 px-1">
+            Creá una acá
+          </Button>
+        </p>
+      }
+    >
+      <form className="space-y-4" onSubmit={onSubmit} noValidate>
+        {serverError && (
+          <div
+            role="alert"
+            className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full"
+          >
+            {serverError}
+          </div>
+        )}
+
+        <Input
+          label="Email *"
+          type="email"
+          autoComplete="email"
+          spellCheck={false}
+          placeholder="juan@ejemplo.com"
+          {...register("email")}
+          error={errors.email?.message}
+        />
+
+        <InputPassword
+          label="Contraseña *"
+          placeholder="••••••••"
+          autoComplete="current-password"
+          {...register("password")}
+          error={errors.password?.message as string}
+        />
+
+        <div className="flex justify-end">
+          <Button
+            to="/recuperar-contrasenia"
+            variant="link"
+            className="min-h-11 px-1"
+          >
+            ¿Olvidaste tu contraseña?
+          </Button>
         </div>
 
-        <form
-          className="p-6 grid gap-4"
-          onSubmit={onSubmit}
-          noValidate
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={isSubmitting}
+          className="w-full"
         >
-          {serverError && (
-            <div
-              role="alert"
-              className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full"
-            >
-              {serverError}
-            </div>
+          {isSubmitting ? (
+            "Ingresando…"
+          ) : (
+            <>
+              Ingresar <LogIn className="w-4 h-4" aria-hidden="true" />
+            </>
           )}
-
-          <Input
-            label="Email *"
-            type="email"
-            autoComplete="email"
-            spellCheck={false}
-            placeholder="juan@ejemplo.com"
-            {...register("email")}
-            error={errors.email?.message}
-          />
-
-          <InputPassword
-            label="Contraseña *"
-            placeholder="••••••••"
-            autoComplete="current-password"
-            {...register("password")}
-            error={errors.password?.message as string}
-          />
-
-          <div className="flex justify-end">
-            <Button
-              to="/recuperar-contrasenia"
-              variant="link"
-              className="min-h-11 px-2"
-            >
-              ¿Olvidaste tu contraseña?
-            </Button>
-          </div>
-
-          <Button type="submit" variant="primary" disabled={isSubmitting}>
-            Ingresar <LogIn className="w-4 h-4" aria-hidden="true" />
-          </Button>
-
-          <div className="text-center text-xs font-bold mt-2">
-            ¿No tenés cuenta?{" "}
-            <Button to="/signup" variant="link" className="min-h-11 px-2">
-              Creá una acá
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+        </Button>
+      </form>
+    </AuthPolaroidLayout>
   );
 }

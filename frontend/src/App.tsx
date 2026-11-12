@@ -147,6 +147,23 @@ function App() {
             </RequireGuest>
           }
         />
+        {/* Autenticación de cliente: pantalla completa, fuera del Layout de tienda. */}
+        <Route
+          path="/login"
+          element={
+            <StoreOnly>
+              <SignInPage />
+            </StoreOnly>
+          }
+        />
+        <Route
+          path="/signup"
+          element={
+            <StoreOnly>
+              <SignUpPage />
+            </StoreOnly>
+          }
+        />
         {/* Rama tienda/cliente: Header cliente + Footer. Bloqueada para admin. */}
         <Route element={<Layout />}>
           <Route
@@ -195,22 +212,6 @@ function App() {
               <CustomerOnly>
                 <PedidosPage />
               </CustomerOnly>
-            }
-          />
-          <Route
-            path="/login"
-            element={
-              <StoreOnly>
-                <SignInPage />
-              </StoreOnly>
-            }
-          />
-          <Route
-            path="/signup"
-            element={
-              <StoreOnly>
-                <SignUpPage />
-              </StoreOnly>
             }
           />
           <Route

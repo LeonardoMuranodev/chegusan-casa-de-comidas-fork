@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, MapPin, Trash2, PauseCircle, Cake, Truck, AlertTriangle, Tag, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, MapPin, Trash2, PauseCircle, Cake, AlertTriangle, Tag, X } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import CardCart from "../components/carrito/CardCart";
 import EmptyCart from "../components/carrito/EmptyCart";
@@ -269,7 +269,6 @@ function CartPage() {
   const freeThreshold = settings?.freeDeliveryThreshold ?? 0;
   const isFreeDelivery = (freeThreshold > 0 && subtotal >= freeThreshold) || deliveryBaseCost === 0;
   const deliveryCost = isFreeDelivery ? 0 : deliveryBaseCost;
-  const freeDeliveryRemaining = freeThreshold > 0 && subtotal < freeThreshold ? freeThreshold - subtotal : 0;
 
   const minOrderAmount = settings?.minOrderAmount ?? 0;
   const isUnderMinAmount = minOrderAmount > 0 && subtotal < minOrderAmount;
@@ -366,8 +365,8 @@ function CartPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 w-full space-y-6">
       <SectionHeader
         level="h1"
-        title="Tu carrito"
-        subtitle="Revisá tu pedido antes de confirmarlo."
+        title="Casi listo"
+        subtitle="Revisá tu pedido y confirmá la entrega."
       />
 
       {isStorePaused && (
@@ -415,8 +414,9 @@ function CartPage() {
         </div>
       )}
 
-      <div className="grid lg:grid-cols-[1fr_380px] gap-8 items-start">
-        <div className="grid gap-4">
+      <div className="grid items-start gap-6 lg:grid-cols-2 xl:gap-8">
+        {/* Productos + cupón + observaciones */}
+        <div className="grid min-w-0 gap-3">
           {items.map(({ product, quantity, options, lineId }) => {
             const isDrink = product.category?.name === "Bebidas";
             // Si ganó un combo, las promos de línea no se aplican: mostramos el
@@ -460,7 +460,119 @@ function CartPage() {
             />
           ))}
 
-          <div className="flex gap-2">
+          {/* Cupón + observaciones, debajo de las cards */}
+          <div className="rounded-28 border-1.5 border-cream/15 bg-cream/10 p-4 backdrop-blur-xl sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-display font-bold">
+                <Tag className="h-4 w-4 text-cyan" aria-hidden="true" />
+                {appliedCoupon ? "Cupón aplicado" : "Cupón de descuento"}
+              </h2>
+              {appliedCoupon && (
+                <button
+                  type="button"
+                  onClick={handleRemoveCoupon}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-cream/50 underline-offset-2 transition-colors hover:text-cream hover:underline"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Quitar
+                </button>
+              )}
+            </div>
+
+            {!appliedCoupon ? (
+              <div className="mt-3 space-y-1.5">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => {
+                      setCouponInput(e.target.value.toUpperCase());
+                      setCouponError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleApplyCoupon();
+                      }
+                    }}
+                    placeholder="CÓDIGO DE CUPÓN"
+                    className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-cream placeholder:text-cream/30 focus:border-brand focus:outline-none"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={!couponInput.trim() || isValidatingCoupon}
+                    onClick={handleApplyCoupon}
+                  >
+                    {isValidatingCoupon ? "..." : "Aplicar"}
+                  </Button>
+                </div>
+                {couponError && (
+                  <p className="flex items-center gap-1 text-[11px] text-rose-400 animate-slide-in">
+                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                    {couponError}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="mt-3 space-y-1">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs">
+                    <Tag className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                    <span className="font-mono font-bold text-emerald-300">
+                      {appliedCoupon.code}
+                    </span>
+                    <span className="truncate text-emerald-300/70">
+                      ({appliedCoupon.discountType === "percentage"
+                        ? `${appliedCoupon.discountValue}% OFF`
+                        : `${formatCurrency(appliedCoupon.discountValue)}`})
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[11px] font-bold tabular-nums text-emerald-300">
+                    − {formatCurrency(effectiveCouponDiscount)}
+                  </span>
+                </div>
+                {effectiveCouponDiscount > 0 ? (
+                  <p className="pl-1 text-[11px] font-semibold text-emerald-400/90">
+                    ¡Descuento aplicado! Ahorrás {formatCurrency(effectiveCouponDiscount)} en este pedido.
+                  </p>
+                ) : (
+                  <p className="pl-1 text-[11px] text-amber-300/90">
+                    Cupón válido, pero se alcanzó el tope máximo de descuento del local ({maxDiscountPercent}%).
+                  </p>
+                )}
+              </div>
+            )}
+
+            <label
+              htmlFor="orderObservations"
+              className="mt-4 block text-[10px] font-bold uppercase tracking-widest text-cream/60"
+            >
+              Observaciones del pedido{" "}
+              <span className="font-normal normal-case tracking-normal text-cream/40">
+                (opcional)
+              </span>
+            </label>
+            <textarea
+              id="orderObservations"
+              value={orderObservations}
+              onChange={(e) => setOrderObservations(e.target.value)}
+              maxLength={250}
+              rows={2}
+              placeholder="Ej.: timbre roto, entregar en portería..."
+              aria-describedby="orderObservationsCounter"
+              className="mt-2 w-full resize-none rounded-xl border border-white/15 bg-black px-3 py-2 text-xs text-cream placeholder:text-cream/40 focus:border-brand/60 focus:outline-none"
+            />
+            <span
+              id="orderObservationsCounter"
+              className="block text-right text-[11px] tabular-nums text-cream/50"
+            >
+              {orderObservations.length}/250
+            </span>
+          </div>
+
+          <div className="mt-1 flex flex-wrap gap-2">
             <Button to="/catalogo" variant="secondary" size="sm">
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               Seguir comprando
@@ -472,140 +584,20 @@ function CartPage() {
           </div>
         </div>
 
-        <aside className="lg:sticky lg:top-21 h-fit bg-cream/10 backdrop-blur-xl text-cream rounded-28 border-1.5 border-cream/15 overflow-hidden">
-          <div className="bg-ink text-white px-5 py-4 flex justify-between items-center">
-            <span className="font-display font-bold">Resumen</span>
+        {/* Entrega + resumen en una sola tarjeta */}
+        <aside className="h-fit min-w-0 overflow-hidden rounded-28 border-1.5 border-cream/15 bg-cream/10 text-cream backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-3 bg-ink px-4 py-3.5 text-white sm:px-5">
+            <h2 className="font-display font-bold">Resumen del pedido</h2>
             <Badge>{getTotalItems()} ítems</Badge>
           </div>
-          <div className="p-5 grid gap-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-white/60">Subtotal</span>
-              <span className="font-bold">
-                {formatCurrency(getSubtotal())}
-              </span>
-            </div>
-            {combosApplied ? (
-              <>
-                {combos.map((combo) => (
-                  <div key={combo.promotionId} className="flex justify-between">
-                    <span className="text-white/60">
-                      Combo {combo.name}
-                      {combo.sets > 1 ? ` ×${combo.sets}` : ""}
-                    </span>
-                    <span className="font-bold text-emerald-400">
-                      − {formatCurrency(combo.amount)}
-                    </span>
-                  </div>
-                ))}
-                {getDiscount() > combosTotal && (
-                  <div className="flex justify-between">
-                    <span className="text-white/60">Otras promos</span>
-                    <span className="font-bold text-emerald-400">
-                      − {formatCurrency(getDiscount() - combosTotal)}
-                    </span>
-                  </div>
-                )}
-              </>
-            ) : (
-              getDiscount() > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-white/60">Descuentos</span>
-                  <span className="font-bold text-emerald-400">
-                    − {formatCurrency(getDiscount())}
-                  </span>
-                </div>
-              )
-            )}
-            {effectiveBirthdayDiscount > 0 && (
-              <div className="flex justify-between items-center text-sun">
-                <span className="flex items-center gap-1.5 font-bold">
-                  <Cake className="w-3.5 h-3.5" />
-                  Beneficio Cumpleaños ({birthdayStatus?.discountType === "percentage" ? `${birthdayStatus.discountValue}% OFF` : `${formatCurrency(birthdayStatus?.discountValue ?? 0)}`})
-                </span>
-                <span className="font-bold tabular-nums">
-                  − {formatCurrency(effectiveBirthdayDiscount)}
-                </span>
-              </div>
-            )}
-            {effectiveCouponDiscount > 0 && appliedCoupon && (
-              <div className="flex justify-between items-center text-emerald-400">
-                <span className="flex items-center gap-1.5 font-bold">
-                  <Tag className="w-3.5 h-3.5" />
-                  Cupón ({appliedCoupon.code})
-                </span>
-                <span className="font-bold tabular-nums">
-                  − {formatCurrency(effectiveCouponDiscount)}
-                </span>
-              </div>
-            )}
-            <div className="flex justify-between items-center">
-              <span className="text-white/60">Envío</span>
-              {deliveryCost === 0 ? (
-                <span className="font-bold text-emerald-400">Gratis</span>
-              ) : (
-                <span className="font-bold tabular-nums">
-                  {formatCurrency(deliveryCost)}
-                </span>
-              )}
-            </div>
 
-            {freeThreshold > 0 && (
-              <div className="rounded-2xl bg-black/40 border border-white/10 p-3 space-y-2">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-cream/70 flex items-center gap-1.5 font-medium">
-                    <Truck className="w-3.5 h-3.5 text-cyan" />
-                    {isFreeDelivery ? "¡Tenés envío gratis!" : "Envío gratis"}
-                  </span>
-                  <span className="font-bold text-cyan tabular-nums">
-                    {isFreeDelivery ? "Alcanzado" : `Faltan ${formatCurrency(freeDeliveryRemaining)}`}
-                  </span>
-                </div>
-                <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-cyan transition-all duration-300 rounded-full"
-                    style={{ width: `${Math.min(100, Math.round((subtotal / freeThreshold) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {isUnderMinAmount && (
-              <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 text-xs text-amber-200 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>
-                  Monto mínimo de compra: <strong>{formatCurrency(minOrderAmount)}</strong> (faltan {formatCurrency(minOrderAmount - subtotal)}).
-                </span>
-              </div>
-            )}
-
-            {isOverMaxAmount && (
-              <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-2.5 text-xs text-rose-200 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-                <span>
-                  Supera el monto máximo permitido de <strong>{formatCurrency(maxOrderAmount)}</strong>.
-                </span>
-              </div>
-            )}
-
-            {isOverMaxItems && (
-              <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-2.5 text-xs text-rose-200 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-                <span>
-                  Límite de <strong>{maxItemsPerOrder} productos</strong> excedido (tenés {totalItems}).
-                </span>
-              </div>
-            )}
-            <EstimatePreview
-              isLoading={estimateLoading}
-              estimate={estimate}
-              error={estimateError}
-            />
-            <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-2">
-              <label
-                htmlFor="deliveryAddress"
-                className="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-cream/70"
-              >
-                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="grid gap-4 p-4 sm:p-5">
+            <section className="grid gap-2">
+              <h3 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-cream/60">
+                <MapPin className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                Datos de entrega
+              </h3>
+              <label htmlFor="deliveryAddress" className="sr-only">
                 Dirección de entrega
               </label>
               {savedAddresses.length > 0 && (
@@ -630,188 +622,194 @@ function CartPage() {
                 }}
                 onSelect={handleSearchSelect}
               />
-              <Suspense fallback={<div className="text-xs text-cream/50">Cargando mapa...</div>}>
+              <Suspense fallback={<div className="rounded-2xl border border-white/10 p-4 text-xs text-cream/50">Cargando mapa...</div>}>
                 <DeliveryMapPicker
                   value={coords}
                   onChange={handleMapChange}
                   branches={branches}
-                  height={240}
+                  height={200}
                   focusKey={focusKey}
                   showRoute
                   routeBranchId={estimate?.branchId ?? null}
                 />
               </Suspense>
-              <p className="text-xs text-cream/50">
-                {coords ? (
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                    Ubicación marcada en el mapa
-                    {resolving ? <span className="font-normal text-cream/50"> · buscando dirección...</span> : null}
-                  </span>
-                ) : (
-                  "Mové el pin o buscá tu dirección para marcar la entrega."
+              <div className="grid gap-1 text-[11px] leading-relaxed">
+                {coords && (
+                  <p className="inline-flex flex-wrap items-center gap-1.5 font-semibold text-emerald-400">
+                    <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
+                    <span>Ubicación marcada</span>
+                    {resolving && <span className="font-normal text-cream/50">· buscando dirección...</span>}
+                    {selectedAddressId && <span className="font-normal text-cream/55">· dirección guardada</span>}
+                  </p>
                 )}
-              </p>
-              <p className="text-xs text-cream/50">
-                Se usará para asignar la sucursal más cercana.{" "}
-                {savedAddresses.length === 0 && !user?.address && (
-                  <Link
-                    to="/perfil"
-                    className="underline text-cream/80 hover:text-white"
-                  >
-                    Guardala en tu perfil
-                  </Link>
-                )}
-                {selectedAddressId && (
-                  <span className="text-emerald-400 font-semibold">
-                    {" "}
-                    · Usando tu dirección guardada
-                  </span>
-                )}
-              </p>
-            </div>
-
-            {/* Bloque interactivo de Cupón de Descuento */}
-            <div className="pt-2 border-t border-white/10">
-              {!appliedCoupon ? (
-                <div className="space-y-1.5">
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={couponInput}
-                      onChange={(e) => {
-                        setCouponInput(e.target.value.toUpperCase());
-                        setCouponError(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleApplyCoupon();
-                        }
-                      }}
-                      placeholder="CÓDIGO DE CUPÓN"
-                      className="flex-1 min-w-0 bg-black/50 border border-white/15 rounded-xl px-3 py-1.5 text-xs font-mono uppercase text-cream placeholder:text-cream/30 focus:outline-none focus:border-brand"
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={!couponInput.trim() || isValidatingCoupon}
-                      onClick={handleApplyCoupon}
-                    >
-                      {isValidatingCoupon ? "..." : "Aplicar"}
-                    </Button>
-                  </div>
-                  {couponError && (
-                    <p className="text-[11px] text-rose-400 flex items-center gap-1 animate-slide-in">
-                      <AlertTriangle className="w-3 h-3 shrink-0" />
-                      {couponError}
-                    </p>
+                <p className="text-cream/45">
+                  Se usará para asignar la sucursal más cercana.
+                  {savedAddresses.length === 0 && !user?.address && (
+                    <>
+                      {" "}
+                      <Link to="/perfil" className="text-cream/80 underline hover:text-white">
+                        Guardala en tu perfil
+                      </Link>
+                    </>
                   )}
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 text-xs text-emerald-300 animate-slide-in">
-                    <span className="flex items-center gap-1.5 font-medium min-w-0">
-                      <Tag className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span className="font-mono font-bold">{appliedCoupon.code}</span>
-                      <span className="text-emerald-400/80 truncate">
-                        ({appliedCoupon.discountType === "percentage" ? `${appliedCoupon.discountValue}% OFF` : `${formatCurrency(appliedCoupon.discountValue)}`})
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleRemoveCoupon}
-                      className="text-white/50 hover:text-white p-0.5 rounded transition-colors ml-2"
-                      aria-label="Quitar cupón"
-                      title="Quitar cupón"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  {effectiveCouponDiscount > 0 ? (
-                    <p className="text-[11px] text-emerald-400/90 pl-1 font-semibold">
-                      ¡Descuento aplicado! Ahorrás {formatCurrency(effectiveCouponDiscount)} en este pedido.
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-amber-300/90 pl-1">
-                      Cupón válido, pero se alcanzó el tope máximo de descuento del local ({maxDiscountPercent}%).
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-2xl bg-black/40 border border-white/10 p-3 grid gap-2">
-              <label
-                htmlFor="orderObservations"
-                className="text-xs font-bold tracking-wide uppercase text-cream/70"
-              >
-                Observaciones del pedido{" "}
-                <span className="normal-case font-normal text-cream/50">(opcional)</span>
-              </label>
-              <textarea
-                id="orderObservations"
-                value={orderObservations}
-                onChange={(e) => setOrderObservations(e.target.value)}
-                maxLength={250}
-                rows={3}
-                placeholder="Ej.: timbre roto, entregar en portería..."
-                aria-describedby="orderObservationsCounter"
-                className="w-full resize-none rounded-xl border border-white/15 bg-black px-3 py-2 text-xs text-cream placeholder:text-cream/40 focus:outline-none focus:border-brand/60"
-              />
-              <span
-                id="orderObservationsCounter"
-                className="text-right text-[11px] text-cream/50 tabular-nums"
-              >
-                {orderObservations.length}/250
-              </span>
-            </div>
-
-            {totalDiscount > 0 && (
-              <div className="flex justify-between items-center text-xs text-emerald-400 font-medium">
-                <span>Ahorro total en este pedido:</span>
-                <span className="font-bold tabular-nums">− {formatCurrency(totalDiscount)}</span>
+                </p>
               </div>
-            )}
+            </section>
 
-            <div className="border-t-1.5 border-white/10 pt-3 flex justify-between items-center">
-              <div>
-                <span className="font-display font-bold text-lg block">Total</span>
-                {totalDiscount > 0 && (
-                  <span className="text-[11px] text-emerald-400 font-semibold block">
-                    Con descuento aplicado
-                  </span>
-                )}
-              </div>
-              <div className="text-right">
-                {totalDiscount > 0 && (
-                  <span className="line-through text-white/40 text-sm block tabular-nums">
-                    {formatCurrency(subtotal + deliveryCost)}
-                  </span>
-                )}
-                <span className={`font-body font-extrabold text-2xl tabular-nums ${totalDiscount > 0 ? "text-emerald-400" : ""}`}>
-                  {formatCurrency(finalTotal)}
+            <div className="h-px bg-cream/10" aria-hidden="true" />
+
+            <section className="grid gap-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-white/60">Subtotal</span>
+                <span className="font-bold">
+                  {formatCurrency(getSubtotal())}
                 </span>
               </div>
-            </div>
-            <Button
-              onClick={() => handleConfirm()}
-              disabled={isOrderDisabled}
-              variant="primary"
-              size="md"
-              className="w-full py-3"
-            >
-              {buttonText}
-              {!isOrderDisabled && !isPending && (
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              {combosApplied ? (
+                <>
+                  {combos.map((combo) => (
+                    <div key={combo.promotionId} className="flex justify-between">
+                      <span className="text-white/60">
+                        Combo {combo.name}
+                        {combo.sets > 1 ? ` ×${combo.sets}` : ""}
+                      </span>
+                      <span className="font-bold text-emerald-400">
+                        − {formatCurrency(combo.amount)}
+                      </span>
+                    </div>
+                  ))}
+                  {getDiscount() > combosTotal && (
+                    <div className="flex justify-between">
+                      <span className="text-white/60">Otras promos</span>
+                      <span className="font-bold text-emerald-400">
+                        − {formatCurrency(getDiscount() - combosTotal)}
+                      </span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                getDiscount() > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-white/60">Descuentos</span>
+                    <span className="font-bold text-emerald-400">
+                      − {formatCurrency(getDiscount())}
+                    </span>
+                  </div>
+                )
               )}
-            </Button>
-            {error && !closedBranchModal.isOpen && (
-              <p role="alert" className="text-xs text-red-400 text-center">
-                {getErrorMessage(error)}
-              </p>
-            )}
+              {effectiveBirthdayDiscount > 0 && (
+                <div className="flex justify-between items-center text-sun">
+                  <span className="flex items-center gap-1.5 font-bold">
+                    <Cake className="w-3.5 h-3.5" />
+                    Beneficio Cumpleaños ({birthdayStatus?.discountType === "percentage" ? `${birthdayStatus.discountValue}% OFF` : `${formatCurrency(birthdayStatus?.discountValue ?? 0)}`})
+                  </span>
+                  <span className="font-bold tabular-nums">
+                    − {formatCurrency(effectiveBirthdayDiscount)}
+                  </span>
+                </div>
+              )}
+              {effectiveCouponDiscount > 0 && appliedCoupon && (
+                <div className="flex justify-between items-center text-emerald-400">
+                  <span className="flex items-center gap-1.5 font-bold">
+                    <Tag className="w-3.5 h-3.5" />
+                    Cupón ({appliedCoupon.code})
+                  </span>
+                  <span className="font-bold tabular-nums">
+                    − {formatCurrency(effectiveCouponDiscount)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between items-center">
+                <span className="text-white/60">Envío</span>
+                {deliveryCost === 0 ? (
+                  <span className="font-bold text-emerald-400">Gratis</span>
+                ) : (
+                  <span className="font-bold tabular-nums">
+                    {formatCurrency(deliveryCost)}
+                  </span>
+                )}
+              </div>
+
+              {isUnderMinAmount && (
+                <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 text-xs text-amber-200 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    Monto mínimo de compra: <strong>{formatCurrency(minOrderAmount)}</strong> (faltan {formatCurrency(minOrderAmount - subtotal)}).
+                  </span>
+                </div>
+              )}
+
+              {isOverMaxAmount && (
+                <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-2.5 text-xs text-rose-200 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>
+                    Supera el monto máximo permitido de <strong>{formatCurrency(maxOrderAmount)}</strong>.
+                  </span>
+                </div>
+              )}
+
+              {isOverMaxItems && (
+                <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-2.5 text-xs text-rose-200 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>
+                    Límite de <strong>{maxItemsPerOrder} productos</strong> excedido (tenés {totalItems}).
+                  </span>
+                </div>
+              )}
+
+              <EstimatePreview
+                isLoading={estimateLoading}
+                estimate={estimate}
+                error={estimateError}
+              />
+
+              {totalDiscount > 0 && (
+                <div className="flex justify-between items-center text-xs text-emerald-400 font-medium">
+                  <span>Ahorro total en este pedido:</span>
+                  <span className="font-bold tabular-nums">− {formatCurrency(totalDiscount)}</span>
+                </div>
+              )}
+
+              <div className="border-t-1.5 border-white/10 pt-3 flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="font-display font-bold text-lg block">Total</span>
+                  {totalDiscount > 0 ? (
+                    <span className="text-[11px] text-emerald-400 font-semibold block">
+                      Con descuento aplicado
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-cream/40 block">IVA incluido</span>
+                  )}
+                </div>
+                <div className="text-right shrink-0">
+                  {totalDiscount > 0 && (
+                    <span className="line-through text-white/40 text-sm block tabular-nums">
+                      {formatCurrency(subtotal + deliveryCost)}
+                    </span>
+                  )}
+                  <span className={`whitespace-nowrap font-body font-extrabold text-2xl tabular-nums ${totalDiscount > 0 ? "text-emerald-400" : ""}`}>
+                    {formatCurrency(finalTotal)}
+                  </span>
+                </div>
+              </div>
+              <Button
+                onClick={() => handleConfirm()}
+                disabled={isOrderDisabled}
+                variant="primary"
+                size="md"
+                className="w-full py-3"
+              >
+                {buttonText}
+                {!isOrderDisabled && !isPending && (
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                )}
+              </Button>
+              {error && !closedBranchModal.isOpen && (
+                <p role="alert" className="text-xs text-red-400 text-center">
+                  {getErrorMessage(error)}
+                </p>
+              )}
+            </section>
           </div>
         </aside>
       </div>
