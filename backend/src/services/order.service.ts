@@ -1,6 +1,6 @@
 import { isBranchOpenNow } from '../utils/schedule';
 import { notifyAdmin, notifyUser, broadcastStockUpdate } from '../socket';
-import { Branch, Coupon, BranchIngredient, BranchSchedule, BranchProduct, Ingredient, Order, OrderDetail, OrderDetailCustomization, OrderDetailIngredient, OrderPromotion, ProductIngredient, ProductOption, StatusHistory, Product, User, sequelize } from '../models';
+import { Branch, Coupon, BranchIngredient, BranchSchedule, BranchProduct, Ingredient, Order, OrderDetail, OrderDetailCustomization, OrderDetailIngredient, OrderPromotion, ProductIngredient, ProductOption, StatusHistory, Product, User, Address, sequelize } from '../models';
 import { branchHasFullStock, getGlobalMaxStockMap } from './branchStock.service';
 import { CreateOrderInput, EstimatePreviewInput, ListOrdersQuery, cancellationReasonSchema } from '../schemas/order.schema';
 import { getOrderStatusConfig, OrderStatusConfig } from './orderStatus.service';
@@ -11,12 +11,14 @@ import { geocodeAddress } from '../utils/geocode';
 import { findNearestBranch, haversine } from '../utils/haversine';
 import { findNearestBranchWithDuration, getOsrmConfig, getRouteDurationSeconds } from '../utils/osrm';
 import { buildEstimatedDeliveryAt, haversineTripMinutes, maxPrepMinutes, secondsToMinutes } from '../utils/deliveryEstimate';
+import { formatDateDMY } from '../utils/formatDate';
+import { buildPeriodFilter, ReportPeriod } from '../utils/reportPeriod';
 import { getSettings } from './settings.service';
 import { buildProductPromotionsMap, computeOrderDiscount, getDrinkProductIds, round2 } from './promotion.service';
 import { generateOrderPdf, TicketOrderData } from './ticket.service';
 import { sendOrderConfirmationEmail } from './mailer.service';
 import { logger } from '../utils/logger';
-import { Op, QueryTypes, Transaction } from 'sequelize';
+import { Op, Transaction } from 'sequelize';
 
 export const checkIsBirthday = (birthDate: Date | string | null | undefined, validityDays: number = 3): boolean => {
   if (!birthDate) return false;
@@ -307,13 +309,17 @@ const resolveOrderBranch = async (
 
         // Ninguna sucursal abierta tiene stock completo: identificar el producto problemático
         const productIds = items.map((i) => i.productId);
-        const maxMap = await getGlobalMaxStockMap(productIds);
+        const [maxMap, products] = await Promise.all([
+          getGlobalMaxStockMap(productIds),
+          Product.findAll({
+            where: { id: productIds },
+            attributes: ['id', 'name'],
+          }),
+        ]);
+        const productNameById = new Map(products.map((p) => [p.id, p.name]));
         for (const item of items) {
           const maxAvailable = maxMap.get(item.productId) ?? 0;
-          const productRow = await import('../models').then((m) =>
-            m.Product.findByPk(item.productId, { attributes: ['name'] }),
-          );
-          const productName = productRow?.name ?? item.productId;
+          const productName = productNameById.get(item.productId) ?? item.productId;
           if (maxAvailable === 0) {
             throw new ApiError(
               'PRODUCT_OUT_OF_STOCK',
@@ -345,7 +351,7 @@ const resolveOrderBranch = async (
 
   // 3. Fallback: sucursal del usuario (si está dentro de las abiertas)
   if (authUserId) {
-    const user = (await sequelize.models.User.findByPk(authUserId, { attributes: ['branchId'] })) as unknown as { branchId: string | null } | null;
+    const user = await User.findByPk(authUserId, { attributes: ['branchId'] });
     if (user?.branchId) {
       const isOpenAndActive = openList.some((b) => b.id === user.branchId);
       if (isOpenAndActive) return { branchId: user.branchId, tripMin: null };
@@ -358,14 +364,13 @@ const resolveOrderBranch = async (
 };
 
 const resolveMainAddressCoords = async (authUserId: string) => {
-  const addresses = await sequelize.query(
-    'SELECT street, number, city FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
-    { replacements: { userId: authUserId }, type: QueryTypes.SELECT },
-  ) as { street: string; number: string; city: string }[];
-  if (addresses.length === 0) return null;
-  const a = addresses[0];
+  const address = await Address.findOne({
+    where: { userId: authUserId, isMain: true },
+    attributes: ['street', 'number', 'city'],
+  });
+  if (!address) return null;
   try {
-    return await geocodeAddress(`${a.street} ${a.number}, ${a.city}`);
+    return await geocodeAddress(`${address.street} ${address.number}, ${address.city}`);
   } catch {
     return null;
   }
@@ -421,21 +426,19 @@ const BRANCH_INCLUDE = {
   attributes: ['id', 'name', 'street', 'number', 'city', 'postalCode', 'phone', 'latitude', 'longitude'],
 };
 
+const FULL_ORDER_INCLUDES = [
+  ORDER_DETAIL_INCLUDE,
+  ORDER_PROMOTIONS_INCLUDE,
+  STATUS_INCLUDE,
+  USER_INCLUDE,
+  BRANCH_INCLUDE,
+];
+
 type ResolvedCustomization = {
   optionId: string;
   type: string;
   name: string;
   priceDelta: number;
-};
-
-const formatDateDMY = (dateStr?: string | null): string => {
-  if (!dateStr) return '';
-  const parts = dateStr.split('-');
-  if (parts.length === 3) {
-    const [year, month, day] = parts;
-    return `${day}/${month}/${year}`;
-  }
-  return dateStr;
 };
 
 type ResolvedItem = {
@@ -1139,25 +1142,25 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     let snapshotLng: number | null = input.longitude ?? null;
     // Si se eligió una dirección guardada, heredar sus coordenadas cuando no se envían explícitas
     if (input.addressId && (snapshotLat == null || snapshotLng == null)) {
-      const saved = (await sequelize.query(
-        'SELECT latitude, longitude FROM addresses WHERE id = :id LIMIT 1',
-        { replacements: { id: input.addressId }, type: QueryTypes.SELECT, transaction: t }
-      )) as { latitude: number | null; longitude: number | null }[];
-      if (saved.length > 0) {
-        if (snapshotLat == null && saved[0].latitude != null) snapshotLat = Number(saved[0].latitude);
-        if (snapshotLng == null && saved[0].longitude != null) snapshotLng = Number(saved[0].longitude);
+      const saved = await Address.findByPk(input.addressId, {
+        attributes: ['latitude', 'longitude'],
+        transaction: t,
+      });
+      if (saved) {
+        if (snapshotLat == null && saved.latitude != null) snapshotLat = Number(saved.latitude);
+        if (snapshotLng == null && saved.longitude != null) snapshotLng = Number(saved.longitude);
       }
     }
     if (!snapshotAddress && authUserId) {
-      const addresses = await sequelize.query(
-        'SELECT street, number, city, postal_code, latitude, longitude FROM addresses WHERE user_id = :userId AND is_main = true LIMIT 1',
-        { replacements: { userId: authUserId }, type: QueryTypes.SELECT, transaction: t }
-      ) as { street: string; number: string; city: string; postal_code: string; latitude: number | null; longitude: number | null }[];
-      if (addresses.length > 0) {
-        const a = addresses[0];
-        snapshotAddress = `${a.street} ${a.number}, ${a.city} ${a.postal_code}`;
-        if (snapshotLat == null && a.latitude != null) snapshotLat = Number(a.latitude);
-        if (snapshotLng == null && a.longitude != null) snapshotLng = Number(a.longitude);
+      const mainAddress = await Address.findOne({
+        where: { userId: authUserId, isMain: true },
+        attributes: ['street', 'number', 'city', 'postalCode', 'latitude', 'longitude'],
+        transaction: t,
+      });
+      if (mainAddress) {
+        snapshotAddress = `${mainAddress.street} ${mainAddress.number}, ${mainAddress.city} ${mainAddress.postalCode}`;
+        if (snapshotLat == null && mainAddress.latitude != null) snapshotLat = Number(mainAddress.latitude);
+        if (snapshotLng == null && mainAddress.longitude != null) snapshotLng = Number(mainAddress.longitude);
       }
     }
 
@@ -1281,7 +1284,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
     return Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      include: FULL_ORDER_INCLUDES,
       transaction: t,
     });
   });
@@ -1407,7 +1410,7 @@ const sendOrderTicketEmail = async (order: Order): Promise<void> => {
 export const getOrderById = async (id: string, authUserId?: string, isAdmin?: boolean) => {
   const order = await Order.findByPk(id, {
     attributes: ORDER_ATTRIBUTES,
-    include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+    include: FULL_ORDER_INCLUDES,
   });
   if (!order) {
     throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
@@ -1480,7 +1483,7 @@ export const updateOrderStatus = async (
 
     const updatedOrder = await Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      include: FULL_ORDER_INCLUDES,
       transaction: t,
     });
 
@@ -1708,7 +1711,7 @@ export const cancelOrderByClient = async (
 
     const cancelledOrder = await Order.findByPk(order.id, {
       attributes: ORDER_ATTRIBUTES,
-      include: [ORDER_DETAIL_INCLUDE, ORDER_PROMOTIONS_INCLUDE, STATUS_INCLUDE, USER_INCLUDE, BRANCH_INCLUDE],
+      include: FULL_ORDER_INCLUDES,
       transaction: t,
     });
 
@@ -1804,29 +1807,7 @@ export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
   };
 };
 
-export type TopProductsPeriod = 'day' | 'week' | 'month';
-
-const TOP_PRODUCTS_PERIOD_DAYS: Record<TopProductsPeriod, number> = {
-  day: 1,
-  week: 7,
-  month: 30,
-};
-
-const resolveMonthRange = (month?: string): { start: Date; end: Date } => {
-  const match = /^(\d{4})-(\d{2})$/.exec(month ?? '');
-  const monthIndex = match ? Number(match[2]) - 1 : -1;
-  if (match && monthIndex >= 0 && monthIndex <= 11) {
-    return {
-      start: new Date(Number(match[1]), monthIndex, 1),
-      end: new Date(Number(match[1]), monthIndex + 1, 1),
-    };
-  }
-  const now = new Date();
-  return {
-    start: new Date(now.getFullYear(), now.getMonth(), 1),
-    end: new Date(now.getFullYear(), now.getMonth() + 1, 1),
-  };
-};
+export type TopProductsPeriod = ReportPeriod;
 
 export const getTopProducts = async (
   limit = 8,
@@ -1837,30 +1818,12 @@ export const getTopProducts = async (
   week?: number,
 ) => {
   const { nonSale } = await getOrderStatusConfig();
+  const periodFilter = buildPeriodFilter(period, month, week, 'creationDate');
   const orderWhere: Record<string, unknown> = {
     currentStatus: { [Op.notIn]: nonSale },
+    ...(periodFilter ?? {}),
   };
   if (authUserId && !isAdmin) orderWhere.userId = authUserId;
-  if (period === 'month') {
-    const range = resolveMonthRange(month);
-    orderWhere.creationDate = { [Op.gte]: range.start, [Op.lt]: range.end };
-  } else if (period === 'week' && /^\d{4}-\d{2}$/.test(month ?? '')) {
-    const range = resolveMonthRange(month);
-    if (week !== undefined && week >= 1 && week <= 5) {
-      const start = new Date(range.start.getTime() + (week - 1) * 7 * 24 * 60 * 60 * 1000);
-      const end = new Date(
-        Math.min(start.getTime() + 7 * 24 * 60 * 60 * 1000, range.end.getTime()),
-      );
-      orderWhere.creationDate = { [Op.gte]: start, [Op.lt]: end };
-    } else {
-      orderWhere.creationDate = { [Op.gte]: range.start, [Op.lt]: range.end };
-    }
-  } else if (period) {
-    const days = TOP_PRODUCTS_PERIOD_DAYS[period];
-    orderWhere.creationDate = {
-      [Op.gte]: new Date(Date.now() - days * 24 * 60 * 60 * 1000),
-    };
-  }
 
   const revenueExpr = sequelize.literal(
     'quantity * unit_price',

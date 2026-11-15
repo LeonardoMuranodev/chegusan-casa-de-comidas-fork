@@ -1,6 +1,7 @@
 import { Op } from 'sequelize';
 import { Notification } from '../models/Notification';
 import { ApiError } from '../utils/ApiError';
+import { findOrThrow } from '../utils/findOrThrow';
 import { ListNotificationsQuery } from '../schemas/notification.schema';
 
 interface AuthUser {
@@ -46,10 +47,7 @@ export const listUserNotifications = async (user: AuthUser, query: ListNotificat
 };
 
 export const markAsRead = async (notificationId: string, user: AuthUser) => {
-  const notification = await Notification.findByPk(notificationId);
-  if (!notification) {
-    throw new ApiError('NOT_FOUND', 'Notificación no encontrada.', 404);
-  }
+  const notification = await findOrThrow(Notification, notificationId, 'NOT_FOUND', 'Notificación no encontrada.', 404);
 
   // Verificar pertenencia si no es admin o si es personal de otro usuario
   if (user.rol !== 'administrador' && notification.userId && notification.userId !== user.id) {

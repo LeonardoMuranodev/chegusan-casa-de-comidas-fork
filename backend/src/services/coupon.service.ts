@@ -1,6 +1,8 @@
 import { Op, WhereOptions } from 'sequelize';
 import { Coupon, Order, OrderPromotion } from '../models';
 import { ApiError } from '../utils/ApiError';
+import { findOrThrow } from '../utils/findOrThrow';
+import { formatDateDMY } from '../utils/formatDate';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { getOrderStatusConfig } from './orderStatus.service';
 import {
@@ -38,11 +40,7 @@ export const listCoupons = async (query: CouponQuery) => {
 };
 
 export const getCouponById = async (id: string) => {
-  const coupon = await Coupon.findByPk(id);
-  if (!coupon) {
-    throw new ApiError('COUPON_NOT_FOUND', 'Cupón no encontrado.', 404);
-  }
-  return coupon;
+  return findOrThrow(Coupon, id, 'COUPON_NOT_FOUND', 'Cupón no encontrado.');
 };
 
 export const createCoupon = async (input: CreateCouponInput) => {
@@ -110,16 +108,6 @@ export interface CouponValidationResult {
   calculatedDiscount: number;
   message: string;
 }
-
-const formatDateDMY = (dateStr?: string | null): string => {
-  if (!dateStr) return '';
-  const parts = dateStr.split('-');
-  if (parts.length === 3) {
-    const [year, month, day] = parts;
-    return `${day}/${month}/${year}`;
-  }
-  return dateStr;
-};
 
 export const validateCoupon = async (
   input: ValidateCouponInput,
