@@ -118,4 +118,49 @@ describe("AdminUsuariosPage — acciones del propio usuario", () => {
       screen.queryByRole("menuitem", { name: "Editar" }),
     ).not.toBeInTheDocument();
   });
+
+  it("muestra el badge de Admin Regional y el nombre de la sucursal asignada", () => {
+    const regionalAdminUser = {
+      ...adminUser,
+      id: "user-3",
+      first_name: "Carlos",
+      last_name: "Regional",
+      email: "carlos@chegusan.ar",
+      roleId: "role-reg",
+      branchId: "b-1",
+      branch: { id: "b-1", name: "Sucursal Centro" },
+      role: { id: "role-reg", name: "administrador regional", createdAt: "", updatedAt: "" },
+    };
+
+    mockedUseAuth.mockReturnValue({
+      user: { id: "admin-1", rol: "administrador" },
+    } as never);
+    mockedUseModal.mockReturnValue({
+      confirm: vi.fn().mockResolvedValue(true),
+      alert: vi.fn(),
+    } as never);
+    mockedUseUsers.mockReturnValue({
+      data: {
+        data: [regionalAdminUser],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    mockedUseRoles.mockReturnValue({ data: [] } as never);
+    mockedUseSetUserActive.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as never);
+
+    render(
+      <MemoryRouter>
+        <AdminUsuariosPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Admin Regional")).toBeInTheDocument();
+    expect(screen.getByText("Sucursal Centro")).toBeInTheDocument();
+  });
 });
