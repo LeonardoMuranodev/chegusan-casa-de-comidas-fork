@@ -106,6 +106,8 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./infra/logs/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./infra/logs/grafana/dashboards/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./infra/logs/grafana/dashboards/definitions:/var/lib/grafana/dashboards:ro
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=admin
     depends_on:
