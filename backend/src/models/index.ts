@@ -108,6 +108,9 @@ BranchSchedule.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 Branch.hasMany(User, { foreignKey: 'branchId', as: 'users' });
 User.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 
+Branch.belongsTo(User, { foreignKey: 'regionalAdminId', as: 'regionalAdmin' });
+User.hasMany(Branch, { foreignKey: 'regionalAdminId', as: 'managedBranches' });
+
 Branch.hasMany(Order, { foreignKey: 'branchId', as: 'orders' });
 Order.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 
@@ -118,6 +121,8 @@ Order.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
 User.hasMany(Claim, { foreignKey: 'userId', as: 'claims' });
 Claim.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+Branch.hasMany(Claim, { foreignKey: 'branchId', as: 'claims' });
+Claim.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 
 User.hasMany(Address, { foreignKey: 'userId', as: 'addresses', onDelete: 'CASCADE' });
 Address.belongsTo(User, { foreignKey: 'userId', as: 'user' });
@@ -162,10 +167,14 @@ Product.belongsToMany(Branch, {
 // Relaciones de Notificaciones
 User.hasMany(Notification, { foreignKey: 'userId', as: 'notifications', onDelete: 'CASCADE' });
 Notification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+Branch.hasMany(Notification, { foreignKey: 'branchId', as: 'notifications' });
+Notification.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 
 // Relaciones de Cupones
 Coupon.hasMany(OrderPromotion, { foreignKey: 'couponId', as: 'orderPromotions' });
 OrderPromotion.belongsTo(Coupon, { foreignKey: 'couponId', as: 'coupon' });
+Branch.hasMany(Coupon, { foreignKey: 'branchId', as: 'coupons' });
+Coupon.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 
 export {
   Coupon,

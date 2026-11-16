@@ -72,9 +72,17 @@ const buildCustomerContext = async (
     return `:${key}`;
   });
 
-  const nonSaleSql = nonSale.length
+  const statusSql = nonSale.length
     ? `AND o.current_status NOT IN (${nonSalePlaceholders.join(', ')})`
     : '';
+
+  let branchSql = '';
+  if (query.branchId) {
+    replacements.branchId = query.branchId;
+    branchSql = 'AND o.branch_id = :branchId';
+  }
+
+  const nonSaleSql = [statusSql, branchSql].filter(Boolean).join(' ');
 
   const range = resolveReportRange(query.period, query.month, query.week);
   let periodSql = '';
@@ -335,7 +343,7 @@ interface RawTopCustomerRow {
 export const getTopCustomers = async (
   query: TopCustomersQuery,
 ): Promise<TopCustomersResponse> => {
-  const { replacements, nonSaleSql } = await buildCustomerContext();
+  const { replacements, nonSaleSql } = await buildCustomerContext(query);
 
   const rows = await select<RawTopCustomerRow>(
     `
@@ -721,7 +729,7 @@ interface RawInactiveRow {
 export const getInactiveCustomers = async (
   query: InactiveCustomersQuery,
 ): Promise<InactiveCustomersResponse> => {
-  const { replacements, nonSaleSql } = await buildCustomerContext();
+  const { replacements, nonSaleSql } = await buildCustomerContext(query);
   const now = new Date();
   const cutoff = new Date(now.getTime() - query.days * 24 * 60 * 60 * 1000);
   const page = query.page;

@@ -1,8 +1,15 @@
 import * as couponController from '../controllers/coupon.controller';
 import * as settingsController from '../controllers/settings.controller';
 import { updateSettingsSchema } from '../schemas/settings.schema';
-import { Router } from 'express';
-import { requireAuth, requireRole } from '../middlewares/auth.middleware';
+import { NextFunction, Request, Response, Router } from 'express';
+import { requireAuth } from '../middlewares/auth.middleware';
+import {
+  attachAdminScope,
+  forceScopedBranchQuery,
+  globalAdminOnly,
+  requirePanelRole,
+  validateBranchScope,
+} from '../middlewares/adminScope.middleware';
 import { validate } from '../middlewares/validate';
 import {
   createUserSchema,
@@ -87,8 +94,29 @@ import { createIngredientSchema, ingredientParamsSchema, ingredientQuerySchema, 
 
 const router = Router();
 
-// Todo el panel de administración exige sesión con rol administrador
-router.use(requireAuth, requireRole(['administrador']));
+const globalWriteOnly = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  return globalAdminOnly(req, res, next);
+};
+
+// Todo el panel exige sesión de panel; el alcance se resuelve por rol.
+router.use(requireAuth, requirePanelRole, attachAdminScope);
+
+// Rutas globales: usuarios, roles, estados y parámetros.
+router.use('/users', globalAdminOnly);
+router.use('/roles', globalAdminOnly);
+router.use('/order-statuses', globalAdminOnly);
+router.use('/settings', globalAdminOnly);
+
+// Catálogo global: el regional puede leer, pero no escribir.
+router.use(['/categories', '/ingredients', '/promotions'], globalWriteOnly);
+
+// Pedidos y reportes heredan el branchId del regional.
+router.use(['/orders', '/reports'], forceScopedBranchQuery);
 
 /**
  * @swagger
@@ -590,7 +618,7 @@ router.get('/branches', validate(branchQuerySchema, 'query'), asyncHandler(branc
  *       200: { description: Sucursal encontrada }
  *       404: { description: Sucursal no encontrada }
  */
-router.get('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler(branchController.getBranch));
+router.get('/branches/:id', globalAdminOnly, validate(branchParamsSchema, 'params'), asyncHandler(branchController.getBranch));
 
 /**
  * @swagger
@@ -627,7 +655,7 @@ router.get('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler
  *       201: { description: Sucursal creada }
  *       409: { description: Nombre duplicado }
  */
-router.post('/branches', validate(createBranchSchema), asyncHandler(branchController.createBranch));
+router.post('/branches', globalAdminOnly, validate(createBranchSchema), asyncHandler(branchController.createBranch));
 
 /**
  * @swagger
@@ -647,6 +675,7 @@ router.post('/branches', validate(createBranchSchema), asyncHandler(branchContro
  */
 router.patch(
   '/branches/:id',
+  globalAdminOnly,
   validate(branchParamsSchema, 'params'),
   validate(updateBranchSchema),
   asyncHandler(branchController.updateBranch),
@@ -668,7 +697,7 @@ router.patch(
  *       204: { description: Eliminada }
  *       404: { description: No encontrada }
  */
-router.delete('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler(branchController.deleteBranch));
+router.delete('/branches/:id', globalAdminOnly, validate(branchParamsSchema, 'params'), asyncHandler(branchController.deleteBranch));
 
 /**
  * @swagger
@@ -697,6 +726,7 @@ router.delete('/branches/:id', validate(branchParamsSchema, 'params'), asyncHand
  */
 router.patch(
   '/branches/:id/status',
+  globalAdminOnly,
   validate(branchParamsSchema, 'params'),
   validate(setBranchStatusSchema),
   asyncHandler(branchController.setBranchStatus),
@@ -720,6 +750,7 @@ router.patch(
  */
 router.post(
   '/branches/:id/restore',
+  globalAdminOnly,
   validate(branchParamsSchema, 'params'),
   asyncHandler(branchController.restoreBranch),
 );
@@ -741,6 +772,7 @@ router.post(
  */
 router.get(
   '/branches/:id/schedules',
+  globalAdminOnly,
   validate(branchParamsSchema, 'params'),
   asyncHandler(async (req, res) => {
     const branch = await import('../services/branch.service').then((m) => m.getBranchById(req.params.id));
@@ -2511,12 +2543,14 @@ router.get(
 // ─── Stock por Sucursal ────────────────────────────────────────────────────
 router.get(
   '/branches/:branchId/stock',
+  validateBranchScope,
   validate(branchStockQuerySchema, 'query'),
   asyncHandler(branchStockController.listBranchStock),
 );
 
 router.put(
   '/branches/:branchId/stock/:productId',
+  validateBranchScope,
   validate(updateBranchStockSchema),
   asyncHandler(branchStockController.updateBranchStock),
 );
@@ -2562,12 +2596,14 @@ router.delete(
 // ─── Stock de ingredientes por sucursal ──────────────────────────────────
 router.get(
   '/branches/:branchId/ingredients',
+  validateBranchScope,
   validate(branchIngredientQuerySchema, 'query'),
   asyncHandler(branchStockController.listBranchIngredients),
 );
 
 router.put(
   '/branches/:branchId/ingredients/:ingredientId',
+  validateBranchScope,
   validate(branchIngredientParamsSchema, 'params'),
   validate(updateBranchIngredientSchema),
   asyncHandler(branchStockController.updateBranchIngredient),

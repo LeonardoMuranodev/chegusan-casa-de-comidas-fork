@@ -1,11 +1,14 @@
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../config/database';
 import { decimalGetter } from '../utils/decimalGetter';
+import type { Branch } from './Branch';
 
 export class Coupon extends Model {
   declare id: string;
   declare code: string;
   declare description: string | null;
+  declare branchId: string | null;
+  declare readonly branch?: Branch;
   declare discountType: 'percentage' | 'fixed';
   declare discountValue: number;
   declare minOrderAmount: number;
@@ -31,6 +34,14 @@ Coupon.init(
       type: DataTypes.STRING(50),
       allowNull: false,
       unique: true,
+    },
+    branchId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      field: 'branch_id',
+      references: { model: 'branches', key: 'id' },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
     },
     description: {
       type: DataTypes.STRING(255),

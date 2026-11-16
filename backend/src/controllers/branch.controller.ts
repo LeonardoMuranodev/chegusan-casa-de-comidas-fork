@@ -1,12 +1,16 @@
 import { Request, Response } from 'express';
 import * as branchService from '../services/branch.service';
 import type { ListBranchesQuery } from '../schemas/branch.schema';
+import type { AdminScopeRequest } from '../middlewares/adminScope.middleware';
 
 export const listBranches = async (
   req: Request<unknown, unknown, unknown, ListBranchesQuery>,
   res: Response,
 ) => {
-  const result = await branchService.listBranches(req.query);
+  const result = await branchService.listBranches(
+    req.query,
+    (req as unknown as AdminScopeRequest).adminScope,
+  );
   res.json(result);
 };
 
