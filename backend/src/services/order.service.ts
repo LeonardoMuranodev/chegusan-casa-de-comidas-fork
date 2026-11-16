@@ -1313,6 +1313,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     type: 'order_new',
     link: '/admin/pedidos',
     metadata: { orderId: order.id, branchId: order.branchId },
+    branchId: order.branchId,
   });
 
   for (const alert of lowStockAlerts) {
@@ -1323,6 +1324,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       type: 'stock_alert',
       link: `/admin/stock?branchId=${order.branchId}&alert=${isOut ? 'out' : 'low'}`,
       metadata: { orderId: order.id, branchId: order.branchId, remainingStock: alert.remainingStock },
+      branchId: order.branchId,
     });
   }
 
@@ -1526,6 +1528,7 @@ export const updateOrderStatus = async (
           type: 'order_cancelled',
           link: '/admin/pedidos',
           metadata: { orderId: updatedOrder.id, branchId: updatedOrder.branchId, status: nextStatus },
+          branchId: updatedOrder.branchId,
         });
         const restoredProductIds = [
           ...new Set((updatedOrder.orderDetails ?? []).map((d) => d.productId)),
@@ -1739,6 +1742,7 @@ export const cancelOrderByClient = async (
         type: 'order_cancelled',
         link: '/admin/pedidos',
         metadata: { orderId: cancelledOrder.id, branchId: cancelledOrder.branchId },
+        branchId: cancelledOrder.branchId,
       });
 
       if (cancelledOrder.userId) {
