@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { PageLoaderSkeleton } from "../ui/Skeleton";
+import { isPanelRole } from "../../utils/roles";
 
 interface RequireCustomerProps {
   children: ReactNode;
@@ -25,7 +26,7 @@ function RequireCustomer({ children }: RequireCustomerProps) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  if (user?.rol === "administrador") {
+  if (isPanelRole(user?.rol)) {
     return <Navigate to="/admin" replace />;
   }
 

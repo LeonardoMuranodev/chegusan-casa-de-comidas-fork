@@ -128,6 +128,7 @@ export default function AdminUsuariosPage() {
   const getRoleName = (roleName: string) => {
     const map: Record<string, string> = {
       administrador: "Admin",
+      "administrador regional": "Admin regional",
       usuario: "Usuario",
     };
     return map[roleName] || roleName;

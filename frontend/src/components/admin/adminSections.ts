@@ -20,11 +20,13 @@ export interface AdminSection {
   label: string;
   end: boolean;
   icon: LucideIcon;
+  globalOnly?: boolean;
 }
 
 export interface AdminSectionGroup {
   label: string;
   items: AdminSection[];
+  globalOnly?: boolean;
 }
 
 /**
@@ -79,11 +81,18 @@ export const ADMIN_SECTION_GROUPS: AdminSectionGroup[] = [
         end: false,
         icon: Boxes,
       },
-      { to: "/admin/sucursales", label: "Sucursales", end: false, icon: Store },
+      {
+        to: "/admin/sucursales",
+        label: "Sucursales",
+        end: false,
+        icon: Store,
+        globalOnly: true,
+      },
     ],
   },
   {
     label: "Configuración",
+    globalOnly: true,
     items: [
       {
         to: "/admin/estados-pedidos",

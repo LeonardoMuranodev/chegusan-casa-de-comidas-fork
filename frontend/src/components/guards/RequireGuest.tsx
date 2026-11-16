@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { PageLoaderSkeleton } from "../ui/Skeleton";
+import { isPanelRole } from "../../utils/roles";
 
 interface RequireGuestProps {
   children: ReactNode;
@@ -22,7 +23,7 @@ function RequireGuest({ children }: RequireGuestProps) {
 
   if (isAuthenticated) {
     return (
-      <Navigate to={user?.rol === "administrador" ? "/admin" : "/"} replace />
+      <Navigate to={isPanelRole(user?.rol) ? "/admin" : "/"} replace />
     );
   }
 

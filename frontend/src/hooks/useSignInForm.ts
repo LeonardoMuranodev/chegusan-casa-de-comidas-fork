@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { loginSchema, type LoginFormData } from "../schemas/signIn.schemas";
 import { ApiError, api, getErrorMessage } from "../services/api";
 import * as authService from "../services/auth";
+import { isPanelRole } from "../utils/roles";
 
 export type SignInScope = "customer" | "admin";
 
@@ -37,9 +38,9 @@ export function useSignInForm(scope: SignInScope) {
         password: data.password,
       });
 
-      const isAdmin = responseData.rol === "administrador";
+      const isPanel = isPanelRole(responseData.rol);
 
-      if (isAdmin !== isAdminPortal) {
+      if (isPanel !== isAdminPortal) {
         try {
           await api.post("/auth/logout");
         } catch {
@@ -51,7 +52,7 @@ export function useSignInForm(scope: SignInScope) {
       }
 
       authenticateUser(responseData);
-      navigate(isAdmin ? "/admin" : "/", { replace: true });
+      navigate(isPanel ? "/admin" : "/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         setServerError(err.message);

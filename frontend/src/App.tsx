@@ -5,6 +5,7 @@ import AdminRoute from "./components/AdminRoute";
 import RequireNoAdmin from "./components/guards/RequireNoAdmin";
 import RequireCustomer from "./components/guards/RequireCustomer";
 import RequireGuest from "./components/guards/RequireGuest";
+import GlobalAdminRoute from "./components/guards/GlobalAdminRoute";
 import AdminLayout from "./components/admin/AdminLayout";
 import ScrollToTop from "./components/ScrollToTop";
 import NotificationToastContainer from "./components/notifications/NotificationToastContainer";
@@ -98,6 +99,14 @@ function StoreOnly({ children }: { children: React.ReactNode }) {
     <RequireNoAdmin>
       <Suspense fallback={<PageLoader />}>{children}</Suspense>
     </RequireNoAdmin>
+  );
+}
+
+function GlobalOnly({ children }: { children: React.ReactNode }) {
+  return (
+    <GlobalAdminRoute>
+      <Suspense fallback={<PageLoader />}>{children}</Suspense>
+    </GlobalAdminRoute>
   );
 }
 
@@ -283,17 +292,17 @@ function App() {
           <Route
             path="usuarios"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminUsuariosPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="usuarios/nuevo"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminUsuarioFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
@@ -355,41 +364,41 @@ function App() {
           <Route
             path="promociones/nuevo"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminPromocionFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="promociones/:id/editar"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminPromocionFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="sucursales"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminSucursalesPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="sucursales/nuevo"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminSucursalFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="sucursales/:id/editar"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminSucursalFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
@@ -403,41 +412,41 @@ function App() {
           <Route
             path="categorias/nuevo"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminCategoriaFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="categorias/:id/editar"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminCategoriaFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="estados-pedidos"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminEstadosPedidoPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="estados-pedidos/nuevo"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminEstadoPedidoFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="estados-pedidos/:id/editar"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminEstadoPedidoFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
@@ -451,17 +460,17 @@ function App() {
           <Route
             path="productos/nuevo"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminProductoFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="productos/:id/editar"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminProductoFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
@@ -475,17 +484,17 @@ function App() {
           <Route
             path="ingredientes/nuevo"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminIngredienteFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
             path="ingredientes/:id/editar"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminIngredienteFormPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
@@ -499,9 +508,9 @@ function App() {
           <Route
             path="parametros"
             element={
-              <Suspense fallback={<PageLoader />}>
+              <GlobalOnly>
                 <AdminParametrosPage />
-              </Suspense>
+              </GlobalOnly>
             }
           />
           <Route
