@@ -5,6 +5,7 @@ export interface Coupon {
   id: string;
   code: string;
   description: string | null;
+  branchId: string | null;
   discountType: "percentage" | "fixed";
   discountValue: number;
   minOrderAmount: number;
@@ -33,11 +34,13 @@ export interface CouponQuery {
   limit?: number;
   search?: string;
   isActive?: string;
+  branchId?: string;
 }
 
 export interface CreateCouponPayload {
   code: string;
   description?: string | null;
+  branchId?: string | null;
   discountType: "percentage" | "fixed";
   discountValue: number;
   minOrderAmount?: number;
@@ -53,6 +56,7 @@ export type UpdateCouponPayload = Partial<CreateCouponPayload>;
 export interface ValidateCouponPayload {
   code: string;
   subtotal: number;
+  branchId?: string;
 }
 
 export interface ValidateCouponResponse {

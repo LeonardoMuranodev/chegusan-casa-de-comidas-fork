@@ -75,7 +75,7 @@ export const getClaims = async (
   const where: WhereOptions<Claim> & { [key: symbol]: unknown } = {};
 
   if (scope?.type === 'branch') {
-    assertBranchAccess(scope, filters.branchId);
+    if (filters.branchId) assertBranchAccess(scope, filters.branchId);
     where.branchId = scope.branchId;
   } else if (filters.branchId) {
     where.branchId = filters.branchId;

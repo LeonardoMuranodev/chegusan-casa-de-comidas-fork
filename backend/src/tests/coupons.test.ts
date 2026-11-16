@@ -15,6 +15,7 @@ import {
 import { cancelOrderByClient } from '../services/order.service';
 
 const BRANCH_ID = '33333333-3333-3333-3333-333333333333';
+const BRANCH_ID_2 = '44444444-4444-4444-4444-444444444444';
 let adminCookie: string;
 let clientCookie: string;
 let clientUser: User;
@@ -34,6 +35,19 @@ describe('Coupons Tests', () => {
       imageUrl: 'http://test.com/central.png',
       latitude: -34.6037,
       longitude: -58.3816,
+      isActive: true,
+    });
+
+    await Branch.create({
+      id: BRANCH_ID_2,
+      name: 'Sucursal Test 2',
+      street: 'Av. Rivadavia',
+      number: '5678',
+      city: 'CABA',
+      phone: '1140001001',
+      imageUrl: 'http://test.com/sucursal2.png',
+      latitude: -34.61,
+      longitude: -58.4,
       isActive: true,
     });
 
@@ -134,6 +148,42 @@ describe('Coupons Tests', () => {
     expect(listRes.status).toBe(200);
     expect(listRes.body.data.data.length).toBeGreaterThanOrEqual(1);
     expect(listRes.body.data.data[0].code).toBe('PROMO20');
+  });
+
+  it('limita los cupones con sucursal a esa sucursal', async () => {
+    const createRes = await request(app)
+      .post('/api/admin/coupons')
+      .set('Cookie', adminCookie)
+      .send({
+        code: 'LOCAL10',
+        description: 'Solo sucursal 1',
+        branchId: BRANCH_ID,
+        discountType: 'fixed',
+        discountValue: 1000,
+        minOrderAmount: 0,
+        maxUsesGlobal: 10,
+        maxUsesPerUser: 1,
+        isActive: true,
+      });
+
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.data.branchId).toBe(BRANCH_ID);
+
+    const ownBranchRes = await request(app)
+      .post('/api/coupons/validate')
+      .set('Cookie', clientCookie)
+      .send({ code: 'LOCAL10', subtotal: 10000, branchId: BRANCH_ID });
+
+    expect(ownBranchRes.status).toBe(200);
+    expect(ownBranchRes.body.data.valid).toBe(true);
+
+    const otherBranchRes = await request(app)
+      .post('/api/coupons/validate')
+      .set('Cookie', clientCookie)
+      .send({ code: 'LOCAL10', subtotal: 10000, branchId: BRANCH_ID_2 });
+
+    expect(otherBranchRes.status).toBe(400);
+    expect(otherBranchRes.body.error.code).toBe('COUPON_NOT_AVAILABLE_IN_BRANCH');
   });
 
   it('valida correctamente el cupón en el checkout público', async () => {

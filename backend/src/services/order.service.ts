@@ -1060,6 +1060,13 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       if (!coupon) {
         throw new ApiError('COUPON_NOT_FOUND', 'El código de descuento ingresado no existe.', 400);
       }
+      if (coupon.branchId && coupon.branchId !== resolved.branchId) {
+        throw new ApiError(
+          'COUPON_NOT_AVAILABLE_IN_BRANCH',
+          'Este cupón no está disponible para la sucursal de tu pedido.',
+          400,
+        );
+      }
       if (!coupon.isActive) {
         throw new ApiError('COUPON_INACTIVE', 'Este cupón se encuentra inactivo.', 400);
       }
@@ -1904,7 +1911,7 @@ export const listOrders = async (
   const where: Record<string, unknown> = {};
   if (status) where.currentStatus = status;
   if (scope?.type === 'branch') {
-    assertBranchAccess(scope, branchId);
+    if (branchId) assertBranchAccess(scope, branchId);
     where.branchId = scope.branchId;
   } else if (branchId) {
     where.branchId = branchId;

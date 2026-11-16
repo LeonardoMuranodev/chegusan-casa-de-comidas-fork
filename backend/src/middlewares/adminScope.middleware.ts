@@ -94,7 +94,7 @@ export const forceScopedBranchQuery = (
         typeof req.query.branchId === 'string'
           ? req.query.branchId
           : undefined;
-      assertBranchAccess(req.adminScope, requested);
+      if (requested) assertBranchAccess(req.adminScope, requested);
       req.query.branchId = req.adminScope.branchId;
     }
     next();

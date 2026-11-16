@@ -1,10 +1,11 @@
 import { Op, WhereOptions } from 'sequelize';
-import { Coupon, Order, OrderPromotion } from '../models';
+import { Branch, Coupon, Order, OrderPromotion } from '../models';
 import { ApiError } from '../utils/ApiError';
 import { findOrThrow } from '../utils/findOrThrow';
 import { formatDateDMY } from '../utils/formatDate';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { getOrderStatusConfig } from './orderStatus.service';
+import { AdminScope, assertBranchAccess } from './adminScope.service';
 import {
   CouponQuery,
   CreateCouponInput,
@@ -12,22 +13,39 @@ import {
   ValidateCouponInput,
 } from '../schemas/coupon.schema';
 
-export const listCoupons = async (query: CouponQuery) => {
+export const listCoupons = async (
+  query: CouponQuery,
+  scope?: AdminScope,
+) => {
   const { page, limit, search, isActive } = query;
   // `WhereOptions` no declara índices con símbolos (`Op.or`), aunque Sequelize
   // los acepta en runtime; la firma extra sólo habilita esa clave.
   const where: WhereOptions<Coupon> & { [key: symbol]: unknown } = {};
+  const and: Array<WhereOptions<Coupon> & { [key: symbol]: unknown }> = [];
+
+  if (scope?.type === 'branch') {
+    if (query.branchId) assertBranchAccess(scope, query.branchId);
+    and.push({
+      [Op.or]: [{ branchId: null }, { branchId: scope.branchId }],
+    });
+  } else if (query.branchId) {
+    and.push({ branchId: query.branchId });
+  }
 
   if (search) {
-    where[Op.or] = [
-      { code: { [Op.iLike]: `%${search}%` } },
-      { description: { [Op.iLike]: `%${search}%` } },
-    ];
+    and.push({
+      [Op.or]: [
+        { code: { [Op.iLike]: `%${search}%` } },
+        { description: { [Op.iLike]: `%${search}%` } },
+      ],
+    });
   }
 
   if (isActive !== undefined && isActive !== '') {
     where.isActive = isActive === 'true';
   }
+
+  if (and.length > 0) where[Op.and] = and;
 
   const { rows, count } = await Coupon.findAndCountAll({
     where,
@@ -39,26 +57,96 @@ export const listCoupons = async (query: CouponQuery) => {
   return buildPaginatedResponse(rows, page, limit, count);
 };
 
-export const getCouponById = async (id: string) => {
-  return findOrThrow(Coupon, id, 'COUPON_NOT_FOUND', 'Cupón no encontrado.');
+const assertCouponReadable = (coupon: Coupon, scope?: AdminScope) => {
+  if (
+    scope?.type === 'branch' &&
+    coupon.branchId &&
+    coupon.branchId !== scope.branchId
+  ) {
+    throw new ApiError('COUPON_NOT_FOUND', 'Cupón no encontrado.', 404);
+  }
 };
 
-export const createCoupon = async (input: CreateCouponInput) => {
+const assertCouponManageable = (coupon: Coupon, scope?: AdminScope) => {
+  if (scope?.type === 'branch' && coupon.branchId !== scope.branchId) {
+    throw new ApiError('COUPON_NOT_FOUND', 'Cupón no encontrado.', 404);
+  }
+};
+
+const ensureBranchExists = async (branchId: string) => {
+  const branch = await Branch.findByPk(branchId, { attributes: ['id'] });
+  if (!branch) {
+    throw new ApiError(
+      'BRANCH_NOT_FOUND',
+      'La sucursal indicada no existe.',
+      400,
+    );
+  }
+};
+
+const resolveCouponBranchId = async (
+  branchId: string | null | undefined,
+  scope?: AdminScope,
+) => {
+  if (scope?.type === 'branch') {
+    if (branchId && branchId !== scope.branchId) {
+      throw new ApiError(
+        'BRANCH_SCOPE_FORBIDDEN',
+        'No podés crear cupones para otra sucursal.',
+        403,
+      );
+    }
+    return scope.branchId;
+  }
+
+  if (!branchId) return null;
+  await ensureBranchExists(branchId);
+  return branchId;
+};
+
+export const getCouponById = async (id: string, scope?: AdminScope) => {
+  const coupon = await findOrThrow(
+    Coupon,
+    id,
+    'COUPON_NOT_FOUND',
+    'Cupón no encontrado.',
+  );
+  assertCouponReadable(coupon, scope);
+  return coupon;
+};
+
+export const createCoupon = async (
+  input: CreateCouponInput,
+  scope?: AdminScope,
+) => {
   const code = input.code.trim().toUpperCase();
   const existing = await Coupon.findOne({ where: { code } });
   if (existing) {
     throw new ApiError('COUPON_ALREADY_EXISTS', `El cupón "${code}" ya existe.`, 409);
   }
 
+  const branchId = await resolveCouponBranchId(input.branchId, scope);
+
   return Coupon.create({
     ...input,
+    branchId,
     code,
     currentUses: 0,
   });
 };
 
-export const updateCoupon = async (id: string, input: UpdateCouponInput) => {
+export const updateCoupon = async (
+  id: string,
+  input: UpdateCouponInput,
+  scope?: AdminScope,
+) => {
   const coupon = await getCouponById(id);
+  assertCouponManageable(coupon, scope);
+
+  let branchId: string | null | undefined;
+  if (input.branchId !== undefined) {
+    branchId = await resolveCouponBranchId(input.branchId, scope);
+  }
 
   if (input.code && input.code !== coupon.code) {
     const existing = await Coupon.findOne({
@@ -69,18 +157,23 @@ export const updateCoupon = async (id: string, input: UpdateCouponInput) => {
     }
   }
 
-  await coupon.update(input);
+  await coupon.update({
+    ...input,
+    ...(branchId !== undefined ? { branchId } : {}),
+  });
   return coupon;
 };
 
-export const toggleCouponActive = async (id: string) => {
+export const toggleCouponActive = async (id: string, scope?: AdminScope) => {
   const coupon = await getCouponById(id);
+  assertCouponManageable(coupon, scope);
   await coupon.update({ isActive: !coupon.isActive });
   return coupon;
 };
 
-export const deleteCoupon = async (id: string) => {
+export const deleteCoupon = async (id: string, scope?: AdminScope) => {
   const coupon = await getCouponById(id);
+  assertCouponManageable(coupon, scope);
   // Si ya tiene usos en pedidos, no borramos físico para no romper historial
   const usages = await OrderPromotion.count({
     where: { couponId: coupon.id, promotionType: 'coupon' },
@@ -119,6 +212,14 @@ export const validateCoupon = async (
   const coupon = await Coupon.findOne({ where: { code } });
   if (!coupon) {
     throw new ApiError('COUPON_NOT_FOUND', 'El código de descuento ingresado no existe.', 404);
+  }
+
+  if (coupon.branchId && coupon.branchId !== input.branchId) {
+    throw new ApiError(
+      'COUPON_NOT_AVAILABLE_IN_BRANCH',
+      'Este cupón no está disponible para la sucursal de tu pedido.',
+      400,
+    );
   }
 
   if (!coupon.isActive) {
