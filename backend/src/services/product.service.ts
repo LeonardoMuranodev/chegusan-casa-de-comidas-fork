@@ -329,7 +329,7 @@ export const listProducts = async (
   const total = data.length;
   const start = (page - 1) * limit;
   const paginated = data.slice(start, start + limit);
-  const promotionsMap = await buildProductPromotionsMap();
+  const promotionsMap = await buildProductPromotionsMap(new Date(), branchId);
 
   for (const product of paginated) {
     product.promotions = promotionsMap.get(product.id as string) ?? [];

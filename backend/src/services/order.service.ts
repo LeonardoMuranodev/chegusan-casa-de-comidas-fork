@@ -973,7 +973,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
     const [drinkIds, promotionsMap] = await Promise.all([
       getDrinkProductIds(),
-      buildProductPromotionsMap(new Date()),
+      buildProductPromotionsMap(new Date(), resolved.branchId),
     ]);
     const productPrices = new Map(
       input.items.map((item) => [item.productId, Number(productMap.get(item.productId)!.price)]),
