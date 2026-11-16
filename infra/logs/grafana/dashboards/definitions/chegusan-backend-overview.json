@@ -116,7 +116,7 @@
             "uid": "Loki"
           },
           "editorMode": "code",
-          "expr": "sum by (method) (rate({container=~\"(?i).*backend.*\"} | json | method != \"\" [1m]))",
+          "expr": "sum by (method) (rate({container=~\"(?i).*backend.*\"} | json | method != \"\" | __error__=\"\" [1m]))",
           "legendFormat": "{{method}}",
           "queryType": "range",
           "refId": "A"
@@ -405,7 +405,7 @@
             "uid": "Loki"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({container=~\"(?i).*backend.*\"} | json | level == \"error\" [1m]))",
+          "expr": "sum(count_over_time({container=~\"(?i).*backend.*\"} | json | (level = \"error\" or statusCode >= 500) | __error__=\"\" [1m])) or vector(0)",
           "legendFormat": "Errores",
           "queryType": "range",
           "refId": "A"
