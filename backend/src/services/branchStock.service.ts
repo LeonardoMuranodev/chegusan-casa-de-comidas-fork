@@ -15,6 +15,7 @@ import {
   UpdateBranchIngredientInput,
 } from '../schemas/branchStock.schema';
 import { ApiError } from '../utils/ApiError';
+import { findOrThrow } from '../utils/findOrThrow';
 import { buildPaginatedResponse } from '../utils/pagination';
 import {
   getBranchAvailabilityDetails,
@@ -148,12 +149,10 @@ export const updateBranchStock = async (
   productId: string,
   input: UpdateBranchStockInput,
 ) => {
-  const [branch, product] = await Promise.all([
-    Branch.findByPk(branchId, { attributes: ['id'] }),
-    Product.findByPk(productId, { attributes: ['id', 'name'] }),
+  await Promise.all([
+    findOrThrow(Branch, branchId, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404, { attributes: ['id'] }),
+    findOrThrow(Product, productId, 'PRODUCT_NOT_FOUND', 'Producto no encontrado.', 404, { attributes: ['id', 'name'] }),
   ]);
-  if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404);
-  if (!product) throw new ApiError('PRODUCT_NOT_FOUND', 'Producto no encontrado.', 404);
 
   const bp = await BranchProduct.findOne({ where: { branchId, productId } });
   if (!bp) {
@@ -208,8 +207,7 @@ export const listBranchIngredients = async (
   branchId: string,
   query: BranchIngredientQuery,
 ) => {
-  const branch = await Branch.findByPk(branchId, { attributes: ['id'] });
-  if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404);
+  await findOrThrow(Branch, branchId, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404, { attributes: ['id'] });
 
   const { page, limit, lowStock, outOfStock, optimalStock, search } = query;
 
@@ -270,12 +268,10 @@ export const updateBranchIngredient = async (
   ingredientId: string,
   input: UpdateBranchIngredientInput,
 ) => {
-  const [branch, ingredient] = await Promise.all([
-    Branch.findByPk(branchId, { attributes: ['id'] }),
-    Ingredient.findByPk(ingredientId, { attributes: ['id', 'name'] }),
+  await Promise.all([
+    findOrThrow(Branch, branchId, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404, { attributes: ['id'] }),
+    findOrThrow(Ingredient, ingredientId, 'INGREDIENT_NOT_FOUND', 'Ingrediente no encontrado.', 404, { attributes: ['id', 'name'] }),
   ]);
-  if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404);
-  if (!ingredient) throw new ApiError('INGREDIENT_NOT_FOUND', 'Ingrediente no encontrado.', 404);
 
   const row = await BranchIngredient.findOne({ where: { branchId, ingredientId } });
   if (!row) {

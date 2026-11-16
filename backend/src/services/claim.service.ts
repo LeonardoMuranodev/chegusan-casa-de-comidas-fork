@@ -2,6 +2,7 @@ import { Op, WhereOptions } from 'sequelize';
 import { Claim } from '../models/Claim';
 import { User } from '../models/User';
 import { ApiError } from '../utils/ApiError';
+import { findOrThrow } from '../utils/findOrThrow';
 
 export interface CreateClaimInput {
   userId?: string | null;
@@ -83,7 +84,7 @@ export const getClaims = async (filters: {
 };
 
 export const getClaimById = async (id: string) => {
-  const claim = await Claim.findByPk(id, {
+  return await findOrThrow(Claim, id, 'CLAIM_NOT_FOUND', 'El reclamo especificado no existe.', 404, {
     include: [
       {
         model: User,
@@ -92,12 +93,6 @@ export const getClaimById = async (id: string) => {
       },
     ],
   });
-
-  if (!claim) {
-    throw new ApiError('CLAIM_NOT_FOUND', 'El reclamo especificado no existe.', 404);
-  }
-
-  return claim;
 };
 
 export const updateClaimStatus = async (

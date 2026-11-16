@@ -3,8 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { LayoutGrid, Pencil, Plus, ToggleLeft, ToggleRight } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
-import ErrorState from "../../components/ui/ErrorState";
-import EmptyState from "../../components/ui/EmptyState";
+import AdminTableShell from "../../components/ui/AdminTableShell";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
@@ -152,147 +151,128 @@ export default function AdminCategoriasPage() {
         />
       </div>
 
-      <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">
-        {isLoading ? (
-          <div className="p-8 text-center text-cream/40">
-            <div
-              role="status"
-              aria-label="Cargando…"
-              className="animate-pulse motion-reduce:animate-none space-y-3"
-            >
-              {Array.from({ length: 5 }).map((_, index) => (
-                <div key={index} className="h-12 bg-cream/5 rounded-xl" />
-              ))}
+      <AdminTableShell
+        isLoading={isLoading}
+        error={error}
+        onRetry={() => refetch()}
+        isEmpty={!data?.data.length}
+        emptyTitle="No hay categorías para mostrar."
+        tableAriaLabel="Categorías"
+        header={
+          <div
+            role="row"
+            className="hidden md:grid grid-cols-[3rem_1.4fr_0.6fr_0.8fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+          >
+            <span role="columnheader">Foto</span>
+            <span role="columnheader">Nombre</span>
+            <span role="columnheader">Productos</span>
+            <span role="columnheader">Estado</span>
+            <span role="columnheader" className="text-right">
+              Acciones
+            </span>
+          </div>
+        }
+      >
+        {data?.data.map((category) => (
+          <div
+            key={category.id}
+            role="row"
+            className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.4fr_0.6fr_0.8fr_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
+          >
+            <div role="cell" className="row-span-2 md:row-span-1">
+              {category.imageUrl ? (
+                <img
+                  src={category.imageUrl}
+                  alt={category.name}
+                  className="w-10 h-10 rounded-lg object-cover border border-cream/15"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
+                  <LayoutGrid
+                    className="w-4 h-4 text-cream/30"
+                    aria-hidden="true"
+                  />
+                </div>
+              )}
             </div>
-          </div>
-        ) : error ? (
-          <div className="p-8">
-            <ErrorState
-              title="Error al cargar categorías"
-              error={error}
-              onRetry={() => refetch()}
-            />
-          </div>
-        ) : !data?.data.length ? (
-          <EmptyState title="No hay categorías para mostrar." />
-        ) : (
-          <div role="table" aria-label="Categorías">
             <div
-              role="row"
-              className="hidden md:grid grid-cols-[3rem_1.4fr_0.6fr_0.8fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              role="cell"
+              className="flex items-center justify-between gap-2 min-w-0"
             >
-              <span role="columnheader">Foto</span>
-              <span role="columnheader">Nombre</span>
-              <span role="columnheader">Productos</span>
-              <span role="columnheader">Estado</span>
-              <span role="columnheader" className="text-right">
-                Acciones
+              <span className="text-sm font-semibold truncate">
+                {category.name}
+              </span>
+              <span className="md:hidden shrink-0">
+                <Badge variant={getStatusVariant(category.isActive)}>
+                  {getStatusLabel(category.isActive)}
+                </Badge>
               </span>
             </div>
-            <div className="divide-y divide-white/10">
-              {data.data.map((category) => (
-                <div
-                  key={category.id}
-                  role="row"
-                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.4fr_0.6fr_0.8fr_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
-                >
-                  <div role="cell" className="row-span-2 md:row-span-1">
-                    {category.imageUrl ? (
-                      <img
-                        src={category.imageUrl}
-                        alt={category.name}
-                        className="w-10 h-10 rounded-lg object-cover border border-cream/15"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 grid place-items-center">
-                        <LayoutGrid
-                          className="w-4 h-4 text-cream/30"
-                          aria-hidden="true"
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <div
-                    role="cell"
-                    className="flex items-center justify-between gap-2 min-w-0"
-                  >
-                    <span className="text-sm font-semibold truncate">
-                      {category.name}
-                    </span>
-                    <span className="md:hidden shrink-0">
-                      <Badge variant={getStatusVariant(category.isActive)}>
-                        {getStatusLabel(category.isActive)}
-                      </Badge>
-                    </span>
-                  </div>
-                  <div role="cell" className="min-w-0">
-                    <span className="text-sm text-white font-semibold tabular-nums">
-                      {category.productCount ?? 0}
-                    </span>
-                  </div>
-                  <div role="cell" className="hidden md:block">
-                    <Badge variant={getStatusVariant(category.isActive)}>
-                      {getStatusLabel(category.isActive)}
-                    </Badge>
-                  </div>
-                  <div
-                    role="cell"
-                    className="col-span-2 md:col-span-1 flex items-center justify-end gap-1"
-                  >
-                    <RowActions
-                      label={`Acciones de ${category.name}`}
-                      items={[
+            <div role="cell" className="min-w-0">
+              <span className="text-sm text-white font-semibold tabular-nums">
+                {category.productCount ?? 0}
+              </span>
+            </div>
+            <div role="cell" className="hidden md:block">
+              <Badge variant={getStatusVariant(category.isActive)}>
+                {getStatusLabel(category.isActive)}
+              </Badge>
+            </div>
+            <div
+              role="cell"
+              className="col-span-2 md:col-span-1 flex items-center justify-end gap-1"
+            >
+              <RowActions
+                label={`Acciones de ${category.name}`}
+                items={[
+                  {
+                    label: "Editar",
+                    icon: (
+                      <Pencil className="w-4 h-4" aria-hidden="true" />
+                    ),
+                    to: `/admin/categorias/${category.id}/editar`,
+                  },
+                  ...(category.isActive
+                    ? [
                         {
-                          label: "Editar",
+                          label: "Desactivar",
                           icon: (
-                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                            <ToggleLeft
+                              className="w-4 h-4"
+                              aria-hidden="true"
+                            />
                           ),
-                          to: `/admin/categorias/${category.id}/editar`,
+                          onClick: () =>
+                            handleSetStatus({
+                              id: category.id,
+                              name: category.name,
+                              active: true,
+                            }),
                         },
-                        ...(category.isActive
-                          ? [
-                              {
-                                label: "Desactivar",
-                                icon: (
-                                  <ToggleLeft
-                                    className="w-4 h-4"
-                                    aria-hidden="true"
-                                  />
-                                ),
-                                onClick: () =>
-                                  handleSetStatus({
-                                    id: category.id,
-                                    name: category.name,
-                                    active: true,
-                                  }),
-                              },
-                            ]
-                          : [
-                              {
-                                label: "Activar",
-                                icon: (
-                                  <ToggleRight
-                                    className="w-4 h-4"
-                                    aria-hidden="true"
-                                  />
-                                ),
-                                onClick: () =>
-                                  handleSetStatus({
-                                    id: category.id,
-                                    name: category.name,
-                                    active: false,
-                                  }),
-                              },
-                            ]),
-                      ]}
-                    />
-                  </div>
-                </div>
-              ))}
+                      ]
+                    : [
+                        {
+                          label: "Activar",
+                          icon: (
+                            <ToggleRight
+                              className="w-4 h-4"
+                              aria-hidden="true"
+                            />
+                          ),
+                          onClick: () =>
+                            handleSetStatus({
+                              id: category.id,
+                              name: category.name,
+                              active: false,
+                            }),
+                        },
+                      ]),
+                ]}
+              />
             </div>
           </div>
-        )}
-      </div>
+        ))}
+      </AdminTableShell>
 
       {data && data.pagination.total > 0 && (
         <Pagination
