@@ -34,6 +34,7 @@ services:
     environment:
       - TS_NODE_TRANSPILE_ONLY=1
       - TZ=America/Argentina/Buenos_Aires
+      - DOCKER=true
     depends_on:
       db:
         # Arranque más rápido, solo espera que el contenedor inicie (service_started)

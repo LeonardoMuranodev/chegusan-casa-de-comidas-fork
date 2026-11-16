@@ -17,5 +17,7 @@ Cualquier desarrollador que clone el repositorio o haga `git pull` dispondrá in
 
 ## Restricciones y Casos Borde
 - Nota: En Grafana Provisioning, si `editable: true` está habilitado, los usuarios pueden modificar el panel en la interfaz, pero los cambios no se guardan en el archivo `.json` a menos que se exporten explícitamente y se comiteen en Git.
-- Nota: El nombre del contenedor en Loki proviene de la regla de Promtail (`app-pizza-backend-1` o regex `/app-pizza.*`), por lo que en LogQL se debe consultar con `{container=~".*backend.*"}` para soportar tanto nombres locales como de CI/Docker Compose.
-- Nota: Pino emite `level` como string formateado ("info", "error", "warn") gracias a `formatters.level` en `backend/src/utils/logger.ts`.
+- Nota: En Docker, Pino debe emitir JSON crudo de 1 sola línea (sin `pino-pretty`). Si se activa `pino-pretty`, divide cada log en múltiples líneas (`req: {`, `res: {`), lo cual causa `JSONParserErr` en el parser `| json` de Loki y deja los paneles de métricas con "No data".
+- Nota: Para evitar que el healthcheck de Docker (`GET /api/products` cada 30s) sature las métricas de tráfico y latencia de usuarios reales, `logger.middleware.ts` ignora en `autoLogging` las peticiones internas cuyo `user-agent` sea `node`.
+- Nota: Pino-http ubica los datos de request y response dentro de objetos anidados (`req.method`, `res.statusCode`). Se configuran propiedades de primer nivel (`method`, `statusCode`, `url`, `reqId`) en `customProps` para que Loki las exponga directamente tras el filtro `| json`.
+

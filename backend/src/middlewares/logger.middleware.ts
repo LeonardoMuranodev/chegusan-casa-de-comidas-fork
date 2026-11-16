@@ -17,6 +17,18 @@ declare global {
 // y adjunta el logger instanciado a req.log
 export const loggerMiddleware = pinoHttp({
   logger,
+  autoLogging: {
+    // No saturar los logs con los healthchecks periódicos de Docker
+    ignore: (req) => req.headers['user-agent'] === 'node' && req.url === '/api/products',
+  },
+  customLogLevel: function (_req, res, err) {
+    if (res.statusCode >= 500 || err) return 'error';
+    if (res.statusCode >= 400) return 'warn';
+    return 'info';
+  },
+  customSuccessMessage: function (req, res, responseTime) {
+    return `HTTP ${req.method} ${req.url} -> ${res.statusCode} (${responseTime}ms)`;
+  },
   genReqId: function (req, res) {
     // Si ya existe un header de tracking, lo usamos, si no generamos UUID v4
     const existingId = req.id ?? req.headers['x-request-id'];
@@ -25,10 +37,13 @@ export const loggerMiddleware = pinoHttp({
     res.setHeader('X-Request-Id', id);
     return id;
   },
-  customProps: function (req) {
-    // Adjuntamos el reqId a cada línea de log generada dentro de esta request
+  customProps: function (req, res) {
+    // Adjuntamos datos limpios de primer nivel para facilitar métricas en Grafana/Loki
     return {
       reqId: req.id,
+      method: req.method,
+      url: req.url,
+      statusCode: res.statusCode,
     };
   },
 });

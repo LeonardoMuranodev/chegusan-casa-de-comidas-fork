@@ -116,8 +116,8 @@
             "uid": "Loki"
           },
           "editorMode": "code",
-          "expr": "sum by (req_method) (rate({container=~\"(?i).*backend.*\"} | json [1m]))",
-          "legendFormat": "{{req_method}}",
+          "expr": "sum by (method) (rate({container=~\"(?i).*backend.*\"} | json | method != \"\" [1m]))",
+          "legendFormat": "{{method}}",
           "queryType": "range",
           "refId": "A"
         }
@@ -206,8 +206,8 @@
             "uid": "Loki"
           },
           "editorMode": "code",
-          "expr": "sum by (res_statusCode) (count_over_time({container=~\"(?i).*backend.*\"} | json | res_statusCode != \"\" [1m]))",
-          "legendFormat": "HTTP {{res_statusCode}}",
+          "expr": "sum by (statusCode) (count_over_time({container=~\"(?i).*backend.*\"} | json | statusCode != \"\" [1m]))",
+          "legendFormat": "HTTP {{statusCode}}",
           "queryType": "range",
           "refId": "A"
         }
@@ -486,3 +486,4 @@
   "version": 1,
   "weekStart": ""
 }
+
