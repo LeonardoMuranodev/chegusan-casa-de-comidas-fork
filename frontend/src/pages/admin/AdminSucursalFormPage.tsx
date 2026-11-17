@@ -17,18 +17,21 @@ import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
 import { InputTime } from "../../components/ui/InputTime";
 import InputToggle from "../../components/ui/InputToggle";
+import { InputSelect, type InputSelectOption } from "../../components/ui/InputSelect";
 import Modal from "../../components/ui/Modal";
 import SectionHeader from "../../components/ui/SectionHeader";
 import AddressFields from "../../components/AddressFields";
 import AddressMapField from "../../components/map/AddressMapField";
 import { branchIconActive } from "../../components/map/leafletIcons";
 import { ApiError, getErrorMessage } from "../../services/api";
+import { useRoles, useUsers } from "../../services/admin";
 import {
   useBranch,
   useBranches,
   useCreateBranch,
   useUpdateBranch,
 } from "../../services/branches";
+import { ROLES } from "../../utils/roles";
 
 import {
   branchFormSchema,
@@ -45,6 +48,16 @@ const WEEKDAYS = [
   { id: 0, name: "Domingo", short: "Dom" },
 ];
 
+type RegionalAdminOptionSource = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+};
+
+const formatRegionalAdminLabel = (user: RegionalAdminOptionSource) =>
+  `${`${user.first_name} ${user.last_name}`.trim()} (${user.email})`;
+
 export default function AdminSucursalFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEditing = Boolean(id);
@@ -60,6 +73,12 @@ export default function AdminSucursalFormPage() {
   const createBranch = useCreateBranch();
   const updateBranch = useUpdateBranch();
   const { data: branchesData } = useBranches({ limit: 50 });
+  const { data: roles } = useRoles();
+  const regionalRoleId = roles?.find((role) => role.name === ROLES.REGIONAL_ADMIN)?.id;
+  const {
+    data: regionalUsersData,
+    isLoading: loadingRegionalAdmins,
+  } = useUsers({ roleId: regionalRoleId, isActive: true, limit: 100 });
 
   // Pestaña del día actualmente seleccionado para editar turnos (1 = Lunes)
   const [activeDayTab, setActiveDayTab] = useState<number>(1);
@@ -88,6 +107,7 @@ export default function AdminSucursalFormPage() {
       phone: "",
       imageUrl: "",
       isActive: true,
+      regionalAdminId: null,
       schedules: [
         { dayOfWeek: 1, openingTime: "10:00", closingTime: "23:00" },
         { dayOfWeek: 2, openingTime: "10:00", closingTime: "23:00" },
@@ -106,6 +126,38 @@ export default function AdminSucursalFormPage() {
     [branchesData, id],
   );
 
+  const regionalAdminOptions = useMemo<InputSelectOption[]>(() => {
+    const byId = new Map<string, InputSelectOption>();
+    const current = existing?.regionalAdmin;
+    if (current) {
+      byId.set(current.id, {
+        value: current.id,
+        label: formatRegionalAdminLabel(current),
+      });
+    }
+
+    for (const user of regionalUsersData?.data ?? []) {
+      if (user.role.name !== ROLES.REGIONAL_ADMIN) continue;
+      if (user.branchId && user.branchId !== id) continue;
+      if (!byId.has(user.id)) {
+        byId.set(user.id, {
+          value: user.id,
+          label: formatRegionalAdminLabel(user),
+        });
+      }
+    }
+
+    return [
+      {
+        value: "",
+        label: loadingRegionalAdmins
+          ? "Cargando administradores regionales…"
+          : "Sin asignar (usa administrador de respaldo)",
+      },
+      ...[...byId.values()].sort((a, b) => a.label.localeCompare(b.label)),
+    ];
+  }, [existing?.regionalAdmin, id, loadingRegionalAdmins, regionalUsersData]);
+
   useEffect(() => {
     if (isEditing && existing) {
       reset({
@@ -119,6 +171,7 @@ export default function AdminSucursalFormPage() {
         latitude: existing.latitude ?? null,
         longitude: existing.longitude ?? null,
         isActive: existing.isActive,
+        regionalAdminId: existing.regionalAdminId ?? null,
         schedules: (existing.schedules ?? []).map((s) => ({
           dayOfWeek: s.dayOfWeek,
           openingTime: s.openingTime.slice(0, 5),
@@ -240,6 +293,7 @@ export default function AdminSucursalFormPage() {
         latitude: data.latitude ?? null,
         longitude: data.longitude ?? null,
         isActive: data.isActive,
+        regionalAdminId: data.regionalAdminId ?? null,
         schedules: data.schedules,
       };
       if (isEditing && id) await updateBranch.mutateAsync({ id, ...payload });
@@ -352,6 +406,25 @@ export default function AdminSucursalFormPage() {
               {...register("phone")}
               error={errors.phone?.message}
             />
+
+            <div className="grid gap-1.5">
+              <InputSelect
+                label="Administrador regional"
+                value={watched.regionalAdminId ?? ""}
+                onChange={(value) =>
+                  setValue("regionalAdminId", value || null, {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  })
+                }
+                options={regionalAdminOptions}
+                placeholder="Seleccionar administrador regional"
+                error={errors.regionalAdminId?.message as string}
+              />
+              <p className="text-xs text-white/50">
+                Si no asignás uno, la sucursal usa el administrador de respaldo.
+              </p>
+            </div>
           </div>
 
           <div className="grid gap-3">
