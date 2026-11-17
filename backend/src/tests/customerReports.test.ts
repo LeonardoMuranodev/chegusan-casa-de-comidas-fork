@@ -14,6 +14,7 @@ import {
 } from '../models/index';
 
 const BRANCH_ID = '66666666-6666-6666-6666-666666666666';
+const OTHER_BRANCH_ID = '77777777-7777-7777-7777-777777777777';
 
 const now = new Date();
 const currentMonth = () =>
@@ -77,6 +78,16 @@ describe('Reportes admin de clientes', () => {
       imageUrl: 'http://test.com/image.png',
       isActive: true,
     });
+    await Branch.create({
+      id: OTHER_BRANCH_ID,
+      name: 'Sucursal Otra',
+      street: 'Test',
+      number: '456',
+      city: 'Test City',
+      phone: '1234567890',
+      imageUrl: 'http://test.com/image.png',
+      isActive: true,
+    });
 
     const customerRole = await Role.create({ name: 'usuario' });
     const adminRole = await Role.create({ name: 'administrador' });
@@ -87,6 +98,7 @@ describe('Reportes admin de clientes', () => {
       lastName: string,
       email: string,
       roleId: string,
+      branchId: string = BRANCH_ID,
     ) =>
       User.create({
         first_name: firstName,
@@ -96,7 +108,7 @@ describe('Reportes admin de clientes', () => {
         phone: '1234567890',
         isActive: true,
         roleId,
-        branchId: BRANCH_ID,
+        branchId,
       });
 
     const customerA = await createUser(
@@ -129,6 +141,13 @@ describe('Reportes admin de clientes', () => {
       'clientesrecentnever@example.com',
       customerRole.id,
     );
+    const otherBranchNever = await createUser(
+      'Olga',
+      'Otra',
+      'clientesotherbranch@example.com',
+      customerRole.id,
+      OTHER_BRANCH_ID,
+    );
     await createUser(
       'Adán',
       'Admin',
@@ -142,6 +161,7 @@ describe('Reportes admin de clientes', () => {
     await backdateUser(inactiveHistory.id, 60);
     await backdateUser(inactiveNever.id, 30);
     await backdateUser(recentNever.id, 5);
+    await backdateUser(otherBranchNever.id, 30);
 
     const pizzaCategory = await Category.create({
       name: 'Pizzas',
@@ -388,16 +408,16 @@ describe('Reportes admin de clientes', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.summary).toEqual({
-      inactiveCount: 2,
+      inactiveCount: 3,
       withHistory: 1,
-      neverPurchased: 1,
-      totalCustomers: 5,
+      neverPurchased: 2,
+      totalCustomers: 6,
     });
-    expect(response.body.data).toHaveLength(2);
+    expect(response.body.data).toHaveLength(3);
     expect(response.body.pagination).toMatchObject({
       page: 1,
       limit: 20,
-      total: 2,
+      total: 3,
       totalPages: 1,
     });
     expect(response.body.data).toEqual(
@@ -419,6 +439,26 @@ describe('Reportes admin de clientes', () => {
     expect(
       response.body.data.some(
         (row: { name: string }) => row.name === 'Rita Reciente',
+      ),
+    ).toBe(false);
+  });
+
+  it('acota los clientes inactivos a la sucursal solicitada', async () => {
+    const response = await request(app)
+      .get(`/api/admin/reports/customers/inactive?branchId=${BRANCH_ID}`)
+      .set('Cookie', adminCookie);
+
+    expect(response.status).toBe(200);
+    expect(response.body.summary).toEqual({
+      inactiveCount: 2,
+      withHistory: 1,
+      neverPurchased: 1,
+      totalCustomers: 5,
+    });
+    expect(response.body.data).toHaveLength(2);
+    expect(
+      response.body.data.some(
+        (row: { name: string }) => row.name === 'Olga Otra',
       ),
     ).toBe(false);
   });

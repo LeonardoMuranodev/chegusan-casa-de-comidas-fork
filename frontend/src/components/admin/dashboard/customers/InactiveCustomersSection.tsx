@@ -3,6 +3,7 @@ import { useInactiveCustomers } from "../../../../services/reports/customers";
 import { formatCurrency, formatDate } from "../../../../utils/format";
 import ReportChartShell from "../shared/ReportChartShell";
 import ReportSelect from "../shared/ReportSelect";
+import { useReportBranchScope } from "../shared/useReportBranchScope";
 import CustomerMetricCard from "./CustomerMetricCard";
 
 const DAYS_OPTIONS = [
@@ -14,6 +15,7 @@ const DAYS_OPTIONS = [
 export default function InactiveCustomersSection() {
   const [days, setDays] = useState(15);
   const [page, setPage] = useState(1);
+  const { branchLabel } = useReportBranchScope();
   const { data, isLoading, isError } = useInactiveCustomers({
     days,
     page,
@@ -27,7 +29,8 @@ export default function InactiveCustomersSection() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-cream/60">
-          Clientes sin compras válidas hace más de{" "}
+          Clientes de <strong className="text-cream">{branchLabel}</strong> sin
+          compras válidas hace más de{" "}
           <strong className="text-cream">{days} días</strong>. Incluye cuentas
           que nunca compraron.
         </p>
@@ -47,7 +50,7 @@ export default function InactiveCustomersSection() {
         isLoading={isLoading}
         isError={isError}
         isEmpty={!data || data.summary.inactiveCount === 0}
-        emptyMessage={`No hay clientes inactivos hace más de ${days} días.`}
+        emptyMessage={`No hay clientes inactivos en ${branchLabel} hace más de ${days} días.`}
       >
         {data && (
           <div className="flex flex-col gap-4">

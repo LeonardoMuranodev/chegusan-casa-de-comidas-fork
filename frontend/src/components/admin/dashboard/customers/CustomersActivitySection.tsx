@@ -10,6 +10,7 @@ import {
 import { useCustomersActivity } from "../../../../services/reports/customers";
 import PeriodSelector, { periodDescription } from "../shared/PeriodSelector";
 import ReportChartShell from "../shared/ReportChartShell";
+import { useReportBranchScope } from "../shared/useReportBranchScope";
 import { useReportPeriodParams } from "../shared/useReportPeriodParams";
 import CustomerMetricCard from "./CustomerMetricCard";
 
@@ -24,6 +25,7 @@ const tooltipStyle = {
 export default function CustomersActivitySection() {
   const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
     useReportPeriodParams("clientes");
+  const { branchLabel } = useReportBranchScope();
 
   const { data, isLoading, isError } = useCustomersActivity({
     period,
@@ -39,6 +41,7 @@ export default function CustomersActivitySection() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-cream/60">
           Cuándo compran los clientes registrados en{" "}
+          <strong className="text-cream">{branchLabel}</strong> durante{" "}
           <strong className="text-cream">{label}</strong>. Horarios en zona
           América/Argentina/Buenos_Aires.
         </p>
@@ -57,7 +60,7 @@ export default function CustomersActivitySection() {
         isLoading={isLoading}
         isError={isError}
         isEmpty={!hasData}
-        emptyMessage={`No hay compras de clientes registrados en ${label}.`}
+        emptyMessage={`No hay compras de clientes registrados en ${branchLabel} durante ${label}.`}
       >
         {data && (
           <div className="flex flex-col gap-4">

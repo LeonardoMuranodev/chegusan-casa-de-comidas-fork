@@ -4,6 +4,7 @@ import { formatCurrency, formatNumber } from "../../../../utils/format";
 import PeriodSelector, { periodDescription } from "../shared/PeriodSelector";
 import ReportChartShell from "../shared/ReportChartShell";
 import ReportSelect from "../shared/ReportSelect";
+import { useReportBranchScope } from "../shared/useReportBranchScope";
 import { useReportPeriodParams } from "../shared/useReportPeriodParams";
 import CustomerMetricCard from "./CustomerMetricCard";
 
@@ -27,6 +28,7 @@ function UnitsBar({ percentage }: { percentage: number }) {
 export default function CustomersPreferencesSection() {
   const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
     useReportPeriodParams("clientes");
+  const { branchLabel } = useReportBranchScope();
   const [limit, setLimit] = useState(10);
 
   const { data, isLoading, isError } = useCustomersPreferences({
@@ -44,6 +46,7 @@ export default function CustomersPreferencesSection() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-cream/60">
           Productos y categorías más elegidos por clientes registrados en{" "}
+          <strong className="text-cream">{branchLabel}</strong> durante{" "}
           <strong className="text-cream">{label}</strong> (sin pedidos
           cancelados).
         </p>
@@ -71,7 +74,7 @@ export default function CustomersPreferencesSection() {
         isLoading={isLoading}
         isError={isError}
         isEmpty={!hasData}
-        emptyMessage={`No hay productos vendidos a clientes registrados en ${label}.`}
+        emptyMessage={`No hay productos vendidos a clientes registrados en ${branchLabel} durante ${label}.`}
       >
         {data && (
           <div className="flex flex-col gap-4">

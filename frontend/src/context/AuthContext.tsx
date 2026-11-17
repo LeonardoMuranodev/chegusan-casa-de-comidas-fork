@@ -6,6 +6,7 @@ import {
   ReactNode,
 } from "react";
 import { api } from "../services/api";
+import { queryClient } from "../services/queryClient";
 
 const SESSION_STORAGE_KEY = 'chegusan_session'
 
@@ -69,12 +70,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = (userData: User) => {
+    queryClient.clear();
     setUser(userData);
     setLoading(false);
     localStorage.setItem(SESSION_STORAGE_KEY, 'true');
   };
 
   const logout = () => {
+    queryClient.clear();
     setUser(null);
     localStorage.removeItem(SESSION_STORAGE_KEY);
   };

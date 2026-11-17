@@ -340,7 +340,7 @@ export const listProducts = async (
 
 export const getProductById = async (
   id: string,
-  options: { onlyOpen?: boolean } = {},
+  options: { onlyOpen?: boolean; branchId?: string } = {},
 ) => {
   const product = await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
   await product.reload({
@@ -354,7 +354,7 @@ export const getProductById = async (
   });
 
   const [promotionsMap, maxBranchStock] = await Promise.all([
-    buildProductPromotionsMap(),
+    buildProductPromotionsMap(new Date(), options.branchId),
     getGlobalMaxAvailabilityMap([id], options.onlyOpen ?? true),
   ]);
   const plain = product.get({ plain: true }) as Record<string, unknown>;
