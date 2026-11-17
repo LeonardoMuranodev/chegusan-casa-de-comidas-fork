@@ -9,9 +9,13 @@ import {
   Loader2,
   Plus,
   Trash2,
+  Unlink,
+  UserRound,
 } from "lucide-react";
+import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import ErrorState from "../../components/ui/ErrorState";
 import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
@@ -58,6 +62,8 @@ type RegionalAdminOptionSource = {
 const formatRegionalAdminLabel = (user: RegionalAdminOptionSource) =>
   `${`${user.first_name} ${user.last_name}`.trim()} (${user.email})`;
 
+const UNLINK_CONFIRMATION_WORD = "desvincular";
+
 export default function AdminSucursalFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEditing = Boolean(id);
@@ -86,12 +92,16 @@ export default function AdminSucursalFormPage() {
   const [showCopyModal, setShowCopyModal] = useState<boolean>(false);
   const [copyTargetDays, setCopyTargetDays] = useState<number[]>([]);
   const [copySuccessMessage, setCopySuccessMessage] = useState<string | null>(null);
+  const [showUnlinkModal, setShowUnlinkModal] = useState(false);
+  const [unlinkText, setUnlinkText] = useState("");
+  const [unlinkSuccessMessage, setUnlinkSuccessMessage] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
     setValue,
     setError,
+    getValues,
     watch,
     reset,
     formState: { errors, isSubmitting },
@@ -134,6 +144,16 @@ export default function AdminSucursalFormPage() {
     [branchesData],
   );
 
+  const assignedBranchIdByRegionalAdminId = useMemo(
+    () =>
+      new Map(
+        (branchesData?.data ?? [])
+          .filter((branch) => branch.regionalAdminId)
+          .map((branch) => [branch.regionalAdminId as string, branch.id]),
+      ),
+    [branchesData],
+  );
+
   const regionalAdminOptions = useMemo<InputSelectOption[]>(() => {
     const byId = new Map<string, InputSelectOption>();
     const current = existing?.regionalAdmin;
@@ -160,7 +180,7 @@ export default function AdminSucursalFormPage() {
       if (!byId.has(user.id)) {
         byId.set(user.id, {
           value: user.id,
-          label: labelFor(user, user.branchId),
+          label: labelFor(user, assignedBranchIdByRegionalAdminId.get(user.id)),
         });
       }
     }
@@ -176,12 +196,23 @@ export default function AdminSucursalFormPage() {
       ...[...byId.values()].sort((a, b) => a.label.localeCompare(b.label)),
     ];
   }, [
+    assignedBranchIdByRegionalAdminId,
     branchNameById,
     existing?.regionalAdmin,
     id,
     loadingRegionalAdmins,
     regionalUsersData,
   ]);
+
+  const assignedRegionalAdminId = existing?.regionalAdminId ?? null;
+  const hasAssignedRegionalAdmin = Boolean(assignedRegionalAdminId);
+  const assignedRegionalAdminLabel = existing?.regionalAdmin
+    ? formatRegionalAdminLabel(existing.regionalAdmin)
+    : regionalAdminOptions.find(
+        (option) => option.value === assignedRegionalAdminId,
+      )?.label ?? "el administrador regional asignado";
+  const unlinkTextMatches =
+    unlinkText.trim() === UNLINK_CONFIRMATION_WORD;
 
   useEffect(() => {
     if (isEditing && existing) {
@@ -304,6 +335,31 @@ export default function AdminSucursalFormPage() {
     setTimeout(() => setCopySuccessMessage(null), 3000);
   };
 
+  const handleConfirmUnlink = async () => {
+    if (!id || !assignedRegionalAdminId || !unlinkTextMatches) return;
+
+    setServerError(null);
+    const currentValues = getValues();
+    try {
+      await updateBranch.mutateAsync({ id, regionalAdminId: null });
+      setValue("regionalAdminId", null, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      await refetch();
+      reset({ ...currentValues, regionalAdminId: null });
+      setUnlinkSuccessMessage(
+        "Administrador regional desvinculado. Ya podés elegir otro.",
+      );
+      setTimeout(() => setUnlinkSuccessMessage(null), 3000);
+    } catch (err) {
+      setServerError(getErrorMessage(err));
+    } finally {
+      setShowUnlinkModal(false);
+      setUnlinkText("");
+    }
+  };
+
   const onSubmit = async (data: BranchFormData) => {
     setServerError(null);
     try {
@@ -403,6 +459,16 @@ export default function AdminSucursalFormPage() {
           </div>
         )}
 
+        {unlinkSuccessMessage && (
+          <div
+            role="status"
+            className="mb-6 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm flex items-center gap-2"
+          >
+            <Check className="w-4 h-4 text-emerald-400" />
+            {unlinkSuccessMessage}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <div className="grid gap-4">
             <Input
@@ -432,24 +498,53 @@ export default function AdminSucursalFormPage() {
               error={errors.phone?.message}
             />
 
-            <div className="grid gap-1.5">
-              <InputSelect
-                label="Administrador regional"
-                value={watched.regionalAdminId ?? ""}
-                onChange={(value) =>
-                  setValue("regionalAdminId", value || null, {
-                    shouldValidate: true,
-                    shouldDirty: true,
-                  })
-                }
-                options={regionalAdminOptions}
-                placeholder="Seleccionar administrador regional"
-                error={errors.regionalAdminId?.message as string}
-              />
-              <p className="text-xs text-white/50">
-                Si no asignás uno, la sucursal usa el administrador de respaldo.
-              </p>
-            </div>
+            {hasAssignedRegionalAdmin ? (
+              <div className="rounded-2xl border border-white/15 bg-black/40 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <UserRound className="w-4 h-4 text-brand" aria-hidden="true" />
+                    <span className="text-xs font-bold tracking-widest text-white/70">
+                      Administrador regional asignado
+                    </span>
+                    <Badge variant="primary">Asignado</Badge>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={() => setShowUnlinkModal(true)}
+                  >
+                    <Unlink className="w-4 h-4" aria-hidden="true" />
+                    Desvincular
+                  </Button>
+                </div>
+                <p className="text-sm font-bold text-white">
+                  {assignedRegionalAdminLabel}
+                </p>
+                <p className="text-xs text-white/50">
+                  Para asignar otro administrador, primero desvinculá al actual.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-1.5">
+                <InputSelect
+                  label="Administrador regional"
+                  value={watched.regionalAdminId ?? ""}
+                  onChange={(value) =>
+                    setValue("regionalAdminId", value || null, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
+                  options={regionalAdminOptions}
+                  placeholder="Seleccionar administrador regional"
+                  error={errors.regionalAdminId?.message as string}
+                />
+                <p className="text-xs text-white/50">
+                  Si no asignás uno, la sucursal usa el administrador de respaldo.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="grid gap-3">
@@ -732,6 +827,38 @@ export default function AdminSucursalFormPage() {
             </div>
           </div>
         </Modal>
+      )}
+
+      {showUnlinkModal && (
+        <ConfirmDialog
+          tone="danger"
+          title="Desvincular administrador regional"
+          message={`¿Desvincular a ${assignedRegionalAdminLabel} de esta sucursal? Podrás asignarlo a otra sucursal después.`}
+          confirmLabel="Desvincular"
+          cancelLabel="Cancelar"
+          confirmDisabled={!unlinkTextMatches}
+          busy={updateBranch.isPending}
+          busyLabel="Desvinculando..."
+          onCancel={() => {
+            setShowUnlinkModal(false);
+            setUnlinkText("");
+          }}
+          onConfirm={handleConfirmUnlink}
+        >
+          <Input
+            label={`Escribí "${UNLINK_CONFIRMATION_WORD}" para confirmar`}
+            value={unlinkText}
+            onChange={(event) => setUnlinkText(event.target.value)}
+            data-autofocus
+            autoComplete="off"
+            placeholder={UNLINK_CONFIRMATION_WORD}
+            error={
+              unlinkText.length > 0 && !unlinkTextMatches
+                ? `Escribí exactamente "${UNLINK_CONFIRMATION_WORD}"`
+                : undefined
+            }
+          />
+        </ConfirmDialog>
       )}
     </div>
   );
