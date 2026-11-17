@@ -6,7 +6,7 @@ import StockBranchSelect from "./shared/StockBranchSelect";
 import { useStockBranchSelection } from "./shared/useStockBranchSelection";
 
 export default function OutOfStockSection() {
-  const { branchId, setBranchId, branchName, branches, ready } =
+  const { branchId, setBranchId, branchName, branches, ready, isRegional } =
     useStockBranchSelection();
 
   const { data, isLoading } = useAdminProducts(
@@ -35,11 +35,13 @@ export default function OutOfStockSection() {
           ) : null}
           .
         </p>
-        <StockBranchSelect
-          value={branchId}
-          branches={branches}
-          onChange={setBranchId}
-        />
+        {!isRegional && (
+          <StockBranchSelect
+            value={branchId}
+            branches={branches}
+            onChange={setBranchId}
+          />
+        )}
       </div>
 
       {isLoading || !ready ? (

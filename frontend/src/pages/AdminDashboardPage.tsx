@@ -15,6 +15,7 @@ import PromotionsReportsSection from "../components/admin/dashboard/promotions/P
 import OrdersReportsSection from "../components/admin/dashboard/orders/OrdersReportsSection";
 import CustomersReportsSection from "../components/admin/dashboard/customers/CustomersReportsSection";
 import { useAuth } from "../context/AuthContext";
+import { isRegionalAdmin } from "../utils/roles";
 
 const TAB_CONTENT: Record<string, ReactNode> = {
   "stock-bajo": <LowStockChart />,
@@ -32,13 +33,18 @@ const BRANCH_TAB_CONTENT: Record<string, ReactNode> = {
 
 function AdminDashboardPage() {
   const { user } = useAuth();
+  const isRegional = isRegionalAdmin(user?.rol);
 
   return (
     <>
       <SectionHeader
         level="h1"
         title={`Hola, ${user?.first_name ?? "Admin"}.`}
-        subtitle="Bienvenido al panel de administración central."
+        subtitle={
+          isRegional
+            ? "Bienvenido al panel de administración de tu sucursal."
+            : "Bienvenido al panel de administración central."
+        }
       />
 
       <div>
@@ -56,13 +62,15 @@ function AdminDashboardPage() {
         content={TAB_CONTENT}
       />
 
-      <ReportSection
-        title="Reportes por sucursal"
-        tabsLabel="Secciones de reportes por sucursal"
-        paramKey="tabSucursal"
-        options={BRANCH_DASHBOARD_TABS}
-        content={BRANCH_TAB_CONTENT}
-      />
+      {!isRegional && (
+        <ReportSection
+          title="Reportes por sucursal"
+          tabsLabel="Secciones de reportes por sucursal"
+          paramKey="tabSucursal"
+          options={BRANCH_DASHBOARD_TABS}
+          content={BRANCH_TAB_CONTENT}
+        />
+      )}
 
       <PromotionsReportsSection />
 

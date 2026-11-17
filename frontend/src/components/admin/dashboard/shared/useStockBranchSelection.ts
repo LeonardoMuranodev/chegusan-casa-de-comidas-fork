@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../../context/AuthContext";
 import { useAdminBranches } from "../../../../hooks/useAdminBranches";
 import type { Branch } from "../../../../types/branch";
+import { isRegionalAdmin } from "../../../../utils/roles";
 
 const EMPTY_BRANCHES: Branch[] = [];
 
@@ -14,6 +15,7 @@ const EMPTY_BRANCHES: Branch[] = [];
  */
 export function useStockBranchSelection() {
   const { user } = useAuth();
+  const isRegional = isRegionalAdmin(user?.rol);
   const { data, isLoading } = useAdminBranches({ limit: 100, isActive: true });
   const branches = data?.data ?? EMPTY_BRANCHES;
   const [branchId, setBranchId] = useState("");
@@ -41,5 +43,6 @@ export function useStockBranchSelection() {
     branches,
     ready: Boolean(branchId),
     isLoadingBranches: isLoading,
+    isRegional,
   };
 }

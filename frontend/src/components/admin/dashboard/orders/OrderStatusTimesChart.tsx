@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -12,7 +11,7 @@ import {
   useOrderStatusTimes,
   type OrderStatusTimesResponse,
 } from '../../../../services/reports/orders';
-import { useAdminBranches } from '../../../../hooks/useAdminBranches';
+import { useReportBranchScope } from '../shared/useReportBranchScope';
 import PeriodSelector, { periodDescription } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
 import ReportSelect from '../shared/ReportSelect';
@@ -63,13 +62,17 @@ function EmptyChart({ message }: { message: string }) {
 export default function OrderStatusTimesChart() {
   const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
     useReportPeriodParams();
-  const [branchId, setBranchId] = useState<string>('');
-
-  const { data: branches } = useAdminBranches({ page: 1, limit: 100 });
-  const branchOptions = branches?.data ?? [];
+  const {
+    branches: branchOptions,
+    branchId,
+    setBranchId,
+    isRegional,
+    queryBranchId,
+    branchLabel,
+  } = useReportBranchScope();
 
   const { data, isLoading, isError } = useOrderStatusTimes({
-    branchId: branchId || undefined,
+    branchId: queryBranchId,
     period,
     month: period === 'day' ? undefined : month,
     week: period === 'week' ? week : undefined,
@@ -77,12 +80,7 @@ export default function OrderStatusTimesChart() {
 
   const stageRows = buildStageRows(data);
   const label = periodDescription(period, month, week);
-  const selectedBranchName =
-    branchOptions.find((branch) => branch.id === branchId)?.name ??
-    (branchId ? data?.scope.branchName : undefined);
-  const scopeName = selectedBranchName
-    ? `sucursal ${selectedBranchName}`
-    : 'todas las sucursales';
+  const scopeName = branchLabel;
   const stageHeight = Math.max(180, stageRows.length * 42 + 32);
 
   return (
@@ -95,19 +93,21 @@ export default function OrderStatusTimesChart() {
           {data ? ` (${data.scope.ordersCount} pedidos entregados).` : '.'}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <ReportSelect
-            label="Sucursal"
-            value={branchId}
-            onChange={setBranchId}
-            options={[
-              { value: '', label: 'Todas las sucursales' },
-              ...branchOptions.map((branch) => ({
-                value: branch.id,
-                label: branch.name,
-              })),
-            ]}
-            ariaLabel="Filtrar tiempos por sucursal"
-          />
+          {!isRegional && (
+            <ReportSelect
+              label="Sucursal"
+              value={branchId}
+              onChange={setBranchId}
+              options={[
+                { value: '', label: 'Todas las sucursales' },
+                ...branchOptions.map((branch) => ({
+                  value: branch.id,
+                  label: branch.name,
+                })),
+              ]}
+              ariaLabel="Filtrar tiempos por sucursal"
+            />
+          )}
           <PeriodSelector
             period={period}
             month={month}

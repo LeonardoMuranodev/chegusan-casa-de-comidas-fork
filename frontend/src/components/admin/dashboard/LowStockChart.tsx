@@ -17,7 +17,7 @@ const THRESHOLDS = [5, 10, 20];
 
 export default function LowStockChart() {
   const [threshold, setThreshold] = useState<number>(10);
-  const { branchId, setBranchId, branchName, branches, ready } =
+  const { branchId, setBranchId, branchName, branches, ready, isRegional } =
     useStockBranchSelection();
 
   const { data, isLoading } = useAdminProducts(
@@ -52,11 +52,13 @@ export default function LowStockChart() {
           , ordenados de menor a mayor.
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <StockBranchSelect
-            value={branchId}
-            branches={branches}
-            onChange={setBranchId}
-          />
+          {!isRegional && (
+            <StockBranchSelect
+              value={branchId}
+              branches={branches}
+              onChange={setBranchId}
+            />
+          )}
           <div
             className="flex items-center gap-1 rounded-full bg-white/10 border-1.5 border-cream/15 p-1"
             role="group"
