@@ -16,9 +16,11 @@ import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
+import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
 import { useConfirm } from "../../hooks/useConfirm";
 import { useScrollLock } from "../../hooks/useScrollLock";
+import { isGlobalAdmin } from "../../utils/roles";
 import { getErrorMessage } from "../../services/api";
 import {
   CURRENCY_SYMBOL,
@@ -42,6 +44,7 @@ const STATUS_FILTERS = [
 ];
 
 export default function AdminCuponesPage() {
+  const { user } = useAuth();
   const { alert } = useModal();
   const { confirmDelete } = useConfirm();
   const [page, setPage] = useState(1);
@@ -266,6 +269,9 @@ export default function AdminCuponesPage() {
               {data.data.map((coupon) => {
                 const isExpired = coupon.endDate && new Date().toISOString().split("T")[0] > coupon.endDate;
                 const isLimitReached = coupon.maxUsesGlobal != null && coupon.currentUses >= coupon.maxUsesGlobal;
+                const canManageCoupon =
+                  isGlobalAdmin(user?.rol) ||
+                  coupon.branchId === user?.branchId;
 
                 return (
                   <div
@@ -328,8 +334,22 @@ export default function AdminCuponesPage() {
                     <div role="cell">
                       <button
                         type="button"
-                        onClick={() => handleToggle(coupon)}
-                        className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer group"
+                        onClick={
+                          canManageCoupon
+                            ? () => handleToggle(coupon)
+                            : undefined
+                        }
+                        disabled={!canManageCoupon}
+                        title={
+                          canManageCoupon
+                            ? undefined
+                            : "Los cupones globales solo los administra el administrador general."
+                        }
+                        className={`flex items-center gap-1.5 text-xs font-semibold ${
+                          canManageCoupon
+                            ? "cursor-pointer group"
+                            : "cursor-default opacity-70"
+                        }`}
                       >
                         {coupon.isActive ? (
                           <>
@@ -346,22 +366,26 @@ export default function AdminCuponesPage() {
                     </div>
 
                     <div role="cell" className="text-right">
-                      <RowActions
-                        label="Acciones de cupón"
-                        items={[
-                          {
-                            label: "Editar",
-                            icon: <Edit2 className="w-4 h-4" />,
-                            onClick: () => openEditModal(coupon),
-                          },
-                          {
-                            label: "Eliminar",
-                            icon: <Trash2 className="w-4 h-4" />,
-                            danger: true,
-                            onClick: () => handleDelete(coupon),
-                          },
-                        ]}
-                      />
+                      {canManageCoupon ? (
+                        <RowActions
+                          label="Acciones de cupón"
+                          items={[
+                            {
+                              label: "Editar",
+                              icon: <Edit2 className="w-4 h-4" />,
+                              onClick: () => openEditModal(coupon),
+                            },
+                            {
+                              label: "Eliminar",
+                              icon: <Trash2 className="w-4 h-4" />,
+                              danger: true,
+                              onClick: () => handleDelete(coupon),
+                            },
+                          ]}
+                        />
+                      ) : (
+                        <span className="text-cream/35">—</span>
+                      )}
                     </div>
                   </div>
                 );

@@ -12,7 +12,7 @@ import {
   useOrderStatusTimes,
   type OrderStatusTimesResponse,
 } from '../../../../services/reports/orders';
-import { useBranches } from '../../../../services/branches';
+import { useAdminBranches } from '../../../../hooks/useAdminBranches';
 import PeriodSelector, { periodDescription } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
 import ReportSelect from '../shared/ReportSelect';
@@ -65,7 +65,7 @@ export default function OrderStatusTimesChart() {
     useReportPeriodParams();
   const [branchId, setBranchId] = useState<string>('');
 
-  const { data: branches } = useBranches({ page: 1, limit: 100 });
+  const { data: branches } = useAdminBranches({ page: 1, limit: 100 });
   const branchOptions = branches?.data ?? [];
 
   const { data, isLoading, isError } = useOrderStatusTimes({

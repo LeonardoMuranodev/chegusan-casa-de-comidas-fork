@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useBranchProducts } from "../../../../services/reports/branches";
-import { useBranches } from "../../../../services/branches";
+import { useAdminBranches } from "../../../../hooks/useAdminBranches";
 import PeriodSelector, {
   currentMonth,
   currentWeek,
@@ -44,7 +44,7 @@ export default function ProductsByBranchChart() {
   const [month, setMonth] = useState(currentMonth);
   const [week, setWeek] = useState(currentWeek);
 
-  const { data: branches } = useBranches({ page: 1, limit: 100 });
+  const { data: branches } = useAdminBranches({ page: 1, limit: 100 });
   const branchOptions = branches?.data ?? [];
   const effectiveBranchId = mode === "branch" ? branchId || branchOptions[0]?.id : undefined;
 

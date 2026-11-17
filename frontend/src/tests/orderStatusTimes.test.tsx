@@ -11,6 +11,10 @@ import { useOrderStatusTimes } from '../services/reports/orders';
 import { useBranches } from '../services/branches';
 import type { OrderStatusTimesResponse } from '../services/reports/orders';
 
+vi.mock("../context/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "1", rol: "administrador" } }),
+}));
+
 vi.mock('../services/reports/orders', async () => {
   const actual = await vi.importActual<
     typeof import('../services/reports/orders')

@@ -7,6 +7,10 @@ import { useBranches } from "../services/branches";
 import { useCategories } from "../services/categories";
 import { useBranchStock, useUpdateBranchStock } from "../services/branchStock";
 
+vi.mock("../context/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "1", rol: "administrador" } }),
+}));
+
 vi.mock("../context/ModalContext", () => ({ useModal: vi.fn() }));
 vi.mock("../services/branches", () => ({ useBranches: vi.fn() }));
 vi.mock("../services/categories", () => ({ useCategories: vi.fn() }));

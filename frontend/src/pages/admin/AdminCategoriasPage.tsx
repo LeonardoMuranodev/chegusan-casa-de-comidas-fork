@@ -9,9 +9,11 @@ import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
+import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
 import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
+import { isGlobalAdmin } from "../../utils/roles";
 import {
   useCategories,
   useSetCategoryActive,
@@ -30,6 +32,8 @@ const STATUS_FILTERS = [
 
 export default function AdminCategoriasPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const canManage = isGlobalAdmin(user?.rol);
   const { alert } = useModal();
   const { confirmAction } = useConfirm();
 
@@ -116,17 +120,23 @@ export default function AdminCategoriasPage() {
       <SectionHeader
         level="h1"
         title="Categorías"
-        subtitle="Organizá las categorías del menú."
+        subtitle={
+          canManage
+            ? "Organizá las categorías del menú."
+            : "Consultá el catálogo global de categorías."
+        }
         action={
-          <Button
-            to="/admin/categorias/nuevo"
-            variant="primary"
-            size="md"
-            className="self-start"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Nueva categoría
-          </Button>
+          canManage ? (
+            <Button
+              to="/admin/categorias/nuevo"
+              variant="primary"
+              size="md"
+              className="self-start"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Nueva categoría
+            </Button>
+          ) : undefined
         }
       />
 
@@ -222,53 +232,57 @@ export default function AdminCategoriasPage() {
               role="cell"
               className="col-span-2 md:col-span-1 flex items-center justify-end gap-1"
             >
-              <RowActions
-                label={`Acciones de ${category.name}`}
-                items={[
-                  {
-                    label: "Editar",
-                    icon: (
-                      <Pencil className="w-4 h-4" aria-hidden="true" />
-                    ),
-                    to: `/admin/categorias/${category.id}/editar`,
-                  },
-                  ...(category.isActive
-                    ? [
-                        {
-                          label: "Desactivar",
-                          icon: (
-                            <ToggleLeft
-                              className="w-4 h-4"
-                              aria-hidden="true"
-                            />
-                          ),
-                          onClick: () =>
-                            handleSetStatus({
-                              id: category.id,
-                              name: category.name,
-                              active: true,
-                            }),
-                        },
-                      ]
-                    : [
-                        {
-                          label: "Activar",
-                          icon: (
-                            <ToggleRight
-                              className="w-4 h-4"
-                              aria-hidden="true"
-                            />
-                          ),
-                          onClick: () =>
-                            handleSetStatus({
-                              id: category.id,
-                              name: category.name,
-                              active: false,
-                            }),
-                        },
-                      ]),
-                ]}
-              />
+              {canManage ? (
+                <RowActions
+                  label={`Acciones de ${category.name}`}
+                  items={[
+                    {
+                      label: "Editar",
+                      icon: (
+                        <Pencil className="w-4 h-4" aria-hidden="true" />
+                      ),
+                      to: `/admin/categorias/${category.id}/editar`,
+                    },
+                    ...(category.isActive
+                      ? [
+                          {
+                            label: "Desactivar",
+                            icon: (
+                              <ToggleLeft
+                                className="w-4 h-4"
+                                aria-hidden="true"
+                              />
+                            ),
+                            onClick: () =>
+                              handleSetStatus({
+                                id: category.id,
+                                name: category.name,
+                                active: true,
+                              }),
+                          },
+                        ]
+                      : [
+                          {
+                            label: "Activar",
+                            icon: (
+                              <ToggleRight
+                                className="w-4 h-4"
+                                aria-hidden="true"
+                              />
+                            ),
+                            onClick: () =>
+                              handleSetStatus({
+                                id: category.id,
+                                name: category.name,
+                                active: false,
+                              }),
+                          },
+                        ]),
+                  ]}
+                />
+              ) : (
+                <span className="text-cream/35">—</span>
+              )}
             </div>
           </div>
         ))}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../../context/AuthContext";
-import { useBranches } from "../../../../services/branches";
+import { useAdminBranches } from "../../../../hooks/useAdminBranches";
 import type { Branch } from "../../../../types/branch";
 
 const EMPTY_BRANCHES: Branch[] = [];
@@ -14,7 +14,7 @@ const EMPTY_BRANCHES: Branch[] = [];
  */
 export function useStockBranchSelection() {
   const { user } = useAuth();
-  const { data, isLoading } = useBranches({ limit: 100, isActive: true });
+  const { data, isLoading } = useAdminBranches({ limit: 100, isActive: true });
   const branches = data?.data ?? EMPTY_BRANCHES;
   const [branchId, setBranchId] = useState("");
 

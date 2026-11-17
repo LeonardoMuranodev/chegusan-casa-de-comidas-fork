@@ -11,6 +11,10 @@ import {
 } from "../services/promotions";
 import type { Promotion } from "../types/promotion";
 
+vi.mock("../context/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "1", rol: "administrador" } }),
+}));
+
 vi.mock("../context/ModalContext", () => ({ useModal: vi.fn() }));
 vi.mock("../services/branches", () => ({
   useBranches: vi.fn(() => ({ data: { data: [] } })),

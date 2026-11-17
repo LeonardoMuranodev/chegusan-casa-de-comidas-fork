@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { usePromotionsTopRevenue } from '../../../../services/reports/promotions';
-import { useBranches } from '../../../../services/branches';
+import { useAdminBranches } from '../../../../hooks/useAdminBranches';
 import { formatCurrency, formatCurrencyShort, truncateName } from '../../../../utils/format';
 import PeriodSelector, {
   currentMonth,
@@ -18,7 +18,7 @@ export default function PromotionsTopRevenueChart() {
   const [week, setWeek] = useState(currentWeek);
   const [branchId, setBranchId] = useState<string>('');
 
-  const { data: branches } = useBranches({ page: 1, limit: 100 });
+  const { data: branches } = useAdminBranches({ page: 1, limit: 100 });
   const branchOptions = branches?.data ?? [];
   const selectedBranchName = branchOptions.find((b) => b.id === branchId)?.name;
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { usePromotionsSalesImpact } from '../../../../services/reports/promotions';
 import { usePromotionsMoreUsed } from '../../../../services/reports/promotions';
-import { useBranches } from '../../../../services/branches';
+import { useAdminBranches } from '../../../../hooks/useAdminBranches';
 import { formatCurrency, formatCurrencyShort } from '../../../../utils/format';
 import PeriodSelector, {
   currentMonth,
@@ -20,7 +20,7 @@ export default function PromotionsSalesImpactChart() {
   const [branchId, setBranchId] = useState<string>('');
   const [promotionId, setPromotionId] = useState<string | undefined>();
 
-  const { data: branches } = useBranches({ page: 1, limit: 100 });
+  const { data: branches } = useAdminBranches({ page: 1, limit: 100 });
   const branchOptions = branches?.data ?? [];
   const selectedBranchName = branchOptions.find((b) => b.id === branchId)?.name;
 

@@ -7,10 +7,12 @@ import EmptyState from "../../components/ui/EmptyState";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import SectionHeader from "../../components/ui/SectionHeader";
+import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
 import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
-import { useBranches } from "../../services/branches";
+import { isGlobalAdmin } from "../../utils/roles";
+import { useAdminBranches } from "../../hooks/useAdminBranches";
 import {
   useDeletePromotion,
   usePromotions,
@@ -30,6 +32,8 @@ const ACTIVE_FILTERS = [
 export default function AdminPromocionesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canManage = isGlobalAdmin(user?.rol);
   const { alert } = useModal();
   const { confirmAction, confirmDelete } = useConfirm();
 
@@ -38,14 +42,14 @@ export default function AdminPromocionesPage() {
   const isActive = searchParams.get("isActive");
   const branchId = searchParams.get("branchId") || "";
 
+  const { branches, isRegional } = useAdminBranches({ limit: 100, isActive: true });
+
   const { data, isLoading, error, refetch } = usePromotions({
     page,
     limit,
     isActive: isActive && isActive !== "" ? isActive === "true" : undefined,
-    branchId: branchId || undefined,
+    branchId: isRegional ? undefined : branchId || undefined,
   });
-
-  const { data: branchesData } = useBranches({ limit: 100, isActive: true });
 
   const deletePromotion = useDeletePromotion();
   const updatePromotion = useUpdatePromotion();
@@ -112,17 +116,23 @@ export default function AdminPromocionesPage() {
       <SectionHeader
         level="h1"
         title="Promociones"
-        subtitle="Creá y administrá las promociones."
+        subtitle={
+          canManage
+            ? "Creá y administrá las promociones."
+            : "Consultá las promociones globales y de tu sucursal."
+        }
         action={
-          <Button
-            to="/admin/promociones/nuevo"
-            variant="primary"
-            size="md"
-            className="self-start"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Nueva promoción
-          </Button>
+          canManage ? (
+            <Button
+              to="/admin/promociones/nuevo"
+              variant="primary"
+              size="md"
+              className="self-start"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Nueva promoción
+            </Button>
+          ) : undefined
         }
       />
 
@@ -140,21 +150,23 @@ export default function AdminPromocionesPage() {
           containerClassName="w-full sm:w-auto sm:min-w-[215px]"
         />
 
-        <InputSelect
-          value={branchId}
-          onChange={(value) => updateParam("branchId", value)}
-          aria-label="Filtrar por sucursal"
-          options={[
-            { value: "", label: "Todas las sucursales" },
-            ...(branchesData?.data.map((branch) => ({
-              value: branch.id,
-              label: branch.name,
-            })) || []),
-          ]}
-          placeholder="Todas las sucursales"
-          size="sm"
-          containerClassName="w-full sm:w-auto sm:min-w-[215px]"
-        />
+        {!isRegional && (
+          <InputSelect
+            value={branchId}
+            onChange={(value) => updateParam("branchId", value)}
+            aria-label="Filtrar por sucursal"
+            options={[
+              { value: "", label: "Todas las sucursales" },
+              ...branches.map((branch) => ({
+                value: branch.id,
+                label: branch.name,
+              })),
+            ]}
+            placeholder="Todas las sucursales"
+            size="sm"
+            containerClassName="w-full sm:w-auto sm:min-w-[215px]"
+          />
+        )}
       </div>
 
       {isLoading ? (
@@ -194,16 +206,25 @@ export default function AdminPromocionesPage() {
                 imageUrl={promo.imageUrl}
                 isActive={promo.isActive}
                 branchName={promo.branch?.name ?? "Global"}
-              onEdit={() => navigate(`/admin/promociones/${promo.id}/editar`)}
-              onToggleActive={() =>
-                handleToggleActive({
-                  id: promo.id,
-                  name: promo.name,
-                  isActive: promo.isActive,
-                })
+              onEdit={
+                canManage
+                  ? () => navigate(`/admin/promociones/${promo.id}/editar`)
+                  : undefined
               }
-              onDelete={() =>
-                handleDelete({ id: promo.id, name: promo.name })
+              onToggleActive={
+                canManage
+                  ? () =>
+                      handleToggleActive({
+                        id: promo.id,
+                        name: promo.name,
+                        isActive: promo.isActive,
+                      })
+                  : undefined
+              }
+              onDelete={
+                canManage
+                  ? () => handleDelete({ id: promo.id, name: promo.name })
+                  : undefined
               }
             />
           ))}
