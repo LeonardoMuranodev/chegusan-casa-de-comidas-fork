@@ -28,6 +28,8 @@ vi.mock("../components/map/leafletIcons", () => ({ branchIconActive: {} }));
 
 const REGIONAL_ROLE_ID = "11111111-1111-4111-8111-111111111111";
 const REGIONAL_ADMIN_ID = "22222222-2222-4222-8222-222222222222";
+const ASSIGNED_ADMIN_ID = "33333333-3333-4333-8333-333333333333";
+const ASSIGNED_BRANCH_ID = "44444444-4444-4444-8444-444444444444";
 
 const createBranchMock = vi.fn();
 
@@ -42,7 +44,15 @@ beforeEach(() => {
     refetch: vi.fn(),
   } as never);
   vi.mocked(useBranches).mockReturnValue({
-    data: { data: [], pagination: { page: 1, limit: 50, total: 0, totalPages: 0 } },
+    data: {
+      data: [
+        {
+          id: ASSIGNED_BRANCH_ID,
+          name: "Sucursal Norte",
+        },
+      ],
+      pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+    },
   } as never);
   vi.mocked(useCreateBranch).mockReturnValue({
     mutateAsync: createBranchMock,
@@ -80,8 +90,23 @@ beforeEach(() => {
             updatedAt: "",
           },
         },
+        {
+          id: ASSIGNED_ADMIN_ID,
+          first_name: "Luis",
+          last_name: "Regional",
+          email: "luis@example.com",
+          roleId: REGIONAL_ROLE_ID,
+          branchId: ASSIGNED_BRANCH_ID,
+          isActive: true,
+          role: {
+            id: REGIONAL_ROLE_ID,
+            name: "administrador regional",
+            createdAt: "",
+            updatedAt: "",
+          },
+        },
       ],
-      pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+      pagination: { page: 1, limit: 100, total: 2, totalPages: 1 },
     },
     isLoading: false,
   } as never);
@@ -120,5 +145,22 @@ describe("AdminSucursalFormPage", () => {
     expect(createBranchMock.mock.calls[0][0]).toMatchObject({
       regionalAdminId: REGIONAL_ADMIN_ID,
     });
+  });
+
+  it("muestra también a los administradores regionales asignados a otra sucursal", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <AdminSucursalFormPage />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole("button", { name: /sin asignar/i }));
+
+    expect(
+      await screen.findByRole("option", {
+        name: /Luis Regional.*ya asignado a Sucursal Norte/i,
+      }),
+    ).toBeTruthy();
   });
 });

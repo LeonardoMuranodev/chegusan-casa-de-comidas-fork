@@ -76,9 +76,15 @@ vi.mock("../components/admin/dashboard/shared/ReportSection", () => ({
   ),
 }));
 
-function mockUser(rol: string) {
+function mockUser(rol: string, overrides: Record<string, string> = {}) {
   vi.mocked(useAuth).mockReturnValue({
-    user: { id: "1", first_name: "Ana", email: "ana@mail.com", rol },
+    user: {
+      id: "1",
+      first_name: "Ana",
+      email: "ana@mail.com",
+      rol,
+      ...overrides,
+    },
     isAuthenticated: true,
     loading: false,
     login: vi.fn(),
@@ -105,6 +111,18 @@ describe("dashboard del administrador regional", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Reportes por sucursal")).not.toBeInTheDocument();
     expect(screen.getByText("Reportes")).toBeInTheDocument();
+  });
+
+  it("muestra el nombre completo y el rol del usuario autenticado", () => {
+    mockUser("administrador regional", { last_name: "Pérez" });
+    render(
+      <MemoryRouter>
+        <AdminDashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText(/sesión iniciada:/i)).toHaveTextContent("Ana Pérez");
+    expect(screen.getByText("Admin regional")).toBeInTheDocument();
   });
 
   it("mantiene la sección comparativa para el administrador general", () => {

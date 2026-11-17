@@ -126,6 +126,14 @@ export default function AdminSucursalFormPage() {
     [branchesData, id],
   );
 
+  const branchNameById = useMemo(
+    () =>
+      new Map(
+        (branchesData?.data ?? []).map((branch) => [branch.id, branch.name]),
+      ),
+    [branchesData],
+  );
+
   const regionalAdminOptions = useMemo<InputSelectOption[]>(() => {
     const byId = new Map<string, InputSelectOption>();
     const current = existing?.regionalAdmin;
@@ -136,27 +144,44 @@ export default function AdminSucursalFormPage() {
       });
     }
 
+    const labelFor = (
+      user: RegionalAdminOptionSource,
+      assignedBranchId?: string | null,
+    ) => {
+      const label = formatRegionalAdminLabel(user);
+      if (!assignedBranchId || assignedBranchId === id) return label;
+      const branchName = branchNameById.get(assignedBranchId);
+      return `${label} (ya asignado${branchName ? ` a ${branchName}` : ""})`;
+    };
+
     for (const user of regionalUsersData?.data ?? []) {
-      if (user.role.name !== ROLES.REGIONAL_ADMIN) continue;
-      if (user.branchId && user.branchId !== id) continue;
+      if (user.role?.name !== ROLES.REGIONAL_ADMIN) continue;
+      if (!user.isActive) continue;
       if (!byId.has(user.id)) {
         byId.set(user.id, {
           value: user.id,
-          label: formatRegionalAdminLabel(user),
+          label: labelFor(user, user.branchId),
         });
       }
     }
 
+    const emptyLabel = loadingRegionalAdmins
+      ? "Cargando administradores regionales…"
+      : byId.size === 0
+        ? "No hay administradores regionales activos"
+        : "Sin asignar (usa administrador de respaldo)";
+
     return [
-      {
-        value: "",
-        label: loadingRegionalAdmins
-          ? "Cargando administradores regionales…"
-          : "Sin asignar (usa administrador de respaldo)",
-      },
+      { value: "", label: emptyLabel },
       ...[...byId.values()].sort((a, b) => a.label.localeCompare(b.label)),
     ];
-  }, [existing?.regionalAdmin, id, loadingRegionalAdmins, regionalUsersData]);
+  }, [
+    branchNameById,
+    existing?.regionalAdmin,
+    id,
+    loadingRegionalAdmins,
+    regionalUsersData,
+  ]);
 
   useEffect(() => {
     if (isEditing && existing) {
