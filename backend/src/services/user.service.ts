@@ -35,12 +35,14 @@ const USER_ATTRIBUTES = [
 ];
 
 const ROLE_INCLUDE = { model: Role, as: 'role', attributes: ['id', 'name'] };
+const BRANCH_INCLUDE = { model: Branch, as: 'branch', attributes: ['id', 'name'] };
 
-const assertRoleExists = async (roleId: string): Promise<void> => {
-    const role = await Role.findByPk(roleId, { attributes: ['id'] });
+const assertRoleExists = async (roleId: string): Promise<Role> => {
+    const role = await Role.findByPk(roleId, { attributes: ['id', 'name'] });
     if (!role) {
         throw new ApiError('ROLE_NOT_FOUND', 'El rol especificado no existe.', 400);
     }
+    return role;
 };
 
 const assertEmailAvailable = async (email: string, excludeId?: string): Promise<void> => {
@@ -91,7 +93,7 @@ export const listUsers = async (query: ListUsersQuery) => {
     const { rows, count } = await User.findAndCountAll({
         where,
         attributes: USER_ATTRIBUTES,
-        include: [ROLE_INCLUDE],
+        include: [ROLE_INCLUDE, BRANCH_INCLUDE],
         order: [['createdAt', 'DESC']],
         limit,
         offset: (page - 1) * limit,
@@ -101,7 +103,7 @@ export const listUsers = async (query: ListUsersQuery) => {
 };
 
 export const getUserById = async (id: string) => {
-    const user = await User.findByPk(id, { attributes: USER_ATTRIBUTES, include: [ROLE_INCLUDE] });
+    const user = await User.findByPk(id, { attributes: USER_ATTRIBUTES, include: [ROLE_INCLUDE, BRANCH_INCLUDE] });
     if (!user) {
         throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.');
     }
@@ -125,7 +127,10 @@ export const getUserById = async (id: string) => {
 };
 
 export const createUser = async (input: CreateUserInput) => {
-    await assertRoleExists(input.roleId);
+    const role = await assertRoleExists(input.roleId);
+    if (role.name === 'administrador regional' && !input.branchId) {
+        throw new ApiError('BRANCH_REQUIRED', 'Debes especificar una sucursal para el Administrador Regional.', 400);
+    }
     await assertEmailAvailable(input.email);
 
     const password = await hashPassword(input.password);
@@ -171,13 +176,19 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
     }
 
     if (input.roleId) {
-        await assertRoleExists(input.roleId);
+        const role = await assertRoleExists(input.roleId);
         if ((await getRoleId(id)) !== input.roleId && (await isAdmin(id))) {
             await assertNotLastAdmin(id);
+        }
+        if (role.name === 'administrador regional' && !input.branchId && !user.branchId) {
+            throw new ApiError('BRANCH_REQUIRED', 'Debes especificar una sucursal para el Administrador Regional.', 400);
         }
     }
 
     const data: Record<string, unknown> = { ...input };
+    if (input.branchId !== undefined) {
+        data.branchId = await resolveBranchId(input.branchId);
+    }
     if (data.password && typeof data.password === 'string' && data.password.trim() !== '') {
         data.password = await hashPassword(data.password as string);
     } else {

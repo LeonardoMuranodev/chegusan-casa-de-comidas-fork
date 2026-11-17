@@ -128,6 +128,7 @@ export default function AdminUsuariosPage() {
   const getRoleName = (roleName: string) => {
     const map: Record<string, string> = {
       administrador: "Admin",
+      "administrador regional": "Admin Regional",
       usuario: "Usuario",
     };
     return map[roleName] || roleName;
@@ -252,7 +253,7 @@ export default function AdminUsuariosPage() {
                   >
                     {user.email}
                   </div>
-                  <div role="cell">
+                  <div role="cell" className="flex flex-col items-start gap-1 min-w-0">
                     <Badge
                       variant={
                         user.role.name === "administrador"
@@ -262,6 +263,14 @@ export default function AdminUsuariosPage() {
                     >
                       {getRoleName(user.role.name)}
                     </Badge>
+                    {user.role.name === "administrador regional" && user.branch?.name && (
+                      <span
+                        className="text-xs text-cream/70 font-medium truncate max-w-full"
+                        title={`Sucursal: ${user.branch.name}`}
+                      >
+                        {user.branch.name}
+                      </span>
+                    )}
                   </div>
                   <div role="cell" className="hidden md:block">
                     <Badge variant={getStatusVariant(user.isActive)}>

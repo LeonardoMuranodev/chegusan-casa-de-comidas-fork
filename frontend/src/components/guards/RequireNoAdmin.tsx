@@ -18,7 +18,7 @@ function RequireNoAdmin({ children }: RequireNoAdminProps) {
     return <PageLoaderSkeleton />;
   }
 
-  if (user?.rol === "administrador") {
+  if (user?.rol === "administrador" || user?.rol === "administrador regional") {
     return <Navigate to="/admin" replace />;
   }
 

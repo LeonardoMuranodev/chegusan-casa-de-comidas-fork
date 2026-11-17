@@ -27,6 +27,7 @@ export interface AdminUser {
   createdAt: string;
   updatedAt: string;
   role: Role;
+  branch?: { id: string; name: string } | null;
 }
 
 export interface Pagination {

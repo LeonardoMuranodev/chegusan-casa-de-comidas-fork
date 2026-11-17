@@ -88,7 +88,7 @@ import { createIngredientSchema, ingredientParamsSchema, ingredientQuerySchema, 
 const router = Router();
 
 // Todo el panel de administración exige sesión con rol administrador
-router.use(requireAuth, requireRole(['administrador']));
+router.use(requireAuth, requireRole(['administrador', 'administrador regional']));
 
 /**
  * @swagger

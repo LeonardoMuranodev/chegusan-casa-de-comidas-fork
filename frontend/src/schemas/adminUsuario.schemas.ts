@@ -34,6 +34,12 @@ const commonUserSchema = {
   roleId: z
     .string({ required_error: "Seleccioná un rol" })
     .uuid({ message: "Seleccioná un rol válido" }),
+  branchId: z
+    .string()
+    .uuid("Seleccioná una sucursal válida")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
   isActive: z.boolean(),
   street: z
     .string()

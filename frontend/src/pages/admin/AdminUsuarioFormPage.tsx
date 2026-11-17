@@ -15,6 +15,7 @@ import AddressFields from "../../components/AddressFields";
 import AddressMapField from "../../components/map/AddressMapField";
 import { getApiError, getErrorMessage } from "../../services/api";
 import { useCreateUser, useRoles } from "../../services/admin";
+import { usePublicBranches } from "../../services/branches";
 
 import { createSchema, type CreateFormData } from "../../schemas/adminUsuario.schemas";
 
@@ -23,6 +24,7 @@ export default function AdminUsuarioFormPage() {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const { data: roles } = useRoles();
+  const { data: branchesData } = usePublicBranches({ limit: 100, isActive: true });
   const createUser = useCreateUser();
 
   const {
@@ -46,12 +48,28 @@ export default function AdminUsuarioFormPage() {
     },
   });
 
+  const selectedRoleId = watch("roleId");
+  const selectedRole = roles?.find((r) => r.id === selectedRoleId);
+  const isRegionalAdmin = selectedRole?.name?.toLowerCase() === "administrador regional";
+
   const onSubmit = async (data: CreateFormData) => {
     setServerError(null);
 
+    if (isRegionalAdmin && (!data.branchId || data.branchId.trim() === "")) {
+      setError("branchId", {
+        type: "manual",
+        message: "Debes seleccionar una sucursal para el Administrador Regional.",
+      });
+      return;
+    }
+
     try {
+      const payload = {
+        ...data,
+        branchId: isRegionalAdmin ? data.branchId : undefined,
+      };
       await createUser.mutateAsync(
-        data as Parameters<typeof createUser.mutateAsync>[0],
+        payload as Parameters<typeof createUser.mutateAsync>[0],
       );
       navigate("/admin/usuarios");
     } catch (err) {
@@ -66,6 +84,7 @@ export default function AdminUsuarioFormPage() {
               email: "email",
               password: "password",
               roleId: "roleId",
+              branchId: "branchId",
               street: "street",
               number: "number",
               city: "city",
@@ -86,6 +105,9 @@ export default function AdminUsuarioFormPage() {
           setServerError("Por favor, revisa los campos marcados en rojo.");
         } else if (apiError.code === "EMAIL_ALREADY_EXISTS") {
           setError("email", { type: "server", message: apiError.message });
+          setServerError("Por favor, revisa los campos marcados en rojo.");
+        } else if (apiError.code === "BRANCH_REQUIRED") {
+          setError("branchId", { type: "server", message: apiError.message });
           setServerError("Por favor, revisa los campos marcados en rojo.");
         } else {
           setServerError(apiError.message);
@@ -189,19 +211,56 @@ export default function AdminUsuarioFormPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+          <div
+            className={`grid grid-cols-1 ${
+              isRegionalAdmin ? "md:grid-cols-3" : "md:grid-cols-2"
+            } gap-4 items-start`}
+          >
             <InputSelect
               label="Rol"
               required
               value={watch("roleId") ?? ""}
-              onChange={(value) => setValue("roleId", value, { shouldValidate: true })}
+              onChange={(value) => {
+                setValue("roleId", value, { shouldValidate: true });
+                const r = roles?.find((item) => item.id === value);
+                if (r?.name?.toLowerCase() !== "administrador regional") {
+                  setValue("branchId", null, { shouldValidate: false });
+                }
+              }}
               options={
-                roles?.map((role) => ({ value: role.id, label: role.name })) || []
+                roles?.map((role) => ({
+                  value: role.id,
+                  label:
+                    role.name.toLowerCase() === "administrador regional"
+                      ? "Administrador Regional"
+                      : role.name.charAt(0).toUpperCase() + role.name.slice(1),
+                })) || []
               }
               placeholder="Seleccionar rol"
               size="md"
               error={errors.roleId?.message as string}
             />
+
+            {isRegionalAdmin && (
+              <InputSelect
+                label="Sucursal asignada *"
+                required
+                value={watch("branchId") ?? ""}
+                onChange={(value) =>
+                  setValue("branchId", value, { shouldValidate: true })
+                }
+                options={
+                  branchesData?.data.map((b) => ({
+                    value: b.id,
+                    label: b.name,
+                  })) || []
+                }
+                placeholder="Seleccionar sucursal"
+                size="md"
+                error={errors.branchId?.message as string}
+              />
+            )}
+
             <Input
               label="Fecha de nacimiento *"
               type="date"
