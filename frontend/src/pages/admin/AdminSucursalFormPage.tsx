@@ -57,6 +57,7 @@ type RegionalAdminOptionSource = {
   first_name: string;
   last_name: string;
   email: string;
+  branchId?: string | null;
 };
 
 const formatRegionalAdminLabel = (user: RegionalAdminOptionSource) =>
@@ -180,7 +181,10 @@ export default function AdminSucursalFormPage() {
       if (!byId.has(user.id)) {
         byId.set(user.id, {
           value: user.id,
-          label: labelFor(user, assignedBranchIdByRegionalAdminId.get(user.id)),
+          label: labelFor(
+            user,
+            assignedBranchIdByRegionalAdminId.get(user.id) ?? user.branchId,
+          ),
         });
       }
     }

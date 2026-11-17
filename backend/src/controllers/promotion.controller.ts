@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
-import { ListPromotionsQuery, PromotionProductOptionsQuery } from '../schemas/promotion.schema';
+import { AuthRequest } from '../middlewares/auth.middleware';
+import { assertBranchAccess } from '../utils/permissions';
+import { CreatePromotionInput, ListPromotionsQuery, PromotionProductOptionsQuery, UpdatePromotionInput } from '../schemas/promotion.schema';
 import * as promotionService from '../services/promotion.service';
 import type { AdminScopeRequest } from '../middlewares/adminScope.middleware';
 
@@ -35,17 +37,29 @@ export const getPromotion = async (req: AdminScopeRequest, res: Response) => {
     res.json({ data: promotion });
 };
 
-export const createPromotion = async (req: Request, res: Response) => {
-    const promotion = await promotionService.createPromotion(req.body);
+export const createPromotion = async (req: AuthRequest, res: Response) => {
+    const body = req.body as CreatePromotionInput;
+    if (req.user?.rol === 'administrador regional' && req.user.branchId) {
+        body.branchId = req.user.branchId;
+    }
+    const promotion = await promotionService.createPromotion(body);
     res.status(201).json({ data: promotion });
 };
 
-export const updatePromotion = async (req: Request, res: Response) => {
-    const promotion = await promotionService.updatePromotion(req.params.id, req.body);
+export const updatePromotion = async (req: AuthRequest, res: Response) => {
+    const existing = await promotionService.getPromotionById(req.params.id);
+    assertBranchAccess(req.user, (existing as unknown as { branchId?: string }).branchId);
+    const body = req.body as UpdatePromotionInput;
+    if (req.user?.rol === 'administrador regional' && req.user.branchId) {
+        body.branchId = req.user.branchId;
+    }
+    const promotion = await promotionService.updatePromotion(req.params.id, body);
     res.json({ data: promotion });
 };
 
-export const deletePromotion = async (req: Request, res: Response) => {
+export const deletePromotion = async (req: AuthRequest, res: Response) => {
+    const existing = await promotionService.getPromotionById(req.params.id);
+    assertBranchAccess(req.user, (existing as unknown as { branchId?: string }).branchId);
     await promotionService.removePromotion(req.params.id);
     res.status(204).send();
 };

@@ -30,7 +30,11 @@ const buildBaseWhere = (
 ): Record<string, unknown> => {
   if (user.rol === ROLES.ADMIN) {
     return {
-      [Op.or]: [{ role: 'administrador' }, { userId: user.id }],
+      [Op.or]: [
+        { role: ROLES.ADMIN },
+        { role: ROLES.REGIONAL_ADMIN },
+        { userId: user.id },
+      ],
     };
   }
 

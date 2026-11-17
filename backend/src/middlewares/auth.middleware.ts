@@ -4,7 +4,7 @@ import * as authService from '../services/auth.service';
 import type { User } from '../models/User';
 
 export interface AuthRequest extends Request {
-    user?: { id: string; rol: string };
+    user?: { id: string; rol: string; branchId?: string };
     dbUser?: User;
 }
 
@@ -25,7 +25,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
             return res.status(401).json({ error: { code: 'ACCOUNT_DISABLED', message: 'Tu cuenta ha sido desactivada.' } });
         }
         req.dbUser = user;
-        req.user = { id: user.id, rol: user.role?.name ?? payload.rol };
+        req.user = { id: user.id, rol: user.role?.name ?? payload.rol, branchId: user.branchId };
         next();
     } catch {
         return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Token inválido o expirado.' } });

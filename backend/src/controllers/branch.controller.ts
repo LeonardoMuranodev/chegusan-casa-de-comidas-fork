@@ -1,45 +1,53 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
+import { AuthRequest } from '../middlewares/auth.middleware';
+import { assertBranchAccess, assertFullAdmin } from '../utils/permissions';
 import * as branchService from '../services/branch.service';
 import type { ListBranchesQuery } from '../schemas/branch.schema';
 import type { AdminScopeRequest } from '../middlewares/adminScope.middleware';
 
 export const listBranches = async (
-  req: Request<unknown, unknown, unknown, ListBranchesQuery>,
+  req: AuthRequest,
   res: Response,
 ) => {
   const result = await branchService.listBranches(
-    req.query,
+    req.query as unknown as ListBranchesQuery,
     (req as unknown as AdminScopeRequest).adminScope,
   );
   res.json(result);
 };
 
-export const getBranch = async (req: Request, res: Response) => {
+export const getBranch = async (req: AuthRequest, res: Response) => {
+  assertBranchAccess(req.user, req.params.id);
   const branch = await branchService.getBranchById(req.params.id);
   res.json({ data: branch });
 };
 
-export const createBranch = async (req: Request, res: Response) => {
+export const createBranch = async (req: AuthRequest, res: Response) => {
+  assertFullAdmin(req.user);
   const branch = await branchService.createBranch(req.body);
   res.status(201).json({ data: branch });
 };
 
-export const updateBranch = async (req: Request, res: Response) => {
+export const updateBranch = async (req: AuthRequest, res: Response) => {
+  assertBranchAccess(req.user, req.params.id);
   const branch = await branchService.updateBranch(req.params.id, req.body);
   res.json({ data: branch });
 };
 
-export const deleteBranch = async (req: Request, res: Response) => {
+export const deleteBranch = async (req: AuthRequest, res: Response) => {
+  assertFullAdmin(req.user);
   await branchService.removeBranch(req.params.id);
   res.status(204).send();
 };
 
-export const setBranchStatus = async (req: Request, res: Response) => {
+export const setBranchStatus = async (req: AuthRequest, res: Response) => {
+  assertFullAdmin(req.user);
   const branch = await branchService.setBranchActive(req.params.id, req.body.isActive);
   res.json({ data: branch });
 };
 
-export const restoreBranch = async (req: Request, res: Response) => {
+export const restoreBranch = async (req: AuthRequest, res: Response) => {
+  assertFullAdmin(req.user);
   const branch = await branchService.restoreBranch(req.params.id);
   res.json({ data: branch });
 };

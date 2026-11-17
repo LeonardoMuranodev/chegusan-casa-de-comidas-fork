@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { ApiError } from '../utils/ApiError';
 import {
   CancelOrderInput,
   ListOrdersQuery,
@@ -14,7 +15,6 @@ import {
   isRegionalAdmin,
   resolveAdminScope,
 } from '../services/adminScope.service';
-import { ApiError } from '../utils/ApiError';
 
 const resolvePanelScope = async (
   req: Request,
