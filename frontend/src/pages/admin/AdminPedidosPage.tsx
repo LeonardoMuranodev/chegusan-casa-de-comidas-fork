@@ -5,7 +5,7 @@ import AdminOrdersTable from "../../components/admin/AdminOrdersTable";
 import ErrorState from "../../components/ui/ErrorState";
 import Pagination from "../../components/ui/Pagination";
 import SectionHeader from "../../components/ui/SectionHeader";
-import { useBranches } from "../../services/branches";
+import { useAdminBranches } from "../../hooks/useAdminBranches";
 import { useAdminOrders } from "../../services/orders";
 
 export default function AdminPedidosPage() {
@@ -35,16 +35,19 @@ export default function AdminPedidosPage() {
 
   useEffect(() => setSearchInput(search), [search]);
 
+  const { branches, isRegional, scopedBranchId } = useAdminBranches({
+    limit: 50,
+    isActive: true,
+  });
+  const effectiveBranchId = isRegional ? scopedBranchId ?? "" : branchId;
+
   const { data, isLoading, error, refetch } = useAdminOrders({
     page,
     limit,
     status: status || undefined,
-    branchId: branchId || undefined,
+    branchId: effectiveBranchId || undefined,
     search: search || undefined,
   });
-
-  const { data: branchesData } = useBranches({ limit: 50, isActive: true });
-  const branches = branchesData?.data ?? [];
 
   const updateParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -72,7 +75,7 @@ export default function AdminPedidosPage() {
 
       <AdminOrderFilters
         status={status}
-        branchId={branchId}
+        branchId={effectiveBranchId}
         search={search}
         searchInput={searchInput}
         onStatusChange={(value) => updateParam("status", value)}
@@ -80,6 +83,7 @@ export default function AdminPedidosPage() {
         onSearchInputChange={setSearchInput}
         onSearchSubmit={handleSearch}
         branches={branches}
+        showBranchFilter={!isRegional}
       />
 
       <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">

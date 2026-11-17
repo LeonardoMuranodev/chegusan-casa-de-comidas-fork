@@ -19,6 +19,7 @@ import { generateOrderPdf, TicketOrderData } from './ticket.service';
 import { sendOrderConfirmationEmail } from './mailer.service';
 import { logger } from '../utils/logger';
 import { Op, Transaction } from 'sequelize';
+import { AdminScope, assertBranchAccess } from './adminScope.service';
 
 export const checkIsBirthday = (birthDate: Date | string | null | undefined, validityDays: number = 3): boolean => {
   if (!birthDate) return false;
@@ -972,7 +973,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
     const [drinkIds, promotionsMap] = await Promise.all([
       getDrinkProductIds(),
-      buildProductPromotionsMap(new Date()),
+      buildProductPromotionsMap(new Date(), resolved.branchId),
     ]);
     const productPrices = new Map(
       input.items.map((item) => [item.productId, Number(productMap.get(item.productId)!.price)]),
@@ -1058,6 +1059,13 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
 
       if (!coupon) {
         throw new ApiError('COUPON_NOT_FOUND', 'El código de descuento ingresado no existe.', 400);
+      }
+      if (coupon.branchId && coupon.branchId !== resolved.branchId) {
+        throw new ApiError(
+          'COUPON_NOT_AVAILABLE_IN_BRANCH',
+          'Este cupón no está disponible para la sucursal de tu pedido.',
+          400,
+        );
       }
       if (!coupon.isActive) {
         throw new ApiError('COUPON_INACTIVE', 'Este cupón se encuentra inactivo.', 400);
@@ -1305,6 +1313,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
     type: 'order_new',
     link: '/admin/pedidos',
     metadata: { orderId: order.id, branchId: order.branchId },
+    branchId: order.branchId,
   });
 
   for (const alert of lowStockAlerts) {
@@ -1315,6 +1324,7 @@ export const createOrder = async (input: CreateOrderInput, authUserId?: string) 
       type: 'stock_alert',
       link: `/admin/stock?branchId=${order.branchId}&alert=${isOut ? 'out' : 'low'}`,
       metadata: { orderId: order.id, branchId: order.branchId, remainingStock: alert.remainingStock },
+      branchId: order.branchId,
     });
   }
 
@@ -1407,7 +1417,11 @@ const sendOrderTicketEmail = async (order: Order): Promise<void> => {
   }
 };
 
-export const getOrderById = async (id: string, authUserId?: string, isAdmin?: boolean) => {
+export const getOrderById = async (
+  id: string,
+  authUserId?: string,
+  scope?: AdminScope,
+) => {
   const order = await Order.findByPk(id, {
     attributes: ORDER_ATTRIBUTES,
     include: FULL_ORDER_INCLUDES,
@@ -1418,7 +1432,9 @@ export const getOrderById = async (id: string, authUserId?: string, isAdmin?: bo
   if (!authUserId) {
     throw new ApiError('UNAUTHORIZED', 'No autenticado.', 401);
   }
-  if (!isAdmin) {
+  if (scope?.type === 'branch') {
+    assertBranchAccess(scope, (order as unknown as { branchId: string }).branchId);
+  } else if (!scope) {
     const ownerId = (order as unknown as { userId: string | null }).userId;
     if (!ownerId || ownerId !== authUserId) {
       throw new ApiError('FORBIDDEN', 'No tenés permiso para ver este pedido.', 403);
@@ -1444,6 +1460,7 @@ export const updateOrderStatus = async (
   id: string,
   nextStatus: string,
   reason?: string,
+  scope?: AdminScope,
 ) => {
   const config = await getOrderStatusConfig();
   // Estado fuera del catálogo configurado: mismo contrato de error que el
@@ -1459,6 +1476,8 @@ export const updateOrderStatus = async (
     if (!order) {
       throw new ApiError('NOT_FOUND', 'Pedido no encontrado.', 404);
     }
+
+    assertBranchAccess(scope, order.branchId);
 
     const currentStatus = order.currentStatus as string;
     const allowed = config.transitions.get(currentStatus) ?? [];
@@ -1509,6 +1528,7 @@ export const updateOrderStatus = async (
           type: 'order_cancelled',
           link: '/admin/pedidos',
           metadata: { orderId: updatedOrder.id, branchId: updatedOrder.branchId, status: nextStatus },
+          branchId: updatedOrder.branchId,
         });
         const restoredProductIds = [
           ...new Set((updatedOrder.orderDetails ?? []).map((d) => d.productId)),
@@ -1722,6 +1742,7 @@ export const cancelOrderByClient = async (
         type: 'order_cancelled',
         link: '/admin/pedidos',
         metadata: { orderId: cancelledOrder.id, branchId: cancelledOrder.branchId },
+        branchId: cancelledOrder.branchId,
       });
 
       if (cancelledOrder.userId) {
@@ -1763,9 +1784,13 @@ export const cancelOrderByClient = async (
   });
 };
 
-export const getOrderStats = async (authUserId?: string, isAdmin?: boolean) => {
+export const getOrderStats = async (
+  authUserId?: string,
+  scope?: AdminScope,
+) => {
   const orderWhere: Record<string, unknown> = {};
-  if (authUserId && !isAdmin) orderWhere.userId = authUserId;
+  if (scope?.type === 'branch') orderWhere.branchId = scope.branchId;
+  else if (!scope && authUserId) orderWhere.userId = authUserId;
 
   const [totalOrders, totalSpent, favoriteRaw] = await Promise.all([
     Order.count({ where: orderWhere }),
@@ -1812,7 +1837,7 @@ export type TopProductsPeriod = ReportPeriod;
 export const getTopProducts = async (
   limit = 8,
   authUserId?: string,
-  isAdmin?: boolean,
+  scope?: AdminScope,
   period?: TopProductsPeriod,
   month?: string,
   week?: number,
@@ -1823,7 +1848,8 @@ export const getTopProducts = async (
     currentStatus: { [Op.notIn]: nonSale },
     ...(periodFilter ?? {}),
   };
-  if (authUserId && !isAdmin) orderWhere.userId = authUserId;
+  if (scope?.type === 'branch') orderWhere.branchId = scope.branchId;
+  else if (!scope && authUserId) orderWhere.userId = authUserId;
 
   const revenueExpr = sequelize.literal(
     'quantity * unit_price',
@@ -1875,7 +1901,11 @@ export const getTopProducts = async (
   }));
 };
 
-export const listOrders = async (query: ListOrdersQuery, authUserId?: string, isAdmin?: boolean) => {
+export const listOrders = async (
+  query: ListOrdersQuery,
+  authUserId?: string,
+  scope?: AdminScope,
+) => {
   const { page = 1, limit = 20, status, branchId, search } = query;
 
   // El filtro de estado se valida contra el catálogo configurado (antes lo
@@ -1884,8 +1914,13 @@ export const listOrders = async (query: ListOrdersQuery, authUserId?: string, is
 
   const where: Record<string, unknown> = {};
   if (status) where.currentStatus = status;
-  if (branchId) where.branchId = branchId;
-  if (authUserId && !isAdmin) where.userId = authUserId;
+  if (scope?.type === 'branch') {
+    if (branchId) assertBranchAccess(scope, branchId);
+    where.branchId = scope.branchId;
+  } else if (branchId) {
+    where.branchId = branchId;
+  }
+  if (!scope && authUserId) where.userId = authUserId;
 
   const userInclude = search
     ? {

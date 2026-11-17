@@ -3,16 +3,16 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import { assertBranchAccess, assertFullAdmin } from '../utils/permissions';
 import * as branchService from '../services/branch.service';
 import type { ListBranchesQuery } from '../schemas/branch.schema';
+import type { AdminScopeRequest } from '../middlewares/adminScope.middleware';
 
 export const listBranches = async (
   req: AuthRequest,
   res: Response,
 ) => {
-  if (req.user?.rol === 'administrador regional' && req.user.branchId) {
-    const branch = await branchService.getBranchById(req.user.branchId);
-    return res.json({ data: [branch], pagination: { page: 1, limit: 1, total: 1, totalPages: 1 } });
-  }
-  const result = await branchService.listBranches(req.query as unknown as ListBranchesQuery);
+  const result = await branchService.listBranches(
+    req.query as unknown as ListBranchesQuery,
+    (req as unknown as AdminScopeRequest).adminScope,
+  );
   res.json(result);
 };
 

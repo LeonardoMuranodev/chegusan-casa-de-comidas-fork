@@ -2,6 +2,7 @@ import { useCustomersOverview } from "../../../../services/reports/customers";
 import { formatCurrency, formatNumber } from "../../../../utils/format";
 import PeriodSelector, { periodDescription } from "../shared/PeriodSelector";
 import ReportChartShell from "../shared/ReportChartShell";
+import { useReportBranchScope } from "../shared/useReportBranchScope";
 import { useReportPeriodParams } from "../shared/useReportPeriodParams";
 import CustomerMetricCard from "./CustomerMetricCard";
 
@@ -35,6 +36,7 @@ function MetricBar({
 export default function CustomersOverviewSection() {
   const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
     useReportPeriodParams("clientes");
+  const { branchLabel } = useReportBranchScope();
 
   const { data, isLoading, isError } = useCustomersOverview({
     period,
@@ -52,6 +54,7 @@ export default function CustomersOverviewSection() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-cream/60">
           Compras de clientes registrados en{" "}
+          <strong className="text-cream">{branchLabel}</strong> durante{" "}
           <strong className="text-cream">{label}</strong> (sin pedidos
           cancelados ni invitados).
         </p>
@@ -70,7 +73,7 @@ export default function CustomersOverviewSection() {
         isLoading={isLoading}
         isError={isError}
         isEmpty={!hasData}
-        emptyMessage={`No hay compras de clientes registrados en ${label}.`}
+        emptyMessage={`No hay compras de clientes registrados en ${branchLabel} durante ${label}.`}
       >
         {data && frequency && newVsRecurring && (
           <div className="flex flex-col gap-5">

@@ -17,6 +17,10 @@ import {
 } from '../services/reports/promotions';
 import { useBranches } from '../services/branches';
 
+vi.mock("../context/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "1", rol: "administrador" } }),
+}));
+
 vi.mock('../services/reports/promotions', () => ({
   usePromotionsMoreUsed: vi.fn(),
   usePromotionsLeastUsed: vi.fn(),

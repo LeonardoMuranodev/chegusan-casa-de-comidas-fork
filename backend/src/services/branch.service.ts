@@ -7,12 +7,19 @@ import {
   BranchSchedule,
   Ingredient,
   Product,
+  Role,
+  User,
 } from '../models';
 import { CreateBranchInput, ListBranchesQuery, UpdateBranchInput } from '../schemas/branch.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { geocodeAddress } from '../utils/geocode';
+import { ROLES } from '../constants/roles';
+import {
+  AdminScope,
+  resolveFallbackAdmin,
+} from './adminScope.service';
 
 const BRANCH_ATTRIBUTES = [
   'id',
@@ -25,9 +32,17 @@ const BRANCH_ATTRIBUTES = [
   'latitude',
   'longitude',
   'isActive',
+  'regionalAdminId',
   'createdAt',
   'updatedAt',
 ];
+
+const REGIONAL_ADMIN_INCLUDE = {
+  model: User,
+  as: 'regionalAdmin',
+  attributes: ['id', 'first_name', 'last_name', 'email', 'isActive'],
+  required: false,
+};
 
 const SCHEDULE_INCLUDE = {
   model: BranchSchedule,
@@ -50,13 +65,118 @@ const resolveCoordinates = async (
   return { latitude: latitude ?? null, longitude: longitude ?? null };
 };
 
-export const listBranches = async (query: ListBranchesQuery) => {
+type EffectiveManager = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  source: 'regional' | 'fallback';
+};
+
+const managerFromUser = (
+  user: User,
+  source: EffectiveManager['source'],
+): EffectiveManager => ({
+  id: user.id,
+  firstName: user.first_name,
+  lastName: user.last_name,
+  email: user.email,
+  source,
+});
+
+const toBranchDto = (branch: Branch, fallback: User | null) => {
+  const json = branch.toJSON() as Record<string, unknown>;
+  const regional = branch.regionalAdmin;
+  const regionalIsActive = Boolean(regional?.isActive);
+
+  let effectiveManager: EffectiveManager | null = null;
+  let managerWarning: string | null = null;
+
+  if (regional && regionalIsActive) {
+    effectiveManager = managerFromUser(regional, 'regional');
+  } else if (fallback) {
+    effectiveManager = managerFromUser(fallback, 'fallback');
+    if (regional) {
+      managerWarning =
+        'El administrador regional asignado está inactivo; se muestra el administrador de respaldo.';
+    }
+  } else {
+    managerWarning =
+      'No hay administrador regional activo ni administrador de respaldo configurado.';
+  }
+
+  return {
+    ...json,
+    effectiveManager,
+    managerSource: effectiveManager?.source ?? null,
+    managerWarning,
+  };
+};
+
+const loadRegionalAdmin = async (userId: string, branchId?: string) => {
+  const user = await User.findOne({
+    where: { id: userId, isActive: true },
+    include: [
+      {
+        model: Role,
+        as: 'role',
+        attributes: ['id', 'name'],
+        where: { name: ROLES.REGIONAL_ADMIN },
+        required: true,
+      },
+    ],
+  });
+
+  if (!user) {
+    throw new ApiError(
+      'REGIONAL_ADMIN_NOT_FOUND',
+      'El usuario seleccionado no existe, está inactivo o no tiene el rol de administrador regional.',
+      400,
+    );
+  }
+
+  const assignment = await Branch.findOne({
+    where: {
+      regionalAdminId: userId,
+      ...(branchId ? { id: { [Op.ne]: branchId } } : {}),
+    },
+    attributes: ['id', 'name'],
+  });
+
+  if (assignment) {
+    throw new ApiError(
+      'REGIONAL_ADMIN_ALREADY_ASSIGNED',
+      `El administrador regional ya está asignado a la sucursal ${assignment.name}.`,
+      409,
+    );
+  }
+
+  return user;
+};
+
+const ensureFallbackAvailable = async () => {
+  const fallback = await resolveFallbackAdmin();
+  if (!fallback) {
+    throw new ApiError(
+      'FALLBACK_ADMIN_NOT_AVAILABLE',
+      'No hay administrador regional asignado y el administrador de respaldo no está disponible.',
+      409,
+    );
+  }
+  return fallback;
+};
+
+export const listBranches = async (
+  query: ListBranchesQuery,
+  scope?: AdminScope,
+) => {
   const { page = 1, limit = 20, isActive, search } = query;
 
-  const where: Record<string, unknown> = {};
+  const where: Record<string | symbol, unknown> = {};
+  if (scope?.type === 'branch') where.id = scope.branchId;
   if (isActive !== undefined) where.isActive = isActive;
   if (search) {
-    (where as Record<symbol, unknown>)[Op.or] = [
+    where[Op.or] = [
       { name: { [Op.iLike]: `%${search}%` } },
       { street: { [Op.iLike]: `%${search}%` } },
       { city: { [Op.iLike]: `%${search}%` } },
@@ -67,7 +187,7 @@ export const listBranches = async (query: ListBranchesQuery) => {
     Branch.findAll({
       where,
       attributes: BRANCH_ATTRIBUTES,
-      include: [SCHEDULE_INCLUDE],
+      include: [REGIONAL_ADMIN_INCLUDE, SCHEDULE_INCLUDE],
       order: [['name', 'ASC']],
       limit,
       offset: (page - 1) * limit,
@@ -75,17 +195,40 @@ export const listBranches = async (query: ListBranchesQuery) => {
     Branch.count({ where }),
   ]);
 
-  return buildPaginatedResponse(rows, page, limit, count);
+  const needsFallback = rows.some(
+    (branch) => !branch.regionalAdmin?.isActive,
+  );
+  const fallback = needsFallback ? await resolveFallbackAdmin() : null;
+
+  return buildPaginatedResponse(
+    rows.map((branch) => toBranchDto(branch, fallback)),
+    page,
+    limit,
+    count,
+  );
 };
 
 export const getBranchById = async (id: string) => {
   const branch = await findOrThrow(Branch, id, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.');
-  return branch.reload({ attributes: BRANCH_ATTRIBUTES, include: [SCHEDULE_INCLUDE] });
+  await branch.reload({
+    attributes: BRANCH_ATTRIBUTES,
+    include: [REGIONAL_ADMIN_INCLUDE, SCHEDULE_INCLUDE],
+  });
+  const fallback = branch.regionalAdmin?.isActive
+    ? null
+    : await resolveFallbackAdmin();
+  return toBranchDto(branch, fallback);
 };
 
 export const createBranch = async (input: CreateBranchInput) => {
   const existing = await Branch.findOne({ where: { name: input.name }, attributes: ['id'], paranoid: false });
   if (existing) throw new ApiError('BRANCH_NAME_EXISTS', 'Ya existe una sucursal con ese nombre.', 409);
+
+  const regionalAdminId = input.regionalAdminId ?? null;
+  const regionalAdmin = regionalAdminId
+    ? await loadRegionalAdmin(regionalAdminId)
+    : null;
+  if (!regionalAdminId) await ensureFallbackAvailable();
 
   let latitude = input.latitude ?? null;
   let longitude = input.longitude ?? null;
@@ -107,9 +250,14 @@ export const createBranch = async (input: CreateBranchInput) => {
         latitude,
         longitude,
         isActive: input.isActive ?? true,
+        regionalAdminId,
       },
       { transaction },
     );
+
+    if (regionalAdmin) {
+      await regionalAdmin.update({ branchId: branch.id }, { transaction });
+    }
 
     await BranchSchedule.bulkCreate(
       input.schedules.map((s) => ({
@@ -179,6 +327,17 @@ export const updateBranch = async (id: string, input: UpdateBranchInput) => {
   }
 
   const data: Record<string, unknown> = {};
+
+  let regionalAdmin: User | null = null;
+  if (input.regionalAdminId !== undefined) {
+    if (input.regionalAdminId) {
+      regionalAdmin = await loadRegionalAdmin(input.regionalAdminId, id);
+    } else {
+      await ensureFallbackAvailable();
+    }
+    data.regionalAdminId = input.regionalAdminId;
+  }
+
   if (input.name !== undefined) data.name = input.name;
   if (input.street !== undefined) data.street = input.street;
   if (input.number !== undefined) data.number = input.number;
@@ -200,6 +359,10 @@ export const updateBranch = async (id: string, input: UpdateBranchInput) => {
   }
 
   if (Object.keys(data).length > 0) await branch.update(data);
+
+  if (regionalAdmin) {
+    await regionalAdmin.update({ branchId: id });
+  }
 
   if (input.schedules !== undefined) {
     await BranchSchedule.destroy({ where: { branchId: id } });

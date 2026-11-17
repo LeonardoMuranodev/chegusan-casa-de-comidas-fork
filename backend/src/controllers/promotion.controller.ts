@@ -3,27 +3,27 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import { assertBranchAccess } from '../utils/permissions';
 import { CreatePromotionInput, ListPromotionsQuery, PromotionProductOptionsQuery, UpdatePromotionInput } from '../schemas/promotion.schema';
 import * as promotionService from '../services/promotion.service';
+import type { AdminScopeRequest } from '../middlewares/adminScope.middleware';
 
-export const listPromotions = async (req: AuthRequest, res: Response) => {
-    const query = req.query as unknown as ListPromotionsQuery;
-    if (req.user?.rol === 'administrador regional' && req.user.branchId) {
-        query.branchId = req.user.branchId;
-    }
-    const promotions = await promotionService.listPromotions(query);
+export const listPromotions = async (req: AdminScopeRequest, res: Response) => {
+    const promotions = await promotionService.listPromotions(
+        req.query as unknown as ListPromotionsQuery,
+        req.adminScope,
+    );
     res.json(promotions);
 };
 
-export const listActivePromotions = async (_req: Request, res: Response) => {
-    const promotions = await promotionService.getActivePromotions();
+export const listActivePromotions = async (req: Request, res: Response) => {
+    const branchId = typeof req.query.branchId === 'string' ? req.query.branchId : undefined;
+    const promotions = await promotionService.getActivePromotions(new Date(), branchId);
     res.json({ data: promotions });
 };
 
-export const listPromotionProductOptions = async (req: AuthRequest, res: Response) => {
-    const query = req.query as unknown as PromotionProductOptionsQuery;
-    if (req.user?.rol === 'administrador regional' && req.user.branchId) {
-        query.branchId = req.user.branchId;
-    }
-    const result = await promotionService.listPromotionProductOptions(query);
+export const listPromotionProductOptions = async (req: AdminScopeRequest, res: Response) => {
+    const result = await promotionService.listPromotionProductOptions(
+        req.query as unknown as PromotionProductOptionsQuery,
+        req.adminScope,
+    );
     res.json(result);
 };
 
@@ -32,9 +32,8 @@ export const getPublicPromotion = async (req: Request, res: Response) => {
     res.json({ data: promotion });
 };
 
-export const getPromotion = async (req: AuthRequest, res: Response) => {
-    const promotion = await promotionService.getPromotionById(req.params.id);
-    assertBranchAccess(req.user, (promotion as unknown as { branchId?: string }).branchId);
+export const getPromotion = async (req: AdminScopeRequest, res: Response) => {
+    const promotion = await promotionService.getPromotionById(req.params.id, req.adminScope);
     res.json({ data: promotion });
 };
 

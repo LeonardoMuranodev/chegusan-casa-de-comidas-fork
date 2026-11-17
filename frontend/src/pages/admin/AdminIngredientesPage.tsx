@@ -16,9 +16,11 @@ import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
+import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
 import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
+import { isGlobalAdmin } from "../../utils/roles";
 import {
   getIngredientProducts,
   useDeleteIngredient,
@@ -37,6 +39,8 @@ const STATUS_FILTERS = [
 
 export default function AdminIngredientesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const canManage = isGlobalAdmin(user?.rol);
   const { alert } = useModal();
   const { confirmAction, confirmDelete } = useConfirm();
 
@@ -145,17 +149,23 @@ export default function AdminIngredientesPage() {
       <SectionHeader
         level="h1"
         title="Ingredientes"
-        subtitle="Catálogo global de ingredientes y su disponibilidad por sucursal."
+        subtitle={
+          canManage
+            ? "Catálogo global de ingredientes y su disponibilidad por sucursal."
+            : "Consultá el catálogo global de ingredientes."
+        }
         action={
-          <Button
-            to="/admin/ingredientes/nuevo"
-            variant="primary"
-            size="md"
-            className="self-start"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Nuevo ingrediente
-          </Button>
+          canManage ? (
+            <Button
+              to="/admin/ingredientes/nuevo"
+              variant="primary"
+              size="md"
+              className="self-start"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Nuevo ingrediente
+            </Button>
+          ) : undefined
         }
       />
 
@@ -254,62 +264,72 @@ export default function AdminIngredientesPage() {
                   label={`Acciones de ${ingredient.name}`}
                   items={[
                     {
-                      label: "Editar",
-                      icon: (
-                        <Pencil className="w-4 h-4" aria-hidden="true" />
-                      ),
-                      to: `/admin/ingredientes/${ingredient.id}/editar`,
-                    },
-                    {
                       label: "Ver stock",
                       icon: (
                         <Boxes className="w-4 h-4" aria-hidden="true" />
                       ),
                       to: `/admin/stock?tab=ingredientes&isearch=${encodeURIComponent(ingredient.name)}`,
                     },
-                    ingredient.isActive
-                      ? {
-                          label: "Desactivar",
-                          icon: (
-                            <ToggleLeft
-                              className="w-4 h-4"
-                              aria-hidden="true"
-                            />
-                          ),
-                          onClick: () =>
-                            handleToggleStatus({
-                              id: ingredient.id,
-                              name: ingredient.name,
-                              active: true,
-                            }),
-                        }
-                      : {
-                          label: "Activar",
-                          icon: (
-                            <ToggleRight
-                              className="w-4 h-4"
-                              aria-hidden="true"
-                            />
-                          ),
-                          onClick: () =>
-                            handleToggleStatus({
-                              id: ingredient.id,
-                              name: ingredient.name,
-                              active: false,
-                            }),
-                        },
-                    {
-                      label: "Eliminar",
-                      icon: (
-                        <Trash2 className="w-4 h-4" aria-hidden="true" />
-                      ),
-                      danger: true,
-                      onClick: () =>
-                        handleDelete({
-                          id: ingredient.id,
-                          name: ingredient.name,
-                        }),
-                    },
+                    ...(canManage
+                      ? [
+                          {
+                            label: "Editar",
+                            icon: (
+                              <Pencil
+                                className="w-4 h-4"
+                                aria-hidden="true"
+                              />
+                            ),
+                            to: `/admin/ingredientes/${ingredient.id}/editar`,
+                          },
+                          ingredient.isActive
+                            ? {
+                                label: "Desactivar",
+                                icon: (
+                                  <ToggleLeft
+                                    className="w-4 h-4"
+                                    aria-hidden="true"
+                                  />
+                                ),
+                                onClick: () =>
+                                  handleToggleStatus({
+                                    id: ingredient.id,
+                                    name: ingredient.name,
+                                    active: true,
+                                  }),
+                              }
+                            : {
+                                label: "Activar",
+                                icon: (
+                                  <ToggleRight
+                                    className="w-4 h-4"
+                                    aria-hidden="true"
+                                  />
+                                ),
+                                onClick: () =>
+                                  handleToggleStatus({
+                                    id: ingredient.id,
+                                    name: ingredient.name,
+                                    active: false,
+                                  }),
+                              },
+                          {
+                            label: "Eliminar",
+                            icon: (
+                              <Trash2
+                                className="w-4 h-4"
+                                aria-hidden="true"
+                              />
+                            ),
+                            danger: true,
+                            onClick: () =>
+                              handleDelete({
+                                id: ingredient.id,
+                                name: ingredient.name,
+                              }),
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </div>

@@ -173,6 +173,7 @@ function CartPage() {
       const res = await validateCoupon({
         code: couponInput.trim().toUpperCase(),
         subtotal,
+        branchId: estimate?.branchId,
       });
       setAppliedCoupon(res.coupon);
     } catch (err) {

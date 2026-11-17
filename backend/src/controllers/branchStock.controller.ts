@@ -1,6 +1,4 @@
 import { Request, Response } from 'express';
-import { AuthRequest } from '../middlewares/auth.middleware';
-import { assertBranchAccess } from '../utils/permissions';
 import * as stockService from '../services/branchStock.service';
 import {
   BranchIngredientQuery,
@@ -9,8 +7,7 @@ import {
   UpdateBranchStockInput,
 } from '../schemas/branchStock.schema';
 
-export const listBranchStock = async (req: AuthRequest, res: Response) => {
-  assertBranchAccess(req.user, req.params.branchId);
+export const listBranchStock = async (req: Request, res: Response) => {
   const result = await stockService.listBranchStock(
     req.params.branchId,
     req.query as unknown as BranchStockQuery,
@@ -18,8 +15,7 @@ export const listBranchStock = async (req: AuthRequest, res: Response) => {
   res.json(result);
 };
 
-export const updateBranchStock = async (req: AuthRequest, res: Response) => {
-  assertBranchAccess(req.user, req.params.branchId);
+export const updateBranchStock = async (req: Request, res: Response) => {
   const result = await stockService.updateBranchStock(
     req.params.branchId,
     req.params.productId,

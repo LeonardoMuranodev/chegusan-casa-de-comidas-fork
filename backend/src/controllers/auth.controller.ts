@@ -5,6 +5,33 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import crypto from 'crypto';
 import { sendPasswordRecoveryEmail } from '../services/mailer.service';
 import { env } from '../config/env';
+import { ROLES } from '../constants/roles';
+import { resolveRegionalBranch } from '../services/adminScope.service';
+import type { User } from '../models/User';
+
+async function serializeSessionUser(user: User) {
+    const rol = user.role?.name ?? 'usuario';
+    const regionalBranch =
+        rol === ROLES.REGIONAL_ADMIN
+            ? await resolveRegionalBranch(user.id)
+            : null;
+
+    return {
+        id: user.id,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        phone: user.phone,
+        email: user.email,
+        rol,
+        roleId: user.roleId,
+        branchId: regionalBranch?.id ?? user.branchId ?? null,
+        birth_date: user.birth_date,
+        bio: user.bio,
+        avatar_url: user.avatar_url,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+    };
+}
 
 function setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
     res.cookie('accessToken', accessToken, {
@@ -31,21 +58,7 @@ export const register = async (req: Request, res: Response) => {
 
     setAuthCookies(res, accessToken, refreshToken);
 
-    return res.status(201).json({
-        id: newUser.id,
-        first_name: newUser.first_name,
-        last_name: newUser.last_name,
-        phone: newUser.phone,
-        email: newUser.email,
-        rol: newUser.role?.name ?? 'usuario',
-        roleId: newUser.roleId,
-        branchId: newUser.branchId,
-        birth_date: newUser.birth_date,
-        bio: newUser.bio,
-        avatar_url: newUser.avatar_url,
-        createdAt: newUser.createdAt,
-        updatedAt: newUser.updatedAt
-    });
+    return res.status(201).json(await serializeSessionUser(newUser));
 };
 
 export const login = async (_req: Request, res: Response) => {
@@ -56,21 +69,7 @@ export const login = async (_req: Request, res: Response) => {
 
     setAuthCookies(res, accessToken, refreshToken);
 
-    return res.json({
-        id: user.id,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        phone: user.phone,
-        email: user.email,
-        rol: user.role?.name ?? 'usuario',
-        roleId: user.roleId,
-        branchId: user.branchId,
-        birth_date: user.birth_date,
-        bio: user.bio,
-        avatar_url: user.avatar_url,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt
-    });
+    return res.json(await serializeSessionUser(user));
 };
 
 export const logout = async (_req: Request, res: Response) => {
@@ -83,21 +82,7 @@ export const me = async (_req: AuthRequest, res: Response) => {
     // El middleware garantizó que el usuario existe
     const user = res.locals.user;
 
-    return res.json({
-        id: user.id,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        phone: user.phone,
-        email: user.email,
-        rol: user.role?.name ?? 'usuario',
-        roleId: user.roleId,
-        branchId: user.branchId,
-        birth_date: user.birth_date,
-        bio: user.bio,
-        avatar_url: user.avatar_url,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt
-    });
+    return res.json(await serializeSessionUser(user));
 };
 
 export const refresh = async (_req: Request, res: Response) => {
@@ -126,21 +111,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
     if (!user) {
         return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Usuario no encontrado.' } });
     }
-    return res.json({
-        id: user.id,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        phone: user.phone,
-        email: user.email,
-        rol: user.role?.name ?? 'usuario',
-        roleId: user.roleId,
-        branchId: user.branchId,
-        birth_date: user.birth_date,
-        bio: user.bio,
-        avatar_url: user.avatar_url,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt
-    });
+    return res.json(await serializeSessionUser(user));
 };
 
 export const changePassword = async (req: AuthRequest, res: Response) => {

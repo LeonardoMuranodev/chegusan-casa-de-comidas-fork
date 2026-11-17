@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { usePromotionsLeastUsed } from '../../../../services/reports/promotions';
-import { useBranches } from '../../../../services/branches';
+import { useReportBranchScope } from '../shared/useReportBranchScope';
 import PeriodSelector, {
   currentMonth,
   currentWeek,
@@ -16,14 +16,17 @@ export default function PromotionsLeastUsedChart() {
   const [period, setPeriod] = useState<ReportPeriod>('month');
   const [month, setMonth] = useState(currentMonth);
   const [week, setWeek] = useState(currentWeek);
-  const [branchId, setBranchId] = useState<string>('');
-
-  const { data: branches } = useBranches({ page: 1, limit: 100 });
-  const branchOptions = branches?.data ?? [];
-  const selectedBranchName = branchOptions.find((b) => b.id === branchId)?.name;
+  const {
+    branches: branchOptions,
+    branchId,
+    setBranchId,
+    isRegional,
+    queryBranchId,
+    branchLabel,
+  } = useReportBranchScope();
 
   const { data, isLoading, isError } = usePromotionsLeastUsed({
-    branchId: branchId || undefined,
+    branchId: queryBranchId,
     period,
     month: period === 'day' ? undefined : month,
     week: period === 'week' ? week : undefined,
@@ -46,7 +49,7 @@ export default function PromotionsLeastUsedChart() {
             <>
               Promociones menos elegidas en{' '}
               <strong className="text-cream">
-                {selectedBranchName ? `sucursal ${selectedBranchName}` : 'todas las sucursales'}
+                {branchLabel}
               </strong>{' '}
               en <strong className="text-cream">{label}</strong> (ordenadas de menor a mayor uso).
             </>
@@ -54,23 +57,25 @@ export default function PromotionsLeastUsedChart() {
             <>
               Promociones menos elegidas en{' '}
               <strong className="text-cream">
-                {selectedBranchName ? `sucursal ${selectedBranchName}` : 'todas las sucursales'}
+                {branchLabel}
               </strong>{' '}
               en <strong className="text-cream">{label}</strong>.
             </>
           )}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <ReportSelect
-            label="Sucursal"
-            value={branchId}
-            onChange={setBranchId}
-            options={[
-              { value: '', label: 'Todas las sucursales' },
-              ...branchOptions.map((b) => ({ value: b.id, label: b.name })),
-            ]}
-            ariaLabel="Filtrar por sucursal"
-          />
+          {!isRegional && (
+            <ReportSelect
+              label="Sucursal"
+              value={branchId}
+              onChange={setBranchId}
+              options={[
+                { value: '', label: 'Todas las sucursales' },
+                ...branchOptions.map((b) => ({ value: b.id, label: b.name })),
+              ]}
+              ariaLabel="Filtrar por sucursal"
+            />
+          )}
           <PeriodSelector
             period={period}
             month={month}

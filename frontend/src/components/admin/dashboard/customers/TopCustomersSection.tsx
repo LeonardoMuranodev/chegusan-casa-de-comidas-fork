@@ -3,6 +3,7 @@ import { useTopCustomers } from "../../../../services/reports/customers";
 import { formatCurrency, formatDate } from "../../../../utils/format";
 import ReportChartShell from "../shared/ReportChartShell";
 import ReportSelect from "../shared/ReportSelect";
+import { useReportBranchScope } from "../shared/useReportBranchScope";
 
 const TOP_OPTIONS = [
   { value: "10", label: "Top 10" },
@@ -11,6 +12,7 @@ const TOP_OPTIONS = [
 
 export default function TopCustomersSection() {
   const [limit, setLimit] = useState<10 | 20>(10);
+  const { branchLabel } = useReportBranchScope();
   const { data, isLoading, isError } = useTopCustomers({ limit });
 
   const rows = data?.data ?? [];
@@ -19,8 +21,10 @@ export default function TopCustomersSection() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-cream/60">
-          Ranking histórico por facturación. No aplica filtro de período ni
-          incluye cancelados, invitados o administradores.
+          Ranking histórico por facturación en{" "}
+          <strong className="text-cream">{branchLabel}</strong>. No aplica
+          filtro de período ni incluye cancelados, invitados o
+          administradores.
         </p>
         <ReportSelect
           label="Cantidad"
@@ -35,7 +39,7 @@ export default function TopCustomersSection() {
         isLoading={isLoading}
         isError={isError}
         isEmpty={rows.length === 0}
-        emptyMessage="Todavía no hay compras de clientes registrados."
+        emptyMessage={`Todavía no hay compras de clientes registrados en ${branchLabel}.`}
       >
         <div className="flex flex-col gap-3">
           <div className="overflow-x-auto rounded-xl border border-cream/10">

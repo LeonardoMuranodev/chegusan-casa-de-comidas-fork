@@ -6,6 +6,14 @@ export interface BranchSchedule {
   closingTime: string;
 }
 
+export interface BranchRegionalAdmin {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  isActive: boolean;
+}
+
 export interface Branch {
   id: string;
   name: string;
@@ -18,6 +26,8 @@ export interface Branch {
   latitude: number | null;
   longitude: number | null;
   isActive: boolean;
+  regionalAdminId: string | null;
+  regionalAdmin?: BranchRegionalAdmin | null;
   createdAt: string;
   updatedAt: string;
   schedules?: BranchSchedule[];
@@ -39,5 +49,6 @@ export interface BranchPayload {
   phone: string;
   imageUrl: string;
   isActive?: boolean;
+  regionalAdminId?: string | null;
   schedules: { dayOfWeek: number; openingTime: string; closingTime: string }[];
 }

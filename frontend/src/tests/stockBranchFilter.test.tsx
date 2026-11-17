@@ -117,6 +117,42 @@ describe("selector de sucursal en reportes de stock", () => {
     });
   });
 
+  it("oculta el selector y consulta la sucursal del administrador regional", async () => {
+    mockedUseAuth.mockReturnValue({
+      user: {
+        id: "u2",
+        first_name: "Regional",
+        email: "regional@a.com",
+        rol: "administrador regional",
+        branchId: "branch-norte",
+      },
+      isAuthenticated: true,
+      loading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      updateUser: vi.fn(),
+    } as unknown as ReturnType<typeof useAuth>);
+
+    render(
+      <MemoryRouter>
+        <OutOfStockSection />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(lastQuery().branchId).toBe("branch-norte");
+    });
+
+    expect(
+      screen.queryByRole("button", {
+        name: /seleccionar sucursal del reporte de stock/i,
+      }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/productos agotados/i)).toHaveTextContent(
+      "Sucursal Norte",
+    );
+  });
+
   it("stock bajo también consulta por la sucursal y el umbral", async () => {
     render(
       <MemoryRouter>

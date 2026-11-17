@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { PageLoaderSkeleton } from "./ui/Skeleton";
+import { isPanelRole } from "../utils/roles";
 
 interface AdminRouteProps {
   children: ReactNode;
@@ -18,7 +19,7 @@ function AdminRoute({ children }: AdminRouteProps) {
     return <Navigate to="/admin/login" replace />;
   }
 
-  if (user?.rol !== "administrador" && user?.rol !== "administrador regional") {
+  if (!isPanelRole(user?.rol)) {
     return <Navigate to="/" replace />;
   }
 

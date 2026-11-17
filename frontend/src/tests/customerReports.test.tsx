@@ -7,6 +7,7 @@ import CustomersActivitySection from "../components/admin/dashboard/customers/Cu
 import CustomersPreferencesSection from "../components/admin/dashboard/customers/CustomersPreferencesSection";
 import InactiveCustomersSection from "../components/admin/dashboard/customers/InactiveCustomersSection";
 import CustomersReportsSection from "../components/admin/dashboard/customers/CustomersReportsSection";
+import { useAdminBranches } from "../hooks/useAdminBranches";
 import {
   useCustomersOverview,
   useTopCustomers,
@@ -22,6 +23,10 @@ import type {
   TopCustomersResponse,
 } from "../services/reports/customers";
 
+vi.mock("../hooks/useAdminBranches", () => ({
+  useAdminBranches: vi.fn(),
+}));
+
 vi.mock("../services/reports/customers", async () => {
   const actual = await vi.importActual<
     typeof import("../services/reports/customers")
@@ -36,6 +41,7 @@ vi.mock("../services/reports/customers", async () => {
   };
 });
 
+const mockedAdminBranches = vi.mocked(useAdminBranches);
 const mockedOverview = vi.mocked(useCustomersOverview);
 const mockedTop = vi.mocked(useTopCustomers);
 const mockedActivity = vi.mocked(useCustomersActivity);
@@ -202,6 +208,13 @@ const renderInRouter = (ui: React.ReactElement) =>
 
 describe("Reportes admin de clientes", () => {
   beforeEach(() => {
+    mockedAdminBranches.mockReturnValue({
+      data: {
+        data: [{ id: "branch-1", name: "Centro" }],
+        pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+      },
+      isRegional: true,
+    } as never);
     mockedOverview.mockReturnValue({
       data: OVERVIEW,
       isLoading: false,
@@ -240,6 +253,12 @@ describe("Reportes admin de clientes", () => {
     expect(screen.getByText("Nuevos")).toBeInTheDocument();
     expect(screen.getByText("Recurrentes")).toBeInTheDocument();
     expect(screen.getByText("66,7%")).toBeInTheDocument();
+  });
+
+  it("indica la sucursal del administrador regional en los textos", () => {
+    renderInRouter(<CustomersOverviewSection />);
+
+    expect(screen.getByText("sucursal Centro")).toBeInTheDocument();
   });
 
   it("muestra el ranking histórico de clientes", () => {

@@ -13,6 +13,7 @@ import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { getPromotionStockMap } from './branchStock.service';
+import { AdminScope, assertBranchAccess } from './adminScope.service';
 
 export const DRINK_CATEGORY_NAME = 'Bebidas';
 
@@ -175,9 +176,12 @@ const resolveHasOptionsForProducts = async (products: Product[]): Promise<Set<st
   return new Set(options.map((option) => option.productId));
 };
 
-const fetchLivePromotions = async (now: Date): Promise<Promotion[]> => {
+const promotionBranchWhere = (branchId?: string): Record<string | symbol, unknown> =>
+  branchId ? { [Op.or]: [{ branchId: null }, { branchId }] } : {};
+
+const fetchLivePromotions = async (now: Date, branchId?: string): Promise<Promotion[]> => {
   const promotions = await Promotion.findAll({
-    where: { isActive: true },
+    where: { isActive: true, ...promotionBranchWhere(branchId) },
     attributes: PROMOTION_ATTRIBUTES,
     include: [LIVE_PRODUCTS_INCLUDE],
     order: [['name', 'ASC']],
@@ -185,9 +189,12 @@ const fetchLivePromotions = async (now: Date): Promise<Promotion[]> => {
   return promotions.filter((promotion) => isPromotionLive(promotion, now));
 };
 
-export const getActivePromotions = async (now: Date = new Date()): Promise<PublicPromotion[]> => {
+export const getActivePromotions = async (
+  now: Date = new Date(),
+  branchId?: string,
+): Promise<PublicPromotion[]> => {
   const promotions = await Promotion.findAll({
-    where: { isActive: true },
+    where: { isActive: true, ...promotionBranchWhere(branchId) },
     attributes: PROMOTION_ATTRIBUTES,
     include: [LIVE_PRODUCTS_INCLUDE],
     order: [['name', 'ASC']],
@@ -215,8 +222,9 @@ export const getPublicPromotionById = async (id: string, now: Date = new Date())
 
 export const buildProductPromotionsMap = async (
   now: Date = new Date(),
+  branchId?: string,
 ): Promise<Map<string, PublicPromotion[]>> => {
-  const promotions = await fetchLivePromotions(now);
+  const promotions = await fetchLivePromotions(now, branchId);
   const [hasOptions, comboStocks] = await Promise.all([
     resolveHasOptionsForProducts(collectComboProducts(promotions)),
     Promise.all(promotions.map(resolveComboStockFor)),
@@ -562,13 +570,18 @@ const assertBranchExists = async (branchId: string): Promise<void> => {
 const resolveDiscount = (type: PromotionType, discountPercent: number | null | undefined): number | null =>
   PROMOTION_TYPE_DISCOUNT[type] ?? discountPercent ?? null;
 
-export const listPromotions = async (query: ListPromotionsQuery) => {
+export const listPromotions = async (query: ListPromotionsQuery, scope?: AdminScope) => {
   const { page = 1, limit = 20, isActive, search, branchId } = query;
 
-  const where: Record<string, unknown> = {};
+  const where: Record<string | symbol, unknown> = {};
   if (isActive !== undefined) where.isActive = isActive === 'true';
   if (search) where.name = { [Op.iLike]: `%${search}%` };
-  if (branchId) where.branchId = branchId;
+  if (scope?.type === 'branch') {
+    if (branchId) assertBranchAccess(scope, branchId);
+    where[Op.or] = [{ branchId: null }, { branchId: scope.branchId }];
+  } else if (branchId) {
+    where.branchId = branchId;
+  }
 
   const [rows, count] = await Promise.all([
     Promotion.findAll({
@@ -600,8 +613,16 @@ const PROMOTION_PRODUCT_OPTION_ATTRIBUTES = [
  * para su alcance (sucursal o máximo global). Incluye productos sin stock para
  * que el admin vea por qué no puede seleccionarlos.
  */
-export const listPromotionProductOptions = async (query: PromotionProductOptionsQuery) => {
-  const { page = 1, limit = 100, search, branchId } = query;
+export const listPromotionProductOptions = async (
+  query: PromotionProductOptionsQuery,
+  scope?: AdminScope,
+) => {
+  const { page = 1, limit = 100, search } = query;
+  let { branchId } = query;
+  if (scope?.type === 'branch') {
+    if (branchId) assertBranchAccess(scope, branchId);
+    branchId = scope.branchId;
+  }
   if (branchId) await assertBranchExists(branchId);
 
   const where: Record<string, unknown> = {};
@@ -634,8 +655,15 @@ export const listPromotionProductOptions = async (query: PromotionProductOptions
   return buildPaginatedResponse(data, page, limit, count);
 };
 
-export const getPromotionById = async (id: string) => {
+export const getPromotionById = async (id: string, scope?: AdminScope) => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
+  if (
+    scope?.type === 'branch' &&
+    promotion.branchId &&
+    promotion.branchId !== scope.branchId
+  ) {
+    throw new ApiError('PROMOTION_NOT_FOUND', 'Promoción no encontrada.', 404);
+  }
   return promotion.reload({
     attributes: PROMOTION_ATTRIBUTES,
     include: [ACTIVE_PRODUCTS_INCLUDE, BRANCH_INCLUDE],

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { PageLoaderSkeleton } from "../ui/Skeleton";
+import { isPanelRole } from "../../utils/roles";
 
 interface RequireNoAdminProps {
   children: ReactNode;
@@ -18,7 +19,7 @@ function RequireNoAdmin({ children }: RequireNoAdminProps) {
     return <PageLoaderSkeleton />;
   }
 
-  if (user?.rol === "administrador" || user?.rol === "administrador regional") {
+  if (isPanelRole(user?.rol)) {
     return <Navigate to="/admin" replace />;
   }
 

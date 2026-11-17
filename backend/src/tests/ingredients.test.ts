@@ -14,6 +14,7 @@ import {
   User,
 } from '../models/index';
 import { getProductAvailabilityInBranch } from '../services/availability.service';
+import { FALLBACK_ADMIN_EMAIL } from '../services/adminScope.service';
 
 const BRANCH_A_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const BRANCH_B_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -74,6 +75,17 @@ describe('Ingredientes, recetas y stock derivado', () => {
       email: 'admin.ingredientes@example.com',
       password,
       phone: '1111111111',
+      active: true,
+      roleId: adminRole.id,
+      branchId: BRANCH_A_ID,
+    });
+
+    await User.create({
+      first_name: 'Admin',
+      last_name: 'Respaldo',
+      email: FALLBACK_ADMIN_EMAIL,
+      password,
+      phone: '1111111112',
       active: true,
       roleId: adminRole.id,
       branchId: BRANCH_A_ID,

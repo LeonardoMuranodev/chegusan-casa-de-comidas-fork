@@ -1,6 +1,7 @@
 import { Model, DataTypes } from 'sequelize';
 import { sequelize } from '../config/database';
 import { Role } from './Role';
+import type { Branch } from './Branch';
 
 export class User extends Model {
     declare id: string;
@@ -18,6 +19,7 @@ export class User extends Model {
     declare reset_token: string | null;
     declare reset_token_expiry: Date | string | null;
     declare readonly role?: Role;
+    declare readonly managedBranches?: Branch[];
     declare readonly createdAt: Date;
     declare readonly updatedAt: Date;
     declare deletedAt: Date | null;

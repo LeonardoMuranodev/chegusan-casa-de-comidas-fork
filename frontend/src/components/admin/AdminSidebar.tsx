@@ -4,7 +4,8 @@ import { LogOut } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
 import { useScrollLock } from "../../hooks/useScrollLock";
-import { ADMIN_SECTION_GROUPS } from "./adminSections";
+import { ADMIN_SECTION_GROUPS, type AdminSectionGroup } from "./adminSections";
+import { isGlobalAdmin } from "../../utils/roles";
 
 interface AdminSidebarProps {
   open: boolean;
@@ -19,24 +20,17 @@ function AdminSidebar({ open, onClose }: AdminSidebarProps) {
   const location = useLocation();
   const { user } = useAuth();
   const { openLogout } = useModal();
+  const showGlobalSections = isGlobalAdmin(user?.rol);
 
-  const isRegionalAdmin = user?.rol === "administrador regional";
-  const allowedPaths = new Set([
-    "/admin",
-    "/admin/pedidos",
-    "/admin/sucursales",
-    "/admin/stock",
-    "/admin/usuarios",
-    "/admin/reclamos",
-    "/admin/promociones",
-  ]);
-
-  const visibleGroups = isRegionalAdmin
-    ? ADMIN_SECTION_GROUPS.map((group) => ({
-        ...group,
-        items: group.items.filter((item) => allowedPaths.has(item.to)),
-      })).filter((group) => group.items.length > 0)
-    : ADMIN_SECTION_GROUPS;
+  const visibleGroups = ADMIN_SECTION_GROUPS.map((group) => {
+    if (group.globalOnly && !showGlobalSections) return null;
+    return {
+      ...group,
+      items: group.items.filter(
+        (item) => showGlobalSections || !item.globalOnly,
+      ),
+    };
+  }).filter((group): group is AdminSectionGroup => group !== null);
 
   // Cierra el drawer al navegar o con Escape
   useEffect(() => {

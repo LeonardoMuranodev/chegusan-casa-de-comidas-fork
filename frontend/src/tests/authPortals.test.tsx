@@ -80,6 +80,21 @@ describe('RequireGuest (portal admin /admin/login)', () => {
     expect(screen.queryByText('formulario')).not.toBeInTheDocument();
   });
 
+  it('redirige al administrador regional autenticado a /admin', () => {
+    mockAuth({
+      user: {
+        id: '1',
+        first_name: 'A',
+        email: 'a@a.com',
+        rol: 'administrador regional',
+      },
+      isAuthenticated: true,
+    });
+    renderGuard();
+    expect(screen.getByText('panel admin')).toBeInTheDocument();
+    expect(screen.queryByText('formulario')).not.toBeInTheDocument();
+  });
+
   it('redirige al cliente autenticado a /', () => {
     mockAuth({
       user: { id: '1', first_name: 'C', email: 'c@c.com', rol: 'cliente' },
@@ -149,6 +164,23 @@ describe('SignInPage por portal', () => {
 
     renderSignIn('admin');
     await submit('admin@mail.com', 'Secret123');
+
+    expect(await screen.findByText('panel admin')).toBeInTheDocument();
+    expect(login).toHaveBeenCalled();
+  });
+
+  it('acepta a un administrador regional en el portal admin', async () => {
+    const login = vi.fn();
+    mockAuth({ login });
+    vi.mocked(authService.login).mockResolvedValue({
+      id: '1',
+      first_name: 'R',
+      email: 'regional@mail.com',
+      rol: 'administrador regional',
+    } as any);
+
+    renderSignIn('admin');
+    await submit('regional@mail.com', 'Secret123');
 
     expect(await screen.findByText('panel admin')).toBeInTheDocument();
     expect(login).toHaveBeenCalled();

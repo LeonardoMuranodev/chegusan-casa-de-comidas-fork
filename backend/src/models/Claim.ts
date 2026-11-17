@@ -1,10 +1,12 @@
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../config/database';
 import { User } from './User';
+import type { Branch } from './Branch';
 
 export class Claim extends Model {
   declare id: string;
   declare userId: string | null;
+  declare branchId: string | null;
   declare guestName: string | null;
   declare guestEmail: string | null;
   declare guestPhone: string | null;
@@ -15,6 +17,7 @@ export class Claim extends Model {
   declare status: string;
   declare adminNotes: string | null;
   declare readonly user?: User;
+  declare readonly branch?: Branch;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -31,6 +34,14 @@ Claim.init(
       type: DataTypes.UUID,
       allowNull: true,
       field: 'user_id',
+    },
+    branchId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      field: 'branch_id',
+      references: { model: 'branches', key: 'id' },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
     },
     guestName: {
       type: DataTypes.STRING(150),

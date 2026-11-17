@@ -16,6 +16,7 @@ const BRANCH_A_ID = '11111111-1111-1111-1111-111111111111';
 const BRANCH_B_ID = '22222222-2222-2222-2222-222222222222';
 
 let adminCookie: string;
+let regionalCookie: string;
 let categoryId: string;
 let pizzaId: string;
 let sodaId: string;
@@ -76,6 +77,27 @@ describe('GET /api/products filtrado por sucursal', () => {
       password: 'Password123!',
     });
     adminCookie = login.headers['set-cookie'][0];
+
+    const regionalRole = await Role.create({ name: 'administrador regional' });
+    const regional = await User.create({
+      first_name: 'Regional',
+      last_name: 'Stock',
+      email: 'regional.stock.branch@example.com',
+      password,
+      phone: '1100000002',
+      isActive: true,
+      roleId: regionalRole.id,
+      branchId: BRANCH_A_ID,
+    });
+    await Branch.update(
+      { regionalAdminId: regional.id },
+      { where: { id: BRANCH_A_ID } },
+    );
+    const regionalLogin = await request(app).post('/api/auth/login').send({
+      email: 'regional.stock.branch@example.com',
+      password: 'Password123!',
+    });
+    regionalCookie = regionalLogin.headers['set-cookie'][0];
 
     const category = await Category.create({
       name: 'Comidas',
@@ -161,6 +183,38 @@ describe('GET /api/products filtrado por sucursal', () => {
 
     expect(response.status).toBe(200);
     expect(names(response.body)).toEqual(['Agua', 'Gaseosa', 'Jugo']);
+  });
+
+  it('fuerza la sucursal del administrador regional en el listado', async () => {
+    const response = await listProducts({ search: 'Pizza' }, regionalCookie);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toHaveLength(1);
+    expect(response.body.data[0]).toMatchObject({ name: 'Pizza', stock: 0 });
+  });
+
+  it('rechaza consultar otra sucursal como administrador regional', async () => {
+    const response = await listProducts(
+      { branchId: BRANCH_B_ID },
+      regionalCookie,
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('BRANCH_SCOPE_FORBIDDEN');
+  });
+
+  it('limita el detalle del producto a la sucursal del regional', async () => {
+    const response = await request(app)
+      .get(`/api/products/${pizzaId}`)
+      .set('Cookie', regionalCookie);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.stock).toBe(0);
+    expect(response.body.data.branchProducts).toHaveLength(1);
+    expect(response.body.data.branchProducts[0]).toMatchObject({
+      branchId: BRANCH_A_ID,
+      stock: 0,
+    });
   });
 
   it('devuelve 404 si la sucursal no existe', async () => {

@@ -13,6 +13,7 @@ import ConfirmDialog, {
   type ConfirmTone,
 } from "../components/ui/ConfirmDialog";
 import { InputTextarea } from "../components/ui/InputTextarea";
+import { isPanelRole } from "../utils/roles";
 
 export interface ConfirmOptions {
   title: string;
@@ -171,7 +172,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
       logout();
       clearCart();
       setLogoutOpen(false);
-      navigate(user?.rol === "administrador" ? "/admin/login" : "/login");
+      navigate(isPanelRole(user?.rol) ? "/admin/login" : "/login");
     }
   }, [logout, clearCart, navigate, user]);
 

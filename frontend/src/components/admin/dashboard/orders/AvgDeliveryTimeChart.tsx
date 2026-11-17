@@ -13,6 +13,8 @@ import {
 } from '../../../../services/reports/orders';
 import PeriodSelector, { periodDescription } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
+import { useAuth } from '../../../../context/AuthContext';
+import { isRegionalAdmin } from '../../../../utils/roles';
 import { useReportPeriodParams } from '../shared/useReportPeriodParams';
 import { truncateName } from '../../../../utils/format';
 
@@ -65,6 +67,8 @@ function TimingTooltipFormatter(value: number, _name: string, props: { payload?:
 }
 
 export default function AvgDeliveryTimeChart() {
+  const { user } = useAuth();
+  const isRegional = isRegionalAdmin(user?.rol);
   const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
     useReportPeriodParams();
 
@@ -75,14 +79,17 @@ export default function AvgDeliveryTimeChart() {
   });
 
   const branchRows = buildBranchRows(data);
+  const rows = isRegional
+    ? branchRows.filter((row) => !row.isTotal)
+    : branchRows;
   const label = periodDescription(period, month, week);
-  const branchHeight = Math.max(180, branchRows.length * 42 + 32);
+  const branchHeight = Math.max(180, rows.length * 42 + 32);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-cream/60">
-          Tiempo promedio de entrega por sucursal en{' '}
+          Tiempo promedio de entrega {isRegional ? 'en tu sucursal' : 'por sucursal'} en{' '}
           <strong className="text-cream">{label}</strong>
           {data ? ` (${data.totals.ordersCount} pedidos entregados).` : '.'}
         </p>
@@ -107,16 +114,20 @@ export default function AvgDeliveryTimeChart() {
           <section className="flex flex-col gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-cream">
-                Confirmado → Entregado por sucursal
+                {isRegional
+                  ? 'Confirmado → Entregado'
+                  : 'Confirmado → Entregado por sucursal'}
               </h3>
-              <p className="text-xs text-cream/50">
-                La comparativa incluye todas las sucursales y el total
-                ponderado.
-              </p>
+              {!isRegional && (
+                <p className="text-xs text-cream/50">
+                  La comparativa incluye todas las sucursales y el total
+                  ponderado.
+                </p>
+              )}
             </div>
             <ResponsiveContainer width="100%" height={branchHeight}>
               <BarChart
-                data={branchRows}
+                data={rows}
                 layout="vertical"
                 margin={{ top: 4, right: 24, left: 8, bottom: 4 }}
               >

@@ -1,6 +1,7 @@
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../config/database';
 import { User } from './User';
+import type { Branch } from './Branch';
 
 export type NotificationType =
   | 'order_new'
@@ -12,6 +13,7 @@ export type NotificationType =
 export class Notification extends Model {
   declare id: string;
   declare userId: string | null;
+  declare branchId: string | null;
   declare role: string | null;
   declare title: string;
   declare message: string;
@@ -20,6 +22,7 @@ export class Notification extends Model {
   declare isRead: boolean;
   declare metadata: Record<string, unknown> | null;
   declare readonly user?: User;
+  declare readonly branch?: Branch;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -36,6 +39,14 @@ Notification.init(
       type: DataTypes.UUID,
       allowNull: true,
       field: 'user_id',
+    },
+    branchId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      field: 'branch_id',
+      references: { model: 'branches', key: 'id' },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
     },
     role: {
       type: DataTypes.STRING(50),

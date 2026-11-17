@@ -21,7 +21,7 @@ import Pagination from "../../components/ui/Pagination";
 import SectionHeader from "../../components/ui/SectionHeader";
 import BranchIngredientsPanel from "../../components/admin/BranchIngredientsPanel";
 import { useModal } from "../../context/ModalContext";
-import { useBranches } from "../../services/branches";
+import { useAdminBranches } from "../../hooks/useAdminBranches";
 import { useCategories } from "../../services/categories";
 import { useBranchStock, useUpdateBranchStock } from "../../services/branchStock";
 import { getErrorMessage } from "../../services/api";
@@ -53,7 +53,7 @@ export default function AdminStockPage() {
   const [tempAlertValue, setTempAlertValue] = useState<number>(5);
 
   // Cargar sucursales activas
-  const { data: branchesData, isLoading: isLoadingBranches } = useBranches({ limit: 100, isActive: true });
+  const { data: branchesData, isLoading: isLoadingBranches } = useAdminBranches({ limit: 100, isActive: true });
   const branches = branchesData?.data || [];
 
   const isValidBranch = useMemo(

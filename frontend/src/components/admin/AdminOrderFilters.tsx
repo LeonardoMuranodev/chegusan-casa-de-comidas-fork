@@ -15,6 +15,7 @@ interface AdminOrderFiltersProps {
   onSearchInputChange: (value: string) => void;
   onSearchSubmit: (e: React.FormEvent) => void;
   branches: { id: string; name: string }[];
+  showBranchFilter?: boolean;
 }
 
 // Clases de punto para los estados del sistema (replican OrderBadge). Los
@@ -45,6 +46,7 @@ export default function AdminOrderFilters({
   onSearchInputChange,
   onSearchSubmit,
   branches,
+  showBranchFilter = true,
 }: AdminOrderFiltersProps) {
   const { data } = useOrderStatuses();
   // El filtro es un uso de "alta": solo ofrece estados activos. Los
@@ -98,10 +100,11 @@ export default function AdminOrderFilters({
         containerClassName="w-full sm:w-auto sm:min-w-[215px]"
       />
 
-      <InputSelect
-        value={branchId}
-        onChange={onBranchChange}
-        aria-label="Filtrar por sucursal"
+      {showBranchFilter && (
+        <InputSelect
+          value={branchId}
+          onChange={onBranchChange}
+          aria-label="Filtrar por sucursal"
           options={[
             {
               value: "",
@@ -118,6 +121,7 @@ export default function AdminOrderFilters({
           size="sm"
           containerClassName="w-full sm:w-auto sm:min-w-[215px]"
         />
+      )}
     </div>
   );
 }

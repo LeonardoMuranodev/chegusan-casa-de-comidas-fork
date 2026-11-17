@@ -34,7 +34,7 @@ Completar de forma robusta la funcionalidad del rol "Administrador Regional" ini
    - En la columna/celda correspondiente al rol, si `user.role.name === 'administrador regional'` y `user.branch?.name` existe, renderizar el nombre de la sucursal debajo del badge de forma legible y elegante.
 
 ## Restricciones y Casos Borde
-- Nota: `branchId` es una columna obligatoria en el modelo de base de datos `User`, pero para roles no regionales el backend aplica automáticamente una sucursal por defecto (`fallback`). Para el `administrador regional`, debe ser estrictamente la sucursal seleccionada por el administrador general.
+- Nota: `User.branchId` es una columna obligatoria en el modelo de base de datos `User`, pero para roles no regionales el backend aplica automáticamente una sucursal por defecto (`fallback`). La asignación real del `administrador regional` se persiste en `Branch.regionalAdminId` y se sincroniza con `User.branchId` solo por compatibilidad; una sucursal solo puede tener un regional asignado.
 - Nota: Mantener 0 errores de compilación de TypeScript (`tsc --noEmit`) tanto en backend como en frontend.
 - Nota: Modificar únicamente los archivos necesarios respetando el estilo y los cambios previos realizados por Matías.
 - Nota: No hacer push a repositorios remotos sin la autorización explícita del usuario.

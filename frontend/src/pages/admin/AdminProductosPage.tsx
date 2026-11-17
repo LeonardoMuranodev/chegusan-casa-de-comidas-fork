@@ -10,6 +10,7 @@ import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
+import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
 import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
@@ -19,6 +20,7 @@ import {
 } from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
 import { formatCurrency } from "../../utils/format";
+import { isGlobalAdmin } from "../../utils/roles";
 
 // Por defecto solo se muestran los productos activos; los desactivados se ven
 // eligiendo "Desactivados" en el filtro.
@@ -33,6 +35,8 @@ const STATUS_FILTERS = [
 
 export default function AdminProductosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const canManage = isGlobalAdmin(user?.rol);
   const { alert } = useModal();
   const { confirmAction } = useConfirm();
 
@@ -134,17 +138,23 @@ export default function AdminProductosPage() {
       <SectionHeader
         level="h1"
         title="Productos"
-        subtitle="Gestioná los productos del menú."
+        subtitle={
+          canManage
+            ? "Gestioná los productos del menú."
+            : "Consultá el catálogo global de productos."
+        }
         action={
-          <Button
-            to="/admin/productos/nuevo"
-            variant="primary"
-            size="md"
-            className="self-start"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Nuevo producto
-          </Button>
+          canManage ? (
+            <Button
+              to="/admin/productos/nuevo"
+              variant="primary"
+              size="md"
+              className="self-start"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Nuevo producto
+            </Button>
+          ) : undefined
         }
       />
 
@@ -289,53 +299,55 @@ export default function AdminProductosPage() {
                       label={`Acciones de ${product.name}`}
                       items={[
                         {
-                          label: "Editar",
-                          icon: (
-                            <Pencil className="w-4 h-4" aria-hidden="true" />
-                          ),
-                          to: `/admin/productos/${product.id}/editar`,
-                        },
-                        {
                           label: "Ver stock",
                           icon: <Boxes className="w-4 h-4" aria-hidden="true" />,
                           to: `/admin/stock?search=${encodeURIComponent(product.name)}`,
                         },
-
-                        ...(product.isAvailable
+                        ...(canManage
                           ? [
                               {
-                                label: "Desactivar",
+                                label: "Editar",
                                 icon: (
-                                  <EyeOff
+                                  <Pencil
                                     className="w-4 h-4"
                                     aria-hidden="true"
                                   />
                                 ),
-                                onClick: () =>
-                                  handleSetAvailability({
-                                    id: product.id,
-                                    name: product.name,
-                                    available: true,
-                                  }),
+                                to: `/admin/productos/${product.id}/editar`,
                               },
+                              product.isAvailable
+                                ? {
+                                    label: "Desactivar",
+                                    icon: (
+                                      <EyeOff
+                                        className="w-4 h-4"
+                                        aria-hidden="true"
+                                      />
+                                    ),
+                                    onClick: () =>
+                                      handleSetAvailability({
+                                        id: product.id,
+                                        name: product.name,
+                                        available: true,
+                                      }),
+                                  }
+                                : {
+                                    label: "Activar",
+                                    icon: (
+                                      <Eye
+                                        className="w-4 h-4"
+                                        aria-hidden="true"
+                                      />
+                                    ),
+                                    onClick: () =>
+                                      handleSetAvailability({
+                                        id: product.id,
+                                        name: product.name,
+                                        available: false,
+                                      }),
+                                  },
                             ]
-                          : [
-                              {
-                                label: "Activar",
-                                icon: (
-                                  <Eye
-                                    className="w-4 h-4"
-                                    aria-hidden="true"
-                                  />
-                                ),
-                                onClick: () =>
-                                  handleSetAvailability({
-                                    id: product.id,
-                                    name: product.name,
-                                    available: false,
-                                  }),
-                              },
-                            ]),
+                          : []),
                       ]}
                     />
                   </div>

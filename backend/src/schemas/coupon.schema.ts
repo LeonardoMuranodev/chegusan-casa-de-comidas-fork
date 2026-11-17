@@ -10,6 +10,7 @@ export const createCouponSchema = z
       .regex(/^[A-Za-z0-9_-]+$/, 'El código solo puede contener letras, números, guiones y guiones bajos.')
       .transform((val) => val.toUpperCase()),
     description: z.string().trim().max(255).optional().nullable(),
+    branchId: z.string().uuid('La sucursal debe ser un uuid válido.').optional().nullable(),
     discountType: z.enum(['percentage', 'fixed'], {
       required_error: 'El tipo de descuento es requerido (percentage o fixed).',
     }),
@@ -72,6 +73,7 @@ export const updateCouponSchema = z
       .transform((val) => val.toUpperCase())
       .optional(),
     description: z.string().trim().max(255).optional().nullable(),
+    branchId: z.string().uuid('La sucursal debe ser un uuid válido.').optional().nullable(),
     discountType: z.enum(['percentage', 'fixed']).optional(),
     discountValue: z.coerce.number().positive('El valor del descuento debe ser mayor a 0.').optional(),
     minOrderAmount: z.coerce.number().min(0, 'El monto mínimo no puede ser negativo.').optional(),
@@ -101,6 +103,7 @@ export const validateCouponSchema = z.object({
     .min(1, 'El código no puede estar vacío.')
     .transform((val) => val.toUpperCase()),
   subtotal: z.coerce.number().min(0, 'El subtotal no puede ser negativo.'),
+  branchId: z.string().uuid('La sucursal debe ser un uuid válido.').optional(),
 });
 
 export const couponQuerySchema = z.object({
@@ -108,6 +111,7 @@ export const couponQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().optional(),
   isActive: z.string().optional(),
+  branchId: z.string().uuid('La sucursal debe ser un uuid válido.').optional(),
 });
 
 export const couponParamsSchema = z.object({
