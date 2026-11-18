@@ -39,6 +39,7 @@ function CartPage() {
   const {
     items,
     updateQuantity,
+    updateItemOptions,
     removeItem,
     clearCart,
     getProductQuantity,
@@ -447,6 +448,7 @@ function CartPage() {
                 canIncrease={canIncrease}
                 onRemove={removeItem}
                 onUpdateQuantity={updateQuantity}
+                onUpdateOptions={updateItemOptions}
               />
             );
           })}

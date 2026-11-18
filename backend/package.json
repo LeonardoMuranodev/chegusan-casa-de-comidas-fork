@@ -18,6 +18,7 @@
     "menu:delete": "node src/seeders/manual/delete-menu.js",
     "promotions:create": "node src/seeders/manual/create-promotions.js",
     "promotions:delete": "node src/seeders/manual/delete-promotions.js",
+    "options:create": "node src/seeders/manual/create-options.js",
     "menu:update": "node src/seeders/manual/create-menu.js",
     "menu:reset": "node src/seeders/manual/delete-menu.js",
     "test": "vitest run"

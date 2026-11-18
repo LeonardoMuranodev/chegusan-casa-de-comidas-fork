@@ -159,6 +159,45 @@ const applyCatalog = async (sequelize, { transaction } = {}) => {
         transaction,
       );
     }
+
+    await run(
+      sequelize,
+      `DELETE FROM product_options WHERE product_id = :productId`,
+      { productId },
+      transaction,
+    );
+
+    if (Array.isArray(product.options)) {
+      for (const [optIndex, opt] of product.options.entries()) {
+        const ingredientId = opt.ingredient
+          ? ingredientIds.get(opt.ingredient)
+          : null;
+        if (opt.ingredient && !ingredientId) {
+          throw new Error(
+            `Ingrediente no encontrado para opción "${opt.name}" de "${product.name}": ${opt.ingredient}`,
+          );
+        }
+
+        await run(
+          sequelize,
+          `INSERT INTO product_options
+             (id, product_id, type, name, price_delta, is_available, sort_order, ingredient_id, quantity_delta, created_at, updated_at)
+           VALUES
+             (:id, :productId, :type, :name, :priceDelta, true, :sortOrder, :ingredientId, :quantityDelta, NOW(), NOW())`,
+          {
+            id: crypto.randomUUID(),
+            productId,
+            type: opt.type,
+            name: opt.name,
+            priceDelta: opt.priceDelta ?? 0,
+            sortOrder: opt.sortOrder ?? optIndex,
+            ingredientId: ingredientId ?? null,
+            quantityDelta: opt.quantityDelta ?? 0,
+          },
+          transaction,
+        );
+      }
+    }
   }
 
   return { categoryIds, ingredientIds, productIds };
@@ -362,6 +401,7 @@ const resetMenu = async (sequelize, { transaction } = {}) => {
   await run(sequelize, 'DELETE FROM order_details', {}, transaction);
   await run(sequelize, 'DELETE FROM orders', {}, transaction);
   await run(sequelize, 'DELETE FROM promotions', {}, transaction);
+  await run(sequelize, 'DELETE FROM product_options', {}, transaction);
   await run(sequelize, 'DELETE FROM products', {}, transaction);
   await run(sequelize, 'DELETE FROM branch_ingredients', {}, transaction);
   await run(sequelize, 'DELETE FROM ingredients', {}, transaction);
