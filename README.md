@@ -283,6 +283,8 @@ docker compose exec backend npm run promotions:create
 
 El sistema incluye una solución completa de observabilidad estructurada *out-of-the-box*:
 
+<img src="diagrams/diagrama-sistema-de-logs.png" alt="Arquitectura del Sistema de Logs y Observabilidad" width="700"/>
+
 1. **Emisión de Logs Estructurados:** El backend utiliza **Pino** con inyección de campos de primer nivel (`reqId`, `method`, `statusCode`, `url`, `responseTime`) en formato JSON de una sola línea.
 2. **Recolección Centralizada:** **Promtail** captura los logs de los contenedores Docker en tiempo real y los envía indexados a **Grafana Loki**.
 3. **Dashboards Persistentes (*Dashboard as Code*):**
