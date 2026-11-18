@@ -147,4 +147,46 @@ describe("carrito con personalizaciones", () => {
     expect(result.current.items[0].lineId).toBe("p1::");
     expect(result.current.getSubtotal()).toBe(2000 * 2 + 500);
   });
+
+  it("permite actualizar las personalizaciones de una línea recalculando precio y lineId", () => {
+    const { result } = renderCart();
+    const product = makeProduct();
+
+    act(() => {
+      result.current.addItem(product, 1, [sizes[0]]);
+    });
+
+    const initialLineId = result.current.items[0].lineId;
+    expect(result.current.getSubtotal()).toBe(2000);
+
+    act(() => {
+      result.current.updateItemOptions(initialLineId, [sizes[1], extras[0]]);
+    });
+
+    expect(result.current.items).toHaveLength(1);
+    expect(result.current.items[0].lineId).not.toBe(initialLineId);
+    expect(result.current.items[0].options).toHaveLength(2);
+    expect(result.current.getSubtotal()).toBe(2800);
+  });
+
+  it("fusiona cantidades cuando al editar opciones el nuevo lineId ya existía", () => {
+    const { result } = renderCart();
+    const product = makeProduct();
+
+    act(() => {
+      result.current.addItem(product, 1, [sizes[0]]);
+      result.current.addItem(product, 2, [sizes[1]]);
+    });
+
+    expect(result.current.items).toHaveLength(2);
+    const lineToUpdate = result.current.items[0].lineId;
+
+    act(() => {
+      result.current.updateItemOptions(lineToUpdate, [sizes[1]]);
+    });
+
+    expect(result.current.items).toHaveLength(1);
+    expect(result.current.items[0].quantity).toBe(3);
+    expect(result.current.items[0].options).toEqual([sizes[1]]);
+  });
 });
