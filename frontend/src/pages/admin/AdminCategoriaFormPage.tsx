@@ -7,6 +7,7 @@ import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import ErrorState from "../../components/ui/ErrorState";
 import { Input } from "../../components/ui/Input";
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { ApiError, getErrorMessage } from "../../services/api";
@@ -150,35 +151,18 @@ export default function AdminCategoriaFormPage() {
             error={errors.name?.message as string}
           />
 
-          <div className="grid gap-3">
-            <label
-              htmlFor="imageUrl"
-              className="text-xs font-bold tracking-widest text-white/70"
-            >
-              Imagen URL *
-            </label>
-            {watched.imageUrl && (
-              <img
-                src={watched.imageUrl}
-                alt="Vista previa de la imagen de la categoría"
-                className="w-full h-48 object-cover rounded-2xl border border-white/15"
-              />
-            )}
-            <Input
-              id="imageUrl"
-              type="url"
-              autoComplete="url"
-              inputMode="url"
-              placeholder="https://images.unsplash.com/..."
-              value={watched.imageUrl}
-              onChange={(event) =>
-                setValue("imageUrl", event.target.value, {
-                  shouldValidate: true,
-                })
-              }
-              error={errors.imageUrl?.message as string}
-            />
-          </div>
+          <ImageUploadField
+            id="imageUrl"
+            label="Imagen URL"
+            required
+            scope="categories"
+            value={watched.imageUrl}
+            onChange={(value) =>
+              setValue("imageUrl", value, { shouldValidate: true })
+            }
+            error={errors.imageUrl?.message as string}
+            placeholder="https://images.unsplash.com/..."
+          />
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
             <label

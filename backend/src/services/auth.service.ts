@@ -5,6 +5,7 @@ import { Op } from 'sequelize';
 import { hashPassword, comparePassword } from '../utils/password';
 import { ApiError } from '../utils/ApiError';
 import type { RegisterInput, UpdateProfileInput } from '../schemas/auth.schema';
+import { deleteImageByUrl } from './imageStorage.service';
 
 const includeRole = { model: Role, as: 'role' };
 
@@ -86,6 +87,7 @@ export const createUser = async (
 export const updateProfile = async (userId: string, data: UpdateProfileInput) => {
     const user = await User.findByPk(userId);
     if (!user) throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.', 404);
+    const previousAvatarUrl = user.avatar_url;
 
     // El schema ya filtra estos campos, pero se eliminan por defensa: un
     // llamador directo no debe poder cambiar rol, sucursal ni contraseña acá.
@@ -100,6 +102,9 @@ export const updateProfile = async (userId: string, data: UpdateProfileInput) =>
     delete updateData.password;
 
     await user.update(updateData);
+    if (updateData.avatar_url !== undefined && updateData.avatar_url !== previousAvatarUrl) {
+        await deleteImageByUrl(previousAvatarUrl);
+    }
     return findUserByIdWithoutPassword(userId);
 };
 

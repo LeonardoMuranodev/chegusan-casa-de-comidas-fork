@@ -16,6 +16,7 @@ import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { geocodeAddress } from '../utils/geocode';
 import { ROLES } from '../constants/roles';
+import { deleteImageByUrl } from './imageStorage.service';
 import { INGREDIENTS as DEMO_INGREDIENTS } from '../seeders/constants/demoMenu';
 import {
   AdminScope,
@@ -325,6 +326,7 @@ export const createBranch = async (input: CreateBranchInput) => {
 
 export const updateBranch = async (id: string, input: UpdateBranchInput) => {
   const branch = await findOrThrow(Branch, id, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.');
+  const previousImageUrl = branch.imageUrl;
 
   if (input.name && input.name !== branch.name) {
     const dup = await Branch.findOne({ where: { name: input.name }, attributes: ['id'], paranoid: false });
@@ -381,6 +383,10 @@ export const updateBranch = async (id: string, input: UpdateBranchInput) => {
         })),
       );
     }
+  }
+
+  if (input.imageUrl !== undefined && input.imageUrl !== previousImageUrl) {
+    await deleteImageByUrl(previousImageUrl);
   }
 
   return getBranchById(id);

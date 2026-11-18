@@ -35,6 +35,7 @@ export default function PerfilPage() {
     register: registerProfile,
     handleSubmit: handleProfileSubmit,
     watch: watchProfile,
+    setValue: setValueProfile,
     reset: resetProfile,
     setError: setProfileError,
     formState: { errors: profileErrors, isSubmitting: isProfileSubmitting },
@@ -152,7 +153,10 @@ export default function PerfilPage() {
             displayName={displayName}
             email={user.email}
             avatarUrl={avatarUrl}
-            register={registerProfile}
+            avatarValue={watchProfile("avatar_url") ?? ""}
+            onAvatarChange={(value) =>
+              setValueProfile("avatar_url", value, { shouldValidate: true })
+            }
             error={profileErrors.avatar_url?.message}
             isSaving={isProfileSubmitting}
             onSaveAvatar={handleProfileSubmit(onProfileSubmit)}

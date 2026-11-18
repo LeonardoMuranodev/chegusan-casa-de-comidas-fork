@@ -6,6 +6,7 @@ import Badge from "../../components/ui/Badge";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import Button from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import { InputTextarea } from "../../components/ui/InputTextarea";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useAuth } from "../../context/AuthContext";
@@ -25,6 +26,7 @@ export default function AdminProfilePage() {
   const {
     register,
     handleSubmit,
+    watch,
     setValue,
     setError,
     reset,
@@ -226,14 +228,17 @@ export default function AdminProfilePage() {
             error={errors.bio?.message}
           />
 
-          <Input
+          <ImageUploadField
+            id="avatar_url"
             label="URL del avatar"
-            type="url"
-            autoComplete="url"
-            inputMode="url"
-            placeholder="https://ejemplo.com/avatar.jpg"
-            {...register("avatar_url")}
+            scope="avatars"
+            allowEmpty
+            value={watch("avatar_url") ?? ""}
+            onChange={(value) =>
+              setValue("avatar_url", value, { shouldValidate: true })
+            }
             error={errors.avatar_url?.message}
+            placeholder="https://ejemplo.com/avatar.jpg"
           />
 
           <div className="flex gap-3 pt-2">

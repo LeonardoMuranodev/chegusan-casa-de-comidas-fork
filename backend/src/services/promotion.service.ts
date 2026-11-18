@@ -14,6 +14,7 @@ import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { getPromotionStockMap } from './branchStock.service';
 import { AdminScope, assertBranchAccess } from './adminScope.service';
+import { deleteImageByUrl } from './imageStorage.service';
 
 export const DRINK_CATEGORY_NAME = 'Bebidas';
 
@@ -696,6 +697,7 @@ export const createPromotion = async (input: CreatePromotionInput) => {
 
 export const updatePromotion = async (id: string, input: UpdatePromotionInput) => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
+  const previousImageUrl = promotion.imageUrl;
 
   const { productIds, ...fields } = input;
   if (typeof fields.branchId === 'string') await assertBranchExists(fields.branchId);
@@ -722,6 +724,10 @@ export const updatePromotion = async (id: string, input: UpdatePromotionInput) =
 
   if (productIds) {
     await promotion.setProducts(productIds);
+  }
+
+  if (fields.imageUrl !== undefined && fields.imageUrl !== previousImageUrl) {
+    await deleteImageByUrl(previousImageUrl);
   }
 
   const updated = await getPromotionById(id);

@@ -19,6 +19,7 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import ErrorState from "../../components/ui/ErrorState";
 import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import { InputTime } from "../../components/ui/InputTime";
 import InputToggle from "../../components/ui/InputToggle";
 import { InputSelect, type InputSelectOption } from "../../components/ui/InputSelect";
@@ -551,33 +552,18 @@ export default function AdminSucursalFormPage() {
             )}
           </div>
 
-          <div className="grid gap-3">
-            <label
-              htmlFor="imageUrl"
-              className="text-xs font-bold tracking-widest text-white/70"
-            >
-              Imagen URL *
-            </label>
-            {watched.imageUrl && (
-              <img
-                src={watched.imageUrl}
-                alt="Vista previa de la imagen de la sucursal"
-                className="w-full h-40 object-cover rounded-2xl border border-white/15"
-              />
-            )}
-            <Input
-              id="imageUrl"
-              type="url"
-              autoComplete="url"
-              inputMode="url"
-              placeholder="https://images.unsplash.com/..."
-              value={watched.imageUrl ?? ""}
-              onChange={(event) =>
-                setValue("imageUrl", event.target.value, { shouldValidate: true })
-              }
-              error={errors.imageUrl?.message as string}
-            />
-          </div>
+          <ImageUploadField
+            id="imageUrl"
+            label="Imagen URL"
+            required
+            scope="branches"
+            value={watched.imageUrl ?? ""}
+            onChange={(value) =>
+              setValue("imageUrl", value, { shouldValidate: true })
+            }
+            error={errors.imageUrl?.message as string}
+            placeholder="https://images.unsplash.com/..."
+          />
 
           {/* BLOQUE SEMANAL INTEGRADO DE HORARIOS */}
           <div className="rounded-2xl border border-white/15 bg-black/40 p-5 space-y-5">

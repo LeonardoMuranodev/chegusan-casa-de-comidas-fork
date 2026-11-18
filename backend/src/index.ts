@@ -20,6 +20,7 @@ import orderStatusRoutes from './routes/orderStatus.routes';
 import settingRoutes from './routes/setting.routes';
 import couponRoutes from './routes/coupon.routes';
 import notificationRoutes from './routes/notification.routes';
+import uploadRoutes from './routes/upload.routes';
 import http from 'http';
 import { initSocket } from './socket';
 import cookieParser from 'cookie-parser';
@@ -57,6 +58,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/settings', settingRoutes);
 app.use('/api/coupons', couponRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/uploads', uploadRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Ruta no encontrada.' } });

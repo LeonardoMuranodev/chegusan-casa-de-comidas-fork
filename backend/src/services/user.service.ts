@@ -5,6 +5,7 @@ import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { hashPassword } from '../utils/password';
+import { deleteImageByUrl } from './imageStorage.service';
 
 const REGIONAL_ROLE_NAME = 'administrador regional';
 
@@ -215,6 +216,7 @@ export const createUser = async (input: CreateUserInput) => {
 
 export const updateUser = async (id: string, input: UpdateUserInput) => {
     const user = await findOrThrow(User, id, 'USER_NOT_FOUND', 'Usuario no encontrado.');
+    const previousAvatarUrl = user.avatar_url;
 
     if (input.email && input.email !== user.email) {
         await assertEmailAvailable(input.email, id);
@@ -249,6 +251,10 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
     delete data.longitude;
 
     await user.update(data);
+
+    if (input.avatar_url !== undefined && input.avatar_url !== previousAvatarUrl) {
+        await deleteImageByUrl(previousAvatarUrl);
+    }
 
     if (input.street && input.number && input.city && input.postalCode) {
         const { Address } = await import('../models/Address');
