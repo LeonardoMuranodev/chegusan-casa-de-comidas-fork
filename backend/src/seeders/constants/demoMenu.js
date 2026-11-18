@@ -85,6 +85,14 @@ const BASE_PRODUCTS = [
       { ingredient: 'Tomate', quantity: 1 },
       { ingredient: 'Salsa Chegusan', quantity: 1 },
     ],
+    options: [
+      { type: 'extra', name: 'Medallón de carne extra', ingredient: 'Medallón de carne', priceDelta: 1600, quantityDelta: 1 },
+      { type: 'extra', name: 'Cheddar extra', ingredient: 'Cheddar', priceDelta: 800, quantityDelta: 1 },
+      { type: 'extra', name: 'Bacon crocante', ingredient: 'Bacon', priceDelta: 900, quantityDelta: 1 },
+      { type: 'remove', name: 'Tomate', ingredient: 'Tomate', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Lechuga', ingredient: 'Lechuga', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Salsa Chegusan', ingredient: 'Salsa Chegusan', priceDelta: 0, quantityDelta: -1 },
+    ],
   },
   {
     name: 'Doble Chegusan',
@@ -102,6 +110,14 @@ const BASE_PRODUCTS = [
       { ingredient: 'Tomate', quantity: 1 },
       { ingredient: 'Salsa Chegusan', quantity: 1 },
     ],
+    options: [
+      { type: 'extra', name: 'Medallón de carne extra', ingredient: 'Medallón de carne', priceDelta: 1600, quantityDelta: 1 },
+      { type: 'extra', name: 'Cheddar extra', ingredient: 'Cheddar', priceDelta: 800, quantityDelta: 1 },
+      { type: 'extra', name: 'Bacon crocante', ingredient: 'Bacon', priceDelta: 900, quantityDelta: 1 },
+      { type: 'remove', name: 'Cebolla', ingredient: 'Cebolla', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Tomate', ingredient: 'Tomate', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Salsa Chegusan', ingredient: 'Salsa Chegusan', priceDelta: 0, quantityDelta: -1 },
+    ],
   },
   {
     name: 'La Criminal',
@@ -115,6 +131,13 @@ const BASE_PRODUCTS = [
       { ingredient: 'Jalapeño', quantity: 2 },
       { ingredient: 'Salsa picante', quantity: 1 },
     ],
+    options: [
+      { type: 'extra', name: 'Medallón de carne extra', ingredient: 'Medallón de carne', priceDelta: 1600, quantityDelta: 1 },
+      { type: 'extra', name: 'Cheddar extra', ingredient: 'Cheddar', priceDelta: 800, quantityDelta: 1 },
+      { type: 'extra', name: 'Jalapeño extra', ingredient: 'Jalapeño', priceDelta: 600, quantityDelta: 1 },
+      { type: 'remove', name: 'Jalapeño', ingredient: 'Jalapeño', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Salsa picante', ingredient: 'Salsa picante', priceDelta: 0, quantityDelta: -1 },
+    ],
   },
   {
     name: 'Veggie Chegusan',
@@ -127,6 +150,12 @@ const BASE_PRODUCTS = [
       { ingredient: 'Cheddar', quantity: 1 },
       { ingredient: 'Lechuga', quantity: 1 },
       { ingredient: 'Tomate', quantity: 1 },
+    ],
+    options: [
+      { type: 'extra', name: 'Medallón vegetal extra', ingredient: 'Medallón vegetal', priceDelta: 1500, quantityDelta: 1 },
+      { type: 'extra', name: 'Cheddar extra', ingredient: 'Cheddar', priceDelta: 800, quantityDelta: 1 },
+      { type: 'remove', name: 'Tomate', ingredient: 'Tomate', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Lechuga', ingredient: 'Lechuga', priceDelta: 0, quantityDelta: -1 },
     ],
   },
   {
@@ -144,6 +173,13 @@ const BASE_PRODUCTS = [
       { ingredient: 'Cebolla', quantity: 1 },
       { ingredient: 'Salsa BBQ', quantity: 1 },
     ],
+    options: [
+      { type: 'extra', name: 'Medallón de carne extra', ingredient: 'Medallón de carne', priceDelta: 1600, quantityDelta: 1 },
+      { type: 'extra', name: 'Bacon extra', ingredient: 'Bacon', priceDelta: 900, quantityDelta: 1 },
+      { type: 'extra', name: 'Cheddar extra', ingredient: 'Cheddar', priceDelta: 800, quantityDelta: 1 },
+      { type: 'remove', name: 'Cebolla', ingredient: 'Cebolla', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Salsa BBQ', ingredient: 'Salsa BBQ', priceDelta: 0, quantityDelta: -1 },
+    ],
   },
   {
     name: 'Crispy Pollo',
@@ -157,6 +193,14 @@ const BASE_PRODUCTS = [
       { ingredient: 'Lechuga', quantity: 1 },
       { ingredient: 'Tomate', quantity: 1 },
       { ingredient: 'Mayonesa', quantity: 1 },
+    ],
+    options: [
+      { type: 'extra', name: 'Medallón de pollo extra', ingredient: 'Medallón de pollo', priceDelta: 1500, quantityDelta: 1 },
+      { type: 'extra', name: 'Bacon crocante', ingredient: 'Bacon', priceDelta: 900, quantityDelta: 1 },
+      { type: 'extra', name: 'Cheddar extra', ingredient: 'Cheddar', priceDelta: 800, quantityDelta: 1 },
+      { type: 'remove', name: 'Mayonesa', ingredient: 'Mayonesa', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Tomate', ingredient: 'Tomate', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Lechuga', ingredient: 'Lechuga', priceDelta: 0, quantityDelta: -1 },
     ],
   },
 
@@ -218,6 +262,10 @@ const BASE_PRODUCTS = [
     price: 3200,
     description: 'Papas fritas clásicas.',
     recipe: [{ ingredient: 'Porción de papas', quantity: 1 }],
+    options: [
+      { type: 'extra', name: 'Bañadas en Cheddar', ingredient: 'Cheddar', priceDelta: 800, quantityDelta: 1 },
+      { type: 'extra', name: 'Con Bacon crocante', ingredient: 'Bacon', priceDelta: 900, quantityDelta: 1 },
+    ],
   },
   {
     name: 'Papas cheddar y bacon',
@@ -231,6 +279,11 @@ const BASE_PRODUCTS = [
       { ingredient: 'Cheddar', quantity: 1 },
       { ingredient: 'Bacon', quantity: 1 },
     ],
+    options: [
+      { type: 'extra', name: 'Cheddar extra', ingredient: 'Cheddar', priceDelta: 800, quantityDelta: 1 },
+      { type: 'extra', name: 'Bacon extra', ingredient: 'Bacon', priceDelta: 900, quantityDelta: 1 },
+      { type: 'remove', name: 'Bacon', ingredient: 'Bacon', priceDelta: 0, quantityDelta: -1 },
+    ],
   },
   {
     name: 'Aros de cebolla',
@@ -241,6 +294,9 @@ const BASE_PRODUCTS = [
       { ingredient: 'Aros de cebolla', quantity: 1 },
       { ingredient: 'Salsa BBQ', quantity: 1 },
     ],
+    options: [
+      { type: 'remove', name: 'Salsa BBQ', ingredient: 'Salsa BBQ', priceDelta: 0, quantityDelta: -1 },
+    ],
   },
   {
     name: 'Nuggets de pollo',
@@ -250,6 +306,9 @@ const BASE_PRODUCTS = [
     recipe: [
       { ingredient: 'Porción de nuggets', quantity: 1 },
       { ingredient: 'Salsa BBQ', quantity: 1 },
+    ],
+    options: [
+      { type: 'remove', name: 'Salsa BBQ', ingredient: 'Salsa BBQ', priceDelta: 0, quantityDelta: -1 },
     ],
   },
 
@@ -265,6 +324,10 @@ const BASE_PRODUCTS = [
       { ingredient: 'Mozzarella', quantity: 1 },
       { ingredient: 'Aceitunas', quantity: 1 },
     ],
+    options: [
+      { type: 'extra', name: 'Mozzarella extra', ingredient: 'Mozzarella', priceDelta: 1200, quantityDelta: 1 },
+      { type: 'remove', name: 'Aceitunas', ingredient: 'Aceitunas', priceDelta: 0, quantityDelta: -1 },
+    ],
   },
   {
     name: 'Napolitana',
@@ -278,6 +341,11 @@ const BASE_PRODUCTS = [
       { ingredient: 'Tomate', quantity: 1 },
       { ingredient: 'Aceitunas', quantity: 1 },
     ],
+    options: [
+      { type: 'extra', name: 'Mozzarella extra', ingredient: 'Mozzarella', priceDelta: 1200, quantityDelta: 1 },
+      { type: 'remove', name: 'Tomate', ingredient: 'Tomate', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Aceitunas', ingredient: 'Aceitunas', priceDelta: 0, quantityDelta: -1 },
+    ],
   },
   {
     name: 'Pepperoni',
@@ -289,6 +357,10 @@ const BASE_PRODUCTS = [
       { ingredient: 'Salsa de tomate', quantity: 1 },
       { ingredient: 'Mozzarella', quantity: 1 },
       { ingredient: 'Pepperoni', quantity: 1 },
+    ],
+    options: [
+      { type: 'extra', name: 'Pepperoni extra', ingredient: 'Pepperoni', priceDelta: 1400, quantityDelta: 1 },
+      { type: 'extra', name: 'Mozzarella extra', ingredient: 'Mozzarella', priceDelta: 1200, quantityDelta: 1 },
     ],
   },
   {
@@ -304,6 +376,12 @@ const BASE_PRODUCTS = [
       { ingredient: 'Morrón', quantity: 1 },
       { ingredient: 'Aceitunas', quantity: 1 },
       { ingredient: 'Huevo', quantity: 1 },
+    ],
+    options: [
+      { type: 'extra', name: 'Mozzarella extra', ingredient: 'Mozzarella', priceDelta: 1200, quantityDelta: 1 },
+      { type: 'remove', name: 'Morrón', ingredient: 'Morrón', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Aceitunas', ingredient: 'Aceitunas', priceDelta: 0, quantityDelta: -1 },
+      { type: 'remove', name: 'Huevo', ingredient: 'Huevo', priceDelta: 0, quantityDelta: -1 },
     ],
   },
 
@@ -381,6 +459,9 @@ const BASE_PRODUCTS = [
       { ingredient: 'Azúcar', quantity: 2 },
       { ingredient: 'Agua', quantity: 1 },
     ],
+    options: [
+      { type: 'remove', name: 'Azúcar', ingredient: 'Azúcar', priceDelta: 0, quantityDelta: -1 },
+    ],
   },
 
   // ── Postres ───────────────────────────────────────────────────────────
@@ -396,6 +477,10 @@ const BASE_PRODUCTS = [
       { ingredient: 'Brownie', quantity: 1 },
       { ingredient: 'Bocha de helado', quantity: 1 },
     ],
+    options: [
+      { type: 'extra', name: 'Bocha de helado extra', ingredient: 'Bocha de helado', priceDelta: 900, quantityDelta: 1 },
+      { type: 'extra', name: 'Bañado en Dulce de Leche', ingredient: 'Dulce de leche', priceDelta: 600, quantityDelta: 1 },
+    ],
   },
   {
     name: 'Flan casero',
@@ -408,6 +493,10 @@ const BASE_PRODUCTS = [
       { ingredient: 'Flan', quantity: 1 },
       { ingredient: 'Caramelo', quantity: 1 },
     ],
+    options: [
+      { type: 'extra', name: 'Dulce de leche extra', ingredient: 'Dulce de leche', priceDelta: 600, quantityDelta: 1 },
+      { type: 'remove', name: 'Caramelo', ingredient: 'Caramelo', priceDelta: 0, quantityDelta: -1 },
+    ],
   },
   {
     name: 'Helado con dulce de leche',
@@ -417,6 +506,9 @@ const BASE_PRODUCTS = [
     recipe: [
       { ingredient: 'Bocha de helado', quantity: 2 },
       { ingredient: 'Dulce de leche', quantity: 1 },
+    ],
+    options: [
+      { type: 'extra', name: 'Dulce de leche extra', ingredient: 'Dulce de leche', priceDelta: 600, quantityDelta: 1 },
     ],
   },
 ];
