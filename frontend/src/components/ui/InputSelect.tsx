@@ -68,8 +68,8 @@ export function InputSelect({
 
   const buttonClass =
     size === "xs"
-      ? `w-full bg-white/10 border-1.5 rounded-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold text-cream border-cream/15 focus:border-brand cursor-pointer transition-colors ${className || ""}`
-      : `w-full bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"} ${className || ""}`;
+      ? `w-full min-w-0 bg-white/10 border-1.5 rounded-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold text-cream border-cream/15 focus:border-brand cursor-pointer transition-colors ${className || ""}`
+      : `w-full min-w-0 bg-black border-1.5 rounded-full px-5 py-2.5 flex items-center justify-between gap-3 text-sm text-white focus:border-brand cursor-pointer transition-colors ${hasError ? "border-brand" : "border-white/20"} ${className || ""}`;
 
   const openList = () => {
     const selectedIndex = options.findIndex((option) => option.value === value);
@@ -103,12 +103,21 @@ export function InputSelect({
     const shouldOpenUp =
       spaceBelow < neededHeight + LIST_GAP &&
       rect.top > neededHeight + LIST_GAP;
+    const width = Math.min(
+      Math.max(rect.width, 160),
+      Math.max(160, window.innerWidth - LIST_GAP * 2),
+    );
+    const maxLeft = Math.max(LIST_GAP, window.innerWidth - width - LIST_GAP);
+
     setCoords({
       top: shouldOpenUp
         ? Math.max(LIST_GAP, rect.top - neededHeight - LIST_GAP)
         : rect.bottom + LIST_GAP,
-      left: size === "sm" ? rect.right - Math.max(rect.width, 160) : rect.left,
-      width: Math.max(rect.width, 160),
+      left:
+        size === "sm"
+          ? Math.min(Math.max(rect.right - width, LIST_GAP), maxLeft)
+          : Math.min(Math.max(rect.left, LIST_GAP), maxLeft),
+      width,
     });
   };
 
@@ -249,7 +258,7 @@ export function InputSelect({
       : null;
 
   const trigger = (
-    <div className="relative">
+    <div className="relative min-w-0">
       <button
         ref={buttonRef}
         type="button"
@@ -264,7 +273,7 @@ export function InputSelect({
         aria-describedby={errorMessage ? errorId : undefined}
         className={buttonClass}
       >
-        <span className="flex items-center gap-2 font-bold whitespace-nowrap truncate min-w-0 flex-1">
+        <span className="flex items-center gap-2 font-bold truncate min-w-0 flex-1">
           {selected ? (
             <>
               {(selected.dotClass || selected.dotStyle) && (

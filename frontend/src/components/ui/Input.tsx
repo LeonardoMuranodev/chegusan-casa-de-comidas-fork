@@ -15,7 +15,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
       <input
         type={type}
         required={required}
-        className={`autofill-dark w-full bg-black border-1.5 ${
+        className={`autofill-dark w-full min-w-0 bg-black border-1.5 ${
           hasError ? "border-brand" : "border-white/20"
         } rounded-full px-5 py-2.5 text-white focus:border-brand transition-colors text-sm ${
           type === "date" ? "scheme-dark" : ""

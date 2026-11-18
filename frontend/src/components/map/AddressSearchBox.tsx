@@ -48,7 +48,7 @@ export default function AddressSearchBox({ value, onChange, onSelect }: AddressS
   }, []);
 
   return (
-    <div ref={boxRef} className="relative z-[1200]">
+    <div ref={boxRef} className="relative z-[1200] min-w-0">
       <Input
         id="deliveryAddress"
         value={value}
