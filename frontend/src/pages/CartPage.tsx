@@ -416,9 +416,9 @@ function CartPage() {
         </div>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2 xl:gap-8">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 xl:gap-8">
         {/* Productos + cupón + observaciones */}
-        <div className="grid min-w-0 gap-3">
+        <div className="grid min-w-0 grid-cols-1 gap-3">
           {items.map(({ product, quantity, options, lineId }) => {
             const isDrink = product.category?.name === "Bebidas";
             // Si ganó un combo, las promos de línea no se aplican: mostramos el
@@ -464,7 +464,7 @@ function CartPage() {
           ))}
 
           {/* Cupón + observaciones, debajo de las cards */}
-          <div className="rounded-28 border-1.5 border-cream/15 bg-cream/10 p-4 backdrop-blur-xl sm:p-5">
+          <div className="min-w-0 rounded-28 border-1.5 border-cream/15 bg-cream/10 p-4 backdrop-blur-xl sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 font-display font-bold">
                 <Tag className="h-4 w-4 text-cyan" aria-hidden="true" />
@@ -484,7 +484,7 @@ function CartPage() {
 
             {!appliedCoupon ? (
               <div className="mt-3 space-y-1.5">
-                <div className="flex gap-2">
+                <div className="flex min-w-0 gap-2">
                   <input
                     type="text"
                     value={couponInput}
@@ -505,6 +505,7 @@ function CartPage() {
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="shrink-0"
                     disabled={!couponInput.trim() || isValidatingCoupon}
                     onClick={handleApplyCoupon}
                   >
@@ -565,7 +566,7 @@ function CartPage() {
               rows={2}
               placeholder="Ej.: timbre roto, entregar en portería..."
               aria-describedby="orderObservationsCounter"
-              className="mt-2 w-full resize-none rounded-xl border border-white/15 bg-black px-3 py-2 text-xs text-cream placeholder:text-cream/40 focus:border-brand/60 focus:outline-none"
+              className="mt-2 w-full min-w-0 resize-none rounded-xl border border-white/15 bg-black px-3 py-2 text-xs text-cream placeholder:text-cream/40 focus:border-brand/60 focus:outline-none"
             />
             <span
               id="orderObservationsCounter"
@@ -588,14 +589,14 @@ function CartPage() {
         </div>
 
         {/* Entrega + resumen en una sola tarjeta */}
-        <aside className="h-fit min-w-0 overflow-hidden rounded-28 border-1.5 border-cream/15 bg-cream/10 text-cream backdrop-blur-xl">
+        <aside className="h-fit w-full max-w-full min-w-0 overflow-hidden rounded-28 border-1.5 border-cream/15 bg-cream/10 text-cream backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3 bg-ink px-4 py-3.5 text-white sm:px-5">
             <h2 className="font-display font-bold">Resumen del pedido</h2>
             <Badge>{getTotalItems()} ítems</Badge>
           </div>
 
-          <div className="grid gap-4 p-4 sm:p-5">
-            <section className="grid gap-2">
+          <div className="grid min-w-0 grid-cols-1 gap-4 p-4 sm:p-5">
+            <section className="grid min-w-0 grid-cols-1 gap-2">
               <h3 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-cream/60">
                 <MapPin className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                 Datos de entrega
@@ -636,7 +637,7 @@ function CartPage() {
                   routeBranchId={estimate?.branchId ?? null}
                 />
               </Suspense>
-              <div className="grid gap-1 text-[11px] leading-relaxed">
+              <div className="grid min-w-0 grid-cols-1 gap-1 text-[11px] leading-relaxed">
                 {coords && (
                   <p className="inline-flex flex-wrap items-center gap-1.5 font-semibold text-emerald-400">
                     <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
@@ -661,30 +662,30 @@ function CartPage() {
 
             <div className="h-px bg-cream/10" aria-hidden="true" />
 
-            <section className="grid gap-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-white/60">Subtotal</span>
-                <span className="font-bold">
+            <section className="grid min-w-0 grid-cols-1 gap-3 text-sm">
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0 flex-1 break-words text-white/60">Subtotal</span>
+                <span className="shrink-0 whitespace-nowrap pl-3 font-bold">
                   {formatCurrency(getSubtotal())}
                 </span>
               </div>
               {combosApplied ? (
                 <>
                   {combos.map((combo) => (
-                    <div key={combo.promotionId} className="flex justify-between">
-                      <span className="text-white/60">
+                    <div key={combo.promotionId} className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 flex-1 break-words text-white/60">
                         Combo {combo.name}
                         {combo.sets > 1 ? ` ×${combo.sets}` : ""}
                       </span>
-                      <span className="font-bold text-emerald-400">
+                      <span className="shrink-0 whitespace-nowrap pl-3 font-bold text-emerald-400">
                         − {formatCurrency(combo.amount)}
                       </span>
                     </div>
                   ))}
                   {getDiscount() > combosTotal && (
-                    <div className="flex justify-between">
-                      <span className="text-white/60">Otras promos</span>
-                      <span className="font-bold text-emerald-400">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 flex-1 break-words text-white/60">Otras promos</span>
+                      <span className="shrink-0 whitespace-nowrap pl-3 font-bold text-emerald-400">
                         − {formatCurrency(getDiscount() - combosTotal)}
                       </span>
                     </div>
@@ -692,42 +693,42 @@ function CartPage() {
                 </>
               ) : (
                 getDiscount() > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-white/60">Descuentos</span>
-                    <span className="font-bold text-emerald-400">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 flex-1 break-words text-white/60">Descuentos</span>
+                    <span className="shrink-0 whitespace-nowrap pl-3 font-bold text-emerald-400">
                       − {formatCurrency(getDiscount())}
                     </span>
                   </div>
                 )
               )}
               {effectiveBirthdayDiscount > 0 && (
-                <div className="flex justify-between items-center text-sun">
-                  <span className="flex items-center gap-1.5 font-bold">
-                    <Cake className="w-3.5 h-3.5" />
+                <div className="flex items-start justify-between gap-3 text-sun">
+                  <span className="flex min-w-0 flex-1 items-start gap-1.5 break-words font-bold">
+                    <Cake className="h-3.5 w-3.5 shrink-0" />
                     Beneficio Cumpleaños ({birthdayStatus?.discountType === "percentage" ? `${birthdayStatus.discountValue}% OFF` : `${formatCurrency(birthdayStatus?.discountValue ?? 0)}`})
                   </span>
-                  <span className="font-bold tabular-nums">
+                  <span className="shrink-0 whitespace-nowrap pl-3 font-bold tabular-nums">
                     − {formatCurrency(effectiveBirthdayDiscount)}
                   </span>
                 </div>
               )}
               {effectiveCouponDiscount > 0 && appliedCoupon && (
-                <div className="flex justify-between items-center text-emerald-400">
-                  <span className="flex items-center gap-1.5 font-bold">
-                    <Tag className="w-3.5 h-3.5" />
+                <div className="flex items-start justify-between gap-3 text-emerald-400">
+                  <span className="flex min-w-0 flex-1 items-start gap-1.5 break-all font-bold">
+                    <Tag className="h-3.5 w-3.5 shrink-0" />
                     Cupón ({appliedCoupon.code})
                   </span>
-                  <span className="font-bold tabular-nums">
+                  <span className="shrink-0 whitespace-nowrap pl-3 font-bold tabular-nums">
                     − {formatCurrency(effectiveCouponDiscount)}
                   </span>
                 </div>
               )}
-              <div className="flex justify-between items-center">
-                <span className="text-white/60">Envío</span>
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0 flex-1 break-words text-white/60">Envío</span>
                 {deliveryCost === 0 ? (
-                  <span className="font-bold text-emerald-400">Gratis</span>
+                  <span className="shrink-0 whitespace-nowrap pl-3 font-bold text-emerald-400">Gratis</span>
                 ) : (
-                  <span className="font-bold tabular-nums">
+                  <span className="shrink-0 whitespace-nowrap pl-3 font-bold tabular-nums">
                     {formatCurrency(deliveryCost)}
                   </span>
                 )}
@@ -767,9 +768,9 @@ function CartPage() {
               />
 
               {totalDiscount > 0 && (
-                <div className="flex justify-between items-center text-xs text-emerald-400 font-medium">
-                  <span>Ahorro total en este pedido:</span>
-                  <span className="font-bold tabular-nums">− {formatCurrency(totalDiscount)}</span>
+                <div className="flex items-start justify-between gap-3 text-xs text-emerald-400 font-medium">
+                  <span className="min-w-0 flex-1 break-words">Ahorro total en este pedido:</span>
+                  <span className="shrink-0 whitespace-nowrap pl-3 font-bold tabular-nums">− {formatCurrency(totalDiscount)}</span>
                 </div>
               )}
 
@@ -790,7 +791,7 @@ function CartPage() {
                       {formatCurrency(subtotal + deliveryCost)}
                     </span>
                   )}
-                  <span className={`whitespace-nowrap font-body font-extrabold text-2xl tabular-nums ${totalDiscount > 0 ? "text-emerald-400" : ""}`}>
+                  <span className={`whitespace-nowrap font-body font-extrabold text-xl tabular-nums sm:text-2xl ${totalDiscount > 0 ? "text-emerald-400" : ""}`}>
                     {formatCurrency(finalTotal)}
                   </span>
                 </div>
@@ -800,11 +801,11 @@ function CartPage() {
                 disabled={isOrderDisabled}
                 variant="primary"
                 size="md"
-                className="w-full py-3"
+                className="w-full min-w-0 whitespace-normal px-3 py-3 text-xs sm:px-5 sm:text-sm"
               >
-                {buttonText}
+                <span className="min-w-0">{buttonText}</span>
                 {!isOrderDisabled && !isPending && (
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 )}
               </Button>
               {error && !closedBranchModal.isOpen && (

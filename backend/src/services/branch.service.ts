@@ -16,10 +16,15 @@ import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { geocodeAddress } from '../utils/geocode';
 import { ROLES } from '../constants/roles';
+import { INGREDIENTS as DEMO_INGREDIENTS } from '../seeders/constants/demoMenu';
 import {
   AdminScope,
   resolveFallbackAdmin,
 } from './adminScope.service';
+
+const INITIAL_INGREDIENT_STOCK = new Map(
+  DEMO_INGREDIENTS.map(({ name, stock }) => [name, stock]),
+);
 
 const BRANCH_ATTRIBUTES = [
   'id',
@@ -269,10 +274,9 @@ export const createBranch = async (input: CreateBranchInput) => {
       { transaction },
     );
 
-    // Una sucursal nueva nace con el catálogo activo asignado y stock 0: el
-    // admin sólo tiene que cargar el inventario de ingredientes. Los productos
-    // e ingredientes pausados no se provisionan (se asignan a mano si se
-    // reactivan más adelante).
+    // Una sucursal nueva nace con el catálogo activo asignado y el stock inicial
+    // canónico de ingredientes. Los productos e ingredientes pausados no se
+    // provisionan (se asignan a mano si se reactivan más adelante).
     const [products, ingredients] = await Promise.all([
       Product.findAll({
         where: { isAvailable: true },
@@ -281,7 +285,7 @@ export const createBranch = async (input: CreateBranchInput) => {
       }),
       Ingredient.findAll({
         where: { isActive: true },
-        attributes: ['id', 'minStockAlertDefault'],
+        attributes: ['id', 'name', 'minStockAlertDefault'],
         transaction,
       }),
     ]);
@@ -304,7 +308,7 @@ export const createBranch = async (input: CreateBranchInput) => {
         ingredients.map((ingredient) => ({
           branchId: branch.id,
           ingredientId: ingredient.id,
-          stock: 0,
+          stock: INITIAL_INGREDIENT_STOCK.get(ingredient.name) ?? 0,
           minStockAlert: ingredient.minStockAlertDefault,
           isAvailable: true,
         })),
