@@ -15,7 +15,7 @@ import AddressFields from "../../components/AddressFields";
 import AddressMapField from "../../components/map/AddressMapField";
 import { getApiError, getErrorMessage } from "../../services/api";
 import { useCreateUser, useRoles } from "../../services/admin";
-import { usePublicBranches } from "../../services/branches";
+import { useBranches } from "../../services/branches";
 
 import { createSchema, type CreateFormData } from "../../schemas/adminUsuario.schemas";
 
@@ -24,7 +24,11 @@ export default function AdminUsuarioFormPage() {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const { data: roles } = useRoles();
-  const { data: branchesData } = usePublicBranches({ limit: 100, isActive: true });
+  const { data: branchesData } = useBranches({
+    limit: 100,
+    isActive: true,
+    withoutRegionalAdmin: true,
+  });
   const createUser = useCreateUser();
 
   const {
@@ -107,6 +111,9 @@ export default function AdminUsuarioFormPage() {
           setError("email", { type: "server", message: apiError.message });
           setServerError("Por favor, revisa los campos marcados en rojo.");
         } else if (apiError.code === "BRANCH_REQUIRED") {
+          setError("branchId", { type: "server", message: apiError.message });
+          setServerError("Por favor, revisa los campos marcados en rojo.");
+        } else if (apiError.code === "BRANCH_ALREADY_HAS_REGIONAL_ADMIN") {
           setError("branchId", { type: "server", message: apiError.message });
           setServerError("Por favor, revisa los campos marcados en rojo.");
         } else {
@@ -250,10 +257,12 @@ export default function AdminUsuarioFormPage() {
                   setValue("branchId", value, { shouldValidate: true })
                 }
                 options={
-                  branchesData?.data.map((b) => ({
-                    value: b.id,
-                    label: b.name,
-                  })) || []
+                  branchesData?.data
+                    .filter((b) => !b.regionalAdminId)
+                    .map((b) => ({
+                      value: b.id,
+                      label: b.name,
+                    })) || []
                 }
                 placeholder="Seleccionar sucursal"
                 size="md"

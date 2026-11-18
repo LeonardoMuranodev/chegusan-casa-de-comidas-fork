@@ -37,6 +37,7 @@ export interface BranchesQuery {
   page?: number;
   limit?: number;
   isActive?: boolean;
+  withoutRegionalAdmin?: boolean;
   search?: string;
 }
 
