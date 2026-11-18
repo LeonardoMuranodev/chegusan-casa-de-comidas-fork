@@ -7,6 +7,7 @@ import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import ErrorState from "../../components/ui/ErrorState";
 import { Input } from "../../components/ui/Input";
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import { InputSelect } from "../../components/ui/InputSelect";
 import { InputTextarea } from "../../components/ui/InputTextarea";
 import InputToggle from "../../components/ui/InputToggle";
@@ -252,35 +253,18 @@ export default function AdminProductoFormPage() {
             />
           </div>
 
-          <div className="grid gap-3">
-            <label
-              htmlFor="imageUrl"
-              className="text-xs font-bold tracking-widest text-white/70"
-            >
-              Imagen URL *
-            </label>
-            {watched.imageUrl && (
-              <img
-                src={watched.imageUrl}
-                alt="Vista previa de la imagen del producto"
-                className="w-full h-48 object-cover rounded-2xl border border-white/15"
-              />
-            )}
-            <Input
-              id="imageUrl"
-              type="url"
-              autoComplete="url"
-              inputMode="url"
-              placeholder="https://images.unsplash.com/..."
-              value={watched.imageUrl}
-              onChange={(event) =>
-                setValue("imageUrl", event.target.value, {
-                  shouldValidate: true,
-                })
-              }
-              error={errors.imageUrl?.message as string}
-            />
-          </div>
+          <ImageUploadField
+            id="imageUrl"
+            label="Imagen URL"
+            required
+            scope="products"
+            value={watched.imageUrl}
+            onChange={(value) =>
+              setValue("imageUrl", value, { shouldValidate: true })
+            }
+            error={errors.imageUrl?.message as string}
+            placeholder="https://images.unsplash.com/..."
+          />
 
           <ProductRecipeEditor
             value={recipe}

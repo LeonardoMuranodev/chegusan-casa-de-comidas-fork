@@ -1,10 +1,8 @@
 import { Save } from "lucide-react";
-import type { UseFormRegister } from "react-hook-form";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import FieldError from "../ui/FieldError";
-import { Input } from "../ui/Input";
-import type { ProfileFormData } from "../../schemas/perfil.schemas";
+import { ImageUploadField } from "../ui/ImageUploadField";
 
 export const DEFAULT_AVATAR_URL =
   "https://lh3.googleusercontent.com/aida-public/AB6AXuDfGTuF3bsoE0Mqbkm7Z8ZCM6QCq5dFY2sB_f-u2dqF2AeIrmK1Nenw8qflU4HA_ZA2d1CDbwvbkgdRXp1NBGGuhYmcoTUyY8QeJQMTRVpBbiIzIwMSswo0Y_flEh_XKiJCx0WEyHcJfM9mIkDCzPSt9gwDuGyZV920C6MUbPjFBIRgXQP5YLlDQMZQIaRmVy2Q7_7HgOfCoT1l_wV9P6lGqmYsv9CuKGrPnNkX-Zau-MJ_UAjbAFBGaw";
@@ -13,7 +11,8 @@ interface PerfilAvatarCardProps {
   displayName: string;
   email: string;
   avatarUrl: string;
-  register: UseFormRegister<ProfileFormData>;
+  avatarValue: string;
+  onAvatarChange: (value: string) => void;
   error: string | undefined;
   isSaving: boolean;
   onSaveAvatar: () => void;
@@ -23,7 +22,8 @@ export default function PerfilAvatarCard({
   displayName,
   email,
   avatarUrl,
-  register,
+  avatarValue,
+  onAvatarChange,
   error,
   isSaving,
   onSaveAvatar,
@@ -65,23 +65,18 @@ export default function PerfilAvatarCard({
         </span>
         <div className="h-px flex-1 bg-white/15"></div>
       </div>
-      <div className="space-y-2">
-        <label
-          htmlFor="avatar_url"
-          className="text-xs tracking-widest font-extrabold text-white/70 ml-1"
-        >
-          URL de la Imagen
-        </label>
-        <div className="flex gap-2 items-center">
-          <Input
-            id="avatar_url"
-            type="url"
-            autoComplete="url"
-            inputMode="url"
-            placeholder="https://ejemplo.com/avatar.jpg"
-            {...register("avatar_url")}
-            error={!!error}
-          />
+      <div className="space-y-3">
+        <ImageUploadField
+          id="avatar_url"
+          label="URL de la Imagen"
+          scope="avatars"
+          allowEmpty
+          value={avatarValue}
+          onChange={onAvatarChange}
+          error={error}
+          placeholder="https://ejemplo.com/avatar.jpg"
+        />
+        <div className="flex justify-end">
           <Button
             type="button"
             onClick={onSaveAvatar}

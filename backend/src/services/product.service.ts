@@ -19,6 +19,7 @@ import {
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
+import { deleteImageByUrl } from './imageStorage.service';
 import { buildProductPromotionsMap } from './promotion.service';
 import {
   getBranchAvailabilityMap,
@@ -411,6 +412,7 @@ export const createProduct = async (input: CreateProductInput) => {
 
 export const updateProduct = async (id: string, input: UpdateProductInput) => {
   const product = await findOrThrow(Product, id, 'NOT_FOUND', 'Producto no encontrado.');
+  const previousImageUrl = product.imageUrl;
   if (input.categoryId) {
     await assertCategoryActive(input.categoryId);
   }
@@ -441,6 +443,10 @@ export const updateProduct = async (id: string, input: UpdateProductInput) => {
   if (input.branchIds) {
     const branchIds = await resolveBranches(input.branchIds);
     await syncProductBranches(id, branchIds);
+  }
+
+  if (input.imageUrl !== undefined && input.imageUrl !== previousImageUrl) {
+    await deleteImageByUrl(previousImageUrl);
   }
 
   return getProductById(id);

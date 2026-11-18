@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate, useParams } from "react-router-dom";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import DayPicker from "../../components/admin/DayPicker";
 import ProductMultiSelect from "../../components/admin/ProductMultiSelect";
 import PromotionBadge from "../../components/admin/PromotionBadge";
@@ -11,6 +11,7 @@ import Breadcrumb from "../../components/ui/Breadcrumb";
 import ErrorState from "../../components/ui/ErrorState";
 import FieldError from "../../components/ui/FieldError";
 import { Input } from "../../components/ui/Input";
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import { InputSelect } from "../../components/ui/InputSelect";
 import { InputTextarea } from "../../components/ui/InputTextarea";
 import { InputTime } from "../../components/ui/InputTime";
@@ -314,50 +315,18 @@ export default function AdminPromocionFormPage() {
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="imageUrl"
-                className="block text-xs font-bold tracking-widest text-white/70 mb-2"
-              >
-                Imagen URL
-              </label>
-              {watched.imageUrl && (
-                <img
-                  src={watched.imageUrl}
-                  alt="Vista previa de la imagen de la promoción"
-                  className="w-full h-48 object-cover rounded-2xl border border-white/15 mb-2"
-                />
-              )}
-              <div className="flex gap-2">
-                <Input
-                  id="imageUrl"
-                  type="url"
-                  autoComplete="url"
-                  inputMode="url"
-                  placeholder="https://images.unsplash.com/..."
-                  value={watched.imageUrl ?? ""}
-                  onChange={(event) =>
-                    setValue("imageUrl", event.target.value, {
-                      shouldValidate: true,
-                    })
-                  }
-                  error={errors.imageUrl?.message as string}
-                />
-                {watched.imageUrl && (
-                  <Button
-                    type="button"
-                    onClick={() =>
-                      setValue("imageUrl", "", { shouldValidate: true })
-                    }
-                    variant="link"
-                    title="Quitar imagen"
-                  >
-                    <X className="w-4 h-4" aria-hidden="true" /> Quitar imagen
-                  </Button>
-                )}
-              </div>
-              <FieldError message={errors.imageUrl?.message} className="mt-1" />
-            </div>
+            <ImageUploadField
+              id="imageUrl"
+              label="Imagen URL"
+              scope="promotions"
+              allowEmpty
+              value={watched.imageUrl ?? ""}
+              onChange={(value) =>
+                setValue("imageUrl", value, { shouldValidate: true })
+              }
+              error={errors.imageUrl?.message as string}
+              placeholder="https://images.unsplash.com/..."
+            />
 
             <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
               <label

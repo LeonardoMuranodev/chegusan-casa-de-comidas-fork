@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import { Input } from "../../components/ui/Input";
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import { InputPassword } from "../../components/ui/InputPassword";
 import { InputSelect } from "../../components/ui/InputSelect";
 import { InputTextarea } from "../../components/ui/InputTextarea";
@@ -305,14 +306,17 @@ export default function AdminUsuarioFormPage() {
             error={errors.bio?.message as string}
           />
 
-          <Input
+          <ImageUploadField
+            id="avatar_url"
             label="URL del avatar"
-            type="url"
-            autoComplete="url"
-            inputMode="url"
-            placeholder="https://ejemplo.com/avatar.jpg"
-            {...register("avatar_url")}
+            scope="avatars"
+            allowEmpty
+            value={watch("avatar_url") ?? ""}
+            onChange={(value) =>
+              setValue("avatar_url", value, { shouldValidate: true })
+            }
             error={errors.avatar_url?.message}
+            placeholder="https://ejemplo.com/avatar.jpg"
           />
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">

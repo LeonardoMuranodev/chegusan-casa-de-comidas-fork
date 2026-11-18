@@ -19,6 +19,12 @@ export interface OsrmConfig {
   fallbackSpeedKmh: number;
 }
 
+export interface SupabaseConfig {
+  url: string;
+  serviceRoleKey: string;
+  imagesBucket: string;
+}
+
 export interface Env {
   nodeEnv: string;
   isProduction: boolean;
@@ -31,6 +37,7 @@ export interface Env {
   logLevel: string;
   smtp: SmtpConfig | null;
   osrm: OsrmConfig;
+  supabase: SupabaseConfig;
 }
 
 // Ruta absoluta a la raíz del repo: no depende del CWD con el que se arranque
@@ -153,6 +160,11 @@ export function buildEnv(source: NodeJS.ProcessEnv = process.env): Env {
     logLevel: trimmed(source.LOG_LEVEL) || 'info',
     smtp: buildSmtpConfig(source),
     osrm: buildOsrmConfig(source),
+    supabase: {
+      url: trimmed(source.SUPABASE_URL),
+      serviceRoleKey: trimmed(source.SUPABASE_SERVICE_ROLE_KEY),
+      imagesBucket: trimmed(source.SUPABASE_IMAGES_BUCKET) || 'images',
+    },
   };
 }
 
