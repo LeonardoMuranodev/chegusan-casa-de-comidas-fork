@@ -79,6 +79,10 @@ export const branchQuerySchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
+  withoutRegionalAdmin: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
   search: z.string().trim().max(200).optional(),
 });
 

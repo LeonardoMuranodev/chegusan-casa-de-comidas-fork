@@ -175,11 +175,12 @@ export const listBranches = async (
   query: ListBranchesQuery,
   scope?: AdminScope,
 ) => {
-  const { page = 1, limit = 20, isActive, search } = query;
+  const { page = 1, limit = 20, isActive, search, withoutRegionalAdmin } = query;
 
   const where: Record<string | symbol, unknown> = {};
   if (scope?.type === 'branch') where.id = scope.branchId;
   if (isActive !== undefined) where.isActive = isActive;
+  if (withoutRegionalAdmin) where.regionalAdminId = null;
   if (search) {
     where[Op.or] = [
       { name: { [Op.iLike]: `%${search}%` } },

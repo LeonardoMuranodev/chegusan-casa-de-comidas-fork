@@ -33,6 +33,8 @@ export function useCreateUser() {
       api.post<{ data: AdminUser }>("/admin/users", payload).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["users"] });
+      qc.invalidateQueries({ queryKey: ["branches"] });
+      qc.invalidateQueries({ queryKey: ["public-branches"] });
     },
   });
 }
