@@ -97,6 +97,7 @@ export default function CartItemOptionsModal({
     <Modal
       title={`Personalizar ${product.name}`}
       message="Elegí los ingredientes adicionales, exclusiones o variantes para esta línea."
+      maxWidth="lg"
       onClose={onClose}
       actions={[
         {

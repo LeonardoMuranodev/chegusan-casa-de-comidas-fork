@@ -68,15 +68,19 @@ export default function ProductOptionsSelector({
               {groupOptions.map((option) => {
                 const selected = isSelected(option);
                 const label =
-                  type === "remove" ? `Sin ${option.name}` : option.name;
+                  type === "remove"
+                    ? option.name.toLowerCase().startsWith("sin ")
+                      ? option.name
+                      : `Sin ${option.name}`
+                    : option.name;
                 return (
                   <label
                     key={option.id}
                     className={[
-                      "flex items-center gap-2 rounded-full border-1.5 px-4 py-2 text-sm font-body font-semibold cursor-pointer transition-colors",
+                      "flex items-center gap-2 rounded-full border-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-body font-semibold cursor-pointer transition-all select-none",
                       selected
-                        ? "border-brand bg-brand/20 text-white"
-                        : "border-white/20 text-white/70 hover:border-white/45",
+                        ? "border-brand bg-brand/20 text-white shadow-sm"
+                        : "border-white/15 bg-white/5 text-white/80 hover:border-white/35 hover:bg-white/10 hover:text-white",
                     ].join(" ")}
                   >
                     <input

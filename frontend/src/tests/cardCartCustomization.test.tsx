@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CardCart from "../components/carrito/CardCart";
-import type { Product, ProductOption } from "../types/product";
+import type { Product } from "../types/product";
 
 const makeProduct = (overrides: Partial<Product> = {}): Product => ({
   id: "prod-1",
