@@ -41,7 +41,7 @@ export default function CardCart({
   const sortedOptions = sortCustomizations(options);
 
   return (
-    <Card className="p-3 flex gap-3">
+    <Card className="p-3 flex min-w-0 gap-3">
       <div className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-2xl bg-zinc-900">
         {product.imageUrl ? (
           <img
@@ -59,7 +59,7 @@ export default function CardCart({
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <div className="flex justify-between gap-3">
+        <div className="flex min-w-0 justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
@@ -114,7 +114,7 @@ export default function CardCart({
             <Trash2 className="w-4 h-4" />
           </Button>
         </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-3">
           <div className="flex items-center bg-cream text-ink rounded-full p-1">
             <Button
               onClick={() => onUpdateQuantity(lineId, -1)}

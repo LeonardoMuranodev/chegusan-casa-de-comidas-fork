@@ -315,8 +315,8 @@ export default function DeliveryMapPicker({
   );
 
   return (
-    <div className="grid gap-2">
-      <div className="relative">
+    <div className="grid min-w-0 grid-cols-1 gap-2">
+      <div className="relative min-w-0">
         <MapSurface
           value={value}
           onChange={onChange}
