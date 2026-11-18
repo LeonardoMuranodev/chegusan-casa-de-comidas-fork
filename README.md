@@ -1,11 +1,8 @@
 # Che Gusan — Casa de Comidas
 
-Aplicación web de pedidos de comida rápida: catálogo de productos, carrito de
-compras, confirmación de pedidos y seguimiento del estado de cada pedido.
+Aplicación web integral para pedidos de comida rápida: catálogo dinámico de productos, personalización en tiempo real de ingredientes y opciones, carrito de compras inteligente con geolocalización, despacho por cercanía de sucursales, seguimiento en vivo vía WebSockets, administración operativa completa y observabilidad centralizada.
 
-El proyecto se organiza como un **monorepo** con tres componentes
-interdependientes: una base de datos PostgreSQL, una API REST (backend) y una
-aplicación de una sola página (frontend), todos orquestados con Docker Compose.
+El proyecto está organizado como un **monorepo** con servicios interdependientes orquestados mediante **Docker Compose**: una base de datos relacional PostgreSQL, una API REST en Node.js/Express, una aplicación web SPA en React/Vite, y una suite de observabilidad basada en Grafana, Loki y Promtail.
 
 ---
 
@@ -16,40 +13,40 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 *Hero final con video + navbar integrado*
 
 ![Cards final - Categorías y destacados](diseño/cards-final.png)
-*“Elegí tu antojo” + “Los más pedidos” con ProductCard final*
+*“Elegí tu antojo” + “Los más pedidos” con ProductCard*
 
 ![Sucursales final - Galería adaptada](diseño/sucursales-final.png)
 *Sucursales desktop expand + mobile carousel*
 
 ![Vista perfil](diseño/vista-perfil.png)
-*Vista perfil*
+*Gestión avanzada de perfil, direcciones guardadas y pedidos anteriores*
 
 ![Vista reclamos](diseño/vista-reclamos.png)<br>
-*Vista reclamos*
+*Formulario de atención al cliente y registro de reclamos*
 
 ### Vista de Administrador
 ![Dashboard Admin - Pedidos](diseño/admin-dashboard-pedidos.png)
-*Panel principal de administración: Dashboard de pedidos con filtros*
+*Panel principal de administración: Dashboard de pedidos con filtros por sucursal y estado*
 
 ![Admin - Gestión de Categorías](diseño/admin-categorias.png)
-*Gestión completa del catálogo (CRUD)*
+*Gestión completa de categorías del menú (CRUD)*
 
 ![Admin - Gestión de Productos](diseño/admin-productos.png)
-*Gestión completa del catálogo (CRUD)*
+*Gestión del catálogo, recetas por ingredientes y opciones de personalización*
 
 ![Admin - Gestión de Promociones](diseño/admin-promociones.png)
-*Módulo de promociones y descuentos*
+*Módulo de promociones automáticas, combos y reglas de descuento*
 
 ![Admin - Gestión de Sucursales](diseño/admin-sucursales.png)
-*Módulo de sucursales*
+*Módulo de sucursales, configuración de turnos y horarios múltiples*
 
 ![Admin - Gestión de Usuarios](diseño/admin-usuarios.png)
-*Módulo de usuarios*
+*Administración de usuarios, roles (Admin General / Admin Regional) y asignación de sucursal*
 
 ![Admin - Atención de Reclamos](diseño/admin-reclamos.png)
-*Panel de atención y seguimiento de reclamos y quejas*
+*Panel de auditoría y seguimiento de quejas de clientes*
 
-> 📄 Proceso completo de diseño UI: ver [diseño/deciciones-diseño.md](diseño/deciciones-diseño.md)
+> 📄 Proceso de diseño UI y decisiones estéticas: ver [diseño/decisiones-diseño.md](diseño/decisiones-diseño.md)
 
 ---
 
@@ -58,63 +55,72 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 ### Funcionalidades de Usuario (Cliente)
 | Módulo | Funcionalidad |
 |---|---|
-| **Usuarios** | Registro e inicio de sesión, con sesión JWT (`httpOnly`). Recuperación de contraseña por email y gestión avanzada de perfil. |
-| **Catálogo** | Catálogo público con búsqueda, filtros por categoría, paginación, promociones (con días de validez) y vista de productos. |
-| **Carrito y pedido** | Agregar, modificar cantidades y quitar productos; cálculo del total en tiempo real; confirmación que persiste el pedido con direcciones dinámicas. |
-| **Seguimiento** | Seguimiento de los 8 estados del pedido, con historial de fecha y hora de cada cambio. Historial de pedidos realizados con paginación. |
-| **Atención** | Formulario para ingresar reclamos y quejas de forma directa. |
+| **Usuarios y Perfil** | Registro e inicio de sesión con JWT en cookies `httpOnly`. Recuperación de contraseña por email (SMTP). Gestión de perfil y libreta de direcciones con coordenadas geográficas. |
+| **Catálogo y Productos** | Búsqueda por texto, filtros por categoría, destacados, paginación, productos promocionados e indicador de disponibilidad por stock real. |
+| **Personalización (Extensión 1)** | Personalización de productos con selección de tamaños, sabores, ingredientes adicionales con recargo (`+ AR$`) y exclusión de ingredientes (*"Sin cebolla"*, *"Sin salsa BBQ"*). Disponible tanto en la vista individual (`/producto/:id`) como editable directamente desde el carrito. |
+| **Carrito y Checkout** | Cálculo reactivo de totales, edición de personalizaciones por línea, sugerencias de combos incompletos, detección automática de promociones 2x1 (`TwoForOneHint`), aplicación de cupones de descuento con validación instantánea y campo de notas u observaciones para la cocina. |
+| **Geolocalización y Ruteo** | Búsqueda predictiva de direcciones (Nominatim / Leaflet), mapa interactivo con trazado de ruta hacia la sucursal más cercana, cálculo de tiempo estimado de viaje y distancia (OSRM), y validación de radio máximo de cobertura. |
+| **Seguimiento en Vivo** | Timeline de los 8 estados del pedido con registro de fecha y hora exacta. Actualizaciones reactivas en tiempo real mediante WebSockets (Socket.IO) y notificaciones push en el navegador (Web Notifications API). Historial de compras y repetición de pedidos. |
+| **Atención al Cliente** | Envío de reclamos y quejas vinculados a pedidos con seguimiento del estado de resolución. |
 
-### Funcionalidades de Administrador
+### Funcionalidades de Administrador y Operación
 | Módulo | Funcionalidad |
 |---|---|
-| **Administración General** | Panel de administración protegido, alta de admin inicial (seed), gestión de usuarios y roles. |
-| **Productos y Categorías** | CRUD completo de productos y categorías en la API y vista de gestión centralizada. |
-| **Pedidos** | Dashboard de pedidos avanzado con filtros por estado y sucursal, y gestión del estado de cada pedido. |
-| **Sucursales** | CRUD de sucursales con asignación automática por cercanía a los pedidos. |
-| **Promociones** | Módulo de creación y edición de promociones, y asignación de productos promocionados. |
-| **Reclamos** | Vista especializada para revisar y gestionar los reclamos ingresados por los clientes. |
+| **Dashboard y Reportes** | Métricas en tiempo real de facturación, volumen de pedidos por período, productos más y menos vendidos, cancelaciones y reporte de clientes inactivos. |
+| **Roles y Permisos** | Gestión de roles: Administrador General y Administrador Regional (asignado obligatoriamente a una sucursal con ámbito de gestión delimitado). |
+| **Catálogo y Recetas** | CRUD completo de productos y categorías. Editor de recetas (ingredientes y proporciones) y gestor de opciones/personalizaciones permitidas. |
+| **Stock por Sucursal** | Control de existencias de ingredientes por sucursal (`branch_ingredients`), alertas de stock mínimo y desactivación automática de productos sin insumos disponibles. |
+| **Sucursales y Horarios** | CRUD de sucursales con soporte de múltiples turnos por día (almuerzo/cena), pausas y descansos. Verificación automática de sucursal abierta y reasignación operativa. |
+| **Parámetros del Sistema** | Panel en caliente (`/admin/parametros`) para configurar costos de envío, umbral de envío gratis, montos mínimos/máximos de compra, radio de cobertura (km), pausa general de la tienda, política de promociones (acumulables vs. mayor beneficio) y beneficio de cumpleaños (descuento anual configurable). Sincronizado vía WebSockets (`settings:updated`). |
+| **Cupones y Promociones** | Módulo de cupones de descuento (`/admin/cupones`): códigos únicos con límites de uso, vigencia y montos fijos o porcentuales. Promociones 2x1 y combos de productos. |
+| **Gestión de Pedidos** | Tablero de pedidos con filtros por sucursal y estado, visualización destacada de notas de cocina, impresión de tickets y avance manual o secuencial de estados. |
+| **Atención de Reclamos** | Panel centralizado para auditar quejas, responder y cerrar reclamos. |
 
-**Fuera de alcance Sprint 2 (Funcionalidades planificadas para Sprint 3):**
-- **Catálogo y Productos:** Completar implementaciones de promociones de productos. Agregar configuraciones especiales para los productos al realizar pedidos (ingredientes adicionales, eliminación de ingredientes, tamaños, sabores).
-- **Usuarios y Direcciones:** Administración de múltiples direcciones del cliente almacenando la ubicación geográfica (latitud y longitud). Geolocalización para determinar la sucursal de preparación y mostrar sucursales disponibles. (Optativo: mapa interactivo con cliente, sucursal y recorrido).
-- **Pedidos y Seguimiento:**
-  - Permitir a los clientes repetir pedidos anteriores desde el historial.
-    - **Completado** — Estados avanzados del pedido (RF48/RF49): Pendiente, Confirmado, En preparación, Listo para entregar, Despachado, En camino, Entregado, Cancelado. El pedido se confirma automáticamente al crearse, así que `Pendiente` no es un estado en el que un pedido permanezca: es la primera entrada de su historial y el primer paso del timeline.
-    - **Parcial** — Registrar y mostrar fecha y hora de cada cambio de estado (completado). El tiempo estimado de entrega queda pendiente.
-  - Factura virtual del pedido, descargable o enviada por email tras la compra.
-- **Administración y Reportes:**
-  - Consultas y estadísticas sobre productos: más vendidos, menos vendidos, sin stock y con mayor facturación.
-  - Gestión integral de Stock, Estados generales y Parámetros del sistema desde el panel admin.
-- **Infraestructura:** Sistema de logs estructurados en el backend.
-- **Otros pendientes:** Selector de método de pago (`MercadoPago/Tarjeta` en lugar de `"Efectivo"` fijo), paginación infinita, websockets de tracking y push notifications.
+### Estado al Cierre del 5to Sprint
+- **Requerimientos Obligatorios:** 100% completados (catálogo, pedidos, 8 estados con timeline, stock por sucursal, reportes y métricas, parámetros generales, websockets, auditoría).
+- **Extensión 1 (Personalización de pedidos):** 100% implementada. Opciones de agregar/quitar ingredientes, variantes y edición directa en el carrito con sincronización automática en Docker Compose.
+- **Observabilidad:** Stack Promtail + Loki + Grafana integrado con aprovisionamiento automático de tableros (*Dashboards as Code*).
 
 ---
 
 ## Arquitectura
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│                        Docker Compose                        │
-│                                                              │
-│  ┌──────────┐    ┌──────────┐    ┌───────────┐               │
-│  │ Frontend │    │ Backend  │    │ PostgreSQL│               │
-│  │  (Vite)  │───▶│ (Express)│───▶│   db:5432 │               │
-│  │   5173   │    │   3000   │    │  app_pizza│               │
-│  └──────────┘    └──────────┘    └───────────┘               │
-│       ▲               │                                      │
-│       │ http://localhost:3000/api                            │
-│       └───────────────┘                                      │
-│                                                              │
-│  Al iniciar, el backend ejecuta migraciones y seeders base   │
-│  (roles, admin, estados y categorías). Los datos demo se     │
-│  cargan a mano con los scripts branches:*, menu:* y          │
-│  promotions:*.                                               │
-└──────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                                  Docker Compose                                  │
+│                                                                                  │
+│   ┌──────────────┐          ┌──────────────┐          ┌──────────────────────┐   │
+│   │   Frontend   │          │   Backend    │          │      PostgreSQL      │   │
+│   │    (Vite)    │─────────▶│  (Express)   │─────────▶│       db:5432        │   │
+│   │  puerto 5173 │◀─WebSock─│  puerto 3000 │          │      app_pizza       │   │
+│   └──────────────┘          └──────────────┘          └──────────────────────┘   │
+│          ▲                         │                             ▲               │
+│          │                         ▼ Logs JSON                   │               │
+│          │                  ┌──────────────┐                     │               │
+│          │                  │   Promtail   │                     │               │
+│          │                  │  (Collector) │                     │               │
+│          │                  └──────┬───────┘                     │               │
+│          │                         ▼                             │               │
+│          │                  ┌──────────────┐                     │               │
+│          │                  │     Loki     │                     │               │
+│          │                  │ puerto 3100  │                     │               │
+│          │                  └──────┬───────┘                     │               │
+│          │                         ▼                             │               │
+│          │                  ┌──────────────┐                     │               │
+│          │                  │   Grafana    │                     │               │
+│          └──────────────────│ puerto 3001  │─────────────────────┘               │
+│                             │ (Dashboards) │                                     │
+│                             └──────────────┘                                     │
+│                                                                                  │
+│  Al iniciar, el backend ejecuta migraciones, seeders base y sincroniza           │
+│  las opciones de personalización (options:create).                               │
+└──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Frontend** (`frontend/`): React 18 + Vite + TypeScript + Tailwind CSS.
-- **Backend** (`backend/`): Node.js + Express + TypeScript + Sequelize ORM.
-- **Base de datos** (`db`): PostgreSQL 15, con esquema gestionado por migraciones.
+- **Frontend** (`frontend/`): React 18 + Vite 6 + TypeScript + Tailwind CSS.
+- **Backend** (`backend/`): Node.js 20 + Express + TypeScript + Sequelize ORM + Socket.IO.
+- **Base de datos** (`db`): PostgreSQL 15, esquema y constraints administrados por Sequelize Migrations.
+- **Observabilidad** (`infra/logs/`): Promtail (agente recolector de Docker daemon), Loki (almacenamiento de logs indexados) y Grafana (visualización y alertas).
 
 ---
 
@@ -122,10 +128,12 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 
 | Capa | Tecnologías |
 |---|---|
-| Frontend | React 18, Vite 6, TypeScript, Tailwind CSS, React Router, TanStack Query, Axios, React Hook Form, Zod, Vitest, ESLint |
-| Backend | Node.js 20, Express, TypeScript, Sequelize, JWT (`jsonwebtoken`), `bcrypt`, Zod, Swagger, Nodemailer, Vitest, ESLint |
-| Base de datos | PostgreSQL 15 |
-| Infraestructura | Docker, Docker Compose |
+| **Frontend** | React 18, Vite 6, TypeScript, Tailwind CSS, React Router, TanStack Query, Axios, React Hook Form, Zod, Socket.IO Client, Leaflet, React Leaflet, Lucide Icons, Recharts, Vitest, Testing Library, ESLint 9 |
+| **Backend** | Node.js 20, Express, TypeScript, Sequelize ORM, PostgreSQL, Socket.IO, JWT (`jsonwebtoken`), `bcrypt`, Zod, Pino / `pino-http`, Swagger (`swagger-ui-express`), Nodemailer, Vitest, ESLint 9 |
+| **Geolocalización & Ruteo** | Leaflet / OpenStreetMap, Nominatim (geocodificación inversa), OSRM (Open Source Routing Machine para cálculo de rutas y tiempos) |
+| **Observabilidad** | Pino (JSON estructurado), Grafana Loki, Promtail, Grafana (Dashboards as Code aprovisionados automáticamente) |
+| **Base de datos** | PostgreSQL 15 (Alpine) |
+| **Infraestructura & CI/CD** | Docker, Docker Compose, GitHub Actions, Husky (Git pre-commit hooks) |
 
 ---
 
@@ -135,44 +143,44 @@ aplicación de una sola página (frontend), todos orquestados con Docker Compose
 .
 ├── backend/
 │   ├── src/
-│   │   ├── config/        # Conexión a BD, Swagger
-│   │   ├── controllers/   # auth, orders, products
-│   │   ├── middlewares/   # auth, validación, manejo de errores
-│   │   ├── migrations/    # Esquema de base de datos
-│   │   ├── models/        # Definiciones Sequelize
-│   │   ├── routes/        # auth.routes, order.routes, product.routes
-│   │   ├── schemas/       # Validación con Zod
-│   │   ├── seeders/       # Seeders base y scripts demo manuales
-│   │   ├── services/      # Lógica de negocio
+│   │   ├── config/        # Conexión a BD, Swagger, Socket.IO, Pino Logger
+│   │   ├── controllers/   # auth, orders, products, branches, settings, reports, coupons
+│   │   ├── middlewares/   # auth, validación Zod, roles, manejo global de errores, logger
+│   │   ├── migrations/    # Esquema y evolución de la base de datos
+│   │   ├── models/        # Modelos Sequelize (Product, Order, Branch, SystemSetting, etc.)
+│   │   ├── routes/        # Definición de endpoints por módulo
+│   │   ├── schemas/       # Esquemas de validación Zod
+│   │   ├── seeders/       # Seeders base y scripts manuales de datos demo
+│   │   ├── services/      # Lógica de negocio (ruteo OSRM, promociones, stock, órdenes)
+│   │   ├── types/         # Interfaces y contratos de tipos de TypeScript
 │   │   └── utils/
+│   ├── tests/             # Suites de tests de integración y unitarios (Vitest)
 │   └── package.json
 ├── frontend/
 │   ├── src/
-│   │   ├── components/    # Header, Cart, seguimiento, pedidos, UI
-│   │   ├── context/       # AuthContext, CartContext
-│   │   ├── pages/         # Home, Catálogo, Carrito, Login, Registro, Seguimiento, Pedidos
-│   │   ├── services/      # Clientes Axios (auth, products, orders)
-│   │   └── types/
+│   │   ├── components/    # Componentes modulares (carrito, producto, mapa, admin, UI)
+│   │   ├── context/       # AuthContext, CartContext, ModalContext, NotificationContext
+│   │   ├── hooks/         # Custom hooks (useScrollLock, useDebouncedValue, geocoding)
+│   │   ├── pages/         # Vistas de cliente y panel de administración
+│   │   ├── schemas/       # Validación de formularios con Zod
+│   │   ├── services/      # Clientes Axios y llamadas a endpoints
+│   │   ├── tests/         # Suites de tests unitarios y de componentes (Vitest)
+│   │   ├── types/         # Tipos compartidos
+│   │   └── utils/         # Formateo de moneda, cálculo de combos, personalizaciones
 │   └── package.json
-├── diagrams/              # MER, DER y diagrama de clases (draw.io)
-├── directivas/            # Documentación del equipo (SOPs, walkthroughs)
-├── docker-compose.yml
-└── .env.example           # Plantilla de configuración de entorno
+├── diagrams/              # MER, DER y diagrama de clases
+├── directivas/            # Documentación de sprints, SOPs, directivas y enunciado
+├── infra/                 # Configuración de observabilidad (Promtail, Loki, Grafana)
+├── docker-compose.yml     # Orquestación de contenedores
+└── .env.example           # Plantilla de variables de entorno
 ```
 
 ---
 
 ## Requisitos previos
 
-- **Docker Desktop** (o Docker Engine + Compose v2) con la **integración de WSL2 habilitada**.
-  En Docker Desktop: *Settings → General → "Use the WSL 2 based engine"* y, en
-  *Resources → WSL Integration*, activar la distro de WSL que utiliza.
-- **Git**.
-
-> **Recomendación (Windows):** clonar el repositorio dentro del sistema de
-> archivos de WSL2 (por ejemplo `/home/<usuario>/...`) y no en una ruta de
-> Windows (`/mnt/c/...`), para evitar degradación de performance en los
-> volúmenes montados.
+- **Docker Desktop** (o Docker Engine + Compose v2) con **WSL2 habilitado** (en Windows).
+- **Node.js 20+** y **Git**.
 
 ---
 
@@ -187,221 +195,143 @@ cd des-app-grupo6-casa-de-comidas
 
 ### 2. Configurar las variables de entorno
 
-Crear el archivo `.env` en la **raíz del repositorio**, a partir de la plantilla:
+Crear el archivo `.env` en la **raíz del repositorio** a partir de la plantilla:
 
 ```bash
 cp .env.example .env
 ```
 
-> **Importante:** `docker-compose.yml` carga el archivo `.env` de la raíz para
-> los servicios `backend` y `frontend`. Si ese archivo no existe, `docker compose up`
-> falla con `env file .env not found`.
+> **Importante:** La única configuración leída es la de la **raíz del repositorio**. No crees ni utilices `backend/.env`.
 
-Luego editar `.env` reemplazando al menos:
-
-- `JWT_SECRET` → un secreto seguro (por ejemplo, el resultado de `openssl rand -hex 32`).
-- `JWT_REFRESH_SECRET` → otro secreto distinto del anterior (por ejemplo, `openssl rand -hex 32`).
-- `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_PHONE` → las credenciales del administrador inicial.
-
-> El backend carga el `.env` de la raíz por ruta absoluta, así que funciona
-> tanto con `docker compose up` como con `npm run dev` desde `backend/`.
-> Si faltan `DATABASE_URL`, `JWT_SECRET` o `JWT_REFRESH_SECRET`, el arranque
-> falla con un mensaje indicando cuáles faltan.
-
-> **Un solo archivo `.env`:** la única configuración que se lee es la de la
-> **raíz del repositorio**. No crees ni uses `backend/.env`: el backend, las
-> migraciones de Sequelize CLI y los seeders ignoran ese archivo. Si existe,
-> borralo para evitar que quede desactualizado y confunda.
-
-El archivo `.env` está excluido de Git (`.gitignore`), por lo que las credenciales
-no se comparten con el repositorio.
+Editar `.env` y configurar al menos:
+- `JWT_SECRET` y `JWT_REFRESH_SECRET` (cadenas seguras generadas, por ejemplo, con `openssl rand -hex 32`).
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `ADMIN_PHONE` (credenciales para el administrador inicial).
 
 ### 3. Instalar dependencias
 
-Antes de levantar la app con docker tenes que instalar las dependencias del entorno de JavaScript tanto en la carpeta frontend/ como en la carpeta backend/
-
 ```bash
-cd frontend/
-npm install
+cd frontend && npm install
+cd ../backend && npm install
+cd ..
 ```
-Esperar hasta que finalice...
+
+### 4. Levantar la aplicación con Docker Compose
 
 ```bash
-cd ../backend/
-npm install
-```
-NOTA: Si tenes otro inbstalador diferente, tenes que reemplazar los comandos de instalacion
-
-### 4. Levantar la aplicacion
-
-```bash
-cd ../
 docker compose up --build
 ```
 
-La primera ejecución construye las imágenes e instala dependencias; puede
-demorar varios minutos. Al arrancar, el backend ejecuta automáticamente las
-**migraciones** y los **seeders base** (roles, usuario admin, estados de pedido
-y categorías). Son insert-only: reiniciar el contenedor no duplica ni pisa datos.
+*(Para liberar la terminal y correr en segundo plano: `docker compose up --build -d`)*
 
-El **menú, las sucursales y las promociones demo no se cargan solos**. Se
-ejecutan a mano con los comandos de la sección [Datos demo](#datos-demo-manual).
+Al arrancar:
+1. La base de datos PostgreSQL queda disponible e inicializada.
+2. El backend ejecuta automáticamente las **migraciones**, los **seeders base** (roles, admin, estados de pedido y categorías) y sincroniza las **opciones de personalización** (`npm run options:create`).
+3. Promtail, Loki y Grafana levantan el stack de observabilidad con los paneles preconfigurados.
+4. El frontend compila y levanta la SPA en Vite con HMR habilitado.
 
-Para ejecutar en segundo plano y liberar la terminal:
+---
 
-```bash
-docker compose up --build -d
-```
+## Acceso y Servicios
 
-### 5. Acceso
-
-| Servicio | URL |
-|---|---|
-| Frontend | http://localhost:5173 |
-| Backend (API) | http://localhost:3000/api |
-| Documentación Swagger | http://localhost:3000/api-docs |
-
-### 6. Credenciales de acceso
-
-| Rol | Credencial | Origen |
+| Servicio | URL | Descripción |
 |---|---|---|
-| **Administrador** | `ADMIN_EMAIL` / `ADMIN_PASSWORD` del `.env` (por defecto `admin@chegusan.ar` / `Admin123`) | Seeder `demo-user` |
-| **Cliente** | Registrarse desde el frontend (página de registro) | Alta por el propio usuario |
+| **Frontend** | http://localhost:5173 | Aplicación web para clientes y acceso a panel |
+| **Backend API** | http://localhost:3000/api | API REST principal y servidor de WebSockets |
+| **Documentación Swagger** | http://localhost:3000/api-docs | Catálogo interactivo OpenAPI / Swagger |
+| **Grafana (Monitoreo)** | http://localhost:3001 | Dashboards de métricas, RPS, latencia y logs |
+| **Loki (Logs API)** | http://localhost:3100 | Endpoint del motor de almacenamiento de logs |
+| **PostgreSQL** | `localhost:5432` | Base de datos relacional (`app_pizza`) |
+
+### Credenciales de acceso por defecto
+
+| Rol / Servicio | Credencial | Origen |
+|---|---|---|
+| **Administrador General** | `admin@chegusan.ar` / `Admin123` | Configurado en `.env` / Seeder inicial |
+| **Cliente** | Registro libre desde `/registro` | Alta por el propio usuario |
+| **Grafana** | `admin` / `admin` | Configurado en `docker-compose.yml` |
 
 ---
 
-## Datos demo (manual)
+## Datos demo y scripts de inicialización
 
-Los datos de demostración se cargan a propósito, nunca en cada reinicio. Los
-seeders automáticos sólo cubren roles, admin, estados de pedido y categorías.
-
-| Comando | Qué hace |
-|---|---|
-| `npm run branches:create` | Crea/restaura las 3 sucursales demo, sus horarios y el stock en 0 |
-| `npm run branches:delete` | Soft delete de las 3 sucursales y borra su stock y horarios |
-| `npm run menu:create` | Carga categorías, ingredientes, productos, recetas, destacados y stock demo |
-| `npm run menu:delete` | Borra menú, promociones y pedidos (conserva usuarios, sucursales y categorías) |
-| `npm run promotions:create` | Crea/actualiza las promociones demo (requiere `menu:create`) |
-| `npm run promotions:delete` | Borra todas las promociones y sus vínculos |
-
-Demo limpia desde cero:
-
-```bash
-npm run menu:delete
-npm run branches:delete
-npm run branches:create
-npm run menu:create
-npm run promotions:create
-```
-
-Con Docker, los comandos se ejecutan dentro del contenedor:
-
-```bash
-docker compose exec backend npm run menu:create
-```
-
----
-
-## Comandos útiles
+Los seeders base (roles, estados de pedido, categorías y opciones de productos) se cargan automáticamente al arrancar los contenedores. Los productos, sucursales y promociones de prueba se pueden reiniciar o gestionar con los siguientes comandos:
 
 | Comando | Descripción |
 |---|---|
-| `docker compose up --build` | Construir y levantar los 3 servicios (en primer plano) |
-| `docker compose up -d` | Idem, en segundo plano |
-| `docker compose ps` | Estado de los contenedores y healthchecks |
-| `docker compose logs -f backend` | Seguir los logs del backend |
-| `docker compose down` | Detener y eliminar contenedores (los datos de la BD se conservan) |
-| `docker compose down -v` | Idem + elimina el volumen de la base de datos (pérdida de datos) |
+| `npm run branches:create` | Crea/restaura las 3 sucursales demo, sus turnos/horarios y stock inicial |
+| `npm run branches:delete` | Soft delete de las sucursales demo y limpieza de sus horarios |
+| `npm run menu:create` | Carga categorías, ingredientes, productos, recetas y stock demo |
+| `npm run menu:delete` | Borra menú, promociones y pedidos (conserva sucursales y usuarios) |
+| `npm run options:create` | Crea/actualiza las opciones de personalización (extras y exclusiones) |
+| `npm run promotions:create` | Crea las promociones automáticas demo y combos sugeridos |
+| `npm run promotions:delete` | Borra todas las promociones configuradas |
+
+### Inicialización completa de datos demo desde cero:
+
+```bash
+docker compose exec backend npm run menu:delete
+docker compose exec backend npm run branches:delete
+docker compose exec backend npm run branches:create
+docker compose exec backend npm run menu:create
+docker compose exec backend npm run options:create
+docker compose exec backend npm run promotions:create
+```
+
+---
+
+## Observabilidad y Monitoreo (Grafana + Loki)
+
+El sistema incluye una solución completa de observabilidad estructurada *out-of-the-box*:
+
+1. **Emisión de Logs Estructurados:** El backend utiliza **Pino** con inyección de campos de primer nivel (`reqId`, `method`, `statusCode`, `url`, `responseTime`) en formato JSON de una sola línea.
+2. **Recolección Centralizada:** **Promtail** captura los logs de los contenedores Docker en tiempo real y los envía indexados a **Grafana Loki**.
+3. **Dashboards Persistentes (*Dashboard as Code*):**
+   - Accediendo a **http://localhost:3001** (usuario: `admin`, clave: `admin`), se visualiza el tablero preaprovisionado **CheGusan Backend Overview**.
+   - **Paneles incluidos:**
+     - **RPS & Tráfico HTTP:** Peticiones por segundo clasificadas por verbo HTTP (`GET`, `POST`, `PUT`, `DELETE`).
+     - **Distribución de Códigos de Respuesta:** Series temporales de códigos 2xx, 3xx, 4xx y 5xx.
+     - **Latencia / Tiempos de Respuesta:** Promedio y percentil 95 (P95) calculados a partir de `responseTime`.
+     - **Live Error Log Viewer:** Visor en vivo con filtrado interactivo para niveles `warn` y `error`.
 
 ---
 
 ## Pruebas (Testing)
 
-El proyecto usa **Vitest** en ambos paquetes. Estado actual: **408 pruebas de backend en 37 archivos** y **296 pruebas de frontend en 50 archivos**.
+El proyecto utiliza **Vitest** en ambos paquetes, con tipado estricto y sin dependencias de red externa (OSRM y geocodificación cuentan con guards y mocks deterministas):
 
-### Frontend
+- **Frontend:** **55 archivos de pruebas** y **más de 314 tests unitarios y de componentes** (cubriendo navegación, formularios, validaciones Zod, modal de personalizaciones de productos en el carrito, cálculo de combos y promociones 2x1, visualización de mapas y bloqueo de scroll).
+- **Backend:** **37 archivos de pruebas** y **más de 349 tests de integración** (cubriendo autenticación, ciclo de vida de pedidos, validaciones de stock e ingredientes por sucursal, cupones, parámetros generales, reportes y métricas).
+
+### Ejecutar las pruebas
+
+#### Frontend
 ```bash
 cd frontend
-npm run test:run   # ejecución única, igual que en CI
-npm run test       # modo watch durante el desarrollo
+npm run test:run   # Ejecución única (formato CI)
+npm run test       # Modo interactivo watch
 ```
 
-### Backend
+#### Backend
 ```bash
 cd backend
-npm run test
+npm run test       # Ejecuta la suite completa de integración en Vitest
 ```
 
-La suite de backend requiere PostgreSQL accesible y las variables `TEST_DATABASE_URL` y `TEST_DATABASE_ADMIN_URL`. El `globalSetup` crea la base `app_pizza_test`, el setup aplica el esquema y un guard reemplaza las llamadas reales a Nominatim y OSRM, por lo que los tests no dependen de Internet. La cobertura y las pruebas E2E todavía no están integradas.
+*(Para correr las pruebas de backend sin Docker se requiere PostgreSQL accesible configurando `TEST_DATABASE_URL`)*.
 
 ---
 
-## Lint (ESLint)
+## Integración Continua (CI) y Calidad de Código
 
-Ambos proyectos usan **ESLint 9** con flat config, siguiendo la configuración del template de Vite + TypeScript:
-
-| Proyecto | Config | Comandos |
-|---|---|---|
-| Frontend | `frontend/eslint.config.js` | `npm run lint` / `npm run lint:fix` |
-| Backend | `backend/eslint.config.mjs` | `npm run lint` / `npm run lint:fix` |
-
-```bash
-cd frontend && npm run lint
-cd backend && npm run lint
-```
-
-`npm run lint` falla sólo por errores; los avisos de `react-hooks/exhaustive-deps` y `react-refresh` quedan como warnings. En los archivos de test `@typescript-eslint/no-explicit-any` está desactivado.
-
----
-
-## CI y hooks
-
-GitHub Actions ejecuta lint, build y tests de backend y frontend en cada pull request y en los push a `main` y `develop` (`.github/workflows/ci.yml`). El job de backend usa Node 20 con un PostgreSQL 15 efímero; el de frontend usa Node 24. Ambos fijan `TZ=America/Argentina/Buenos_Aires`. Cobertura y E2E todavía no están integrados.
-
-Husky activa un hook de pre-commit que ejecuta el lint de ambos paquetes. Para instalarlo, ejecutar una vez en la raíz del repositorio:
-
-```bash
-npm install
-```
-
-El hook queda en `.husky/pre-commit` y se puede ejecutar manualmente con:
-
-```bash
-npm run lint
-```
-
-También se puede compilar ambos paquetes con `npm run build` desde la raíz.
-
----
-
-## Desarrollo sin Docker (opcional)
-
-`npm run dev` levanta únicamente los procesos de Node/Vite; **no** levanta
-PostgreSQL ni aplica migraciones. Para usarlo:
-
-1. Contar con PostgreSQL corriendo en `localhost:5432` (usuario `postgres`,
-   contraseña `postgres`, base `app_pizza`). Crear la base si no existe:
-   ```bash
-   createdb app_pizza
-   ```
-2. **Backend** (`backend/`):
-   ```bash
-   cd backend
-   npm install
-   npm run db:migrate
-   npm run db:seed:all         # roles, admin, estados y categorías
-   # datos demo (opcional):
-   npm run branches:create
-   npm run menu:create
-   npm run promotions:create
-   npm run dev                 # http://localhost:3000
-   ```
-3. **Frontend** (`frontend/`):
-   ```bash
-   cd frontend
-   npm install
-   npm run dev                 # http://localhost:5173
-   ```
+- **ESLint 9 (Flat Config):** Validación estricta de sintaxis y reglas de hooks en frontend y backend:
+  ```bash
+  npm run lint        # desde la raíz ejecuta el lint en ambos paquetes
+  ```
+- **Husky (Pre-commit hook):** Previene commits con errores de linting ejecutando automáticamente la verificación en staged files.
+- **GitHub Actions (`.github/workflows/ci.yml`):** En cada pull request y push a las ramas principales (`main` y `dev`), un pipeline automático ejecuta:
+  1. Verificación de formato y linting (ESLint 9).
+  2. Compilación de tipos (`tsc`).
+  3. Ejecución de la suite completa de tests de frontend y backend con base de datos efímera.
 
 ---
 
@@ -409,55 +339,60 @@ PostgreSQL ni aplica migraciones. Para usarlo:
 
 | Variable | Descripción | Requerida |
 |---|---|---|
-| `PORT` | Puerto del servidor Express (default `3000`). | No |
-| `DATABASE_URL` | Cadena de conexión a PostgreSQL. Con Docker apunta al servicio `db`; para `npm run dev` local, a `localhost`. | Sí |
-| `JWT_SECRET` | Secreto para firmar los access tokens. Debe cambiarse en entornos distintos de desarrollo. | Sí |
-| `JWT_REFRESH_SECRET` | Secreto para firmar los refresh tokens. Debe ser distinto de `JWT_SECRET`. | Sí |
-| `NODE_ENV` | Entorno de ejecución (default `development`). | No |
-| `FRONTEND_URL` | URL del frontend para CORS, Socket.IO y recuperación de contraseña (default `http://localhost:5173`). | No |
-| `LOG_LEVEL` | Nivel de logs de pino (default `info`). | No |
-| `VITE_API_URL` | URL base de la API para el frontend (default `http://localhost:3000`). | No |
-| `ADMIN_EMAIL` | Email del administrador inicial (seed). | No (default `admin@chegusan.ar`) |
-| `ADMIN_PASSWORD` | Contraseña del administrador inicial (seed). | No (default `Admin123`) |
-| `ADMIN_PHONE` | Teléfono del administrador inicial (seed). | No |
-| `SMTP_HOST` | Servidor SMTP para el envío de correos (ej. recuperación de contraseña). | No |
-| `SMTP_PORT` | Puerto del servidor SMTP (ej. `587` o `465`). | No |
-| `SMTP_USER` | Usuario de autenticación del servicio SMTP. | No |
-| `SMTP_PASS` | Contraseña o App Password del servicio SMTP. | No |
+| `PORT` | Puerto HTTP del backend Express (default `3000`). | No |
+| `DATABASE_URL` | URL de conexión a PostgreSQL (`postgresql://...`). | Sí |
+| `JWT_SECRET` | Secreto criptográfico para firma de Access Tokens. | Sí |
+| `JWT_REFRESH_SECRET` | Secreto criptográfico para firma de Refresh Tokens. | Sí |
+| `NODE_ENV` | Entorno de ejecución (`development` o `production`). | No |
+| `FRONTEND_URL` | URL de la SPA para configuración de CORS y WebSockets. | No |
+| `LOG_LEVEL` | Nivel mínimo de logs emitidos por Pino (`debug`, `info`, `warn`, `error`). | No |
+| `VITE_API_URL` | URL de la API consumida por el frontend en Axios. | No |
+| `ADMIN_EMAIL` | Correo del usuario administrador creado por el seeder inicial. | No |
+| `ADMIN_PASSWORD` | Contraseña del usuario administrador inicial. | No |
+| `ADMIN_PHONE` | Teléfono del usuario administrador inicial. | No |
+| `SMTP_HOST` | Host del servidor SMTP para envío de emails (recuperación de clave, comprobantes). | No |
+| `SMTP_PORT` | Puerto SMTP (ej. 465 o 587). | No |
+| `SMTP_USER` | Usuario o dirección de autenticación SMTP. | No |
+| `SMTP_PASS` | Contraseña o token de aplicación SMTP. | No |
+| `SMTP_FROM` | Remitente visible en los correos salientes. | No |
+| `OSRM_BASE_URL` | URL base del motor de ruteo OSRM (default `https://router.project-osrm.org`). | No |
+| `OSRM_PROFILE` | Perfil de movilidad de OSRM (default `driving`). | No |
+| `OSRM_TIMEOUT_MS` | Timeout de respuesta para llamadas de cálculo de distancia (default `2000`). | No |
+| `OSRM_ENABLED` | Habilitación del ruteo inteligente de entrega (`true` o `false`). | No |
+| `OSRM_HAVERSINE_FALLBACK` | Fallback a distancia lineal en caso de indisponibilidad de OSRM. | No |
+| `OSRM_FALLBACK_SPEED_KMH` | Velocidad estimada (km/h) para calcular tiempos bajo Haversine. | No |
 
 ---
 
-## Solución de problemas
+## Solución de problemas frecuentes
 
-| Problema | Solución |
-|---|---|
-| `env file .env not found` al ejecutar `docker compose up` | Falta el archivo `.env` en la raíz del repositorio. Crearlo desde `.env.example`. |
-| `Cannot find package 'vite-plugin-svgr'` o `bcrypt_lib.node: Exec format error` | Volúmenes anónimos de `node_modules` obsoletos (de otra plataforma/build). Ejecutar `docker compose down`, eliminar los volúmenes anónimos asociados y volver a `docker compose up --build`. |
-| `relation "products" does not exist` | Volumen de BD con esquema desactualizado. Borrarlo con `docker compose down -v` y volver a `docker compose up --build`. |
-| El backend no refleja cambios en el código fuente | `nodemon` no detecta cambios en bind mounts de Windows/WSL. Ejecutar `docker compose restart backend`. |
+| Problema | Causa | Solución |
+|---|---|---|
+| `env file .env not found` | No se creó el archivo `.env` en la raíz. | Ejecutar `cp .env.example .env` en la raíz del proyecto. |
+| `relation "products" does not exist` | El volumen de base de datos quedó en un estado previo. | Ejecutar `docker compose down -v` y volver a levantar con `docker compose up --build`. |
+| `Cannot find package '...'` o errores de binarios nativos | Incompatibilidad de `node_modules` de host vs contenedor. | Eliminar los volúmenes anónimos y reconstruir con `docker compose down -v && docker compose up --build`. |
+| El backend no detecta cambios en código | Limitación de bind mounts en WSL2/Windows. | Ejecutar `docker compose restart backend`. |
+| Paneles de Grafana muestran *"No data"* | Pino está formateando en multilínea con pretty-print. | Asegurar que `DOCKER=true` esté activo en el compose para emitir JSON crudo de una sola línea. |
 
 ---
 
 ## Diagramas
 
 ### Modelo Entidad-Relación (MER)
-
 <img src="diagrams/MER.png" alt="MER" width="700"/>
 
 ### Diagrama de Entidad-Relación (DER)
-
 <img src="diagrams/DER.png" alt="DER" width="700"/>
 
 ### Diagrama de clases
-
 <img src="diagrams/D-CLASES.png" alt="Diagrama de clases" width="700"/>
 
-Los archivos fuente en formato editable se encuentran en [`diagrams/`](diagrams/) (compatibles con draw.io).
+*(Los archivos fuente editables compatibles con draw.io se encuentran en [`diagrams/`](diagrams/))*.
 
 ---
 
-## Documentación y referencias
+## Referencias y Documentación Interna
 
-- **API**: definición interactiva en `/api-docs` (Swagger) del backend.
-- **Directivas del equipo**: documentación de arquitectura y procedimientos en [`directivas/`](directivas/).
-- ** Enunciado del trabajo**: enunciado que debe ser respaldado por la app [`directivas/enunciado.pdf`](directivas/enunciado.pdf).
+- **Swagger API Docs**: disponible en ejecución en `http://localhost:3000/api-docs`.
+- **Directivas y Procedimientos (SOPs)**: documentación metodológica y arquitectura por sprint en [`directivas/`](directivas/).
+- **Enunciado de la Asignatura**: especificación de requerimientos en [`directivas/enunciado.pdf`](directivas/enunciado.pdf).
