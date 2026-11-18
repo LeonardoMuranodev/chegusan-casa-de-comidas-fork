@@ -159,9 +159,9 @@ describe('Reportes admin de clientes', () => {
     customerBId = customerB.id;
 
     await backdateUser(inactiveHistory.id, 60);
-    await backdateUser(inactiveNever.id, 30);
+    await backdateUser(inactiveNever.id, 60);
     await backdateUser(recentNever.id, 5);
-    await backdateUser(otherBranchNever.id, 30);
+    await backdateUser(otherBranchNever.id, 60);
 
     const pizzaCategory = await Category.create({
       name: 'Pizzas',
@@ -249,7 +249,7 @@ describe('Reportes admin de clientes', () => {
     const inactiveHistoryOrder = await createOrder({
       userId: inactiveHistory.id,
       total: 100,
-      creationDate: daysAgo(30),
+      creationDate: daysAgo(45),
     });
     await addDetail(inactiveHistoryOrder.id, pizza.id, 1);
 
@@ -403,7 +403,7 @@ describe('Reportes admin de clientes', () => {
 
   it('lista clientes inactivos con desglose de historial y sin compras', async () => {
     const response = await request(app)
-      .get('/api/admin/reports/customers/inactive')
+      .get('/api/admin/reports/customers/inactive?days=35')
       .set('Cookie', adminCookie);
 
     expect(response.status).toBe(200);
@@ -445,7 +445,9 @@ describe('Reportes admin de clientes', () => {
 
   it('acota los clientes inactivos a la sucursal solicitada', async () => {
     const response = await request(app)
-      .get(`/api/admin/reports/customers/inactive?branchId=${BRANCH_ID}`)
+      .get(
+        `/api/admin/reports/customers/inactive?branchId=${BRANCH_ID}&days=35`,
+      )
       .set('Cookie', adminCookie);
 
     expect(response.status).toBe(200);
