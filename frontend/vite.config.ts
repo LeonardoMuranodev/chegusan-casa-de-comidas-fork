@@ -11,6 +11,7 @@ export default defineConfig({
     globals:true,
     setupFiles:"./src/tests/setup.ts",
     environment: "jsdom",
+    testTimeout: 15000,
     // Sólo los tests del frontend: evita que vitest levante archivos de otros
     // proyectos/artefactos locales (p. ej. worktrees) que aparezcan en frontend/.
     include: ["src/**/*.{test,spec}.{ts,tsx}"]

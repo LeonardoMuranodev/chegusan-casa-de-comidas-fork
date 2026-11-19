@@ -2541,6 +2541,28 @@ router.get(
 );
 
 // ─── Stock por Sucursal ────────────────────────────────────────────────────
+/**
+ * @swagger
+ * /admin/branches/{branchId}/stock:
+ *   get:
+ *     tags: [Stock]
+ *     summary: Listar stock de productos en una sucursal
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: branchId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *       - in: query
+ *         name: search
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Listado de stock de productos
+ *       403:
+ *         description: Ámbito de sucursal no autorizado
+ */
 router.get(
   '/branches/:branchId/stock',
   validateBranchScope,
@@ -2548,6 +2570,38 @@ router.get(
   asyncHandler(branchStockController.listBranchStock),
 );
 
+/**
+ * @swagger
+ * /admin/branches/{branchId}/stock/{productId}:
+ *   put:
+ *     tags: [Stock]
+ *     summary: Actualizar existencia y disponibilidad de un producto en la sucursal
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: branchId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *       - in: path
+ *         name: productId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               stock: { type: integer, minimum: 0 }
+ *               isAvailable: { type: boolean }
+ *     responses:
+ *       200:
+ *         description: Stock actualizado
+ *       403:
+ *         description: Ámbito no autorizado
+ */
 router.put(
   '/branches/:branchId/stock/:productId',
   validateBranchScope,
@@ -2556,6 +2610,44 @@ router.put(
 );
 
 // ─── Ingredientes ─────────────────────────────────────────────────────────
+/**
+ * @swagger
+ * /admin/ingredients:
+ *   get:
+ *     tags: [Ingredients]
+ *     summary: Listar todos los ingredientes del catálogo
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: search
+ *         schema: { type: string }
+ *       - in: query
+ *         name: isActive
+ *         schema: { type: boolean }
+ *     responses:
+ *       200:
+ *         description: Listado de ingredientes
+ *   post:
+ *     tags: [Ingredients]
+ *     summary: Crear un nuevo ingrediente
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, unit]
+ *             properties:
+ *               name: { type: string }
+ *               unit: { type: string, example: "gramos" }
+ *               costPerUnit: { type: number }
+ *     responses:
+ *       201:
+ *         description: Ingrediente creado
+ */
 router.get(
   '/ingredients',
   validate(ingredientQuerySchema, 'query'),
@@ -2568,12 +2660,85 @@ router.post(
   asyncHandler(ingredientController.createIngredient),
 );
 
+/**
+ * @swagger
+ * /admin/ingredients/{id}:
+ *   get:
+ *     tags: [Ingredients]
+ *     summary: Obtener detalle de un ingrediente
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Detalle del ingrediente
+ *       404:
+ *         description: Ingrediente no encontrado
+ *   put:
+ *     tags: [Ingredients]
+ *     summary: Actualizar un ingrediente
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name: { type: string }
+ *               unit: { type: string }
+ *               costPerUnit: { type: number }
+ *               isActive: { type: boolean }
+ *     responses:
+ *       200:
+ *         description: Ingrediente actualizado
+ *   delete:
+ *     tags: [Ingredients]
+ *     summary: Eliminar un ingrediente (soft delete)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       204:
+ *         description: Ingrediente eliminado
+ */
 router.get(
   '/ingredients/:id',
   validate(ingredientParamsSchema, 'params'),
   asyncHandler(ingredientController.getIngredient),
 );
 
+/**
+ * @swagger
+ * /admin/ingredients/{id}/products:
+ *   get:
+ *     tags: [Ingredients]
+ *     summary: Listar productos que usan este ingrediente en su receta
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Lista de productos asociados
+ */
 router.get(
   '/ingredients/:id/products',
   validate(ingredientParamsSchema, 'params'),
@@ -2594,6 +2759,28 @@ router.delete(
 );
 
 // ─── Stock de ingredientes por sucursal ──────────────────────────────────
+/**
+ * @swagger
+ * /admin/branches/{branchId}/ingredients:
+ *   get:
+ *     tags: [Stock]
+ *     summary: Listar stock de ingredientes por sucursal
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: branchId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *       - in: query
+ *         name: search
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Stock de ingredientes
+ *       403:
+ *         description: Ámbito no autorizado
+ */
 router.get(
   '/branches/:branchId/ingredients',
   validateBranchScope,
@@ -2601,6 +2788,38 @@ router.get(
   asyncHandler(branchStockController.listBranchIngredients),
 );
 
+/**
+ * @swagger
+ * /admin/branches/{branchId}/ingredients/{ingredientId}:
+ *   put:
+ *     tags: [Stock]
+ *     summary: Actualizar cantidad de stock y nivel mínimo de un ingrediente
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: branchId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *       - in: path
+ *         name: ingredientId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               stock: { type: number, minimum: 0 }
+ *               minStock: { type: number, minimum: 0 }
+ *     responses:
+ *       200:
+ *         description: Stock de ingrediente actualizado
+ *       403:
+ *         description: Ámbito no autorizado
+ */
 router.put(
   '/branches/:branchId/ingredients/:ingredientId',
   validateBranchScope,
@@ -2610,15 +2829,165 @@ router.put(
 );
 
 // Parámetros y Configuración Global del Sistema
+/**
+ * @swagger
+ * /admin/settings:
+ *   get:
+ *     tags: [Settings]
+ *     summary: Obtener todos los parámetros de configuración administrativa
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Parámetros del sistema
+ *   put:
+ *     tags: [Settings]
+ *     summary: Actualizar parámetros del sistema en caliente
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               deliveryFee: { type: number }
+ *               freeDeliveryThreshold: { type: number }
+ *               minOrderAmount: { type: number }
+ *               maxOrderAmount: { type: number }
+ *               maxDeliveryDistanceKm: { type: number }
+ *               storePaused: { type: boolean }
+ *               promotionsStackable: { type: boolean }
+ *               birthdayDiscountPercent: { type: number }
+ *               birthdayBenefitEnabled: { type: boolean }
+ *     responses:
+ *       200:
+ *         description: Parámetros actualizados y difundidos por WebSockets
+ */
 router.get('/settings', asyncHandler(settingsController.getAdminSettings));
 router.put('/settings', validate(updateSettingsSchema), asyncHandler(settingsController.updateAdminSettings));
 
-
 // Gestión de Cupones de Descuento
+/**
+ * @swagger
+ * /admin/coupons:
+ *   get:
+ *     tags: [Coupons]
+ *     summary: Listar cupones de descuento (Administración)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Listado de cupones
+ *   post:
+ *     tags: [Coupons]
+ *     summary: Crear un nuevo cupón de descuento
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [code, discountType, discountValue]
+ *             properties:
+ *               code: { type: string, example: "VERANO2026" }
+ *               discountType: { type: string, enum: [percentage, fixed] }
+ *               discountValue: { type: number, example: 15 }
+ *               minOrderAmount: { type: number, nullable: true }
+ *               maxUses: { type: integer, nullable: true }
+ *               validFrom: { type: string, format: date-time, nullable: true }
+ *               validUntil: { type: string, format: date-time, nullable: true }
+ *               isActive: { type: boolean, default: true }
+ *     responses:
+ *       201:
+ *         description: Cupón creado
+ */
 router.get('/coupons', asyncHandler(couponController.listAdminCoupons));
-router.get('/coupons/:id', asyncHandler(couponController.getAdminCoupon));
 router.post('/coupons', asyncHandler(couponController.createAdminCoupon));
+
+/**
+ * @swagger
+ * /admin/coupons/{id}:
+ *   get:
+ *     tags: [Coupons]
+ *     summary: Obtener detalle de un cupón
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Detalle del cupón
+ *       404:
+ *         description: Cupón no encontrado
+ *   put:
+ *     tags: [Coupons]
+ *     summary: Actualizar un cupón
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               code: { type: string }
+ *               discountType: { type: string, enum: [percentage, fixed] }
+ *               discountValue: { type: number }
+ *               minOrderAmount: { type: number, nullable: true }
+ *               maxUses: { type: integer, nullable: true }
+ *               validFrom: { type: string, format: date-time, nullable: true }
+ *               validUntil: { type: string, format: date-time, nullable: true }
+ *               isActive: { type: boolean }
+ *     responses:
+ *       200:
+ *         description: Cupón actualizado
+ *   delete:
+ *     tags: [Coupons]
+ *     summary: Eliminar un cupón
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       204:
+ *         description: Cupón eliminado
+ */
+router.get('/coupons/:id', asyncHandler(couponController.getAdminCoupon));
 router.put('/coupons/:id', asyncHandler(couponController.updateAdminCoupon));
+
+/**
+ * @swagger
+ * /admin/coupons/{id}/toggle:
+ *   patch:
+ *     tags: [Coupons]
+ *     summary: Activar o pausar un cupón de descuento
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Estado del cupón alternado
+ */
 router.patch('/coupons/:id/toggle', asyncHandler(couponController.toggleAdminCoupon));
 router.delete('/coupons/:id', asyncHandler(couponController.deleteAdminCoupon));
 
