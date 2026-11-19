@@ -16,13 +16,8 @@ export const uploadImage = async (
       throw new ApiError('INVALID_IMAGE_SCOPE', 'El tipo de imagen no es válido.', 400);
     }
 
-    const isPanelUser = req.user?.rol === ROLES.ADMIN || req.user?.rol === ROLES.REGIONAL_ADMIN;
-    if (parsedScope.data !== 'avatars' && !isPanelUser) {
+    if (parsedScope.data !== 'avatars' && req.user?.rol !== ROLES.ADMIN) {
       throw new ApiError('FORBIDDEN', 'Mala gestión de permisos para tu rol.', 403);
-    }
-
-    if (parsedScope.data === 'branches' && req.user?.rol !== ROLES.ADMIN) {
-      throw new ApiError('FORBIDDEN', 'Solo el administrador general puede gestionar imágenes de sucursales.', 403);
     }
 
     if (!req.file) {
