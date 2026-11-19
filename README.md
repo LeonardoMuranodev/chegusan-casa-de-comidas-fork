@@ -75,6 +75,7 @@ El proyecto está organizado como un **monorepo** con servicios interdependiente
 | **Cupones y Promociones** | Módulo de cupones de descuento (`/admin/cupones`): códigos únicos con límites de uso, vigencia y montos fijos o porcentuales. Promociones 2x1 y combos de productos. |
 | **Gestión de Pedidos** | Tablero de pedidos con filtros por sucursal y estado, visualización destacada de notas de cocina, impresión de tickets y avance manual o secuencial de estados. |
 | **Atención de Reclamos** | Panel centralizado para auditar quejas, responder y cerrar reclamos. |
+| **Almacenamiento de Imágenes** | Subida y alojamiento en la nube con Supabase Storage para productos, categorías, promociones, sucursales y avatares con validación de tipo MIME y límite de 5 MB. |
 
 ### Estado al Cierre del 5to Sprint
 - **Requerimientos Obligatorios:** 100% completados (catálogo, pedidos, 8 estados con timeline, stock por sucursal, reportes y métricas, parámetros generales, websockets, auditoría).
@@ -301,7 +302,7 @@ El sistema incluye una solución completa de observabilidad estructurada *out-of
 
 El proyecto utiliza **Vitest** en ambos paquetes, con tipado estricto y sin dependencias de red externa (OSRM y geocodificación cuentan con guards y mocks deterministas):
 
-- **Frontend:** **55 archivos de pruebas** y **más de 314 tests unitarios y de componentes** (cubriendo navegación, formularios, validaciones Zod, modal de personalizaciones de productos en el carrito, cálculo de combos y promociones 2x1, visualización de mapas y bloqueo de scroll).
+- **Frontend:** **56 archivos de pruebas** y **324 tests unitarios y de componentes** (cubriendo navegación, formularios, validaciones Zod, modal de personalizaciones de productos en el carrito, cálculo de combos y promociones 2x1, visualización de mapas y bloqueo de scroll).
 - **Backend:** **37 archivos de pruebas** y **más de 349 tests de integración** (cubriendo autenticación, ciclo de vida de pedidos, validaciones de stock e ingredientes por sucursal, cupones, parámetros generales, reportes y métricas).
 
 ### Ejecutar las pruebas
@@ -357,6 +358,9 @@ npm run test       # Ejecuta la suite completa de integración en Vitest
 | `SMTP_USER` | Usuario o dirección de autenticación SMTP. | No |
 | `SMTP_PASS` | Contraseña o token de aplicación SMTP. | No |
 | `SMTP_FROM` | Remitente visible en los correos salientes. | No |
+| `SUPABASE_URL` | URL del proyecto Supabase para almacenamiento de imágenes (`https://<project-ref>.supabase.co`). | No |
+| `SUPABASE_SERVICE_ROLE_KEY` | Service role key para subida autenticada de imágenes (solo leída por el backend). | No |
+| `SUPABASE_IMAGES_BUCKET` | Nombre del bucket público de imágenes en Supabase Storage (default `images`). | No |
 | `OSRM_BASE_URL` | URL base del motor de ruteo OSRM (default `https://router.project-osrm.org`). | No |
 | `OSRM_PROFILE` | Perfil de movilidad de OSRM (default `driving`). | No |
 | `OSRM_TIMEOUT_MS` | Timeout de respuesta para llamadas de cálculo de distancia (default `2000`). | No |
@@ -375,6 +379,7 @@ npm run test       # Ejecuta la suite completa de integración en Vitest
 | `Cannot find package '...'` o errores de binarios nativos | Incompatibilidad de `node_modules` de host vs contenedor. | Eliminar los volúmenes anónimos y reconstruir con `docker compose down -v && docker compose up --build`. |
 | El backend no detecta cambios en código | Limitación de bind mounts en WSL2/Windows. | Ejecutar `docker compose restart backend`. |
 | Paneles de Grafana muestran *"No data"* | Pino está formateando en multilínea con pretty-print. | Asegurar que `DOCKER=true` esté activo en el compose para emitir JSON crudo de una sola línea. |
+| Error al subir imágenes / 400 ó 403 | Credenciales de Supabase no configuradas o bucket no creado/público. | Verificar `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y que el bucket `images` exista en Supabase con política de lectura pública. |
 
 ---
 
