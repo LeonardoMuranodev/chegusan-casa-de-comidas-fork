@@ -1,0 +1,335 @@
+{
+	"info": {
+		"_postman_id": "c1f8a845-8c76-4d2b-9e4f-9e23b8c4d123",
+		"name": "Che Gusán — API Delivery",
+		"description": "Colección completa de pruebas para la API REST de Che Gusán (Casa de Comidas).",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:3000/api",
+			"type": "string"
+		},
+		{
+			"key": "token",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Autenticación",
+			"item": [
+				{
+					"name": "Login Administrador",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"admin@chegusan.ar\",\n  \"password\": \"Admin123\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/login",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "login"]
+						}
+					}
+				},
+				{
+					"name": "Registro de Cliente",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"first_name\": \"Juan\",\n  \"last_name\": \"Pérez\",\n  \"email\": \"juan.perez@test.com\",\n  \"password\": \"Password123\",\n  \"phone\": \"1145678900\",\n  \"birth_date\": \"1995-05-15\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/register",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "register"]
+						}
+					}
+				},
+				{
+					"name": "Perfil Actual (Me)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/auth/me",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "me"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Catálogo y Menú",
+			"item": [
+				{
+					"name": "Listar Categorías",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/categories",
+							"host": ["{{baseUrl}}"],
+							"path": ["categories"]
+						}
+					}
+				},
+				{
+					"name": "Listar Productos",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/products",
+							"host": ["{{baseUrl}}"],
+							"path": ["products"]
+						}
+					}
+				},
+				{
+					"name": "Detalle de Producto",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/products/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["products", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "1"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Promociones Activas",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/promotions",
+							"host": ["{{baseUrl}}"],
+							"path": ["promotions"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Sucursales y Ruteo",
+			"item": [
+				{
+					"name": "Listar Sucursales",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/branches",
+							"host": ["{{baseUrl}}"],
+							"path": ["branches"]
+						}
+					}
+				},
+				{
+					"name": "Vista Previa de Ruta (OSRM)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/routes/preview?lat=-34.6037&lon=-58.3816",
+							"host": ["{{baseUrl}}"],
+							"path": ["routes", "preview"],
+							"query": [
+								{
+									"key": "lat",
+									"value": "-34.6037"
+								},
+								{
+									"key": "lon",
+									"value": "-58.3816"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Pedidos y Checkout",
+			"item": [
+				{
+					"name": "Validar Cupón",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"code\": \"BIENVENIDO10\",\n  \"subtotal\": 10000\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/coupons/validate",
+							"host": ["{{baseUrl}}"],
+							"path": ["coupons", "validate"]
+						}
+					}
+				},
+				{
+					"name": "Crear Pedido",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"branchId\": \"UUID-SUCURSAL\",\n  \"items\": [\n    {\n      \"productId\": \"UUID-PRODUCTO\",\n      \"quantity\": 2\n    }\n  ],\n  \"observations\": \"Sin hielo en la bebida\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/orders",
+							"host": ["{{baseUrl}}"],
+							"path": ["orders"]
+						}
+					}
+				},
+				{
+					"name": "Mis Pedidos",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/orders",
+							"host": ["{{baseUrl}}"],
+							"path": ["orders"]
+						}
+					}
+				},
+				{
+					"name": "Catálogo de Estados de Pedido",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/order-statuses",
+							"host": ["{{baseUrl}}"],
+							"path": ["order-statuses"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Configuración y Tienda",
+			"item": [
+				{
+					"name": "Parámetros Públicos de la Tienda",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/settings",
+							"host": ["{{baseUrl}}"],
+							"path": ["settings"]
+						}
+					}
+				},
+				{
+					"name": "Reclamos y Quejas",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Consulta sobre entrega\",\n  \"description\": \"Quería saber el tiempo estimado para Hurlingham.\",\n  \"email\": \"consulta@test.com\",\n  \"name\": \"Carlos\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/claims",
+							"host": ["{{baseUrl}}"],
+							"path": ["claims"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Panel de Administración",
+			"item": [
+				{
+					"name": "Listar Usuarios (Admin)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/admin/users",
+							"host": ["{{baseUrl}}"],
+							"path": ["admin", "users"]
+						}
+					}
+				},
+				{
+					"name": "Reportes - Ventas por Día",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/admin/reports/orders/by-day",
+							"host": ["{{baseUrl}}"],
+							"path": ["admin", "reports", "orders", "by-day"]
+						}
+					}
+				},
+				{
+					"name": "Control de Stock por Sucursal",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/admin/branches/:branchId/stock",
+							"host": ["{{baseUrl}}"],
+							"path": ["admin", "branches", ":branchId", "stock"],
+							"variable": [
+								{
+									"key": "branchId",
+									"value": "UUID-SUCURSAL"
+								}
+							]
+						}
+					}
+				}
+			]
+		}
+	]
+}
