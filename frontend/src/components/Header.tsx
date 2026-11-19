@@ -51,7 +51,7 @@ function Header() {
             : "bg-transparent"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-18 flex items-center justify-between gap-4">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-8 h-18 flex items-center justify-between gap-4">
           <Brand />
 
           <nav
@@ -89,20 +89,21 @@ function Header() {
                 <span>Ingresar</span>
               </Button>
             )}
-            {isAuthenticated && <NotificationBell />}
+            {isAuthenticated && <NotificationBell anchorToParent />}
             {isAuthenticated && (
               <Button
                 to="/carrito"
                 variant="primary"
                 size="md"
-                className="relative"
+                aria-label="Carrito"
+                className="relative max-md:w-11 max-md:h-11 max-md:p-0"
               >
                 <ShoppingCart className="w-4 h-4" aria-hidden="true" />
-                Carrito
+                <span className="hidden md:inline">Carrito</span>
                 {totalItems > 0 && (
                   <Badge
                     variant="sun"
-                    className="absolute -top-2 -right-2 px-2.5 grid place-items-center text-ink"
+                    className="absolute -top-2 -right-2 max-md:-right-1 px-2.5 grid place-items-center text-ink"
                   >
                     {totalItems}
                   </Badge>

@@ -93,5 +93,30 @@ describe('Frontend Branch Schedule Utilities', () => {
         expect(res.error.issues[0].message).toContain('anterior al cierre');
       }
     });
+
+    it('acepta un administrador regional por UUID o sin asignar', () => {
+      const regionalAdminId = '22222222-2222-4222-8222-222222222222';
+      const schedules = [{ dayOfWeek: 1, openingTime: '10:00', closingTime: '23:00' }];
+
+      expect(
+        branchFormSchema.safeParse({ ...validBase, regionalAdminId, schedules }).success,
+      ).toBe(true);
+      expect(
+        branchFormSchema.safeParse({ ...validBase, regionalAdminId: null, schedules }).success,
+      ).toBe(true);
+      expect(branchFormSchema.safeParse({ ...validBase, schedules }).success).toBe(true);
+    });
+
+    it('rechaza un ID de administrador regional inválido', () => {
+      const res = branchFormSchema.safeParse({
+        ...validBase,
+        regionalAdminId: 'no-es-un-uuid',
+        schedules: [{ dayOfWeek: 1, openingTime: '10:00', closingTime: '23:00' }],
+      });
+      expect(res.success).toBe(false);
+      if (!res.success) {
+        expect(res.error.issues[0].message).toContain('administrador regional');
+      }
+    });
   });
 });

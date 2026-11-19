@@ -15,6 +15,7 @@ interface AdminOrderFiltersProps {
   onSearchInputChange: (value: string) => void;
   onSearchSubmit: (e: React.FormEvent) => void;
   branches: { id: string; name: string }[];
+  showBranchFilter?: boolean;
 }
 
 // Clases de punto para los estados del sistema (replican OrderBadge). Los
@@ -45,6 +46,7 @@ export default function AdminOrderFilters({
   onSearchInputChange,
   onSearchSubmit,
   branches,
+  showBranchFilter = true,
 }: AdminOrderFiltersProps) {
   const { data } = useOrderStatuses();
   // El filtro es un uso de "alta": solo ofrece estados activos. Los
@@ -56,12 +58,20 @@ export default function AdminOrderFilters({
 
   // Opciones del filtro construidas desde el catálogo configurado: la UI y la
   // tabla hablan el mismo catálogo.
-  const statusOptions = [
-    { value: "", label: "Todos los estados", dot: "bg-cream/25" },
+  const statusOptions: {
+    value: string;
+    label: string;
+    dotClass?: string;
+    dotStyle?: React.CSSProperties;
+  }[] = [
+    { value: "", label: "Todos los estados", dotClass: "bg-cream/25" },
     ...statuses.map((s) => ({
       value: s.name,
       label: s.name,
-      dot: SYSTEM_DOTS[s.name] ?? "bg-cream/40",
+      // El color configurado manda; los estados del sistema sin color propio
+      // conservan el punto de siempre.
+      dotClass: s.color ? undefined : SYSTEM_DOTS[s.name] ?? "bg-cream/40",
+      dotStyle: s.color ? { backgroundColor: s.color } : undefined,
     })),
   ];
 
@@ -83,16 +93,18 @@ export default function AdminOrderFilters({
         options={statusOptions.map((filter) => ({
           value: filter.value,
           label: filter.label,
-          dotClass: filter.dot,
+          dotClass: filter.dotClass,
+          dotStyle: filter.dotStyle,
         }))}
         size="sm"
         containerClassName="w-full sm:w-auto sm:min-w-[215px]"
       />
 
-      <InputSelect
-        value={branchId}
-        onChange={onBranchChange}
-        aria-label="Filtrar por sucursal"
+      {showBranchFilter && (
+        <InputSelect
+          value={branchId}
+          onChange={onBranchChange}
+          aria-label="Filtrar por sucursal"
           options={[
             {
               value: "",
@@ -109,6 +121,7 @@ export default function AdminOrderFilters({
           size="sm"
           containerClassName="w-full sm:w-auto sm:min-w-[215px]"
         />
+      )}
     </div>
   );
 }

@@ -1,22 +1,44 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { TooltipContentProps } from 'recharts';
 import { useCancelledOrders } from '../../../../services/reports/orders';
-import PeriodSelector, {
-  currentMonth,
-  currentWeek,
-  periodDescription,
-  type ReportPeriod,
-} from '../shared/PeriodSelector';
+import PeriodSelector, { periodDescription } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
+import { useReportPeriodParams } from '../shared/useReportPeriodParams';
+import { formatCurrency, formatDate, truncateName } from '../../../../utils/format';
 
-function truncateName(name: string) {
-  return name.length > 20 ? `${name.slice(0, 20)}…` : name;
+interface CancelledRow {
+  name: string;
+  shortId: string;
+  branchName: string;
+  total: number;
+  date: string;
+  reason: string;
+}
+
+function CancelledTooltip({
+  active,
+  payload,
+}: Partial<TooltipContentProps<number, string>>) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload as CancelledRow;
+  return (
+    <div className="max-w-70 rounded-xl border border-white/15 bg-ink-light px-3 py-2 text-xs text-white shadow-xl">
+      <p className="font-bold">
+        {row.branchName} #{row.shortId}
+      </p>
+      <p className="mt-1 text-cream/70">Fecha: {formatDate(row.date)}</p>
+      <p className="text-cream/70">Total: {formatCurrency(row.total)}</p>
+      <p className="mt-1 whitespace-pre-line">
+        <span className="font-bold">Motivo:</span> {row.reason}
+      </p>
+    </div>
+  );
 }
 
 export default function CancelledOrdersChart() {
-  const [period, setPeriod] = useState<ReportPeriod>('month');
-  const [month, setMonth] = useState(currentMonth);
-  const [week, setWeek] = useState(currentWeek);
+  const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
+    useReportPeriodParams();
   const [page, setPage] = useState(1);
 
   const { data, isLoading, isError } = useCancelledOrders({
@@ -27,11 +49,13 @@ export default function CancelledOrdersChart() {
     limit: 10,
   });
 
-  const rows = (data?.data ?? []).map((item: any) => ({
-    name: `${truncateName(item.branchName)} #${item.orderId.slice(0, 8)}`,
-    fullName: item.branchName,
+  const rows: CancelledRow[] = (data?.data ?? []).map((item) => ({
+    name: `${truncateName(item.branchName, 20)} #${item.orderId.slice(0, 8)}`,
+    shortId: item.orderId.slice(0, 8).toUpperCase(),
+    branchName: item.branchName,
     total: item.total,
     date: item.date,
+    reason: item.cancellationReason,
   }));
   const label = periodDescription(period, month, week);
 
@@ -51,9 +75,9 @@ export default function CancelledOrdersChart() {
           period={period}
           month={month}
           week={week}
-          onPeriodChange={setPeriod}
-          onMonthChange={setMonth}
-          onWeekChange={setWeek}
+          onPeriodChange={onPeriodChange}
+          onMonthChange={onMonthChange}
+          onWeekChange={onWeekChange}
           label="de pedidos cancelados"
         />
       </div>
@@ -84,20 +108,53 @@ export default function CancelledOrdersChart() {
             />
             <Tooltip
               cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-              contentStyle={{
-                background: '#171717',
-                border: '1px solid rgba(255,255,255,0.15)',
-                borderRadius: 12,
-                color: '#fff',
-                fontSize: 12,
-              }}
-              labelStyle={{ color: '#fff', fontWeight: 700 }}
-              formatter={(value, name) => [`$${value ?? 0}`, name]}
+              content={<CancelledTooltip />}
             />
             <Bar dataKey="total" name="Total" fill="hsl(45 100% 50%)" radius={[0, 6, 6, 0]} maxBarSize={24} />
           </BarChart>
         </ResponsiveContainer>
       </ReportChartShell>
+
+      {rows.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-xs font-bold uppercase tracking-widest text-cream/50">
+            Detalle de cancelaciones
+          </h3>
+          <div className="overflow-x-auto rounded-xl border border-cream/10">
+            <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="bg-white/5 text-[11px] uppercase tracking-wider text-cream/50">
+                  <th className="px-3 py-3 font-bold">Pedido</th>
+                  <th className="px-3 py-3 font-bold">Sucursal</th>
+                  <th className="px-3 py-3 font-bold">Fecha</th>
+                  <th className="px-3 py-3 text-right font-bold">Total</th>
+                  <th className="px-3 py-3 font-bold">Motivo</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cream/10">
+                {rows.map((row) => (
+                  <tr key={`${row.shortId}-${row.date}`} className="text-cream/80">
+                    <td className="px-3 py-3 font-bold tabular-nums text-cream">
+                      #{row.shortId}
+                    </td>
+                    <td className="px-3 py-3">{row.branchName}</td>
+                    <td className="px-3 py-3 text-xs tabular-nums text-cream/60">
+                      {formatDate(row.date)}
+                    </td>
+                    <td className="px-3 py-3 text-right font-bold tabular-nums text-brand">
+                      {formatCurrency(row.total)}
+                    </td>
+                    <td className="px-3 py-3 text-xs text-cream/70">
+                      {row.reason}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {(data && data.pagination.totalPages > 1) && (
         <div className="flex justify-center gap-2 mt-4">
           <button

@@ -5,6 +5,7 @@ import { CreateCategoryInput, ListCategoriesQuery, UpdateCategoryInput } from '.
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
+import { deleteImageByUrl } from './imageStorage.service';
 
 const CATEGORY_ATTRIBUTES = ['id', 'name', 'imageUrl', 'isActive', 'createdAt', 'updatedAt'];
 
@@ -61,6 +62,7 @@ export const createCategory = async (input: CreateCategoryInput) => {
 
 export const updateCategory = async (id: string, input: UpdateCategoryInput) => {
   const category = await findOrThrow(Category, id, 'CATEGORY_NOT_FOUND', 'Categoría no encontrada.');
+  const previousImageUrl = category.imageUrl;
 
   if (input.name && input.name !== category.name) {
     const dup = await Category.findOne({ where: { name: input.name }, attributes: ['id'], paranoid: false });
@@ -72,6 +74,10 @@ export const updateCategory = async (id: string, input: UpdateCategoryInput) => 
     ...(input.imageUrl !== undefined && { imageUrl: input.imageUrl }),
     ...(input.isActive !== undefined && { isActive: input.isActive }),
   });
+
+  if (input.imageUrl !== undefined && input.imageUrl !== previousImageUrl) {
+    await deleteImageByUrl(previousImageUrl);
+  }
 
   return getCategoryById(id);
 };

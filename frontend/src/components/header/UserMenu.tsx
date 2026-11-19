@@ -67,7 +67,6 @@ export default function UserMenu({
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const menu =

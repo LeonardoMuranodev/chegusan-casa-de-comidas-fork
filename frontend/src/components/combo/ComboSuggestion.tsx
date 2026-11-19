@@ -76,7 +76,7 @@ export default function ComboSuggestion({
   };
 
   return (
-    <Card className="border-cyan/40 bg-cyan/10 p-4">
+    <Card className="min-w-0 border-cyan/40 bg-cyan/10 p-4">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-display font-bold text-sm text-cream">
           {title ?? `Completá el combo ${promotion.name}`}
@@ -86,13 +86,13 @@ export default function ComboSuggestion({
         </Badge>
       </div>
 
-      <ul className="mt-3 grid gap-2">
+      <ul className="mt-3 grid min-w-0 grid-cols-1 gap-2">
         {products.map((product) => {
           const out =
             !product.isAvailable ||
             remainingFor(product.id, product.stock) < 1;
           return (
-            <li key={product.id} className="flex items-center gap-3">
+            <li key={product.id} className="flex min-w-0 items-center gap-3">
               <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-zinc-900">
                 {product.imageUrl ? (
                   <img
@@ -143,10 +143,12 @@ export default function ComboSuggestion({
           disabled={addAllBlocked}
           variant="primary"
           size="md"
-          className="mt-3 w-full"
+          className="mt-3 w-full min-w-0 whitespace-normal text-xs sm:text-sm"
         >
-          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-          {addAllBlocked ? "Combo temporalmente no disponible" : addAllLabel}
+          <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0">
+            {addAllBlocked ? "Combo temporalmente no disponible" : addAllLabel}
+          </span>
         </Button>
       )}
     </Card>

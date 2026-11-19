@@ -12,8 +12,20 @@ export const ordersByStatusQuerySchema = z.object({
   ...periodQueryFragment,
 });
 
+/** GET /admin/reports/orders/by-day — pedidos por día. */
+export const ordersByDayQuerySchema = z.object({
+  ...periodQueryFragment,
+  branchId: z.string().uuid('El branchId debe ser un uuid válido.').optional(),
+});
+
 /** GET /admin/reports/orders/avg-delivery-time — tiempo promedio de entrega. */
 export const avgDeliveryTimeQuerySchema = z.object({
+  ...periodQueryFragment,
+  branchId: z.string().uuid('El branchId debe ser un uuid válido.').optional(),
+});
+
+/** GET /admin/reports/orders/status-times — tiempos entre cambios de estado. */
+export const orderStatusTimesQuerySchema = z.object({
   ...periodQueryFragment,
   branchId: z.string().uuid('El branchId debe ser un uuid válido.').optional(),
 });
@@ -28,5 +40,7 @@ export const cancelledOrdersQuerySchema = z.object({
 
 export type OrdersByBranchQuery = z.infer<typeof ordersByBranchQuerySchema>;
 export type OrdersByStatusQuery = z.infer<typeof ordersByStatusQuerySchema>;
+export type OrdersByDayQuery = z.infer<typeof ordersByDayQuerySchema>;
 export type AvgDeliveryTimeQuery = z.infer<typeof avgDeliveryTimeQuerySchema>;
+export type OrderStatusTimesQuery = z.infer<typeof orderStatusTimesQuerySchema>;
 export type CancelledOrdersQuery = z.infer<typeof cancelledOrdersQuerySchema>;

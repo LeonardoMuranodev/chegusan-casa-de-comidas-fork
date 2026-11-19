@@ -1,5 +1,5 @@
+import { env } from './config/env';
 import express, { Express, Request, Response } from 'express';
-import dotenv from 'dotenv';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSpec } from './config/swagger';
@@ -17,20 +17,19 @@ import addressRoutes from './routes/address.routes';
 import geocodeRoutes from './routes/geocode.routes';
 import routeRoutes from './routes/route.routes';
 import orderStatusRoutes from './routes/orderStatus.routes';
+import settingRoutes from './routes/setting.routes';
+import couponRoutes from './routes/coupon.routes';
 import notificationRoutes from './routes/notification.routes';
+import uploadRoutes from './routes/upload.routes';
 import http from 'http';
 import { initSocket } from './socket';
 import cookieParser from 'cookie-parser';
 import { loggerMiddleware, attachReqId } from './middlewares/logger.middleware';
 import { logger } from './utils/logger';
 
-import path from 'path';
-
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-
 const app: Express = express();
 app.disable('x-powered-by');
-const port = process.env.PORT || 3000;
+const port = env.port;
 
 app.use(loggerMiddleware);
 app.use(attachReqId);
@@ -56,7 +55,10 @@ app.use('/api/geocode', geocodeRoutes);
 app.use('/api/routes', routeRoutes);
 app.use('/api/order-statuses', orderStatusRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/settings', settingRoutes);
+app.use('/api/coupons', couponRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/uploads', uploadRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Ruta no encontrada.' } });
@@ -79,7 +81,7 @@ const start = async (): Promise<void> => {
   });
 };
 
-if (process.env.NODE_ENV !== 'test') {
+if (!env.isTest) {
   start();
 }
 

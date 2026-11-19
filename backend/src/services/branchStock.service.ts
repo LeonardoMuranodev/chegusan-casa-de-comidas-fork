@@ -1,9 +1,31 @@
-import { isBranchOpenNow } from '../utils/schedule';
-import { Op, Sequelize } from 'sequelize';
-import { BranchProduct, Product, Category, Branch, BranchSchedule } from '../models';
+import { Op } from 'sequelize';
+import { broadcastStockUpdate } from '../socket';
+import {
+  Branch,
+  BranchIngredient,
+  BranchProduct,
+  Category,
+  Ingredient,
+  Product,
+  ProductIngredient,
+} from '../models';
 import { BranchStockQuery, UpdateBranchStockInput } from '../schemas/branchStock.schema';
+import {
+  BranchIngredientQuery,
+  UpdateBranchIngredientInput,
+} from '../schemas/branchStock.schema';
 import { ApiError } from '../utils/ApiError';
+import { findOrThrow } from '../utils/findOrThrow';
 import { buildPaginatedResponse } from '../utils/pagination';
+import {
+  getBranchAvailabilityDetails,
+  getBranchAvailabilityMap,
+  getBranchHasFullStock,
+  getGlobalMaxAvailabilityMap,
+  getProductIdsByIngredient,
+} from './availability.service';
+
+export { getPromotionStockMap } from './availability.service';
 
 const PRODUCT_INCLUDE = {
   model: Product,
@@ -20,9 +42,27 @@ const PRODUCT_INCLUDE = {
   ],
 };
 
+const INGREDIENT_INCLUDE = {
+  model: Ingredient,
+  as: 'ingredient',
+  attributes: ['id', 'name', 'unit', 'isActive'],
+};
+
+type StockLevel = 'ok' | 'low_stock' | 'out_of_stock';
+
+const levelOf = (stock: number, minStockAlert: number): StockLevel =>
+  stock === 0 ? 'out_of_stock' : stock <= minStockAlert ? 'low_stock' : 'ok';
+
+const summarize = (levels: StockLevel[]) => ({
+  total: levels.length,
+  optimal: levels.filter((level) => level === 'ok').length,
+  lowStock: levels.filter((level) => level === 'low_stock').length,
+  outOfStock: levels.filter((level) => level === 'out_of_stock').length,
+});
+
 /**
- * Lista el stock de todos los productos de una sucursal con filtros y paginación.
- * Incluye un resumen consolidado (summary) de la sucursal para métricas globales.
+ * Lista el stock de los productos de una sucursal. El stock que se muestra es
+ * el calculado a partir de la receta + ingredientes de la sucursal.
  */
 export const listBranchStock = async (branchId: string, query: BranchStockQuery) => {
   const branch = await Branch.findByPk(branchId, { attributes: ['id'] });
@@ -30,342 +70,277 @@ export const listBranchStock = async (branchId: string, query: BranchStockQuery)
 
   const { page, limit, categoryId, lowStock, outOfStock, optimalStock, search } = query;
 
-  const where: Record<string | symbol, unknown> = { branchId };
-  if (outOfStock === 'true') {
-    where.stock = 0;
-  } else if (lowStock === 'true') {
-    where[Op.and] = [
-      { stock: { [Op.gt]: 0 } },
-      Sequelize.where(
-        Sequelize.col('BranchProduct.stock'),
-        '<=',
-        Sequelize.col('BranchProduct.min_stock_alert'),
-      ),
-    ];
-  } else if (optimalStock === 'true') {
-    where[Op.and] = [
-      Sequelize.where(
-        Sequelize.col('BranchProduct.stock'),
-        '>',
-        Sequelize.col('BranchProduct.min_stock_alert'),
-      ),
-    ];
-  }
-
   const productWhere: Record<string, unknown> = {};
   if (categoryId) productWhere.categoryId = categoryId;
   if (search) productWhere.name = { [Op.iLike]: `%${search}%` };
 
-  const [paginatedResult, summaryCounts] = await Promise.all([
-    BranchProduct.findAndCountAll({
-      where,
-      include: [
-        {
-          ...PRODUCT_INCLUDE,
-          where: Object.keys(productWhere).length > 0 ? productWhere : undefined,
-          required: true,
-        },
-      ],
-      order: [
-        ['stock', 'ASC'],
-        [{ model: Product, as: 'product' }, 'name', 'ASC'],
-      ],
-      limit,
-      offset: (page - 1) * limit,
-      distinct: true,
-    }),
-    BranchProduct.findAll({
-      where: { branchId },
-      attributes: [
-        [Sequelize.fn('COUNT', Sequelize.col('BranchProduct.id')), 'total'],
-        [
-          Sequelize.literal('COUNT(CASE WHEN "BranchProduct"."stock" = 0 THEN 1 END)'),
-          'outOfStock',
-        ],
-        [
-          Sequelize.literal(
-            'COUNT(CASE WHEN "BranchProduct"."stock" > 0 AND "BranchProduct"."stock" <= "BranchProduct"."min_stock_alert" THEN 1 END)',
-          ),
-          'lowStock',
-        ],
-        [
-          Sequelize.literal(
-            'COUNT(CASE WHEN "BranchProduct"."stock" > "BranchProduct"."min_stock_alert" THEN 1 END)',
-          ),
-          'optimal',
-        ],
-      ],
-      include: [
-        {
-          model: Product,
-          as: 'product',
-          attributes: [],
-          required: true,
-          include: [
-            {
-              model: Category,
-              as: 'category',
-              attributes: [],
-              where: { isActive: true },
-              required: true,
-            },
-          ],
-        },
-      ],
-      raw: true,
-    }),
-  ]);
+  const rows = await BranchProduct.findAll({
+    where: { branchId },
+    include: [
+      {
+        ...PRODUCT_INCLUDE,
+        where: Object.keys(productWhere).length > 0 ? productWhere : undefined,
+        required: true,
+      },
+    ],
+    order: [[{ model: Product, as: 'product' }, 'name', 'ASC']],
+  });
 
-  const { rows, count } = paginatedResult;
+  const productIds = rows.map((row) => row.productId);
+  const details = await getBranchAvailabilityDetails(branchId, productIds);
 
-  const data = rows.map((bp) => {
-    const typed = bp as unknown as {
-      id: string; branchId: string; productId: string;
-      stock: number; minStockAlert: number; isAvailable: boolean;
-      product: { id: string; name: string; imageUrl: string; isAvailable: boolean; category: { id: string; name: string } };
-    };
-    const level =
-      typed.stock === 0 ? 'out_of_stock'
-      : typed.stock <= typed.minStockAlert ? 'low_stock'
-      : 'ok';
-
+  const items = rows.map((row) => {
+    const product = (row as unknown as {
+      product: {
+        id: string;
+        name: string;
+        imageUrl: string;
+        isAvailable: boolean;
+        category: { id: string; name: string };
+      };
+    }).product;
+    const detail = details.get(row.productId);
+    const stock = detail?.units ?? 0;
     return {
-      id: typed.id,
-      branchId: typed.branchId,
-      productId: typed.productId,
-      stock: typed.stock,
-      minStockAlert: typed.minStockAlert,
-      isAvailable: typed.isAvailable,
-      stockLevel: level,
-      product: typed.product,
+      id: row.id,
+      branchId: row.branchId,
+      productId: row.productId,
+      stock,
+      minStockAlert: row.minStockAlert,
+      isAvailable: row.isAvailable,
+      stockLevel: levelOf(stock, row.minStockAlert),
+      stockSource: detail?.stockSource ?? 'recipe',
+      limitingIngredient: detail?.limitingIngredient ?? null,
+      ingredients: detail?.ingredients ?? [],
+      product,
     };
   });
 
-  const rawSummary = (summaryCounts[0] as unknown as Record<string, string | number>) || {};
+  const summary = summarize(items.map((item) => item.stockLevel));
+
+  let filtered = items;
+  if (outOfStock === 'true') {
+    filtered = filtered.filter((item) => item.stock === 0);
+  } else if (lowStock === 'true') {
+    filtered = filtered.filter((item) => item.stockLevel === 'low_stock');
+  } else if (optimalStock === 'true') {
+    filtered = filtered.filter((item) => item.stockLevel === 'ok');
+  }
+
+  filtered.sort(
+    (a, b) => a.stock - b.stock || a.product.name.localeCompare(b.product.name),
+  );
+
+  const start = (page - 1) * limit;
+  const data = filtered.slice(start, start + limit);
 
   return {
-    ...buildPaginatedResponse(data, page, limit, count),
-    summary: {
-      total: Number(rawSummary.total || 0),
-      optimal: Number(rawSummary.optimal || 0),
-      lowStock: Number(rawSummary.lowStock || 0),
-      outOfStock: Number(rawSummary.outOfStock || 0),
-    },
+    ...buildPaginatedResponse(data, page, limit, filtered.length),
+    summary,
   };
 };
 
 /**
- * Actualiza stock, umbral de alerta y/o disponibilidad de un producto en una sucursal.
- * Crea la fila si no existe (upsert).
+ * Actualiza el umbral/disponibilidad de un producto en una sucursal.
+ * El stock de un producto con receta es calculado y no se edita a mano.
  */
 export const updateBranchStock = async (
   branchId: string,
   productId: string,
   input: UpdateBranchStockInput,
 ) => {
-  const [branch, product] = await Promise.all([
-    Branch.findByPk(branchId, { attributes: ['id'] }),
-    Product.findByPk(productId, { attributes: ['id', 'name'] }),
+  await Promise.all([
+    findOrThrow(Branch, branchId, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404, { attributes: ['id'] }),
+    findOrThrow(Product, productId, 'PRODUCT_NOT_FOUND', 'Producto no encontrado.', 404, { attributes: ['id', 'name'] }),
   ]);
-  if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404);
-  if (!product) throw new ApiError('PRODUCT_NOT_FOUND', 'Producto no encontrado.', 404);
 
-  const [bp] = await BranchProduct.findOrCreate({
-    where: { branchId, productId },
-    defaults: {
-      branchId,
-      productId,
-      stock: input.stock ?? 0,
-      minStockAlert: input.minStockAlert ?? 5,
-      isAvailable: input.isAvailable ?? true,
-    },
-  });
+  const bp = await BranchProduct.findOne({ where: { branchId, productId } });
+  if (!bp) {
+    throw new ApiError(
+      'PRODUCT_NOT_IN_BRANCH',
+      'El producto no está asignado a esta sucursal. Agregalo desde la ficha del producto.',
+      404,
+    );
+  }
+
+  const recipeCount = await ProductIngredient.count({ where: { productId } });
+  if (input.stock !== undefined && recipeCount > 0) {
+    throw new ApiError(
+      'PRODUCT_USES_INGREDIENTS',
+      'El stock de este producto se calcula desde sus ingredientes. Editá el stock de los ingredientes en la pestaña Ingredientes.',
+      400,
+    );
+  }
 
   const updates: Record<string, unknown> = {};
   if (input.stock !== undefined) updates.stock = input.stock;
   if (input.minStockAlert !== undefined) updates.minStockAlert = input.minStockAlert;
   if (input.isAvailable !== undefined) updates.isAvailable = input.isAvailable;
 
-  if (Object.keys(updates).length > 0) await bp.update(updates);
+  if (Object.keys(updates).length > 0) {
+    await bp.update(updates);
+    broadcastStockUpdate({
+      productIds: [productId],
+      branchId,
+      reason: 'stock_manual_update',
+    });
+  }
 
-  const level =
-    bp.stock === 0 ? 'out_of_stock'
-    : bp.stock <= bp.minStockAlert ? 'low_stock'
-    : 'ok';
+  const availability = await getBranchAvailabilityMap(branchId, [productId]);
+  const stock = availability.get(productId) ?? 0;
 
   return {
     id: bp.id,
     branchId: bp.branchId,
     productId: bp.productId,
-    stock: bp.stock,
+    stock,
     minStockAlert: bp.minStockAlert,
     isAvailable: bp.isAvailable,
-    stockLevel: level,
+    stockLevel: levelOf(stock, bp.minStockAlert),
+  };
+};
+
+/**
+ * Lista el stock de ingredientes de una sucursal (pestaña Ingredientes).
+ */
+export const listBranchIngredients = async (
+  branchId: string,
+  query: BranchIngredientQuery,
+) => {
+  await findOrThrow(Branch, branchId, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404, { attributes: ['id'] });
+
+  const { page, limit, lowStock, outOfStock, optimalStock, search } = query;
+
+  const rows = await BranchIngredient.findAll({
+    where: { branchId },
+    include: [
+      {
+        ...INGREDIENT_INCLUDE,
+        where: search ? { name: { [Op.iLike]: `%${search}%` } } : undefined,
+        required: true,
+      },
+    ],
+    order: [[{ model: Ingredient, as: 'ingredient' }, 'name', 'ASC']],
+  });
+
+  const items = rows.map((row) => {
+    const ingredient = (row as unknown as {
+      ingredient: { id: string; name: string; unit: string; isActive: boolean };
+    }).ingredient;
+    return {
+      id: row.id,
+      branchId: row.branchId,
+      ingredientId: row.ingredientId,
+      stock: row.stock,
+      minStockAlert: row.minStockAlert,
+      isAvailable: row.isAvailable,
+      stockLevel: levelOf(row.stock, row.minStockAlert),
+      ingredient,
+    };
+  });
+
+  const summary = summarize(items.map((item) => item.stockLevel));
+
+  let filtered = items;
+  if (outOfStock === 'true') {
+    filtered = filtered.filter((item) => item.stock === 0);
+  } else if (lowStock === 'true') {
+    filtered = filtered.filter((item) => item.stockLevel === 'low_stock');
+  } else if (optimalStock === 'true') {
+    filtered = filtered.filter((item) => item.stockLevel === 'ok');
+  }
+
+  filtered.sort(
+    (a, b) => a.stock - b.stock || a.ingredient.name.localeCompare(b.ingredient.name),
+  );
+
+  const start = (page - 1) * limit;
+  const data = filtered.slice(start, start + limit);
+
+  return {
+    ...buildPaginatedResponse(data, page, limit, filtered.length),
+    summary,
+  };
+};
+
+export const updateBranchIngredient = async (
+  branchId: string,
+  ingredientId: string,
+  input: UpdateBranchIngredientInput,
+) => {
+  await Promise.all([
+    findOrThrow(Branch, branchId, 'BRANCH_NOT_FOUND', 'Sucursal no encontrada.', 404, { attributes: ['id'] }),
+    findOrThrow(Ingredient, ingredientId, 'INGREDIENT_NOT_FOUND', 'Ingrediente no encontrado.', 404, { attributes: ['id', 'name'] }),
+  ]);
+
+  const row = await BranchIngredient.findOne({ where: { branchId, ingredientId } });
+  if (!row) {
+    throw new ApiError(
+      'INGREDIENT_NOT_IN_BRANCH',
+      'El ingrediente no está asignado a esta sucursal. Agregalo desde la ficha del ingrediente.',
+      404,
+    );
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (input.stock !== undefined) updates.stock = input.stock;
+  if (input.minStockAlert !== undefined) updates.minStockAlert = input.minStockAlert;
+  if (input.isAvailable !== undefined) updates.isAvailable = input.isAvailable;
+
+  if (Object.keys(updates).length > 0) {
+    await row.update(updates);
+    const productIds = await getProductIdsByIngredient(ingredientId);
+    broadcastStockUpdate({
+      productIds,
+      branchId,
+      reason: 'ingredient_stock_update',
+    });
+  }
+
+  return {
+    id: row.id,
+    branchId: row.branchId,
+    ingredientId: row.ingredientId,
+    stock: row.stock,
+    minStockAlert: row.minStockAlert,
+    isAvailable: row.isAvailable,
+    stockLevel: levelOf(row.stock, row.minStockAlert),
   };
 };
 
 /**
  * Verifica si una sucursal tiene stock completo para los items del carrito.
- * Retorna true si puede atender el pedido, false si le falta algún ítem.
  */
 export const branchHasFullStock = async (
   branchId: string,
-  items: { productId: string; quantity: number }[],
-): Promise<boolean> => {
-  if (!items || items.length === 0) return true;
-
-  const productIds = items.map((i) => i.productId);
-  const branchProducts = await BranchProduct.findAll({
-    where: { branchId, productId: productIds, isAvailable: true },
-    attributes: ['productId', 'stock'],
-  });
-
-  const bpMap = new Map(branchProducts.map((bp) => [bp.productId, bp.stock]));
-
-  for (const item of items) {
-    const stock = bpMap.get(item.productId) ?? 0;
-    if (stock < item.quantity) return false;
-  }
-  return true;
-};
+  items: { productId: string; quantity: number; optionIds?: string[] }[],
+): Promise<boolean> => getBranchHasFullStock(branchId, items);
 
 /**
- * Calcula el stock máximo disponible de un producto en CUALQUIER sucursal activa.
- * Se usa para el mensaje de error diferenciado (stock parcial vs agotado global).
+ * Stock máximo disponible de un producto en cualquier sucursal activa.
  */
 export const getGlobalMaxStock = async (
   productId: string,
   onlyOpen = true,
 ): Promise<number> => {
-  const map = await getGlobalMaxStockMap([productId], onlyOpen);
+  const map = await getGlobalMaxAvailabilityMap([productId], onlyOpen);
   return map.get(productId) ?? 0;
 };
 
 /**
- * Stock de productos para el alcance de una promoción.
- * - Con branchId: stock de esa sucursal.
- * - Sin branchId: máximo entre sucursales activas, sin importar horarios.
- * Se ignora `products.is_available` (no es la fuente de stock). Sólo se
- * respeta `branch_products.is_available` para no contar stock pausado.
- * Si el producto no tiene ninguna fila en branch_products, se usa el stock
- * legacy de products para no romper datos viejos.
- */
-export const getPromotionStockMap = async (
-  productIds: string[],
-  branchId?: string | null,
-): Promise<Map<string, number>> => {
-  const stockMap = new Map<string, number>();
-  for (const id of productIds) stockMap.set(id, 0);
-  if (productIds.length === 0) return stockMap;
-
-  const rows = await BranchProduct.findAll({
-    where: {
-      productId: productIds,
-      isAvailable: true,
-      ...(branchId ? { branchId } : {}),
-    },
-    include: branchId
-      ? []
-      : [
-          {
-            model: Branch,
-            as: 'branch',
-            attributes: ['id', 'isActive'],
-            where: { isActive: true },
-            required: true,
-          },
-        ],
-    attributes: ['productId', 'stock'],
-  });
-
-  const withBranchRows = new Set<string>();
-  for (const row of rows) {
-    withBranchRows.add(row.productId);
-    const current = stockMap.get(row.productId) ?? 0;
-    if (row.stock > current) stockMap.set(row.productId, row.stock);
-  }
-
-  // Fallback legacy únicamente para productos que nunca fueron inicializados
-  // en branch_products. Si ya tiene filas pero ninguna aplica al alcance, el
-  // stock real es 0.
-  const withoutMatchingRows = productIds.filter((id) => !withBranchRows.has(id));
-  if (withoutMatchingRows.length === 0) return stockMap;
-
-  const anyRows = await BranchProduct.findAll({
-    where: { productId: withoutMatchingRows },
-    attributes: ['productId'],
-    group: ['productId'],
-  });
-  const initialized = new Set(anyRows.map((row) => row.productId));
-  const legacyIds = withoutMatchingRows.filter((id) => !initialized.has(id));
-  if (legacyIds.length === 0) return stockMap;
-
-  const legacyProducts = await Product.findAll({
-    where: { id: legacyIds },
-    attributes: ['id', 'stock'],
-  });
-  for (const product of legacyProducts) {
-    stockMap.set(product.id, product.stock ?? 0);
-  }
-
-  return stockMap;
-};
-
-/**
- * Retorna, para cada productId, el máximo stock disponible en cualquier sucursal activa.
- * Si onlyOpen = true, filtra únicamente las sucursales que están abiertas en este instante.
- * Mapa productId -> maxAvailableStock.
+ * Mapa productId -> máximo stock disponible entre sucursales activas.
+ * Se mantiene el nombre histórico para no tocar todos los consumidores.
  */
 export const getGlobalMaxStockMap = async (
   productIds: string[],
   onlyOpen = true,
-): Promise<Map<string, number>> => {
-  const rows = await BranchProduct.findAll({
-    where: { productId: productIds, isAvailable: true },
-    include: [
-      {
-        model: Branch,
-        as: 'branch',
-        attributes: ['id', 'isActive'],
-        where: { isActive: true },
-        required: true,
-        include: [
-          {
-            model: BranchSchedule,
-            as: 'schedules',
-            attributes: ['dayOfWeek', 'openingTime', 'closingTime'],
-          },
-        ],
-      },
-    ],
-    attributes: ['productId', 'stock'],
-    order: [['stock', 'DESC']],
-  });
+): Promise<Map<string, number>> => getGlobalMaxAvailabilityMap(productIds, onlyOpen);
 
-  const maxMap = new Map<string, number>();
-  for (const id of productIds) {
-    maxMap.set(id, 0);
-  }
-  for (const row of rows) {
-    const branch = (row as any).branch;
-    if (onlyOpen && !isBranchOpenNow(branch?.schedules)) {
-      continue;
-    }
-    const current = maxMap.get(row.productId) ?? 0;
-    if (row.stock > current) maxMap.set(row.productId, row.stock);
-  }
-  return maxMap;
-};
-
-/**
- * Lista el stock global de todos los productos (máximo a través de sucursales abiertas).
- * Usado por el catálogo para mostrar badge "Agotado" si stock === 0 en TODAS las sucursales abiertas.
- */
 export const getProductsGlobalStockStatus = async (
   productIds: string[],
   onlyOpen = true,
 ): Promise<Map<string, { maxStock: number; isGloballyAvailable: boolean }>> => {
-  const maxMap = await getGlobalMaxStockMap(productIds, onlyOpen);
+  const maxMap = await getGlobalMaxAvailabilityMap(productIds, onlyOpen);
   const result = new Map<string, { maxStock: number; isGloballyAvailable: boolean }>();
   for (const productId of productIds) {
     const maxStock = maxMap.get(productId) ?? 0;

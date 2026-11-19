@@ -14,12 +14,14 @@ import {
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import SectionHeader from "../../components/ui/SectionHeader";
+import BranchIngredientsPanel from "../../components/admin/BranchIngredientsPanel";
 import { useModal } from "../../context/ModalContext";
-import { useBranches } from "../../services/branches";
+import { useAdminBranches } from "../../hooks/useAdminBranches";
 import { useCategories } from "../../services/categories";
 import { useBranchStock, useUpdateBranchStock } from "../../services/branchStock";
 import { getErrorMessage } from "../../services/api";
@@ -37,6 +39,7 @@ export default function AdminStockPage() {
   const { alert } = useModal();
 
   const selectedBranchId = searchParams.get("branchId") || "";
+  const tab = searchParams.get("tab") === "ingredientes" ? "ingredientes" : "productos";
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 10;
   const search = searchParams.get("search") || "";
@@ -50,7 +53,7 @@ export default function AdminStockPage() {
   const [tempAlertValue, setTempAlertValue] = useState<number>(5);
 
   // Cargar sucursales activas
-  const { data: branchesData, isLoading: isLoadingBranches } = useBranches({ limit: 100, isActive: true });
+  const { data: branchesData, isLoading: isLoadingBranches } = useAdminBranches({ limit: 100, isActive: true });
   const branches = branchesData?.data || [];
 
   const isValidBranch = useMemo(
@@ -145,6 +148,7 @@ export default function AdminStockPage() {
 
   // Manejo de cambio rápido de stock (+1 / -1)
   const handleQuickStockChange = (item: BranchProductItem, delta: number) => {
+    if (item.stockSource === "recipe") return;
     const newStock = Math.max(0, item.stock + delta);
     updateStockMutation.mutate(
       { productId: item.productId, payload: { stock: newStock } },
@@ -159,6 +163,7 @@ export default function AdminStockPage() {
   // Guardar edición manual de stock
   const handleSaveStockInput = (item: BranchProductItem) => {
     setEditingStockId(null);
+    if (item.stockSource === "recipe") return;
     if (tempStockValue === item.stock) return;
     updateStockMutation.mutate(
       { productId: item.productId, payload: { stock: Math.max(0, tempStockValue) } },
@@ -207,30 +212,110 @@ export default function AdminStockPage() {
   // Si no hay sucursales activas en el sistema
   if (!isLoadingBranches && branches.length === 0) {
     return (
-      <div className="space-y-8">
+      <>
         <SectionHeader
           level="h1"
           title="Control de Stock por Sucursal"
           subtitle="Administrá existencias, umbrales de alerta y disponibilidad por cada punto de despacho."
         />
-        <div className="bg-surface/60 backdrop-blur-xl border border-cream/13 rounded-28 p-12 text-center shadow-xl space-y-4">
-          <Store className="w-12 h-12 text-cream/30 mx-auto" />
-          <h2 className="text-xl font-bold text-cream">No hay sucursales activas</h2>
-          <p className="text-sm text-cream/60 max-w-md mx-auto">
-            Para gestionar el stock de productos, primero debés tener al menos una sucursal activa en el sistema.
-          </p>
-          <div className="pt-2">
+        <EmptyState
+          variant="panel"
+          size="lg"
+          icon={Store}
+          title="No hay sucursales activas"
+          description="Para gestionar el stock de productos, primero debés tener al menos una sucursal activa en el sistema."
+          action={
             <Button to="/admin/sucursales" variant="primary">
               Ir a Gestión de Sucursales
             </Button>
-          </div>
-        </div>
-      </div>
+          }
+          className="bg-surface/60 backdrop-blur-xl border border-cream/13 shadow-xl"
+        />
+      </>
     );
   }
 
+  // Barra única de filtros: el selector de pestaña vive acá (y no en una fila
+  // aparte) para que todos los desplegables queden alineados. Se reutiliza en
+  // ambas pestañas, así siempre se puede volver de "Ingredientes".
+  const filtersBar = (
+    <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
+      {tab === "productos" && (
+        <div className="flex-1 max-w-md">
+          <InputSearch
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Buscar por nombre de producto..."
+          />
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <InputSelect
+          value={tab}
+          onChange={(value) => updateParam("tab", value)}
+          options={[
+            { value: "productos", label: "Productos" },
+            { value: "ingredientes", label: "Ingredientes" },
+          ]}
+          aria-label="Tipo de stock"
+          size="sm"
+          containerClassName="w-full sm:w-auto sm:min-w-[190px]"
+        />
+
+        {tab === "productos" && (
+          <>
+            <InputSelect
+              value={categoryId}
+              onChange={(value) => updateParam("categoryId", value)}
+              options={[
+                { value: "", label: "Todas las categorías" },
+                ...(categoriesData?.data.map((category) => ({
+                  value: category.id,
+                  label: category.name,
+                })) || []),
+              ]}
+              placeholder="Todas las categorías"
+              size="sm"
+              containerClassName="w-full sm:w-auto sm:min-w-[190px]"
+            />
+
+            <InputSelect
+              value={alertFilter}
+              onChange={(value) => updateParam("alert", value)}
+              options={ALERT_FILTERS.map((f) => ({
+                value: f.value,
+                label: f.label,
+                dotClass: f.dot,
+              }))}
+              size="sm"
+              containerClassName="w-full sm:w-auto sm:min-w-[190px]"
+            />
+
+            {(search || categoryId || alertFilter !== "all") && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const next = new URLSearchParams();
+                  if (selectedBranchId) next.set("branchId", selectedBranchId);
+                  setSearchParams(next);
+                  setSearchInput("");
+                }}
+                className="text-xs font-bold"
+              >
+                <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                Limpiar filtros
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="space-y-8">
+    <>
       <SectionHeader
         level="h1"
         title="Control de Stock por Sucursal"
@@ -283,135 +368,93 @@ export default function AdminStockPage() {
       </div>
 
       {/* Mini Dashboard de Métricas Globales de la Sucursal */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {tab === "productos" && (
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           type="button"
           onClick={() => updateParam("alert", "all")}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+          className={`rounded-20 border-1.5 px-5 py-4 text-left transition-all cursor-pointer ${
             alertFilter === "all"
-              ? "bg-cream/10 border-cream/30 shadow-md ring-1 ring-cream/20"
-              : "bg-surface/40 border-cream/8 hover:bg-cream/5"
+              ? "bg-cream/10 border-brand/60 ring-2 ring-brand/40"
+              : "bg-surface/40 border-cream/15 hover:bg-cream/5"
           }`}
         >
-          <div className="flex items-center justify-between text-cream/60 mb-1">
-            <span className="text-xs font-bold uppercase tracking-wider">Total Productos</span>
+          <div className="flex items-center justify-between text-cream mb-1">
+            <span className="text-xs font-bold tracking-widest">Total Productos</span>
             <Boxes className="w-4 h-4" />
           </div>
-          <div className="text-2xl font-black text-cream">{stats.total}</div>
+          <div className="font-body font-extrabold text-2xl mt-1 text-white tabular-nums">
+            {stats.total}
+          </div>
           <span className="text-[11px] text-cream/50">En catálogo de sucursal</span>
         </button>
 
         <button
           type="button"
           onClick={() => updateParam("alert", alertFilter === "optimal" ? "all" : "optimal")}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+          className={`rounded-20 border-1.5 px-5 py-4 text-left transition-all cursor-pointer ${
             alertFilter === "optimal"
-              ? "bg-emerald-500/15 border-emerald-500/40 shadow-md ring-1 ring-emerald-500/30"
-              : "bg-surface/40 border-cream/8 hover:bg-emerald-500/10"
+              ? "bg-cream/10 border-brand/60 ring-2 ring-brand/40"
+              : "bg-surface/40 border-cream/15 hover:bg-cream/5"
           }`}
         >
           <div className="flex items-center justify-between text-emerald-400 mb-1">
-            <span className="text-xs font-bold uppercase tracking-wider">Stock Óptimo</span>
+            <span className="text-xs font-bold tracking-widest">Stock Óptimo</span>
             <CheckCircle2 className="w-4 h-4" />
           </div>
-          <div className="text-2xl font-black text-emerald-400">{stats.optimal}</div>
+          <div className="font-body font-extrabold text-2xl mt-1 text-emerald-400 tabular-nums">
+            {stats.optimal}
+          </div>
           <span className="text-[11px] text-cream/50">Por encima de la alerta</span>
         </button>
 
         <button
           type="button"
           onClick={() => updateParam("alert", alertFilter === "low" ? "all" : "low")}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+          className={`rounded-20 border-1.5 px-5 py-4 text-left transition-all cursor-pointer ${
             alertFilter === "low"
-              ? "bg-amber-500/15 border-amber-500/40 shadow-md ring-1 ring-amber-500/30"
-              : "bg-surface/40 border-cream/8 hover:bg-amber-500/10"
+              ? "bg-cream/10 border-brand/60 ring-2 ring-brand/40"
+              : "bg-surface/40 border-cream/15 hover:bg-cream/5"
           }`}
         >
           <div className="flex items-center justify-between text-amber-400 mb-1">
-            <span className="text-xs font-bold uppercase tracking-wider">Stock Bajo (Alerta)</span>
+            <span className="text-xs font-bold tracking-widest">Stock Bajo (Alerta)</span>
             <AlertTriangle className="w-4 h-4" />
           </div>
-          <div className="text-2xl font-black text-amber-400">{stats.lowStock}</div>
+          <div className="font-body font-extrabold text-2xl mt-1 text-amber-400 tabular-nums">
+            {stats.lowStock}
+          </div>
           <span className="text-[11px] text-amber-400/70 font-semibold">Requieren reposición</span>
         </button>
 
         <button
           type="button"
           onClick={() => updateParam("alert", alertFilter === "out" ? "all" : "out")}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+          className={`rounded-20 border-1.5 px-5 py-4 text-left transition-all cursor-pointer ${
             alertFilter === "out"
-              ? "bg-rose-500/15 border-rose-500/40 shadow-md ring-1 ring-rose-500/30"
-              : "bg-surface/40 border-cream/8 hover:bg-rose-500/10"
+              ? "bg-cream/10 border-brand/60 ring-2 ring-brand/40"
+              : "bg-surface/40 border-cream/15 hover:bg-cream/5"
           }`}
         >
           <div className="flex items-center justify-between text-rose-400 mb-1">
-            <span className="text-xs font-bold uppercase tracking-wider">Agotados</span>
+            <span className="text-xs font-bold tracking-widest">Agotados</span>
             <XCircle className="w-4 h-4" />
           </div>
-          <div className="text-2xl font-black text-rose-400">{stats.outOfStock}</div>
+          <div className="font-body font-extrabold text-2xl mt-1 text-rose-400 tabular-nums">
+            {stats.outOfStock}
+          </div>
           <span className="text-[11px] text-rose-400/70 font-semibold">0 unidades disponibles</span>
         </button>
       </div>
+      )}
 
-      {/* Barra de Filtros */}
-      <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
-        <div className="flex-1 max-w-md">
-          <InputSearch
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Buscar por nombre de producto..."
-          />
-        </div>
+      {/* Barra de Filtros — misma posición y espaciado en ambas pestañas */}
+      {filtersBar}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <InputSelect
-            value={categoryId}
-            onChange={(value) => updateParam("categoryId", value)}
-            options={[
-              { value: "", label: "Todas las categorías" },
-              ...(categoriesData?.data.map((category) => ({
-                value: category.id,
-                label: category.name,
-              })) || []),
-            ]}
-            placeholder="Todas las categorías"
-            size="sm"
-            containerClassName="w-full sm:w-auto sm:min-w-[190px]"
-          />
-
-          <InputSelect
-            value={alertFilter}
-            onChange={(value) => updateParam("alert", value)}
-            options={ALERT_FILTERS.map((f) => ({
-              value: f.value,
-              label: f.label,
-              dotClass: f.dot,
-            }))}
-            size="sm"
-            containerClassName="w-full sm:w-auto sm:min-w-[190px]"
-          />
-
-          {(search || categoryId || alertFilter !== "all") && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const next = new URLSearchParams();
-                if (selectedBranchId) next.set("branchId", selectedBranchId);
-                setSearchParams(next);
-                setSearchInput("");
-              }}
-              className="text-xs font-bold"
-            >
-              <RotateCcw className="w-3.5 h-3.5 mr-1" />
-              Limpiar filtros
-            </Button>
-          )}
-        </div>
-      </div>
-
+      {tab === "productos" ? (
+        <>
       {/* Tabla Interactiva de Stock */}
-      <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0 shadow-2xl">
+      <div className="bg-black text-cream rounded-28 border-1.5 border-white/20 overflow-hidden p-0">
         {isFetching && !isLoading && (
           <p role="status" className="sr-only">
             Actualizando stock…
@@ -434,14 +477,15 @@ export default function AdminStockPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div role="status" className="p-12 text-center text-cream/40 text-sm font-bold">
-            No se encontraron productos para los filtros seleccionados.
-          </div>
+          <EmptyState
+            title="No se encontraron productos para los filtros seleccionados."
+            className="p-12"
+          />
         ) : (
           <div role="table" aria-label="Control de Stock">
             <div
               role="row"
-              className="hidden md:grid grid-cols-[3.5rem_1.6fr_1fr_1.3fr_1.1fr_1fr_auto] gap-3 bg-white/10 backdrop-blur-sm px-6 py-4 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              className="hidden md:grid grid-cols-[3rem_1.6fr_1fr_1.3fr_1.1fr_1fr_7rem] gap-3 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
               <span role="columnheader">Foto</span>
               <span role="columnheader">Producto</span>
@@ -456,12 +500,13 @@ export default function AdminStockPage() {
               {data.data.map((item) => {
                 const isOutOfStock = item.stock === 0;
                 const isLowStock = !isOutOfStock && item.stock <= item.minStockAlert;
+                const isRecipe = item.stockSource === "recipe";
 
                 return (
                   <div
                     key={item.id}
                     role="row"
-                    className={`px-6 py-4 flex flex-col md:grid md:grid-cols-[3.5rem_1.6fr_1fr_1.3fr_1.1fr_1fr_auto] gap-3 items-start md:items-center transition-colors ${
+                    className={`px-5 py-4 flex flex-col md:grid md:grid-cols-[3rem_1.6fr_1fr_1.3fr_1.1fr_1fr_7rem] gap-3 items-start md:items-center text-white transition-colors ${
                       !item.isAvailable
                         ? "opacity-60 bg-white/[0.02]"
                         : isOutOfStock
@@ -477,10 +522,10 @@ export default function AdminStockPage() {
                         <img
                           src={item.product.imageUrl}
                           alt={item.product.name}
-                          className="w-12 h-12 object-cover rounded-xl border border-white/15 shadow-sm"
+                          className="w-10 h-10 object-cover rounded-lg border border-cream/15"
                         />
                       ) : (
-                        <div className="w-12 h-12 rounded-xl bg-cream/10 border border-white/10 flex items-center justify-center text-cream/40">
+                        <div className="w-10 h-10 rounded-lg bg-cream/10 border border-cream/15 flex items-center justify-center text-cream/40">
                           <Boxes className="w-5 h-5" />
                         </div>
                       )}
@@ -488,7 +533,7 @@ export default function AdminStockPage() {
 
                     {/* Nombre */}
                     <div className="min-w-0">
-                      <p className="font-extrabold text-sm text-cream truncate">
+                      <p className="text-sm font-semibold text-white truncate">
                         {item.product?.name ?? "Producto desconocido"}
                       </p>
                       {!item.isAvailable && (
@@ -496,14 +541,34 @@ export default function AdminStockPage() {
                           Pausado en esta sucursal
                         </span>
                       )}
+                      {isRecipe && (
+                        <span className="block text-[11px] text-cream/50 truncate">
+                          {item.limitingIngredient
+                            ? `Limita: ${item.limitingIngredient.ingredientName} (${item.limitingIngredient.stock} ${item.limitingIngredient.unit})`
+                            : "Se calcula desde la receta"}
+                        </span>
+                      )}
                     </div>
 
                     {/* Categoría */}
-                    <div className="text-xs text-cream/70 font-semibold truncate">
+                    <div className="text-sm text-white font-semibold truncate">
                       {item.product?.category?.name || "Sin categoría"}
                     </div>
 
                     {/* Control de Stock +/- y Click to edit */}
+                    {isRecipe ? (
+                      <div className="flex flex-col items-center justify-center gap-1">
+                        <span
+                          className="w-16 h-8 rounded-lg bg-cream/10 border border-dashed border-cream/25 font-black text-sm flex items-center justify-center text-cream"
+                          title="El stock se calcula desde la receta y los ingredientes"
+                        >
+                          {item.stock}
+                        </span>
+                        <span className="text-[10px] text-cream/45 font-semibold">
+                          unidades
+                        </span>
+                      </div>
+                    ) : (
                     <div className="flex items-center justify-center gap-2">
                       <button
                         type="button"
@@ -524,7 +589,7 @@ export default function AdminStockPage() {
                           onChange={(e) => setTempStockValue(Number(e.target.value))}
                           onBlur={() => handleSaveStockInput(item)}
                           onKeyDown={(e) => e.key === "Enter" && handleSaveStockInput(item)}
-                          className="w-16 h-8 text-center text-sm font-black bg-cream/15 border border-brand rounded-lg text-cream focus:outline-none"
+                          className="w-16 h-8 text-center text-sm font-black bg-black border-1.5 border-brand rounded-full text-white focus:outline-none"
                         />
                       ) : (
                         <button
@@ -533,7 +598,7 @@ export default function AdminStockPage() {
                             setEditingStockId(item.id);
                             setTempStockValue(item.stock);
                           }}
-                          className="w-16 h-8 rounded-lg bg-cream/8 hover:bg-cream/15 border border-cream/15 font-black text-sm flex items-center justify-center cursor-pointer transition-colors text-cream"
+                          className="w-16 h-8 rounded-lg bg-cream/10 hover:bg-cream/15 border border-cream/15 font-black text-sm flex items-center justify-center cursor-pointer transition-colors text-white"
                           title="Hacé clic para escribir cantidad exacta"
                         >
                           {item.stock}
@@ -550,6 +615,7 @@ export default function AdminStockPage() {
                         <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                    )}
 
                     {/* Umbral de Alerta */}
                     <div className="flex items-center justify-center">
@@ -562,7 +628,7 @@ export default function AdminStockPage() {
                           onChange={(e) => setTempAlertValue(Number(e.target.value))}
                           onBlur={() => handleSaveAlertThreshold(item)}
                           onKeyDown={(e) => e.key === "Enter" && handleSaveAlertThreshold(item)}
-                          className="w-16 h-8 text-center text-xs font-bold bg-cream/15 border border-amber-400 rounded-lg text-cream focus:outline-none"
+                          className="w-16 h-8 text-center text-xs font-bold bg-black border-1.5 border-amber-400 rounded-full text-white focus:outline-none"
                         />
                       ) : (
                         <button
@@ -571,7 +637,7 @@ export default function AdminStockPage() {
                             setEditingAlertId(item.id);
                             setTempAlertValue(item.minStockAlert);
                           }}
-                          className="px-2.5 py-1 rounded-lg border border-dashed border-cream/25 hover:border-amber-400 text-xs text-cream/70 hover:text-cream cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-lg bg-cream/5 border border-dashed border-cream/20 hover:border-amber-400 text-xs text-cream/80 hover:text-cream cursor-pointer transition-colors"
                           title="Hacé clic para modificar umbral de alerta"
                         >
                           ≤ {item.minStockAlert} u.
@@ -584,7 +650,7 @@ export default function AdminStockPage() {
                       {!item.isAvailable ? (
                         <Badge variant="gray">Pausado</Badge>
                       ) : isOutOfStock ? (
-                        <Badge variant="rose" className="font-extrabold animate-pulse">
+                        <Badge variant="rose" className="font-extrabold">
                           Agotado
                         </Badge>
                       ) : isLowStock ? (
@@ -633,6 +699,10 @@ export default function AdminStockPage() {
           />
         </div>
       )}
-    </div>
+        </>
+      ) : (
+        <BranchIngredientsPanel branchId={effectiveBranchId} />
+      )}
+    </>
   );
 }

@@ -21,6 +21,7 @@ interface CartContextValue {
   items: CartItem[];
   addItem: (product: Product, quantity?: number, options?: ProductOption[]) => void;
   updateQuantity: (lineId: string, delta: number) => void;
+  updateItemOptions: (lineId: string, newOptions: ProductOption[]) => void;
   removeItem: (lineId: string) => void;
   clearCart: () => void;
   /** Cantidad total del producto en el carrito (sumando todas sus líneas). */
@@ -140,6 +141,53 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems((prev) => prev.filter((item) => item.lineId !== lineId));
   }, []);
 
+  const updateItemOptions = useCallback(
+    (lineId: string, newOptions: ProductOption[]) => {
+      setItems((prev) => {
+        const targetIndex = prev.findIndex((item) => item.lineId === lineId);
+        if (targetIndex === -1) return prev;
+
+        const currentItem = prev[targetIndex];
+        const newLineId = cartLineId(currentItem.product.id, newOptions);
+
+        if (newLineId === lineId) {
+          return prev.map((item, idx) =>
+            idx === targetIndex ? { ...item, options: newOptions } : item,
+          );
+        }
+
+        const existingTargetIndex = prev.findIndex(
+          (item) => item.lineId === newLineId,
+        );
+
+        if (existingTargetIndex !== -1 && existingTargetIndex !== targetIndex) {
+          return prev
+            .map((item, idx) => {
+              if (idx === existingTargetIndex) {
+                return {
+                  ...item,
+                  quantity: item.quantity + currentItem.quantity,
+                };
+              }
+              return item;
+            })
+            .filter((_, idx) => idx !== targetIndex);
+        }
+
+        return prev.map((item, idx) =>
+          idx === targetIndex
+            ? {
+                ...item,
+                options: newOptions,
+                lineId: newLineId,
+              }
+            : item,
+        );
+      });
+    },
+    [],
+  );
+
   const clearCart = useCallback(() => {
     setItems([]);
   }, []);
@@ -177,6 +225,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       items,
       addItem,
       updateQuantity,
+      updateItemOptions,
       removeItem,
       clearCart,
       getProductQuantity,
@@ -191,6 +240,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       items,
       addItem,
       updateQuantity,
+      updateItemOptions,
       removeItem,
       clearCart,
       getProductQuantity,

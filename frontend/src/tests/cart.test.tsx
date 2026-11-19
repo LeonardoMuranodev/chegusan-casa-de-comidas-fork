@@ -72,5 +72,48 @@ describe('CartPage auth guard', () => {
     expect(screen.getByRole('heading', {name: /tu carrito/i})).toBeInTheDocument();
     expect(screen.getByRole('heading', {name: /tu carrito/i})).toBeVisible();
   });
+
+  it('permite dejar una observación opcional del pedido de hasta 250 caracteres', () => {
+    localStorage.setItem('chegusan_cart', JSON.stringify([
+      {
+        product: {
+          id: 'p1',
+          categoryId: 'c1',
+          name: 'Pizza',
+          description: null,
+          price: 6000,
+          imageUrl: '',
+          stock: 10,
+          isAvailable: true,
+          isFeatured: false,
+          createdAt: '',
+          updatedAt: '',
+        },
+        quantity: 1,
+        options: [],
+        lineId: 'p1',
+      },
+    ]));
+
+    vi.mocked(useAuth).mockReturnValue({
+      user: {
+        id: '1',
+        first_name: 'Juan',
+        email: 'juan@mail.com',
+        rol: 'cliente',
+      },
+      isAuthenticated: true,
+      loading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      updateUser: vi.fn(),
+    });
+
+    renderCartPage();
+
+    const textarea = screen.getByLabelText(/observaciones del pedido/i);
+    expect(textarea).toHaveAttribute('maxLength', '250');
+    expect(screen.getByText('0/250')).toBeInTheDocument();
+  });
 });
 

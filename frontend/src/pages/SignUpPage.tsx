@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { UserPlus } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldPath } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
+import AuthPolaroidLayout from "../components/auth/AuthPolaroidLayout";
 import Button from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { InputPassword } from "../components/ui/InputPassword";
-import SectionHeader from "../components/ui/SectionHeader";
 import AddressMapField from "../components/map/AddressMapField";
 import { useAuth } from "../context/AuthContext";
-import { ApiError, getErrorMessage } from "../services/api";
+import { getApiError, getErrorMessage } from "../services/api";
 import * as authService from "../services/auth";
 import {
   registerSchema,
@@ -27,7 +27,7 @@ export default function SignUpPage() {
     setValue,
     setError,
     watch,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
     mode: "onTouched",
@@ -39,20 +39,25 @@ export default function SignUpPage() {
       const responseData = await authService.register(data);
       authenticateUser(responseData);
       navigate("/");
-    } catch (err: any) {
-      if (err instanceof ApiError) {
-        if (err.code === "VALIDATION_ERROR" && err.issues) {
-          err.issues.forEach((issue: any) => {
-            const fieldMap: any = { first_name: "name", last_name: "lastName" };
-            const targetField = fieldMap[issue.field] || issue.field;
+    } catch (err) {
+      const apiError = getApiError(err);
+      if (apiError) {
+        if (apiError.code === "VALIDATION_ERROR" && apiError.issues) {
+          apiError.issues.forEach((issue) => {
+            const fieldMap: Record<string, FieldPath<RegisterFormData>> = {
+              first_name: "name",
+              last_name: "lastName",
+            };
+            const targetField =
+              fieldMap[issue.field] ?? (issue.field as FieldPath<RegisterFormData>);
             setError(targetField, { type: "server", message: issue.message });
           });
           setServerError("Por favor, revisa los campos marcados en rojo.");
-        } else if (err.code === "EMAIL_ALREADY_EXISTS") {
-          setError("email", { type: "server", message: err.message });
+        } else if (apiError.code === "EMAIL_ALREADY_EXISTS") {
+          setError("email", { type: "server", message: apiError.message });
           setServerError("Por favor, revisa los campos marcados en rojo.");
         } else {
-          setServerError(err.message);
+          setServerError(apiError.message);
         }
       } else {
         setServerError(getErrorMessage(err));
@@ -76,27 +81,43 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 space-y-6">
-      <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
-        <div className="bg-ink text-white px-6 py-5 border-b border-ink-light">
-          <SectionHeader title="Registrarse" subtitle="Creá tu cuenta." />
-        </div>
+    <AuthPolaroidLayout
+      wide
+      kicker="Crear cuenta"
+      title="Creá tu cuenta"
+      description="Completá tus datos y empezá a pedir."
+      headline={
+        <>
+          Sumate
+          <br />a la mesa.
+        </>
+      }
+      panelText="Tu cuenta guarda direcciones, favoritos e historial de pedidos."
+      footer={
+        <p className="text-center text-[13px] font-bold text-cream/45">
+          ¿Ya tenés una cuenta?{" "}
+          <Button to="/login" variant="link" className="min-h-11 px-1">
+            Ingresá acá
+          </Button>
+        </p>
+      }
+    >
+      <form
+        className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-x-6"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+      >
+        {serverError && (
+          <div
+            role="alert"
+            className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full lg:col-span-2"
+          >
+            {serverError}
+          </div>
+        )}
 
-        <form
-          className="p-6 grid gap-4"
-          onSubmit={handleSubmit(onSubmit)}
-          noValidate
-        >
-          {serverError && (
-            <div
-              role="alert"
-              className="bg-ink-light/80 border-1.5 border-brand text-cream flex items-center justify-center text-xs tracking-wider px-4 py-3 rounded-full font-bold uppercase w-full"
-            >
-              {serverError}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+        <div className="grid gap-4">
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
             <Input
               label="Nombre *"
               type="text"
@@ -118,7 +139,7 @@ export default function SignUpPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+          <div className="grid grid-cols-1 items-start gap-4">
             <Input
               label="Nro de teléfono *"
               type="tel"
@@ -141,7 +162,7 @@ export default function SignUpPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+          <div className="grid grid-cols-1 items-start gap-4">
             <InputPassword
               label="Contraseña *"
               placeholder="••••••••"
@@ -159,15 +180,25 @@ export default function SignUpPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
-            <Input
-              label="Calle *"
-              type="text"
-              placeholder="Av. Corrientes"
-              {...register("street")}
-              error={errors.street?.message}
-            />
+          <Input
+            label="Fecha de nacimiento *"
+            type="date"
+            autoComplete="bday"
+            {...register("birth_date")}
+            error={errors.birth_date?.message}
+          />
+        </div>
 
+        <div className="grid gap-4">
+          <Input
+            label="Calle *"
+            type="text"
+            placeholder="Av. Corrientes"
+            {...register("street")}
+            error={errors.street?.message}
+          />
+
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
             <Input
               label="Número *"
               type="text"
@@ -185,7 +216,7 @@ export default function SignUpPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
             <Input
               label="Localidad/Ciudad *"
               type="text"
@@ -203,38 +234,28 @@ export default function SignUpPage() {
             />
           </div>
 
-          <Input
-            label="Aclaraciones de entrega (opcional)"
-            type="text"
-            placeholder="Dejar en recepción..."
-            {...register("instructions")}
-            error={errors.instructions?.message}
+          <AddressMapField
+            setValue={setValue}
+            watch={watch}
+            height={190}
           />
+        </div>
 
-          <AddressMapField setValue={setValue} watch={watch} height={240} />
-
-          <div className="grid grid-cols-1 gap-4 items-start">
-            <Input
-              label="Fecha de nacimiento *"
-              type="date"
-              autoComplete="bday"
-              {...register("birth_date")}
-              error={errors.birth_date?.message}
-            />
-          </div>
-
-          <Button type="submit" variant="primary">
-            Crear cuenta <UserPlus className="w-4 h-4" aria-hidden="true" />
-          </Button>
-
-          <div className="text-center text-xs font-bold mt-2">
-            ¿Ya tienes una cuenta?{" "}
-            <Button to="/login" variant="link">
-              Ingresa acá
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={isSubmitting}
+          className="mt-1 w-full lg:col-span-2"
+        >
+          {isSubmitting ? (
+            "Creando cuenta…"
+          ) : (
+            <>
+              Crear cuenta <UserPlus className="w-4 h-4" aria-hidden="true" />
+            </>
+          )}
+        </Button>
+      </form>
+    </AuthPolaroidLayout>
   );
 }

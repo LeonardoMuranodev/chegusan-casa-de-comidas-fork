@@ -47,7 +47,6 @@ const createOrderWith = async (
     productId,
     quantity,
     unitPrice,
-    observations: null,
   });
 
   return order;
@@ -80,7 +79,7 @@ describe('Reportes admin de productos por unidades', () => {
     const password = await bcrypt.hash('Password123!', 10);
 
     const clientRole = await Role.create({ name: 'usuario' });
-    const client = await User.create({
+    await User.create({
       first_name: 'Test',
       last_name: 'Cliente',
       email: 'reportclient@example.com',
@@ -92,7 +91,7 @@ describe('Reportes admin de productos por unidades', () => {
     });
 
     const adminRole = await Role.create({ name: 'administrador' });
-    const admin = await User.create({
+    await User.create({
       first_name: 'Test',
       last_name: 'Admin',
       email: 'reportadmin@example.com',
@@ -210,7 +209,6 @@ describe('Reportes admin de productos por unidades', () => {
         productId,
         quantity,
         unitPrice,
-        observations: null,
       });
     }
 
@@ -313,7 +311,7 @@ describe('Reportes admin de productos por unidades', () => {
     it('ordena ascendente y pone los ceros primero', async () => {
       const mucho = await createProduct('Mucho');
       const poco = await createProduct('Poco');
-      const nada = await createProduct('Nada');
+      await createProduct('Nada');
 
       await createOrderWith(mucho.id, 50, 'Entregado');
       await createOrderWith(poco.id, 1, 'Entregado');

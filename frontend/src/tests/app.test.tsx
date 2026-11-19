@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {render, screen} from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import HeroVideo from '../components/home/HeroVideo';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import Header from '../components/Header';
@@ -7,6 +9,7 @@ import AdminSidebar from '../components/admin/AdminSidebar';
 import AdminHeader from '../components/admin/AdminHeader';
 import RequireNoAdmin from '../components/guards/RequireNoAdmin';
 import RequireCustomer from '../components/guards/RequireCustomer';
+import GlobalAdminRoute from '../components/guards/GlobalAdminRoute';
 import { useAuth } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
 import { ModalProvider } from '../context/ModalContext';
@@ -18,6 +21,17 @@ vi.mock('../context/AuthContext', async (importOriginal) => {
     useAuth: vi.fn(),
   };
 });
+
+// Header y AdminHeader montan NotificationBell, que consulta con react-query.
+// Sin provider, el render explota con "No QueryClient set".
+function renderWithQuery(ui: ReactNode) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+  );
+}
 
 describe('componentes de homepage', () => {
 
@@ -83,7 +97,7 @@ describe('links con auth del navbar', () => {
       updateUser: vi.fn(),
     });
 
-    render(
+    renderWithQuery(
       <MemoryRouter>
         <CartProvider><ModalProvider>
           <Header />
@@ -157,7 +171,7 @@ describe('separación de vistas por rol', () => {
   }
 
   function renderStoreHeader() {
-    render(
+    renderWithQuery(
       <MemoryRouter>
         <CartProvider><ModalProvider>
             <Header />
@@ -191,9 +205,47 @@ describe('separación de vistas por rol', () => {
     expect(screen.queryByRole('button', { name: /carrito/i })).not.toBeInTheDocument();
   });
 
+  it('el sidebar del administrador regional oculta las secciones globales', () => {
+    mockUser('administrador regional');
+    renderAdminSidebar();
+
+    expect(screen.getByRole('link', { name: /dashboard/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /pedidos/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /reclamos/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /stock/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /productos/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /cupones/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /usuarios/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /sucursales/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /estados de pedido/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /parámetros/i })).not.toBeInTheDocument();
+  });
+
+  it('GlobalAdminRoute expulsa al administrador regional hacia /admin', () => {
+    mockUser('administrador regional');
+    render(
+      <MemoryRouter initialEntries={['/admin/usuarios']}>
+        <Routes>
+          <Route
+            path="/admin/usuarios"
+            element={
+              <GlobalAdminRoute>
+                <span>usuarios</span>
+              </GlobalAdminRoute>
+            }
+          />
+          <Route path="/admin" element={<span>panel admin</span>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('panel admin')).toBeInTheDocument();
+    expect(screen.queryByText('usuarios')).not.toBeInTheDocument();
+  });
+
   it('el topbar admin muestra el logo centrado y el botón de menú', () => {
     mockUser('administrador');
-    render(
+    renderWithQuery(
       <MemoryRouter initialEntries={['/admin/productos']}>
         <CartProvider><ModalProvider>
           <AdminHeader onMenu={vi.fn()} />

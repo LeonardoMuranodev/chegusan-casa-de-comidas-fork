@@ -5,6 +5,7 @@ import ProductCard from "../components/ProductCard";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import ErrorState from "../components/ui/ErrorState";
+import EmptyState from "../components/ui/EmptyState";
 import { InputSearch } from "../components/ui/InputSearch";
 import { InputSelect } from "../components/ui/InputSelect";
 import SectionHeader from "../components/ui/SectionHeader";
@@ -231,14 +232,12 @@ function CatalogoPage() {
         !isError &&
         !isPromoUnavailable &&
         products.length === 0 && (
-          <Card className="border-dashed p-10 text-center">
-            <div role="status" className="font-display font-bold text-xl">
-              No hay productos que mostrar
-            </div>
-            <p className="text-sm text-white/60 mt-1">
-              Probá con otro filtro o buscá otro término.
-            </p>
-          </Card>
+          <EmptyState
+            variant="panel"
+            title="No hay productos que mostrar"
+            description="Probá con otro filtro o buscá otro término."
+            className="rounded-3xl bg-cream/10 backdrop-blur-xl border-1.5 border-cream/15 border-dashed"
+          />
         )}
 
       {!isLoading && !isError && products.length > 0 && (

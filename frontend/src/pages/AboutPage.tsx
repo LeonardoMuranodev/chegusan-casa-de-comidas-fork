@@ -5,6 +5,7 @@ import AboutIdeas from "../components/about/AboutIdeas";
 import AboutTeam from "../components/about/AboutTeam";
 import AboutValues from "../components/about/AboutValues";
 import Carousel from "../components/ui/Carousel";
+import EmptyState from "../components/ui/EmptyState";
 import { usePublicBranches } from "../services/branches";
 import type { Branch } from "../types/branch";
 import { formatBranchAddress, formatSchedule } from "../utils/format";
@@ -50,7 +51,10 @@ function AboutPage() {
         {isLoading ? (
           <div className="h-72 rounded-2xl bg-white/5 animate-pulse motion-reduce:animate-none" />
         ) : branches.length === 0 ? (
-          <p className="text-sm text-cream/60">No hay sucursales disponibles por el momento.</p>
+          <EmptyState
+            variant="plain"
+            title="No hay sucursales disponibles por el momento."
+          />
         ) : (
           <div className="grid gap-6 lg:grid-cols-5">
             <div className="lg:col-span-3">

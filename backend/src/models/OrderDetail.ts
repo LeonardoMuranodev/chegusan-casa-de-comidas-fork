@@ -4,11 +4,10 @@ import { decimalGetter } from '../utils/decimalGetter';
 
 export class OrderDetail extends Model {
   declare id: string;
-  declare orderId: string | null;
-  declare productId: string | null;
+  declare orderId: string;
+  declare productId: string;
   declare quantity: number;
   declare unitPrice: number;
-  declare observations: string | null;
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
 }
@@ -21,14 +20,13 @@ OrderDetail.init(
       primaryKey: true,
       allowNull: false,
     },
-    // TODO(Rodri): cambiar a allowNull:false cuando existan orders/products
     orderId: {
       type: DataTypes.UUID,
-      allowNull: true,
+      allowNull: false,
     },
     productId: {
       type: DataTypes.UUID,
-      allowNull: true,
+      allowNull: false,
     },
     quantity: {
       type: DataTypes.INTEGER,
@@ -40,10 +38,6 @@ OrderDetail.init(
       get() {
         return decimalGetter.call(this, 'unitPrice');
       },
-    },
-    observations: {
-      type: DataTypes.STRING(500),
-      allowNull: true,
     },
   },
   {

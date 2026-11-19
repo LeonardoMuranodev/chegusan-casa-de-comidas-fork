@@ -165,6 +165,13 @@ export default function Carousel({
     if (delta > 0) goNext(); else goPrev();
   };
 
+  // Limpieza del requestAnimationFrame pendiente al desmontar.
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
   if (count === 0) return null;
 
   const showControls = count > 1;
@@ -201,12 +208,6 @@ export default function Carousel({
       });
     }
   };
-
-  useEffect(() => {
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, []);
 
   return (
     <div

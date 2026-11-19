@@ -7,7 +7,7 @@ import {
 } from "../../services/orderStatuses";
 import OrderBadge from "./OrderBadge";
 import RowActions from "../ui/RowActions";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency } from "../../utils/format";
 import { formatEtaTime } from "../../utils/estimate";
 
 export default function OrderRow({
@@ -51,7 +51,7 @@ export default function OrderRow({
         {pedido.items}
       </div>
       <div role="cell" className="font-body font-bold tabular-nums min-w-0">
-        AR$ {formatPrice(pedido.total)}
+        {formatCurrency(pedido.total)}
       </div>
       <div role="cell" className="min-w-0">
         <OrderBadge estado={pedido.estado} />

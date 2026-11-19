@@ -3,6 +3,7 @@ import request from 'supertest';
 import { app } from '../index';
 import { sequelize, User, Role, Branch, Address, Product, Category } from '../models/index';
 import bcrypt from 'bcryptjs';
+import { createTestSettings } from './testSettings';
 
 const NOMINATIM_OK = () =>
   new Response(
@@ -23,6 +24,7 @@ describe('Coordenadas de dirección', () => {
 
   beforeAll(async () => {
     await sequelize.sync({ force: true });
+    await createTestSettings();
 
     branch = await Branch.create({
       name: 'Sucursal Coordenadas',
@@ -39,7 +41,7 @@ describe('Coordenadas de dirección', () => {
     role = await Role.create({ name: 'usuario' });
 
     const hashedPassword = await bcrypt.hash('Password123!', 10);
-    const user = await User.create({
+    await User.create({
       first_name: 'Coords',
       last_name: 'User',
       email: 'coords@example.com',

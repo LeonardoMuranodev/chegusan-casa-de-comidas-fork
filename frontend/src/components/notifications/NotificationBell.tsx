@@ -31,7 +31,7 @@ function formatRelativeTime(dateStr: string): string {
 function isStockOut(item: NotificationItem): boolean {
   if (item.type !== "stock_alert") return false;
   if (item.title && (item.title.toLowerCase().includes("agotado") || item.title.toLowerCase().includes("agotada"))) return true;
-  if (item.metadata && (item.metadata as any).remainingStock === 0) return true;
+  if (item.metadata?.remainingStock === 0) return true;
   return false;
 }
 
@@ -77,7 +77,18 @@ function getNotificationBg(item: NotificationItem) {
   }
 }
 
-export default function NotificationBell() {
+type NotificationBellProps = {
+  /**
+   * Ancla el panel al ancestro posicionado (por ejemplo el contenedor del
+   * header) en lugar de a la campana. Necesario cuando hay otros botones a la
+   * derecha de la campana, para que el panel no se salga del viewport.
+   */
+  anchorToParent?: boolean;
+};
+
+export default function NotificationBell({
+  anchorToParent = false,
+}: NotificationBellProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [filterUnread, setFilterUnread] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -127,7 +138,10 @@ export default function NotificationBell() {
   };
 
   return (
-    <div className="relative inline-block" ref={containerRef}>
+    <div
+      className={anchorToParent ? "inline-block" : "relative inline-block"}
+      ref={containerRef}
+    >
       {/* Botón Campana */}
       <button
         type="button"
@@ -146,13 +160,19 @@ export default function NotificationBell() {
 
       {/* Popover Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 mt-3 w-80 sm:w-96 rounded-2xl bg-surface/95 backdrop-blur-2xl border border-cream/15 text-cream shadow-[0_12px_40px_rgba(0,0,0,0.6)] z-50 overflow-hidden flex flex-col">
+        <div
+          className={`absolute mt-3 max-h-[calc(100dvh-6rem)] max-w-96 rounded-2xl bg-surface/95 backdrop-blur-2xl border border-cream/15 text-cream shadow-[0_12px_40px_rgba(0,0,0,0.6)] z-50 overflow-hidden flex flex-col ${
+            anchorToParent
+              ? "right-4 sm:right-8 w-[calc(100%-2rem)] sm:w-96"
+              : "right-0 w-[calc(100vw-2rem)] sm:w-96"
+          }`}
+        >
           {/* Header del Dropdown */}
           <div className="px-5 py-4 border-b border-cream/10 flex items-center justify-between gap-2 bg-white/[0.02]">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm tracking-wide text-cream">Notificaciones</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-bold text-sm tracking-wide text-cream truncate">Notificaciones</span>
               {unreadCount > 0 && (
-                <span className="bg-brand/20 border border-brand/40 text-brand text-[11px] font-black px-2 py-0.5 rounded-full">
+                <span className="bg-brand/20 border border-brand/40 text-brand text-[11px] font-black px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap">
                   {unreadCount} nuevas
                 </span>
               )}
@@ -163,7 +183,7 @@ export default function NotificationBell() {
                 type="button"
                 onClick={handleMarkAll}
                 disabled={markAllMutation.isPending}
-                className="text-xs text-cream/60 hover:text-cream flex items-center gap-1 cursor-pointer transition-colors font-medium disabled:opacity-50"
+                className="text-xs text-cream/60 hover:text-cream flex items-center gap-1 cursor-pointer transition-colors font-medium disabled:opacity-50 shrink-0 whitespace-nowrap"
                 title="Marcar todas como leídas"
               >
                 <CheckCheck className="w-3.5 h-3.5 text-emerald-400" />
@@ -236,7 +256,7 @@ export default function NotificationBell() {
           )}
 
           {/* Lista de Notificaciones */}
-          <div className="max-h-80 overflow-y-auto divide-y divide-cream/8">
+          <div className="max-h-80 min-h-0 overflow-y-auto divide-y divide-cream/8 scroll-area">
             {isLoading ? (
               <div className="p-8 text-center text-xs text-cream/40">Cargando notificaciones...</div>
             ) : filteredNotifications.length === 0 ? (

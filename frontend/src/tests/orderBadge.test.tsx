@@ -24,6 +24,10 @@ const makeStatus = (name: string, color: string | null): OrderStatusDto => ({
   isCancellation: false,
   clientCancellable: false,
   isActive: true,
+  isInitial: false,
+  isCompleted: false,
+  triggersDeliveryEta: false,
+  isArchived: false,
   transitions: [],
 });
 
@@ -59,14 +63,16 @@ describe("OrderBadge", () => {
       makeStatus("Personalizado oscuro", "#111827"),
     );
 
+    // jsdom no resuelve las custom properties de index.css, así que se compara
+    // el token elegido (ink sobre fondos claros, cream sobre oscuros).
     const { rerender } = render(<OrderBadge estado="Personalizado claro" />);
     expect(screen.getByText("Personalizado claro").style.color).toBe(
-      "rgb(19, 19, 19)",
+      "var(--color-ink)",
     );
 
     rerender(<OrderBadge estado="Personalizado oscuro" />);
     expect(screen.getByText("Personalizado oscuro").style.color).toBe(
-      "rgb(255, 255, 255)",
+      "var(--color-cream)",
     );
   });
 
@@ -77,11 +83,11 @@ describe("OrderBadge", () => {
     );
 
     const { rerender } = render(<OrderBadge estado="Corto" />);
-    expect(screen.getByText("Corto").style.color).toBe("rgb(19, 19, 19)");
+    expect(screen.getByText("Corto").style.color).toBe("var(--color-ink)");
 
     rerender(<OrderBadge estado="Con alpha" />);
     expect(screen.getByText("Con alpha").style.color).toBe(
-      "rgb(255, 255, 255)",
+      "var(--color-cream)",
     );
   });
 });

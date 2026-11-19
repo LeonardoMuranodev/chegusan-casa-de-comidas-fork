@@ -51,7 +51,7 @@ interface DeliveryMapPickerProps {
   highlightedBranchId?: string | null;
 }
 
-const ROUTE_COLOR = "#00e5cc";
+const ROUTE_COLOR = "var(--color-cyan)";
 
 /** Polyline de la ruta. Sin puntos suficientes no dibuja nada. */
 function RouteLayer({ points }: { points: RoutePoint[] }) {
@@ -299,8 +299,8 @@ export default function DeliveryMapPicker({
   };
 
   const locateRow = !readOnly && (
-    <div className="flex items-center justify-between gap-2">
-      <p className="text-xs text-cream/50">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="min-w-0 text-xs text-cream/50">
         Tocá el mapa o arrastrá el pin para marcar tu entrega.
       </p>
       <button
@@ -315,8 +315,8 @@ export default function DeliveryMapPicker({
   );
 
   return (
-    <div className="grid gap-2">
-      <div className="relative">
+    <div className="grid min-w-0 grid-cols-1 gap-2">
+      <div className="relative min-w-0">
         <MapSurface
           value={value}
           onChange={onChange}

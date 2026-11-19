@@ -154,11 +154,13 @@ export default function OrderStatusTimeline({
                   <Badge variant="secondary">{branchAddress}</Badge>
                 </div>
               )}
-              {entry.variant === "muted" && entry.label === "En camino" && (
-                <p className="text-sm text-white/60">
-                  El repartidor te avisa al salir.
-                </p>
-              )}
+              {entry.variant === "muted" &&
+                statuses.find((status) => status.name === entry.label)
+                  ?.triggersDeliveryEta && (
+                  <p className="text-sm text-white/60">
+                    El repartidor te avisa al salir.
+                  </p>
+                )}
             </div>
           </li>
         ))}

@@ -3,7 +3,10 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import cookie from 'cookie';
 import { verifyAccessToken } from './utils/jwt';
 import { logger } from './utils/logger';
+import { env } from './config/env';
 import { Notification, NotificationType } from './models/Notification';
+import { resolveRegionalBranch } from './services/adminScope.service';
+import { ROLES } from './constants/roles';
 
 let io: SocketIOServer | null = null;
 
@@ -13,6 +16,7 @@ export interface NotificationPayload {
   type: NotificationType;
   link?: string | null;
   metadata?: Record<string, unknown> | null;
+  branchId?: string | null;
 }
 
 export type PromotionChangeAction = 'created' | 'updated' | 'deleted';
@@ -23,7 +27,7 @@ export interface PromotionChangedPayload {
 }
 
 export const initSocket = (server: http.Server): SocketIOServer => {
-  const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:5173';
+  const allowedOrigin = env.frontendUrl;
 
   io = new SocketIOServer(server, {
     cors: {
@@ -61,45 +65,67 @@ export const initSocket = (server: http.Server): SocketIOServer => {
       } else {
         logger.debug('[Socket] Conexión sin token en handshake, iniciando como invitado');
       }
-    } catch (err) {
+    } catch {
       logger.debug('[Socket] Token inválido o expirado en handshake, continuando como invitado');
     }
     next();
   });
 
+  const joinUserRooms = async (
+    socket: Socket,
+    user: { id: string; rol: string },
+    source: 'handshake' | 'dynamic',
+  ) => {
+    if (user.rol === ROLES.ADMIN) {
+      socket.join('admins');
+      logger.info(
+        { userId: user.id, socketId: socket.id },
+        `[Socket] Administrador unido a sala "admins" (${source})`,
+      );
+      return;
+    }
+
+    if (user.rol === ROLES.REGIONAL_ADMIN) {
+      const branch = await resolveRegionalBranch(user.id);
+      if (branch) {
+        socket.join(`branch_admins_${branch.id}`);
+        logger.info(
+          { userId: user.id, branchId: branch.id, socketId: socket.id },
+          `[Socket] Administrador regional unido a su sala de sucursal (${source})`,
+        );
+      }
+      socket.join(`user_${user.id}`);
+      return;
+    }
+
+    socket.join(`user_${user.id}`);
+    socket.join('clients');
+    logger.info(
+      { userId: user.id, socketId: socket.id },
+      `[Socket] Cliente unido a su sala personal (${source})`,
+    );
+  };
+
   io.on('connection', (socket: Socket) => {
     const user = socket.data.user as { id: string; rol: string } | undefined;
 
     if (user) {
-      if (user.rol === 'administrador') {
-        socket.join('admins');
-        logger.info({ userId: user.id, socketId: socket.id }, '[Socket] Administrador unido a sala "admins"');
-      } else {
-        socket.join(`user_${user.id}`);
-        socket.join('clients');
-        logger.info({ userId: user.id, socketId: socket.id }, '[Socket] Cliente unido a su sala personal');
-      }
+      void joinUserRooms(socket, user, 'handshake').catch((err) => {
+        logger.error({ err, userId: user.id }, '[Socket] Error al asignar salas del usuario');
+      });
     } else {
       socket.join('clients');
       logger.info({ socketId: socket.id }, '[Socket] Invitado conectado a sala "clients"');
     }
 
     // Permite autenticación posterior si el cliente obtiene token tras conectar
-    socket.on('authenticate', (data: { token?: string }) => {
+    socket.on('authenticate', async (data: { token?: string }) => {
       if (!data?.token) return;
       try {
         const payload = verifyAccessToken(data.token);
         socket.data.user = payload;
-        if (payload.rol === 'administrador') {
-          socket.join('admins');
-          logger.info({ userId: payload.id, socketId: socket.id }, '[Socket] Autenticado dinámicamente en sala "admins"');
-          socket.emit('authenticated', { role: payload.rol, userId: payload.id });
-        } else {
-          socket.join(`user_${payload.id}`);
-          socket.join('clients');
-          logger.info({ userId: payload.id, socketId: socket.id }, '[Socket] Autenticado dinámicamente en sala personal');
-          socket.emit('authenticated', { role: payload.rol, userId: payload.id });
-        }
+        await joinUserRooms(socket, payload, 'dynamic');
+        socket.emit('authenticated', { role: payload.rol, userId: payload.id });
       } catch (err) {
         logger.warn({ err }, '[Socket] Error al procesar evento authenticate');
       }
@@ -129,12 +155,19 @@ export const notifyAdmin = async (payload: NotificationPayload) => {
       metadata: payload.metadata || null,
       role: 'administrador',
       userId: null,
+      branchId: payload.branchId || null,
       isRead: false,
     });
 
     if (io) {
       io.to('admins').emit('notification:new', notification.toJSON());
-      logger.info({ id: notification.id, title: notification.title }, '[Socket] Notificación emitida a sala "admins"');
+      if (payload.branchId) {
+        io.to(`branch_admins_${payload.branchId}`).emit('notification:new', notification.toJSON());
+      }
+      logger.info(
+        { id: notification.id, title: notification.title, branchId: payload.branchId },
+        '[Socket] Notificación emitida a administradores',
+      );
     }
 
     return notification;
@@ -215,5 +248,48 @@ export const broadcastPromotionChange = (
     logger.info({ promotionId, action }, '[Socket] Evento promotion:changed emitido');
   } catch (err) {
     logger.error({ err, promotionId, action }, '[Socket] Error al emitir promotion:changed');
+  }
+};
+/**
+ * Emite evento reactivo a clientes y admins cuando la configuración del sistema cambia.
+ */
+export const broadcastSettingsUpdate = (settings: Record<string, unknown>): void => {
+  if (!io) return;
+  try {
+    io.to('clients').to('admins').emit('settings:updated', settings);
+    logger.info('[Socket] Evento settings:updated emitido');
+  } catch (err) {
+    logger.error({ err }, '[Socket] Error al emitir settings:updated');
+  }
+};
+
+export interface StockUpdatedPayload {
+  productIds: string[];
+  branchId?: string;
+  reason:
+    | 'order_created'
+    | 'order_cancelled'
+    | 'stock_manual_update'
+    | 'ingredient_stock_update'
+    | 'ingredient_branch_update'
+    | 'product_recipe_update';
+}
+
+/**
+ * Avisa a clientes y administradores que el stock de uno o más productos cambió
+ * (por compra, cancelación o ajuste de inventario) para que invaliden sus cachés
+ * de inmediato sin necesidad de polling.
+ */
+export const broadcastStockUpdate = (payload: StockUpdatedPayload): void => {
+  if (!io) return;
+
+  try {
+    io.to('clients').to('admins').emit('stock:updated', payload);
+    logger.info(
+      { productIds: payload.productIds, branchId: payload.branchId, reason: payload.reason },
+      '[Socket] Evento stock:updated emitido',
+    );
+  } catch (err) {
+    logger.error({ err, payload }, '[Socket] Error al emitir stock:updated');
   }
 };

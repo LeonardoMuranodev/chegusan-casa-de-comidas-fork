@@ -1,7 +1,7 @@
 'use strict';
 const crypto = require('crypto');
 
-const SYSTEM_ROLES = ['usuario', 'administrador'];
+const SYSTEM_ROLES = ['usuario', 'administrador', 'administrador regional'];
 
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {

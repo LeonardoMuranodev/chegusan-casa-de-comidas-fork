@@ -21,7 +21,11 @@ export function customizationLabel(
 ): string {
   if (option.type === "size") return `Tamaño: ${option.name}`;
   if (option.type === "flavor") return `Sabor: ${option.name}`;
-  if (option.type === "remove") return `Sin ${option.name}`;
+  if (option.type === "remove") {
+    return option.name.toLowerCase().startsWith("sin ")
+      ? option.name
+      : `Sin ${option.name}`;
+  }
   return `+ ${option.name}`;
 }
 

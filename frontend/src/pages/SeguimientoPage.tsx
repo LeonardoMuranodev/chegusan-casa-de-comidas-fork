@@ -13,11 +13,13 @@ import SectionHeader from "../components/ui/SectionHeader";
 import { PageLoaderSkeleton } from "../components/ui/Skeleton";
 import { useAuth } from "../context/AuthContext";
 import { useModal } from "../context/ModalContext";
+import { useConfirm } from "../hooks/useConfirm";
 import { ApiError, getErrorMessage } from "../services/api";
 import { useCancelOrder, useOrder } from "../services/orders";
-import { useClientCancellableEstados } from "../services/orderStatuses";
+import { useClientCancellableEstados, useTerminalEstados, useCancellationEstados } from "../services/orderStatuses";
 import { formatBranchAddress } from "../utils/format";
 import { isUuid, isValidationIdError } from "../utils/uuid";
+import { cancellationReasonPrompt } from "../utils/cancellationReason";
 import NotFoundPage from "./NotFoundPage";
 
 export default function SeguimientoPage() {
@@ -33,7 +35,10 @@ export default function SeguimientoPage() {
   } = useOrder(isInvalidId ? "" : (id ?? ""));
   const cancelOrder = useCancelOrder();
   const isClientCancellableEstado = useClientCancellableEstados();
-  const { confirm, alert } = useModal();
+  const isTerminalEstado = useTerminalEstados();
+  const isCancellationEstado = useCancellationEstados();
+  const { alert, prompt } = useModal();
+  const { confirmAction } = useConfirm();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
 
@@ -106,15 +111,19 @@ export default function SeguimientoPage() {
     setBusy(true);
     const shortId = order.id.slice(0, 8).toUpperCase();
     try {
-      const ok = await confirm({
+      const ok = await confirmAction({
         title: "Cancelar pedido",
+        tone: "danger",
         message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
         confirmLabel: "Sí, cancelar",
         cancelLabel: "Volver",
       });
       if (!ok) return;
 
-      await cancelOrder.mutateAsync(order.id);
+      const reason = await prompt(cancellationReasonPrompt(shortId));
+      if (reason === null) return;
+
+      await cancelOrder.mutateAsync({ id: order.id, reason });
       await alert({
         title: "Pedido cancelado",
         message: `El pedido #${shortId} se canceló correctamente.`,
@@ -143,7 +152,8 @@ export default function SeguimientoPage() {
       />
 
       <div className="grid lg:grid-cols-[1.5fr_360px] gap-6">
-        <Card className="rounded-28 p-6" padding="p-6">
+        <div className="grid gap-6">
+          <Card className="rounded-28 p-6" padding="p-6">
           <div className="font-display font-bold flex items-center gap-2">
             <CheckCircle className="w-5 h-5" aria-hidden="true" />
             Estado actual —{" "}
@@ -174,8 +184,23 @@ export default function SeguimientoPage() {
           </div>
         </Card>
 
+        {order?.currentStatus && isCancellationEstado(order.currentStatus) && (
+          <Card className="rounded-28 p-6" padding="p-6">
+            <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
+              Motivo de cancelación
+            </h2>
+            <p className="text-sm text-white font-semibold whitespace-pre-line">
+              {order.cancellationReason?.trim() || "Sin motivo registrado"}
+            </p>
+          </Card>
+        )}
+        </div>
+
         <div className="grid gap-6">
-          <EstimateCountdown order={order} />
+          <EstimateCountdown
+            order={order}
+            isTerminal={order ? isTerminalEstado(order.currentStatus) : false}
+          />
           <OrderSummaryCard order={order} />
           <DeliveryInfo
             deliveryAddress={order?.deliveryAddress ?? order?.user?.address}

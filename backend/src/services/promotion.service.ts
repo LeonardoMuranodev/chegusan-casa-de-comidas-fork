@@ -13,6 +13,8 @@ import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { getPromotionStockMap } from './branchStock.service';
+import { AdminScope, assertBranchAccess } from './adminScope.service';
+import { deleteImageByUrl } from './imageStorage.service';
 
 export const DRINK_CATEGORY_NAME = 'Bebidas';
 
@@ -107,12 +109,13 @@ export const isPromotionLive = (
   return current >= start && current < end;
 };
 
-const round2 = (n: number): number => Math.round(n * 100) / 100;
+export const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 const serializePublicPromotion = (
   promotion: Promotion,
   now: Date,
   hasOptions: Set<string> = new Set(),
+  comboStock: Map<string, number> = new Map(),
 ): PublicPromotion => {
   const serialized: PublicPromotion = {
     id: promotion.id,
@@ -134,7 +137,9 @@ const serializePublicPromotion = (
       price: Number(product.price),
       imageUrl: product.imageUrl,
       isAvailable: product.isAvailable,
-      stock: product.stock,
+      // El stock del combo no sale de products.stock (columna legacy que ya no
+      // se mantiene): se calcula desde la receta y el stock de ingredientes.
+      stock: comboStock.get(product.id) ?? product.stock,
       hasOptions: hasOptions.has(product.id),
     }));
   }
@@ -148,6 +153,19 @@ const collectComboProducts = (promotions: Promotion[]): Product[] =>
     .filter((promotion) => promotion.type === 'combo')
     .flatMap((promotion) => promotion.products ?? []);
 
+/**
+ * Stock real de los productos que conforman un combo, calculado desde la receta
+ * y el stock de ingredientes por sucursal. Respeta el alcance de la promo:
+ * si tiene branchId usa esa sucursal; si es global usa el máximo entre las
+ * sucursales activas.
+ */
+const resolveComboStockFor = async (promotion: Promotion): Promise<Map<string, number>> => {
+  if (promotion.type !== 'combo') return new Map();
+  const productIds = [...new Set((promotion.products ?? []).map((product) => product.id))];
+  if (productIds.length === 0) return new Map();
+  return getPromotionStockMap(productIds, promotion.branchId);
+};
+
 /** Ids de producto que tienen personalizaciones, para que el cliente no los agregue "a ciegas". */
 const resolveHasOptionsForProducts = async (products: Product[]): Promise<Set<string>> => {
   const ids = [...new Set(products.map((product) => product.id))];
@@ -159,9 +177,12 @@ const resolveHasOptionsForProducts = async (products: Product[]): Promise<Set<st
   return new Set(options.map((option) => option.productId));
 };
 
-const fetchLivePromotions = async (now: Date): Promise<Promotion[]> => {
+const promotionBranchWhere = (branchId?: string): Record<string | symbol, unknown> =>
+  branchId ? { [Op.or]: [{ branchId: null }, { branchId }] } : {};
+
+const fetchLivePromotions = async (now: Date, branchId?: string): Promise<Promotion[]> => {
   const promotions = await Promotion.findAll({
-    where: { isActive: true },
+    where: { isActive: true, ...promotionBranchWhere(branchId) },
     attributes: PROMOTION_ATTRIBUTES,
     include: [LIVE_PRODUCTS_INCLUDE],
     order: [['name', 'ASC']],
@@ -169,36 +190,54 @@ const fetchLivePromotions = async (now: Date): Promise<Promotion[]> => {
   return promotions.filter((promotion) => isPromotionLive(promotion, now));
 };
 
-export const getActivePromotions = async (now: Date = new Date()): Promise<PublicPromotion[]> => {
+export const getActivePromotions = async (
+  now: Date = new Date(),
+  branchId?: string,
+): Promise<PublicPromotion[]> => {
   const promotions = await Promotion.findAll({
-    where: { isActive: true },
+    where: { isActive: true, ...promotionBranchWhere(branchId) },
     attributes: PROMOTION_ATTRIBUTES,
     include: [LIVE_PRODUCTS_INCLUDE],
     order: [['name', 'ASC']],
   });
-  const hasOptions = await resolveHasOptionsForProducts(collectComboProducts(promotions));
+  const [hasOptions, comboStocks] = await Promise.all([
+    resolveHasOptionsForProducts(collectComboProducts(promotions)),
+    Promise.all(promotions.map(resolveComboStockFor)),
+  ]);
   return promotions
-    .map((promotion) => serializePublicPromotion(promotion, now, hasOptions))
+    .map((promotion, index) =>
+      serializePublicPromotion(promotion, now, hasOptions, comboStocks[index]),
+    )
     .sort((a, b) => Number(b.isLive) - Number(a.isLive) || a.name.localeCompare(b.name));
 };
 
 export const getPublicPromotionById = async (id: string, now: Date = new Date()): Promise<PublicPromotion> => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
   const reloaded = await promotion.reload({ attributes: PROMOTION_ATTRIBUTES, include: [LIVE_PRODUCTS_INCLUDE] });
-  const hasOptions = await resolveHasOptionsForProducts(
-    reloaded.type === 'combo' ? (reloaded.products ?? []) : [],
-  );
-  return serializePublicPromotion(reloaded, now, hasOptions);
+  const [hasOptions, comboStock] = await Promise.all([
+    resolveHasOptionsForProducts(reloaded.type === 'combo' ? (reloaded.products ?? []) : []),
+    resolveComboStockFor(reloaded),
+  ]);
+  return serializePublicPromotion(reloaded, now, hasOptions, comboStock);
 };
 
 export const buildProductPromotionsMap = async (
   now: Date = new Date(),
+  branchId?: string,
 ): Promise<Map<string, PublicPromotion[]>> => {
-  const promotions = await fetchLivePromotions(now);
-  const hasOptions = await resolveHasOptionsForProducts(collectComboProducts(promotions));
+  const promotions = await fetchLivePromotions(now, branchId);
+  const [hasOptions, comboStocks] = await Promise.all([
+    resolveHasOptionsForProducts(collectComboProducts(promotions)),
+    Promise.all(promotions.map(resolveComboStockFor)),
+  ]);
   const map = new Map<string, PublicPromotion[]>();
-  for (const promotion of promotions) {
-    const publicPromotion = serializePublicPromotion(promotion, now, hasOptions);
+  for (const [index, promotion] of promotions.entries()) {
+    const publicPromotion = serializePublicPromotion(
+      promotion,
+      now,
+      hasOptions,
+      comboStocks[index],
+    );
     for (const product of promotion.products ?? []) {
       const list = map.get(product.id) ?? [];
       list.push(publicPromotion);
@@ -240,7 +279,28 @@ export interface AppliedComboPromotion {
   productIds: string[];
 }
 
-export type AppliedPromotion = AppliedLinePromotion | AppliedComboPromotion;
+export interface AppliedBirthdayPromotion {
+  promotionId: string | null;
+  name: string;
+  type: 'birthday';
+  discountPercent: number | null;
+  amount: number;
+  units: number;
+  source: 'birthday';
+}
+
+export interface AppliedCouponPromotion {
+  promotionId: string | null;
+  couponId: string;
+  name: string;
+  type: 'coupon';
+  discountPercent: number | null;
+  amount: number;
+  units: number;
+  source: 'coupon';
+}
+
+export type AppliedPromotion = AppliedLinePromotion | AppliedComboPromotion | AppliedBirthdayPromotion | AppliedCouponPromotion;
 
 interface BestLinePromotion {
   promotion: PublicPromotion;
@@ -307,6 +367,7 @@ export const computeOrderDiscount = (
   productPrices: Map<string, number>,
   promotionsMap: Map<string, PublicPromotion[]>,
   drinkIds: Set<string>,
+  strategy: 'BEST_BENEFIT' | 'STACKABLE' = 'BEST_BENEFIT',
 ): OrderDiscountResult => {
   const quantityByProduct = new Map<string, number>();
   for (const item of items) {
@@ -410,6 +471,25 @@ export const computeOrderDiscount = (
     appliedCombos.reduce((sum, combo) => sum + combo.amount, 0) + leftoverLines.total,
   );
 
+  if (strategy === 'STACKABLE') {
+    const comboPromotionsList: AppliedComboPromotion[] = appliedCombos.map((combo) => ({
+      promotionId: combo.promotionId,
+      name: combo.name,
+      type: 'combo',
+      discountPercent: combo.discountPercent,
+      amount: combo.amount,
+      units: combo.sets * combo.productIds.length,
+      source: 'combo',
+      sets: combo.sets,
+      productIds: combo.productIds,
+    }));
+    return {
+      total: round2(appliedCombos.reduce((sum, combo) => sum + combo.amount, 0) + lineOnly.total),
+      combos: appliedCombos,
+      appliedPromotions: [...comboPromotionsList, ...lineOnly.applied],
+    };
+  }
+
   if (withCombosTotal >= round2(lineOnlyTotal)) {
     const comboPromotions: AppliedComboPromotion[] = appliedCombos.map((combo) => ({
       promotionId: combo.promotionId,
@@ -491,13 +571,18 @@ const assertBranchExists = async (branchId: string): Promise<void> => {
 const resolveDiscount = (type: PromotionType, discountPercent: number | null | undefined): number | null =>
   PROMOTION_TYPE_DISCOUNT[type] ?? discountPercent ?? null;
 
-export const listPromotions = async (query: ListPromotionsQuery) => {
+export const listPromotions = async (query: ListPromotionsQuery, scope?: AdminScope) => {
   const { page = 1, limit = 20, isActive, search, branchId } = query;
 
-  const where: Record<string, unknown> = {};
+  const where: Record<string | symbol, unknown> = {};
   if (isActive !== undefined) where.isActive = isActive === 'true';
   if (search) where.name = { [Op.iLike]: `%${search}%` };
-  if (branchId) where.branchId = branchId;
+  if (scope?.type === 'branch') {
+    if (branchId) assertBranchAccess(scope, branchId);
+    where[Op.or] = [{ branchId: null }, { branchId: scope.branchId }];
+  } else if (branchId) {
+    where.branchId = branchId;
+  }
 
   const [rows, count] = await Promise.all([
     Promotion.findAll({
@@ -529,8 +614,16 @@ const PROMOTION_PRODUCT_OPTION_ATTRIBUTES = [
  * para su alcance (sucursal o máximo global). Incluye productos sin stock para
  * que el admin vea por qué no puede seleccionarlos.
  */
-export const listPromotionProductOptions = async (query: PromotionProductOptionsQuery) => {
-  const { page = 1, limit = 100, search, branchId } = query;
+export const listPromotionProductOptions = async (
+  query: PromotionProductOptionsQuery,
+  scope?: AdminScope,
+) => {
+  const { page = 1, limit = 100, search } = query;
+  let { branchId } = query;
+  if (scope?.type === 'branch') {
+    if (branchId) assertBranchAccess(scope, branchId);
+    branchId = scope.branchId;
+  }
   if (branchId) await assertBranchExists(branchId);
 
   const where: Record<string, unknown> = {};
@@ -563,8 +656,15 @@ export const listPromotionProductOptions = async (query: PromotionProductOptions
   return buildPaginatedResponse(data, page, limit, count);
 };
 
-export const getPromotionById = async (id: string) => {
+export const getPromotionById = async (id: string, scope?: AdminScope) => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
+  if (
+    scope?.type === 'branch' &&
+    promotion.branchId &&
+    promotion.branchId !== scope.branchId
+  ) {
+    throw new ApiError('PROMOTION_NOT_FOUND', 'Promoción no encontrada.', 404);
+  }
   return promotion.reload({
     attributes: PROMOTION_ATTRIBUTES,
     include: [ACTIVE_PRODUCTS_INCLUDE, BRANCH_INCLUDE],
@@ -597,6 +697,7 @@ export const createPromotion = async (input: CreatePromotionInput) => {
 
 export const updatePromotion = async (id: string, input: UpdatePromotionInput) => {
   const promotion = await findOrThrow(Promotion, id, 'PROMOTION_NOT_FOUND', 'Promoción no encontrada.');
+  const previousImageUrl = promotion.imageUrl;
 
   const { productIds, ...fields } = input;
   if (typeof fields.branchId === 'string') await assertBranchExists(fields.branchId);
@@ -623,6 +724,10 @@ export const updatePromotion = async (id: string, input: UpdatePromotionInput) =
 
   if (productIds) {
     await promotion.setProducts(productIds);
+  }
+
+  if (fields.imageUrl !== undefined && fields.imageUrl !== previousImageUrl) {
+    await deleteImageByUrl(previousImageUrl);
   }
 
   const updated = await getPromotionById(id);

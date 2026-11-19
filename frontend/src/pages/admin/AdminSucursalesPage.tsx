@@ -4,12 +4,14 @@ import { MapPin, Pencil, Store, ToggleLeft, ToggleRight } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
 import {
   useBranches,
@@ -30,7 +32,8 @@ const STATUS_FILTERS = [
 
 export default function AdminSucursalesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { confirm, alert } = useModal();
+  const { alert } = useModal();
+  const { confirmAction } = useConfirm();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -90,7 +93,7 @@ export default function AdminSucursalesPage() {
       );
       return;
     }
-    const ok = await confirm({
+    const ok = await confirmAction({
       title: "Desactivar sucursal",
       message: `¿Seguro que querés desactivar ${target.name}? Dejará de mostrarse en el catálogo y no se asignarán pedidos nuevos.`,
       confirmLabel: "Desactivar",
@@ -171,16 +174,14 @@ export default function AdminSucursalesPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div className="p-8 text-center text-cream/40 text-sm font-bold">
-            No hay sucursales para mostrar.
-          </div>
+          <EmptyState title="No hay sucursales para mostrar." />
         ) : (
           <div role="table" aria-label="Sucursales">
             <div
               role="row"
-              className="hidden md:grid grid-cols-[3rem_1.2fr_1.6fr_1fr_0.9fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              className="hidden md:grid grid-cols-[3rem_1.2fr_1.6fr_1fr_0.9fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
-              <span role="columnheader">Imagen</span>
+              <span role="columnheader">Foto</span>
               <span role="columnheader">Nombre</span>
               <span role="columnheader">Dirección</span>
               <span role="columnheader">Teléfono</span>
@@ -194,7 +195,7 @@ export default function AdminSucursalesPage() {
                 <div
                   key={branch.id}
                   role="row"
-                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.2fr_1.6fr_1fr_0.9fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.2fr_1.6fr_1fr_0.9fr_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
                 >
                   <div role="cell" className="row-span-2 md:row-span-1">
                     {branch.imageUrl ? (

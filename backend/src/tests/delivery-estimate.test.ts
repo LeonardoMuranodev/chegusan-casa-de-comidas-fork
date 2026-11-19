@@ -13,6 +13,7 @@ import {
   haversineTripMinutes,
   maxPrepMinutes,
 } from '../utils/deliveryEstimate';
+import { createTestSettings } from './testSettings';
 
 const baseConfig: OsrmConfig = {
   baseUrl: 'https://router.project-osrm.org',
@@ -96,6 +97,7 @@ describe('Estimación en pedidos (pickup, sin red)', () => {
     vi.stubEnv('OSRM_ENABLED', 'false');
     vi.stubEnv('OSRM_HAVERSINE_FALLBACK', 'false');
     await sequelize.sync({ force: true });
+    await createTestSettings();
 
     const branch = await Branch.create({
       name: 'Branch ETA',

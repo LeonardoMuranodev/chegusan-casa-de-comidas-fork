@@ -1,7 +1,16 @@
-import { Router } from 'express';
-import { requireAuth, requireRole } from '../middlewares/auth.middleware';
+import * as couponController from '../controllers/coupon.controller';
+import * as settingsController from '../controllers/settings.controller';
+import { updateSettingsSchema } from '../schemas/settings.schema';
+import { NextFunction, Request, Response, Router } from 'express';
+import { requireAuth } from '../middlewares/auth.middleware';
+import {
+  attachAdminScope,
+  forceScopedBranchQuery,
+  globalAdminOnly,
+  requirePanelRole,
+  validateBranchScope,
+} from '../middlewares/adminScope.middleware';
 import { validate } from '../middlewares/validate';
-import { createRoleSchema, roleParamsSchema, updateRoleSchema } from '../schemas/role.schema';
 import {
   createUserSchema,
   setUserStatusSchema,
@@ -55,7 +64,9 @@ import {
 import {
   ordersByBranchQuerySchema,
   ordersByStatusQuerySchema,
+  ordersByDayQuerySchema,
   avgDeliveryTimeQuerySchema,
+  orderStatusTimesQuerySchema,
   cancelledOrdersQuerySchema,
 } from '../schemas/reports/orders.schema';
 import {
@@ -64,17 +75,48 @@ import {
   promotionsTopRevenueQuerySchema,
   promotionSalesImpactQuerySchema,
 } from '../schemas/reports/promotions.schema';
+import {
+  customersOverviewQuerySchema,
+  topCustomersQuerySchema,
+  customersActivityQuerySchema,
+  customersPreferencesQuerySchema,
+  inactiveCustomersQuerySchema,
+} from '../schemas/reports/customers.schema';
 import * as reportController from '../controllers/report.controller';
 import * as branchReportController from '../controllers/reports/branches.controller';
 import * as promotionReportController from '../controllers/reports/promotions.controller';
 import * as ordersReportController from '../controllers/reports/orders.controller';
+import * as customersReportController from '../controllers/reports/customers.controller';
 import * as branchStockController from '../controllers/branchStock.controller';
-import { branchStockQuerySchema, branchProductParamsSchema, updateBranchStockSchema } from '../schemas/branchStock.schema';
+import * as ingredientController from '../controllers/ingredient.controller';
+import { branchStockQuerySchema, updateBranchStockSchema, branchIngredientQuerySchema, branchIngredientParamsSchema, updateBranchIngredientSchema } from '../schemas/branchStock.schema';
+import { createIngredientSchema, ingredientParamsSchema, ingredientQuerySchema, updateIngredientSchema } from '../schemas/ingredient.schema';
 
 const router = Router();
 
-// Todo el panel de administración exige sesión con rol administrador
-router.use(requireAuth, requireRole(['administrador']));
+const globalWriteOnly = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  return globalAdminOnly(req, res, next);
+};
+
+// Todo el panel exige sesión de panel; el alcance se resuelve por rol.
+router.use(requireAuth, requirePanelRole, attachAdminScope);
+
+// Rutas globales: usuarios, roles, estados y parámetros.
+router.use('/users', globalAdminOnly);
+router.use('/roles', globalAdminOnly);
+router.use('/order-statuses', globalAdminOnly);
+router.use('/settings', globalAdminOnly);
+
+// Catálogo global: el regional puede leer, pero no escribir.
+router.use(['/categories', '/ingredients', '/promotions'], globalWriteOnly);
+
+// Pedidos y reportes heredan el branchId del regional.
+router.use(['/orders', '/reports'], forceScopedBranchQuery);
 
 /**
  * @swagger
@@ -302,7 +344,7 @@ router.patch(
  * /admin/roles:
  *   get:
  *     tags: [Roles]
- *     summary: Listar roles del sistema
+ *     summary: Listar roles disponibles
  *     security:
  *       - bearerAuth: []
  *     responses:
@@ -312,103 +354,6 @@ router.patch(
  *         description: Accion solo para administradores
  */
 router.get('/roles', asyncHandler(roleController.listRoles));
-
-/**
- * @swagger
- * /admin/roles:
- *   post:
- *     tags: [Roles]
- *     summary: Crear un nuevo rol (roles dinamicos)
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [name]
- *             properties:
- *               name: { type: string, minLength: 2, maxLength: 50 }
- *     responses:
- *       201:
- *         description: Rol creado
- *       403:
- *         description: Accion solo para administradores
- *       409:
- *         description: Ya existe un rol con ese nombre
- */
-router.post('/roles', validate(createRoleSchema), asyncHandler(roleController.createRole));
-
-/**
- * @swagger
- * /admin/roles/{id}:
- *   patch:
- *     tags: [Roles]
- *     summary: Renombrar un rol
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema: { type: string, format: uuid }
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [name]
- *             properties:
- *               name: { type: string, minLength: 2, maxLength: 50 }
- *     responses:
- *       200:
- *         description: Rol actualizado
- *       403:
- *         description: Accion solo para administradores
- *       404:
- *         description: Rol no encontrado
- *       409:
- *         description: Ya existe un rol con ese nombre
- */
-router.patch(
-  '/roles/:id',
-  validate(roleParamsSchema, 'params'),
-  validate(updateRoleSchema),
-  asyncHandler(roleController.updateRole),
-);
-
-/**
- * @swagger
- * /admin/roles/{id}:
- *   delete:
- *     tags: [Roles]
- *     summary: Eliminar un rol (con guardas)
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema: { type: string, format: uuid }
- *     responses:
- *       204:
- *         description: Rol eliminado
- *       400:
- *         description: Rol de sistema no puede eliminarse
- *       403:
- *         description: Accion solo para administradores
- *       404:
- *         description: Rol no encontrado
- *       409:
- *         description: Rol asignado a usuarios
- */
-router.delete(
-  '/roles/:id',
-  validate(roleParamsSchema, 'params'),
-  asyncHandler(roleController.deleteRole),
-);
 
 /**
  * @swagger
@@ -673,7 +618,7 @@ router.get('/branches', validate(branchQuerySchema, 'query'), asyncHandler(branc
  *       200: { description: Sucursal encontrada }
  *       404: { description: Sucursal no encontrada }
  */
-router.get('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler(branchController.getBranch));
+router.get('/branches/:id', globalAdminOnly, validate(branchParamsSchema, 'params'), asyncHandler(branchController.getBranch));
 
 /**
  * @swagger
@@ -710,7 +655,7 @@ router.get('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler
  *       201: { description: Sucursal creada }
  *       409: { description: Nombre duplicado }
  */
-router.post('/branches', validate(createBranchSchema), asyncHandler(branchController.createBranch));
+router.post('/branches', globalAdminOnly, validate(createBranchSchema), asyncHandler(branchController.createBranch));
 
 /**
  * @swagger
@@ -730,6 +675,7 @@ router.post('/branches', validate(createBranchSchema), asyncHandler(branchContro
  */
 router.patch(
   '/branches/:id',
+  globalAdminOnly,
   validate(branchParamsSchema, 'params'),
   validate(updateBranchSchema),
   asyncHandler(branchController.updateBranch),
@@ -751,7 +697,7 @@ router.patch(
  *       204: { description: Eliminada }
  *       404: { description: No encontrada }
  */
-router.delete('/branches/:id', validate(branchParamsSchema, 'params'), asyncHandler(branchController.deleteBranch));
+router.delete('/branches/:id', globalAdminOnly, validate(branchParamsSchema, 'params'), asyncHandler(branchController.deleteBranch));
 
 /**
  * @swagger
@@ -780,6 +726,7 @@ router.delete('/branches/:id', validate(branchParamsSchema, 'params'), asyncHand
  */
 router.patch(
   '/branches/:id/status',
+  globalAdminOnly,
   validate(branchParamsSchema, 'params'),
   validate(setBranchStatusSchema),
   asyncHandler(branchController.setBranchStatus),
@@ -803,6 +750,7 @@ router.patch(
  */
 router.post(
   '/branches/:id/restore',
+  globalAdminOnly,
   validate(branchParamsSchema, 'params'),
   asyncHandler(branchController.restoreBranch),
 );
@@ -824,6 +772,7 @@ router.post(
  */
 router.get(
   '/branches/:id/schedules',
+  globalAdminOnly,
   validate(branchParamsSchema, 'params'),
   asyncHandler(async (req, res) => {
     const branch = await import('../services/branch.service').then((m) => m.getBranchById(req.params.id));
@@ -1069,6 +1018,14 @@ router.patch(
  *                 type: string
  *                 enum: [Pendiente, Confirmado, En preparación, Listo para entregar, Despachado, En camino, Entregado, Cancelado]
  *                 example: En preparación
+ *               reason:
+ *                 type: string
+ *                 description: >-
+ *                   Motivo de cancelación. Obligatorio cuando `status` es un
+ *                   estado de cancelación; se ignora en las demás transiciones.
+ *                 minLength: 15
+ *                 maxLength: 250
+ *                 example: El cliente pidió cancelar por demora
  *     responses:
  *       200:
  *         description: Pedido actualizado con su historial
@@ -1154,6 +1111,9 @@ router.get(
  *               countsAsSale: { type: boolean, default: true }
  *               clientCancellable: { type: boolean, default: false }
  *               isActive: { type: boolean, default: true }
+ *               isInitial: { type: boolean, default: false }
+ *               isCompleted: { type: boolean, default: false }
+ *               triggersDeliveryEta: { type: boolean, default: false }
  *               transitions:
  *                 type: array
  *                 items: { type: string }
@@ -1199,12 +1159,15 @@ router.post(
  *               countsAsSale: { type: boolean }
  *               clientCancellable: { type: boolean }
  *               isActive: { type: boolean }
+ *               isInitial: { type: boolean }
+ *               isCompleted: { type: boolean }
+ *               triggersDeliveryEta: { type: boolean }
  *               transitions: { type: array, items: { type: string } }
  *     responses:
  *       200:
  *         description: Estado actualizado
  *       400:
- *         description: Estado del sistema no renombrable
+ *         description: Combinación de roles inválida o invariante del catálogo incumplida
  *       404:
  *         description: Estado no encontrado
  */
@@ -1254,10 +1217,13 @@ router.patch(
  * /admin/order-statuses/{id}:
  *   delete:
  *     tags: [OrderStatuses]
- *     summary: Eliminar un estado de pedido sin uso
+ *     summary: Archivar un estado de pedido (borrado lógico)
  *     description: >-
- *       Sólo elimina estados que ningún pedido ni historial referencia.
- *       Si está en uso responde 400 ORDER_STATUS_IN_USE: hay que desactivarlo.
+ *       El estado deja de ofrecerse en el flujo y en el catálogo, pero la fila
+ *       se conserva para que pedidos e historiales existentes sigan
+ *       resolviendo. Se puede restaurar con POST /{id}/restore.
+ *       No se puede archivar el estado inicial, el último completado activo ni
+ *       la última cancelación activa.
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - in: path
@@ -1266,9 +1232,9 @@ router.patch(
  *         schema: { type: string, format: uuid }
  *     responses:
  *       204:
- *         description: Estado eliminado
+ *         description: Estado archivado
  *       400:
- *         description: Estado en uso por pedidos o historial
+ *         description: El estado tiene un rol protegido que quedaría sin reemplazo
  *       404:
  *         description: Estado no encontrado
  */
@@ -1276,6 +1242,30 @@ router.delete(
   '/order-statuses/:id',
   validate(orderStatusParamsSchema, 'params'),
   asyncHandler(orderStatusController.deleteOrderStatus),
+);
+
+/**
+ * @swagger
+ * /admin/order-statuses/{id}/restore:
+ *   post:
+ *     tags: [OrderStatuses]
+ *     summary: Restaurar un estado de pedido archivado
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Estado restaurado
+ *       404:
+ *         description: Estado no encontrado
+ */
+router.post(
+  '/order-statuses/:id/restore',
+  validate(orderStatusParamsSchema, 'params'),
+  asyncHandler(orderStatusController.restoreOrderStatus),
 );
 
 /**
@@ -1796,6 +1786,76 @@ router.get(
 
 /**
  * @swagger
+ * /admin/reports/orders/by-day:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Pedidos por día
+ *     description: >
+ *       Cantidad de pedidos agrupados por día calendario en la zona
+ *       America/Argentina/Buenos_Aires. Incluye todos los pedidos (también
+ *       cancelados) y rellena con 0 los días sin actividad. Sin `period`
+ *       devuelve el mes actual.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *       - in: query
+ *         name: branchId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filtrar por sucursal
+ *     responses:
+ *       200:
+ *         description: Pedidos por día
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       date: { type: string, format: date }
+ *                       ordersCount: { type: integer }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     ordersCount: { type: integer }
+ *                     days: { type: integer }
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/orders/by-day',
+  validate(ordersByDayQuerySchema, 'query'),
+  asyncHandler(ordersReportController.getOrdersByDayController),
+);
+
+/**
+ * @swagger
  * /admin/reports/orders/avg-delivery-time:
  *   get:
  *     tags: [Reports]
@@ -1851,6 +1911,117 @@ router.get(
   '/reports/orders/avg-delivery-time',
   validate(avgDeliveryTimeQuerySchema, 'query'),
   asyncHandler(ordersReportController.getAvgDeliveryTimeController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/orders/status-times:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Tiempos promedio entre cambios de estado de pedidos
+ *     description: >
+ *       Calcula el promedio por transición de estado y el promedio
+ *       Confirmado → Entregado. Sólo incluye pedidos entregados y filtra el
+ *       período por la fecha de entrega. Devuelve el alcance seleccionado, la
+ *       comparativa de cada sucursal y el total ponderado.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *       - in: query
+ *         name: branchId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filtrar el alcance por sucursal
+ *     responses:
+ *       200:
+ *         description: Tiempos promedio por estado y por sucursal
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 scope:
+ *                   type: object
+ *                   properties:
+ *                     branchId: { type: string, format: uuid, nullable: true }
+ *                     branchName: { type: string }
+ *                     ordersCount: { type: integer }
+ *                     stages:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           fromStatus: { type: string }
+ *                           toStatus: { type: string }
+ *                           avgSeconds: { type: integer }
+ *                           avgMinutes: { type: number }
+ *                           avgFormatted: { type: string }
+ *                           ordersCount: { type: integer }
+ *                     confirmedToDelivered:
+ *                       type: object
+ *                       properties:
+ *                         avgSeconds: { type: integer }
+ *                         avgMinutes: { type: number }
+ *                         avgFormatted: { type: string }
+ *                         ordersCount: { type: integer }
+ *                 branches:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       branchId: { type: string, format: uuid }
+ *                       branchName: { type: string }
+ *                       ordersCount: { type: integer }
+ *                       confirmedToDelivered:
+ *                         type: object
+ *                         properties:
+ *                           avgSeconds: { type: integer }
+ *                           avgMinutes: { type: number }
+ *                           avgFormatted: { type: string }
+ *                           ordersCount: { type: integer }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     branchName: { type: string }
+ *                     ordersCount: { type: integer }
+ *                     confirmedToDelivered:
+ *                       type: object
+ *                       properties:
+ *                         avgSeconds: { type: integer }
+ *                         avgMinutes: { type: number }
+ *                         avgFormatted: { type: string }
+ *                         ordersCount: { type: integer }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/orders/status-times',
+  validate(orderStatusTimesQuerySchema, 'query'),
+  asyncHandler(ordersReportController.getOrderStatusTimesController),
 );
 
 /**
@@ -1920,7 +2091,15 @@ router.get(
  *                       date: { type: string, format: date-time }
  *                       branchName: { type: string }
  *                       total: { type: integer }
- *                       cancellationReason: { type: string, nullable: true }
+ *                       cancellationReason:
+ *                         type: string
+ *                         minLength: 15
+ *                         maxLength: 250
+ *                         description: >-
+ *                           Motivo registrado al cancelar. Nunca es null: los
+ *                           pedidos cancelados antes de esta funcionalidad
+ *                           devuelven "Sin motivo registrado".
+ *                         example: El cliente pidió cancelar por demora
  *                 pagination:
  *                   type: object
  *                   properties:
@@ -1944,17 +2123,503 @@ router.get(
   asyncHandler(ordersReportController.getCancelledOrdersController),
 );
 
+/**
+ * @swagger
+ * /admin/reports/customers/overview:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Métricas generales de clientes registrados
+ *     description: >
+ *       Ticket promedio, gasto promedio por cliente, frecuencia de compra,
+ *       distribución de pedidos por cliente y comparación nuevos vs. recurrentes.
+ *       Sólo considera clientes con rol usuario y pedidos válidos (no cancelados).
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *     responses:
+ *       200:
+ *         description: Métricas de clientes
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 scope:
+ *                   type: object
+ *                   properties:
+ *                     ordersCount: { type: integer }
+ *                     customersCount: { type: integer }
+ *                     revenue: { type: integer }
+ *                 ticket:
+ *                   type: object
+ *                   properties:
+ *                     averagePerOrder: { type: integer }
+ *                     averagePerCustomer: { type: integer }
+ *                 frequency:
+ *                   type: object
+ *                   properties:
+ *                     ordersPerCustomer: { type: number }
+ *                     weeklyRate: { type: number, nullable: true }
+ *                     monthlyRate: { type: number, nullable: true }
+ *                     distribution:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           label: { type: string }
+ *                           customers: { type: integer }
+ *                           percentage: { type: number }
+ *                 newVsRecurring:
+ *                   type: object
+ *                   properties:
+ *                     new:
+ *                       type: object
+ *                       properties:
+ *                         ordersCount: { type: integer }
+ *                         customersCount: { type: integer }
+ *                         revenue: { type: integer }
+ *                         ordersPercentage: { type: number }
+ *                         revenuePercentage: { type: number }
+ *                     recurring:
+ *                       type: object
+ *                       properties:
+ *                         ordersCount: { type: integer }
+ *                         customersCount: { type: integer }
+ *                         revenue: { type: integer }
+ *                         ordersPercentage: { type: number }
+ *                         revenuePercentage: { type: number }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/customers/overview',
+  validate(customersOverviewQuerySchema, 'query'),
+  asyncHandler(customersReportController.getCustomersOverviewController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/customers/top:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Ranking histórico de mejores clientes
+ *     description: >
+ *       Top 10 o 20 clientes registrados por gasto total histórico. No aplica
+ *       filtro de período. Excluye pedidos cancelados, invitados y administradores.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           enum: [10, 20]
+ *           default: 10
+ *         description: Cantidad de clientes a devolver
+ *     responses:
+ *       200:
+ *         description: Ranking de clientes
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       rank: { type: integer }
+ *                       userId: { type: string, format: uuid }
+ *                       name: { type: string }
+ *                       email: { type: string }
+ *                       ordersCount: { type: integer }
+ *                       totalSpent: { type: integer }
+ *                       averageTicket: { type: integer }
+ *                       lastOrderDate: { type: string, format: date-time }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     customersCount: { type: integer }
+ *                     revenue: { type: integer }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/customers/top',
+  validate(topCustomersQuerySchema, 'query'),
+  asyncHandler(customersReportController.getTopCustomersController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/customers/activity:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Días y horarios con más pedidos de clientes
+ *     description: >
+ *       Distribución global de pedidos válidos de clientes registrados por día
+ *       de la semana y hora, en zona horaria America/Argentina/Buenos_Aires.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *     responses:
+ *       200:
+ *         description: Actividad por día y hora
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 scope:
+ *                   type: object
+ *                   properties:
+ *                     ordersCount: { type: integer }
+ *                 byDay:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       dayOfWeek: { type: integer }
+ *                       label: { type: string }
+ *                       ordersCount: { type: integer }
+ *                       percentage: { type: number }
+ *                 byHour:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       hour: { type: integer }
+ *                       label: { type: string }
+ *                       ordersCount: { type: integer }
+ *                       percentage: { type: number }
+ *                 peakDay:
+ *                   type: object
+ *                   nullable: true
+ *                   properties:
+ *                     dayOfWeek: { type: integer }
+ *                     label: { type: string }
+ *                     ordersCount: { type: integer }
+ *                 peakHour:
+ *                   type: object
+ *                   nullable: true
+ *                   properties:
+ *                     hour: { type: integer }
+ *                     label: { type: string }
+ *                     ordersCount: { type: integer }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/customers/activity',
+  validate(customersActivityQuerySchema, 'query'),
+  asyncHandler(customersReportController.getCustomersActivityController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/customers/preferences:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Productos y categorías preferidos por clientes
+ *     description: >
+ *       Ranking de productos y categorías por unidades vendidas y facturación
+ *       de líneas de pedido, considerando sólo clientes registrados y pedidos
+ *       válidos dentro del período.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [day, week, month]
+ *         description: Período (day, week, month)
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: string
+ *           pattern: '^\d{4}-\d{2}$'
+ *         description: Mes en formato YYYY-MM (requerido si period=month)
+ *       - in: query
+ *         name: week
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 5
+ *         description: Número de semana (requerido si period=week)
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 20
+ *           default: 10
+ *         description: Cantidad de productos/categorías a devolver
+ *     responses:
+ *       200:
+ *         description: Preferencias de clientes
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 products:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       productId: { type: string, format: uuid }
+ *                       name: { type: string }
+ *                       categoryName: { type: string }
+ *                       unitsSold: { type: integer }
+ *                       ordersCount: { type: integer }
+ *                       revenue: { type: integer }
+ *                       unitsPercentage: { type: number }
+ *                 categories:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       categoryId: { type: string, format: uuid, nullable: true }
+ *                       name: { type: string }
+ *                       unitsSold: { type: integer }
+ *                       ordersCount: { type: integer }
+ *                       revenue: { type: integer }
+ *                       unitsPercentage: { type: number }
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     unitsSold: { type: integer }
+ *                     ordersCount: { type: integer }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/customers/preferences',
+  validate(customersPreferencesQuerySchema, 'query'),
+  asyncHandler(customersReportController.getCustomersPreferencesController),
+);
+
+/**
+ * @swagger
+ * /admin/reports/customers/inactive:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Clientes inactivos
+ *     description: >
+ *       Clientes registrados cuya última compra válida (o fecha de registro si
+ *       nunca compraron) supera la cantidad de días indicada. Incluye desglose
+ *       de clientes con historial y cuentas que nunca compraron.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: days
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 365
+ *           default: 15
+ *         description: Días de inactividad
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         description: Número de página
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 20
+ *         description: Resultados por página
+ *     responses:
+ *       200:
+ *         description: Clientes inactivos
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 summary:
+ *                   type: object
+ *                   properties:
+ *                     inactiveCount: { type: integer }
+ *                     withHistory: { type: integer }
+ *                     neverPurchased: { type: integer }
+ *                     totalCustomers: { type: integer }
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       userId: { type: string, format: uuid }
+ *                       name: { type: string }
+ *                       email: { type: string }
+ *                       registeredAt: { type: string, format: date-time }
+ *                       lastOrderDate: { type: string, format: date-time, nullable: true }
+ *                       ordersCount: { type: integer }
+ *                       totalSpent: { type: integer }
+ *                       daysInactive: { type: integer }
+ *                       neverPurchased: { type: boolean }
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     page: { type: integer }
+ *                     limit: { type: integer }
+ *                     total: { type: integer }
+ *                     totalPages: { type: integer }
+ *       400:
+ *         description: Parámetros de consulta inválidos
+ *       401:
+ *         description: No autenticado
+ *       403:
+ *         description: Rol insuficiente
+ */
+router.get(
+  '/reports/customers/inactive',
+  validate(inactiveCustomersQuerySchema, 'query'),
+  asyncHandler(customersReportController.getInactiveCustomersController),
+);
+
 // ─── Stock por Sucursal ────────────────────────────────────────────────────
 router.get(
   '/branches/:branchId/stock',
+  validateBranchScope,
   validate(branchStockQuerySchema, 'query'),
   asyncHandler(branchStockController.listBranchStock),
 );
 
 router.put(
   '/branches/:branchId/stock/:productId',
+  validateBranchScope,
   validate(updateBranchStockSchema),
   asyncHandler(branchStockController.updateBranchStock),
 );
+
+// ─── Ingredientes ─────────────────────────────────────────────────────────
+router.get(
+  '/ingredients',
+  validate(ingredientQuerySchema, 'query'),
+  asyncHandler(ingredientController.listIngredients),
+);
+
+router.post(
+  '/ingredients',
+  validate(createIngredientSchema),
+  asyncHandler(ingredientController.createIngredient),
+);
+
+router.get(
+  '/ingredients/:id',
+  validate(ingredientParamsSchema, 'params'),
+  asyncHandler(ingredientController.getIngredient),
+);
+
+router.get(
+  '/ingredients/:id/products',
+  validate(ingredientParamsSchema, 'params'),
+  asyncHandler(ingredientController.listIngredientProducts),
+);
+
+router.put(
+  '/ingredients/:id',
+  validate(ingredientParamsSchema, 'params'),
+  validate(updateIngredientSchema),
+  asyncHandler(ingredientController.updateIngredient),
+);
+
+router.delete(
+  '/ingredients/:id',
+  validate(ingredientParamsSchema, 'params'),
+  asyncHandler(ingredientController.removeIngredient),
+);
+
+// ─── Stock de ingredientes por sucursal ──────────────────────────────────
+router.get(
+  '/branches/:branchId/ingredients',
+  validateBranchScope,
+  validate(branchIngredientQuerySchema, 'query'),
+  asyncHandler(branchStockController.listBranchIngredients),
+);
+
+router.put(
+  '/branches/:branchId/ingredients/:ingredientId',
+  validateBranchScope,
+  validate(branchIngredientParamsSchema, 'params'),
+  validate(updateBranchIngredientSchema),
+  asyncHandler(branchStockController.updateBranchIngredient),
+);
+
+// Parámetros y Configuración Global del Sistema
+router.get('/settings', asyncHandler(settingsController.getAdminSettings));
+router.put('/settings', validate(updateSettingsSchema), asyncHandler(settingsController.updateAdminSettings));
+
+
+// Gestión de Cupones de Descuento
+router.get('/coupons', asyncHandler(couponController.listAdminCoupons));
+router.get('/coupons/:id', asyncHandler(couponController.getAdminCoupon));
+router.post('/coupons', asyncHandler(couponController.createAdminCoupon));
+router.put('/coupons/:id', asyncHandler(couponController.updateAdminCoupon));
+router.patch('/coupons/:id/toggle', asyncHandler(couponController.toggleAdminCoupon));
+router.delete('/coupons/:id', asyncHandler(couponController.deleteAdminCoupon));
 
 export default router;

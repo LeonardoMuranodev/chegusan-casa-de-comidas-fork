@@ -1,9 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken, verifyRefreshToken } from '../utils/jwt';
 import * as authService from '../services/auth.service';
+import type { User } from '../models/User';
 
 export interface AuthRequest extends Request {
-    user?: { id: string; rol: string };
+    user?: { id: string; rol: string; branchId?: string };
+    dbUser?: User;
 }
 
 export const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -22,16 +24,21 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         if (!user.isActive) {
             return res.status(401).json({ error: { code: 'ACCOUNT_DISABLED', message: 'Tu cuenta ha sido desactivada.' } });
         }
-        req.user = payload;
+        req.dbUser = user;
+        req.user = { id: user.id, rol: user.role?.name ?? payload.rol, branchId: user.branchId };
         next();
-    } catch (error) {
+    } catch {
         return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Token inválido o expirado.' } });
     }
 };
 
 export const optionalAuth = (req: AuthRequest, _res: Response, next: NextFunction) => {
     try {
-        const token = req.cookies?.accessToken;
+        const token =
+            req.cookies?.accessToken ||
+            (req.headers.authorization?.startsWith('Bearer ')
+                ? req.headers.authorization.split(' ')[1]
+                : undefined);
         if (token) {
             const payload = verifyAccessToken(token);
             req.user = payload;
@@ -92,7 +99,7 @@ export const requireRefreshToken = async (req: Request, res: Response, next: Nex
         const payload = verifyRefreshToken(refreshToken);
         res.locals.payload = payload;
         next();
-    } catch (err) {
+    } catch {
         res.clearCookie('accessToken');
         res.clearCookie('refreshToken');
         return res.status(401).json({ error: { message: 'Refresh token expirado. Vuelva a iniciar sesión.' } });

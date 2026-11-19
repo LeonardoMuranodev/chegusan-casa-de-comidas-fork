@@ -1,22 +1,13 @@
-import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useOrdersByBranch } from '../../../../services/reports/orders';
-import PeriodSelector, {
-  currentMonth,
-  currentWeek,
-  periodDescription,
-  type ReportPeriod,
-} from '../shared/PeriodSelector';
+import PeriodSelector, { periodDescription } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
-
-function truncateName(name: string) {
-  return name.length > 18 ? `${name.slice(0, 18)}…` : name;
-}
+import { useReportPeriodParams } from '../shared/useReportPeriodParams';
+import { truncateName } from '../../../../utils/format';
 
 export default function OrdersByBranchChart() {
-  const [period, setPeriod] = useState<ReportPeriod>('month');
-  const [month, setMonth] = useState(currentMonth);
-  const [week, setWeek] = useState(currentWeek);
+  const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
+    useReportPeriodParams();
 
   const { data, isLoading, isError } = useOrdersByBranch({
     period,
@@ -24,8 +15,8 @@ export default function OrdersByBranchChart() {
     week: period === 'week' ? week : undefined,
   });
 
-  const rows = (data?.data ?? []).map((item: any) => ({
-    name: truncateName(item.branchName),
+  const rows = (data?.data ?? []).map((item) => ({
+    name: truncateName(item.branchName, 18),
     fullName: item.branchName,
     orders: item.ordersCount,
     revenue: item.revenue,
@@ -49,9 +40,9 @@ export default function OrdersByBranchChart() {
           period={period}
           month={month}
           week={week}
-          onPeriodChange={setPeriod}
-          onMonthChange={setMonth}
-          onWeekChange={setWeek}
+          onPeriodChange={onPeriodChange}
+          onMonthChange={onMonthChange}
+          onWeekChange={onWeekChange}
           label="de pedidos por sucursal"
         />
       </div>
@@ -83,7 +74,7 @@ export default function OrdersByBranchChart() {
             <Tooltip
               cursor={{ fill: 'rgba(255,255,255,0.05)' }}
               contentStyle={{
-                background: '#171717',
+                background: 'var(--color-ink-light)',
                 border: '1px solid rgba(255,255,255,0.15)',
                 borderRadius: 12,
                 color: '#fff',

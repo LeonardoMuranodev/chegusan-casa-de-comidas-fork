@@ -1,19 +1,47 @@
 import nodemailer from 'nodemailer';
 import path from 'path';
+import { env } from '../config/env';
 
-const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: parseInt(process.env.SMTP_PORT || '465', 10),
-    secure: true,
-    auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-    },
-});
+const DEFAULT_SMTP_FROM = '"Che gusan app" <no-reply@app-pizza.com>';
+
+let transporter: nodemailer.Transporter | null = null;
+let warnedMissingSmtp = false;
+
+function getTransporter(): nodemailer.Transporter | null {
+    // En test nunca se abre una conexión SMTP real: la suite no debe depender
+    // de la red ni del .env local, y los flujos de recuperación solo verifican
+    // la respuesta genérica.
+    if (env.isTest) return null;
+
+    if (!env.smtp) {
+        if (!warnedMissingSmtp) {
+            console.warn('[MAILER] SMTP sin configurar; los correos no se enviarán.');
+            warnedMissingSmtp = true;
+        }
+        return null;
+    }
+
+    if (!transporter) {
+        transporter = nodemailer.createTransport({
+            host: env.smtp.host,
+            port: env.smtp.port,
+            secure: true,
+            auth: {
+                user: env.smtp.user,
+                pass: env.smtp.pass,
+            },
+        });
+    }
+
+    return transporter;
+}
 
 export const sendPasswordRecoveryEmail = async (to: string, resetLink: string) => {
+    const mailer = getTransporter();
+    if (!mailer) return;
+
     const mailOptions = {
-        from: process.env.SMTP_FROM || '"Che gusan app" <no-reply@app-pizza.com>',
+        from: env.smtp?.from ?? DEFAULT_SMTP_FROM,
         to,
         subject: 'Recuperación de Contraseña - Che gusan app',
         html: `
@@ -64,10 +92,10 @@ export const sendPasswordRecoveryEmail = async (to: string, resetLink: string) =
         ]
     };
     try {
-        await transporter.sendMail(mailOptions);
+        await mailer.sendMail(mailOptions);
         console.log(`[MAILER] Correo de recuperación enviado a ${to}`);
     } catch (error) {
-        if (process.env.NODE_ENV !== 'test') {
+        if (!env.isTest) {
             console.error('[MAILER] Error enviando correo de recuperacin:', error);
         }
         // No arrojamos el error para no romper el flujo principal si el SMTP falla en dev
@@ -76,8 +104,11 @@ export const sendPasswordRecoveryEmail = async (to: string, resetLink: string) =
 
 export const sendOrderConfirmationEmail = async (to: string, pdf: Buffer, orderId: string) => {
     const shortId = orderId.slice(0, 8).toUpperCase();
+    const mailer = getTransporter();
+    if (!mailer) return;
+
     const mailOptions = {
-        from: process.env.SMTP_FROM || '"Che gusan app" <no-reply@app-pizza.com>',
+        from: env.smtp?.from ?? DEFAULT_SMTP_FROM,
         to,
         subject: `Comprobante de pago Nº ${shortId} - Che gusan app`,
         html: `
@@ -131,10 +162,10 @@ export const sendOrderConfirmationEmail = async (to: string, pdf: Buffer, orderI
         ],
     };
     try {
-        await transporter.sendMail(mailOptions);
+        await mailer.sendMail(mailOptions);
         console.log(`[MAILER] Comprobante de pago ${shortId} enviado a ${to}`);
     } catch (error) {
-        if (process.env.NODE_ENV !== 'test') {
+        if (!env.isTest) {
             console.error('[MAILER] Error enviando comprobante de pago:', error);
         }
         // No arrojamos el error para no romper el flujo de creación del pedido si el SMTP falla.

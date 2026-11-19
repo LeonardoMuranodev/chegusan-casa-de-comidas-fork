@@ -44,7 +44,7 @@ export default function ForgotPasswordPage() {
     try {
       const response = await authService.forgotPassword(data.email);
       setSuccessMsg(response.message || "Correo enviado exitosamente.");
-    } catch (err: any) {
+    } catch (err) {
       if (err instanceof ApiError) {
         setServerError(err.message);
       } else {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useBranchSales } from "../../../../services/reports/branches";
-import { formatPrice } from "../../../../utils/format";
+import { formatCurrency, formatCurrencyShort, truncateName } from "../../../../utils/format";
 import PeriodSelector, {
   currentMonth,
   currentWeek,
@@ -11,10 +11,6 @@ import PeriodSelector, {
 import ReportChartShell from "../shared/ReportChartShell";
 
 type Metric = "revenue" | "orders";
-
-function truncateName(name: string) {
-  return name.length > 18 ? `${name.slice(0, 18)}…` : name;
-}
 
 export default function SalesByBranchChart() {
   const [period, setPeriod] = useState<ReportPeriod>("month");
@@ -29,7 +25,7 @@ export default function SalesByBranchChart() {
   });
 
   const rows = (data?.data ?? []).map((item) => ({
-    name: truncateName(item.branchName),
+    name: truncateName(item.branchName, 18),
     fullName: item.branchName,
     revenue: item.revenue,
     orders: item.ordersCount,
@@ -47,7 +43,7 @@ export default function SalesByBranchChart() {
               pedidos cancelados)
               {data ? (
                 <>
-                  : {data.totals.ordersCount} pedidos, AR$ {formatPrice(data.totals.revenue)} en
+                  : {data.totals.ordersCount} pedidos, {formatCurrency(data.totals.revenue)} en
                   total.
                 </>
               ) : (
@@ -115,7 +111,7 @@ export default function SalesByBranchChart() {
               allowDecimals={metric === "orders"}
               tick={{ fill: "rgba(255,255,255,0.55)", fontSize: 11 }}
               tickFormatter={(value) =>
-                metric === "revenue" ? `$${formatPrice(Number(value))}` : String(value)
+                metric === "revenue" ? formatCurrencyShort(Number(value)) : String(value)
               }
             />
             <YAxis
@@ -127,7 +123,7 @@ export default function SalesByBranchChart() {
             <Tooltip
               cursor={{ fill: "rgba(255,255,255,0.05)" }}
               contentStyle={{
-                background: "#171717",
+                background: "var(--color-ink-light)",
                 border: "1px solid rgba(255,255,255,0.15)",
                 borderRadius: 12,
                 color: "#fff",
@@ -137,8 +133,8 @@ export default function SalesByBranchChart() {
               formatter={(value, name, props) => {
                 const ticket = (props?.payload as { ticket?: number } | undefined)?.ticket ?? 0;
                 if (name === "Facturación")
-                  return [`AR$ ${formatPrice(Number(value))} (ticket AR$ ${formatPrice(ticket)})`, name];
-                return [`${value ?? 0} pedidos (ticket AR$ ${formatPrice(ticket)})`, name];
+                  return [`${formatCurrency(Number(value))} (ticket ${formatCurrency(ticket)})`, name];
+                return [`${value ?? 0} pedidos (ticket ${formatCurrency(ticket)})`, name];
               }}
             />
             {metric === "revenue" ? (

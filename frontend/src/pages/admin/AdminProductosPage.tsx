@@ -4,18 +4,23 @@ import { Boxes, Eye, EyeOff, Pencil, Plus, Utensils } from "lucide-react";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
 import RowActions from "../../components/ui/RowActions";
 import SectionHeader from "../../components/ui/SectionHeader";
+import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
 import {
   useAdminProducts,
   useSetProductAvailability,
 } from "../../services/adminProducts";
 import { useCategories } from "../../services/categories";
+import { formatCurrency } from "../../utils/format";
+import { isGlobalAdmin } from "../../utils/roles";
 
 // Por defecto solo se muestran los productos activos; los desactivados se ven
 // eligiendo "Desactivados" en el filtro.
@@ -28,17 +33,12 @@ const STATUS_FILTERS = [
   },
 ];
 
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "Ars",
-    maximumFractionDigits: 0,
-  }).format(price);
-}
-
 export default function AdminProductosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { confirm, alert } = useModal();
+  const { user } = useAuth();
+  const canManage = isGlobalAdmin(user?.rol);
+  const { alert } = useModal();
+  const { confirmAction } = useConfirm();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -111,7 +111,7 @@ export default function AdminProductosPage() {
       );
       return;
     }
-    const ok = await confirm({
+    const ok = await confirmAction({
       title: "Desactivar producto",
       message: `¿Seguro que querés desactivar ${target.name}? No aparecerá en el catálogo hasta que lo actives de nuevo.`,
       confirmLabel: "Desactivar",
@@ -138,17 +138,23 @@ export default function AdminProductosPage() {
       <SectionHeader
         level="h1"
         title="Productos"
-        subtitle="Gestioná los productos del menú."
+        subtitle={
+          canManage
+            ? "Gestioná los productos del menú."
+            : "Consultá el catálogo global de productos."
+        }
         action={
-          <Button
-            to="/admin/productos/nuevo"
-            variant="primary"
-            size="md"
-            className="self-start"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Nuevo producto
-          </Button>
+          canManage ? (
+            <Button
+              to="/admin/productos/nuevo"
+              variant="primary"
+              size="md"
+              className="self-start"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Nuevo producto
+            </Button>
+          ) : undefined
         }
       />
 
@@ -212,19 +218,14 @@ export default function AdminProductosPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div
-            role="status"
-            className="p-8 text-center text-cream/40 text-sm font-bold"
-          >
-            No hay productos para mostrar.
-          </div>
+          <EmptyState title="No hay productos para mostrar." />
         ) : (
           <div role="table" aria-label="Productos">
             <div
               role="row"
-              className="hidden md:grid grid-cols-[3rem_1.6fr_1.1fr_0.8fr_0.8fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              className="hidden md:grid grid-cols-[3rem_1.6fr_1.1fr_0.8fr_0.8fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
-              <span role="columnheader">Imagen</span>
+              <span role="columnheader">Foto</span>
               <span role="columnheader">Nombre</span>
               <span role="columnheader">Categoría</span>
               <span role="columnheader">Precio</span>
@@ -238,7 +239,7 @@ export default function AdminProductosPage() {
                 <div
                   key={product.id}
                   role="row"
-                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.6fr_1.1fr_0.8fr_0.8fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                  className="grid grid-cols-[auto_1fr] md:grid-cols-[3rem_1.6fr_1.1fr_0.8fr_0.8fr_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
                 >
                   <div role="cell" className="row-span-2 md:row-span-1">
                     {product.imageUrl ? (
@@ -283,7 +284,7 @@ export default function AdminProductosPage() {
                     role="cell"
                     className="col-span-2 md:col-span-1 text-sm font-semibold"
                   >
-                    {formatPrice(product.price)}
+                    {formatCurrency(product.price)}
                   </div>
                   <div role="cell" className="hidden md:block">
                     <Badge variant={getStatusVariant(product.isAvailable)}>
@@ -292,64 +293,61 @@ export default function AdminProductosPage() {
                   </div>
                   <div
                     role="cell"
-                    className="col-span-2 md:col-span-1 flex items-center justify-end gap-2"
+                    className="col-span-2 md:col-span-1 flex items-center justify-end"
                   >
-                    <Button
-                      to={`/admin/stock?search=${encodeURIComponent(product.name)}`}
-                      variant="secondary"
-                      size="sm"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5"
-                      title="Control de stock de este producto"
-                    >
-                      <Boxes className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Stock</span>
-                    </Button>
                     <RowActions
                       label={`Acciones de ${product.name}`}
                       items={[
                         {
-                          label: "Editar",
-                          icon: (
-                            <Pencil className="w-4 h-4" aria-hidden="true" />
-                          ),
-                          to: `/admin/productos/${product.id}/editar`,
+                          label: "Ver stock",
+                          icon: <Boxes className="w-4 h-4" aria-hidden="true" />,
+                          to: `/admin/stock?search=${encodeURIComponent(product.name)}`,
                         },
-
-                        ...(product.isAvailable
+                        ...(canManage
                           ? [
                               {
-                                label: "Desactivar",
+                                label: "Editar",
                                 icon: (
-                                  <EyeOff
+                                  <Pencil
                                     className="w-4 h-4"
                                     aria-hidden="true"
                                   />
                                 ),
-                                onClick: () =>
-                                  handleSetAvailability({
-                                    id: product.id,
-                                    name: product.name,
-                                    available: true,
-                                  }),
+                                to: `/admin/productos/${product.id}/editar`,
                               },
+                              product.isAvailable
+                                ? {
+                                    label: "Desactivar",
+                                    icon: (
+                                      <EyeOff
+                                        className="w-4 h-4"
+                                        aria-hidden="true"
+                                      />
+                                    ),
+                                    onClick: () =>
+                                      handleSetAvailability({
+                                        id: product.id,
+                                        name: product.name,
+                                        available: true,
+                                      }),
+                                  }
+                                : {
+                                    label: "Activar",
+                                    icon: (
+                                      <Eye
+                                        className="w-4 h-4"
+                                        aria-hidden="true"
+                                      />
+                                    ),
+                                    onClick: () =>
+                                      handleSetAvailability({
+                                        id: product.id,
+                                        name: product.name,
+                                        available: false,
+                                      }),
+                                  },
                             ]
-                          : [
-                              {
-                                label: "Activar",
-                                icon: (
-                                  <Eye
-                                    className="w-4 h-4"
-                                    aria-hidden="true"
-                                  />
-                                ),
-                                onClick: () =>
-                                  handleSetAvailability({
-                                    id: product.id,
-                                    name: product.name,
-                                    available: false,
-                                  }),
-                              },
-                            ]),
+                          : []),
                       ]}
                     />
                   </div>

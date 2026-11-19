@@ -1,4 +1,4 @@
-import { Pencil, Trash2, UtensilsCrossed } from "lucide-react";
+import { Eye, EyeOff, Pencil, Trash2, UtensilsCrossed } from "lucide-react";
 import type { PromotionType } from "../../types/promotion";
 import { PROMOTION_TYPE_LABELS } from "../../types/promotion";
 import { formatTimeRange, formatValidDays } from "../../utils/promotion";
@@ -27,6 +27,7 @@ interface PromotionCardProps {
   live?: boolean;
   branchName?: string | null;
   onEdit?: () => void;
+  onToggleActive?: () => void;
   onDelete?: () => void;
 }
 
@@ -43,6 +44,7 @@ export default function PromotionCard({
   live,
   branchName,
   onEdit,
+  onToggleActive,
   onDelete,
 }: PromotionCardProps) {
   const showState = showStatus || live !== undefined;
@@ -67,6 +69,19 @@ export default function PromotionCard({
             label: "Editar",
             icon: <Pencil className="w-4 h-4" aria-hidden="true" />,
             onClick: onEdit,
+          },
+        ]
+      : []),
+    ...(onToggleActive
+      ? [
+          {
+            label: isActive ? "Desactivar" : "Activar",
+            icon: isActive ? (
+              <EyeOff className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Eye className="w-4 h-4" aria-hidden="true" />
+            ),
+            onClick: onToggleActive,
           },
         ]
       : []),
@@ -99,7 +114,7 @@ export default function PromotionCard({
             }`}
           />
         ) : (
-          <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#241417] to-surface text-cream/12">
+          <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-brand-deep to-surface text-cream/12">
             <UtensilsCrossed className="h-16 w-16" aria-hidden="true" />
           </div>
         )}

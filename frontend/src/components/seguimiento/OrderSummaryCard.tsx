@@ -3,7 +3,7 @@ import Card from "../ui/Card";
 import AppliedPromotionsList from "../pedidos/AppliedPromotionsList";
 import CustomizationList from "../pedidos/CustomizationList";
 import type { OrderDto } from "../../services/orders";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency } from "../../utils/format";
 
 type Props = {
   order?: OrderDto;
@@ -40,16 +40,24 @@ export default function OrderSummaryCard({ order }: Props) {
               <CustomizationList customizations={detail.customizations} />
             </div>
             <span className="font-bold text-white">
-              AR$ {formatPrice(Number(detail.unitPrice) * detail.quantity)}
+              {formatCurrency(Number(detail.unitPrice) * detail.quantity)}
             </span>
           </div>
         ))}
+        {order.observations?.trim() && (
+          <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-xs">
+            <span className="font-bold">Observaciones: </span>
+            <span className="whitespace-pre-line text-white/80">
+              {order.observations.trim()}
+            </span>
+          </div>
+        )}
         {Number(order.discount) > 0 && (
           <div className="grid gap-1.5">
             <div className="flex justify-between">
               <span className="text-white/90">Descuentos</span>
               <span className="font-bold text-emerald-400">
-                − AR$ {formatPrice(Number(order.discount))}
+                − {formatCurrency(Number(order.discount))}
               </span>
             </div>
             <AppliedPromotionsList
@@ -61,7 +69,7 @@ export default function OrderSummaryCard({ order }: Props) {
         <div className="border-t border-white/10 pt-3 flex justify-between items-center">
           <span className="font-display font-bold">Total</span>
           <span className="font-extrabold text-xl">
-            AR$ {formatPrice(order.total)}
+            {formatCurrency(order.total)}
           </span>
         </div>
       </div>

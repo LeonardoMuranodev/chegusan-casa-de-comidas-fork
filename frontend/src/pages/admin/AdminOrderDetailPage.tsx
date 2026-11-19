@@ -8,6 +8,7 @@ import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import { getErrorMessage } from "../../services/api";
 import { Printer } from "lucide-react";
 import {
@@ -19,12 +20,14 @@ import {
   useTransitionsMap,
 } from "../../services/orderStatuses";
 import type { PedidoEstado } from "../../types/pedido";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency } from "../../utils/format";
+import { cancellationReasonPrompt } from "../../utils/cancellationReason";
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: order, isLoading, error } = useOrder(id ?? "");
-  const { confirm, alert } = useModal();
+  const { alert, prompt } = useModal();
+  const { confirmAction } = useConfirm();
   const updateStatus = useUpdateOrderStatus();
   const transitionsMap = useTransitionsMap();
   const inFlight = useRef(false);
@@ -92,17 +95,27 @@ export default function AdminOrderDetailPage() {
     inFlight.current = true;
     setBusy(true);
     try {
+      let reason: string | undefined;
       if (isCancellationEstado(next)) {
-        const ok = await confirm({
+        const ok = await confirmAction({
           title: "Cancelar pedido",
+          tone: "danger",
           message: `¿Confirmás cancelar el pedido #${shortId}? Esta acción no se puede deshacer.`,
           confirmLabel: "Sí, cancelar",
           cancelLabel: "Volver",
         });
         if (!ok) return;
+
+        const prompted = await prompt(cancellationReasonPrompt(shortId));
+        if (prompted === null) return;
+        reason = prompted;
       }
 
-      await updateStatus.mutateAsync({ id: order.id, status: next });
+      await updateStatus.mutateAsync({
+        id: order.id,
+        status: next,
+        ...(reason ? { reason } : {}),
+      });
       await alert({
         title: "Estado actualizado",
         message: `El pedido pasó a "${next}".`,
@@ -245,6 +258,28 @@ export default function AdminOrderDetailPage() {
         </Card>
       </div>
 
+      {isCancellationEstado(order.currentStatus) && (
+        <Card className="rounded-20" padding="p-5">
+          <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
+            Motivo de cancelación
+          </h2>
+          <p className="text-sm text-white font-semibold whitespace-pre-line">
+            {order.cancellationReason?.trim() || "Sin motivo registrado"}
+          </p>
+        </Card>
+      )}
+
+      {order.observations?.trim() && (
+        <Card className="rounded-20" padding="p-5">
+          <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
+            Observaciones del pedido
+          </h2>
+          <p className="text-sm text-white font-semibold whitespace-pre-line">
+            {order.observations.trim()}
+          </p>
+        </Card>
+      )}
+
       <Card className="rounded-20" padding="p-5">
         <h2 className="font-display font-bold text-white tracking-widest uppercase mb-3">
           Tiempo estimado de entrega
@@ -291,14 +326,9 @@ export default function AdminOrderDetailPage() {
                 </span>
                 <span className="text-white ml-2">x{detail.quantity}</span>
                 <CustomizationList customizations={detail.customizations} />
-                {detail.observations && (
-                  <div className="text-xs text-white mt-0.5">
-                    {detail.observations}
-                  </div>
-                )}
               </div>
               <span className="text-white font-semibold tabular-nums">
-                AR$ {formatPrice(Number(detail.unitPrice) * detail.quantity)}
+                {formatCurrency(Number(detail.unitPrice) * detail.quantity)}
               </span>
             </li>
           ))}
@@ -308,7 +338,7 @@ export default function AdminOrderDetailPage() {
             <div className="flex justify-between items-center">
               <span className="text-cream/60">Descuentos</span>
               <span className="font-bold text-emerald-400">
-                − AR$ {formatPrice(Number(order.discount))}
+                − {formatCurrency(Number(order.discount))}
               </span>
             </div>
             <AppliedPromotionsList
@@ -320,7 +350,7 @@ export default function AdminOrderDetailPage() {
         <div className="border-t border-cream/10 mt-3 pt-3 flex justify-between items-center">
           <span className="font-display font-semibold text-white">Total</span>
           <span className="font-extrabold text-xl text-white">
-            AR$ {formatPrice(order.total)}
+            {formatCurrency(order.total)}
           </span>
         </div>
       </Card>

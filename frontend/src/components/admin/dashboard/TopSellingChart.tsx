@@ -9,7 +9,7 @@ import {
   YAxis,
 } from "recharts";
 import { useTopProducts, type TopProductsPeriod } from "../../../services/orders";
-import { formatPrice } from "../../../utils/format";
+import { formatCurrency, formatCurrencyShort, truncateName } from "../../../utils/format";
 import PeriodSelector, {
   currentMonth,
   currentWeek,
@@ -17,10 +17,6 @@ import PeriodSelector, {
 } from "./shared/PeriodSelector";
 
 const TOP_LIMIT = 8;
-
-function truncateName(name: string) {
-  return name.length > 18 ? `${name.slice(0, 18)}…` : name;
-}
 
 export default function TopSellingChart() {
   const [period, setPeriod] = useState<TopProductsPeriod>("month");
@@ -37,7 +33,7 @@ export default function TopSellingChart() {
   const periodLabel = periodDescription(period, month, week);
 
   const rows = (data ?? []).map((item) => ({
-    name: truncateName(item.name),
+    name: truncateName(item.name, 18),
     fullName: item.name,
     revenue: item.revenue,
     totalQuantity: item.totalQuantity,
@@ -99,7 +95,7 @@ export default function TopSellingChart() {
             <XAxis
               type="number"
               tick={{ fill: "rgba(255,255,255,0.55)", fontSize: 11 }}
-              tickFormatter={(value) => `$${formatPrice(value)}`}
+              tickFormatter={(value) => formatCurrencyShort(value)}
             />
             <YAxis
               type="category"
@@ -110,7 +106,7 @@ export default function TopSellingChart() {
             <Tooltip
               cursor={{ fill: "rgba(255,255,255,0.05)" }}
               contentStyle={{
-                background: "#171717",
+                background: "var(--color-ink-light)",
                 border: "1px solid rgba(255,255,255,0.15)",
                 borderRadius: 12,
                 color: "#fff",
@@ -118,7 +114,7 @@ export default function TopSellingChart() {
               }}
               labelStyle={{ color: "#fff", fontWeight: 700 }}
               formatter={(value, name) =>
-                name === "Facturación" ? [`AR$ ${formatPrice(Number(value))}`, name] : [value ?? 0, name]
+                name === "Facturación" ? [`${formatCurrency(Number(value))}`, name] : [value ?? 0, name]
               }
             />
             <Bar dataKey="revenue" name="Facturación" fill="hsl(45 100% 50%)" radius={[0, 6, 6, 0]} maxBarSize={24} />

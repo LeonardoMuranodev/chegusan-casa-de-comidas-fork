@@ -33,6 +33,8 @@ export function useCreateUser() {
       api.post<{ data: AdminUser }>("/admin/users", payload).then((response) => response.data.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["users"] });
+      qc.invalidateQueries({ queryKey: ["branches"] });
+      qc.invalidateQueries({ queryKey: ["public-branches"] });
     },
   });
 }
@@ -56,38 +58,5 @@ export function useRoles() {
     queryFn: () =>
       api.get<{ data: Role[] }>("/admin/roles").then((response) => response.data.data),
     staleTime: 60_000,
-  });
-}
-
-export function useCreateRole() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: { name: string }) =>
-      api.post<{ data: Role }>("/admin/roles", payload).then((response) => response.data.data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["roles"] });
-    },
-  });
-}
-
-export function useUpdateRole() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) =>
-      api.patch<{ data: Role }>(`/admin/roles/${id}`, { name }).then((response) => response.data.data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["roles"] });
-    },
-  });
-}
-
-export function useDeleteRole() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) =>
-      api.delete(`/admin/roles/${id}`).then(() => undefined),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["roles"] });
-    },
   });
 }

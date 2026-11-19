@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import {
-  CLIENT_CANCELLABLE_STATUSES,
-  ORDER_STATUS_TRANSITIONS,
-  ORDER_STATUSES,
-} from "./orders";
 import type { PedidoEstado } from "../types/pedido";
 
 /**
@@ -25,6 +20,14 @@ export interface OrderStatusDto {
   isCancellation: boolean;
   clientCancellable: boolean;
   isActive: boolean;
+  /** Estado en el que nacen los pedidos nuevos. */
+  isInitial: boolean;
+  /** Estado que cuenta como entrega completada en reportes. */
+  isCompleted: boolean;
+  /** Estado que recalcula el ETA al salir a la calle. */
+  triggersDeliveryEta: boolean;
+  /** Borrado lógico: no se ofrece, pero resuelve pedidos e historiales viejos. */
+  isArchived: boolean;
   /** Nombres de los estados alcanzables desde este. */
   transitions: string[];
 }
@@ -33,26 +36,140 @@ export interface OrderStatusDto {
 export interface AdminOrderStatusDto extends OrderStatusDto {
   countsAsSale: boolean;
   isSystem: boolean;
+  archivedAt: string | null;
+  /** Referencias actuales a este estado (pedidos e historial). */
+  usage?: { orders: number; histories: number };
 }
 
 /**
- * Catálogo por defecto: replica los 8 estados históricos. Es el fallback para
- * cuando el backend no responde (tests, red caída) o devuelve lista vacía, y
- * garantiza que la UI se comporte igual que antes de la configuración dinámica.
+ * Catálogo por defecto: replica los 8 estados históricos y es la ÚNICA
+ * definición de estados del frontend. El catálogo real siempre viene de
+ * `GET /api/order-statuses`; este fallback cubre tests, red caída o respuesta
+ * vacía para que la UI se comporte igual que antes de la configuración
+ * dinámica.
  */
-export const FALLBACK_ORDER_STATUSES: OrderStatusDto[] = ORDER_STATUSES.map(
-  (name, index) => ({
-    id: `fallback-${index}`,
-    name,
+export const FALLBACK_ORDER_STATUSES: OrderStatusDto[] = [
+  {
+    id: "fallback-0",
+    name: "Pendiente",
     color: null,
-    sortOrder: index,
-    isTerminal: (ORDER_STATUS_TRANSITIONS[name] ?? []).length === 0,
-    isCancellation: name === "Cancelado",
-    clientCancellable: CLIENT_CANCELLABLE_STATUSES.includes(name),
+    sortOrder: 0,
+    isTerminal: false,
+    isCancellation: false,
+    clientCancellable: true,
     isActive: true,
-    transitions: ORDER_STATUS_TRANSITIONS[name] ?? [],
-  }),
-);
+    isInitial: true,
+    isCompleted: false,
+    triggersDeliveryEta: false,
+    isArchived: false,
+    transitions: ["Confirmado", "Cancelado"],
+  },
+  {
+    id: "fallback-1",
+    name: "Confirmado",
+    color: null,
+    sortOrder: 1,
+    isTerminal: false,
+    isCancellation: false,
+    clientCancellable: true,
+    isActive: true,
+    isInitial: false,
+    isCompleted: false,
+    triggersDeliveryEta: false,
+    isArchived: false,
+    transitions: ["En preparación", "Cancelado"],
+  },
+  {
+    id: "fallback-2",
+    name: "En preparación",
+    color: null,
+    sortOrder: 2,
+    isTerminal: false,
+    isCancellation: false,
+    clientCancellable: false,
+    isActive: true,
+    isInitial: false,
+    isCompleted: false,
+    triggersDeliveryEta: false,
+    isArchived: false,
+    transitions: ["Listo para entregar", "Cancelado"],
+  },
+  {
+    id: "fallback-3",
+    name: "Listo para entregar",
+    color: null,
+    sortOrder: 3,
+    isTerminal: false,
+    isCancellation: false,
+    clientCancellable: false,
+    isActive: true,
+    isInitial: false,
+    isCompleted: false,
+    triggersDeliveryEta: false,
+    isArchived: false,
+    transitions: ["Despachado", "Cancelado"],
+  },
+  {
+    id: "fallback-4",
+    name: "Despachado",
+    color: null,
+    sortOrder: 4,
+    isTerminal: false,
+    isCancellation: false,
+    clientCancellable: false,
+    isActive: true,
+    isInitial: false,
+    isCompleted: false,
+    triggersDeliveryEta: false,
+    isArchived: false,
+    transitions: ["En camino", "Cancelado"],
+  },
+  {
+    id: "fallback-5",
+    name: "En camino",
+    color: null,
+    sortOrder: 5,
+    isTerminal: false,
+    isCancellation: false,
+    clientCancellable: false,
+    isActive: true,
+    isInitial: false,
+    isCompleted: false,
+    triggersDeliveryEta: true,
+    isArchived: false,
+    transitions: ["Entregado"],
+  },
+  {
+    id: "fallback-6",
+    name: "Entregado",
+    color: null,
+    sortOrder: 6,
+    isTerminal: true,
+    isCancellation: false,
+    clientCancellable: false,
+    isActive: true,
+    isInitial: false,
+    isCompleted: true,
+    triggersDeliveryEta: false,
+    isArchived: false,
+    transitions: [],
+  },
+  {
+    id: "fallback-7",
+    name: "Cancelado",
+    color: null,
+    sortOrder: 7,
+    isTerminal: true,
+    isCancellation: true,
+    clientCancellable: false,
+    isActive: true,
+    isInitial: false,
+    isCompleted: false,
+    triggersDeliveryEta: false,
+    isArchived: false,
+    transitions: [],
+  },
+];
 
 const toDto = (raw: Record<string, unknown>): OrderStatusDto => ({
   id: String(raw.id),
@@ -63,16 +180,34 @@ const toDto = (raw: Record<string, unknown>): OrderStatusDto => ({
   isCancellation: Boolean(raw.isCancellation),
   clientCancellable: Boolean(raw.clientCancellable),
   isActive: Boolean(raw.isActive),
+  isInitial: Boolean(raw.isInitial),
+  isCompleted: Boolean(raw.isCompleted),
+  triggersDeliveryEta: Boolean(raw.triggersDeliveryEta),
+  isArchived: Boolean(raw.isArchived),
   transitions: Array.isArray(raw.transitions)
     ? (raw.transitions as string[]).map(String)
     : [],
 });
 
-const toAdminDto = (raw: Record<string, unknown>): AdminOrderStatusDto => ({
-  ...toDto(raw),
-  countsAsSale: Boolean(raw.countsAsSale),
-  isSystem: Boolean(raw.isSystem),
-});
+const toAdminDto = (raw: Record<string, unknown>): AdminOrderStatusDto => {
+  const usage = raw.usage as
+    | { orders?: unknown; histories?: unknown }
+    | undefined;
+  return {
+    ...toDto(raw),
+    countsAsSale: Boolean(raw.countsAsSale),
+    isSystem: Boolean(raw.isSystem),
+    archivedAt: (raw.archivedAt as string | null) ?? null,
+    ...(usage
+      ? {
+          usage: {
+            orders: Number(usage.orders ?? 0),
+            histories: Number(usage.histories ?? 0),
+          },
+        }
+      : {}),
+  };
+};
 
 /**
  * Catálogo público de estados. Nunca falla: si el request no responde o la
@@ -127,9 +262,15 @@ export const getFlowEstados = (
   statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
 ): PedidoEstado[] =>
   statuses
-    .filter((s) => s.isActive && !s.isCancellation)
+    .filter((s) => s.isActive && !s.isArchived && !s.isCancellation)
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((s) => s.name);
+
+/** Estados que disparan el ETA al entrar en ellos. */
+export const getDeliveryEtaEstados = (
+  statuses: OrderStatusDto[] = FALLBACK_ORDER_STATUSES,
+): string[] =>
+  statuses.filter((s) => s.triggersDeliveryEta).map((s) => s.name);
 
 export const isTerminalEstado = (
   name: string,
@@ -250,6 +391,9 @@ export interface OrderStatusPayload {
   countsAsSale?: boolean;
   clientCancellable?: boolean;
   isActive?: boolean;
+  isInitial?: boolean;
+  isCompleted?: boolean;
+  triggersDeliveryEta?: boolean;
   transitions?: string[];
 }
 
@@ -307,6 +451,20 @@ export function useDeleteOrderStatusConfig() {
   return useMutation({
     mutationFn: (id: string) =>
       api.delete(`/admin/order-statuses/${id}`),
+    onSuccess: () => invalidateCatalog(qc),
+  });
+}
+
+/** Restaura un estado archivado (borrado lógico reversible). */
+export function useRestoreOrderStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api
+        .post<{ data: AdminOrderStatusDto }>(
+          `/admin/order-statuses/${id}/restore`,
+        )
+        .then((response) => response.data.data),
     onSuccess: () => invalidateCatalog(qc),
   });
 }

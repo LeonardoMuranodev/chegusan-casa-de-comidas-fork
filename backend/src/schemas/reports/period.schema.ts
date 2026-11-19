@@ -17,4 +17,5 @@ export type PeriodQuery = {
   period?: 'day' | 'week' | 'month';
   month?: string;
   week?: number;
+  branchId?: string;
 };

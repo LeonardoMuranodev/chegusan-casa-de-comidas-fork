@@ -46,6 +46,7 @@ export const createBranchSchema = z.object({
     .optional()
     .nullable(),
   isActive: z.boolean().optional().default(true),
+  regionalAdminId: z.string().uuid(uuidMessage).nullable().optional(),
   schedules: schedulesArraySchema,
 });
 
@@ -63,6 +64,7 @@ export const updateBranchSchema = z.object({
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
   isActive: z.boolean().optional(),
+  regionalAdminId: z.string().uuid(uuidMessage).nullable().optional(),
   schedules: schedulesArraySchema.optional(),
 });
 
@@ -74,6 +76,10 @@ export const branchQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   isActive: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+  withoutRegionalAdmin: z
     .enum(['true', 'false'])
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),

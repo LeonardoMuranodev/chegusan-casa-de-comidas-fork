@@ -3,9 +3,11 @@ import { useSearchParams } from "react-router-dom";
 import { Pencil, ToggleLeft, ToggleRight, UserPlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useModal } from "../../context/ModalContext";
+import { useConfirm } from "../../hooks/useConfirm";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import ErrorState from "../../components/ui/ErrorState";
+import EmptyState from "../../components/ui/EmptyState";
 import { InputSearch } from "../../components/ui/InputSearch";
 import { InputSelect } from "../../components/ui/InputSelect";
 import Pagination from "../../components/ui/Pagination";
@@ -32,7 +34,8 @@ const STATUS_FILTERS = [
 export default function AdminUsuariosPage() {
   const { user: currentUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { confirm, alert } = useModal();
+  const { alert } = useModal();
+  const { confirmAction } = useConfirm();
 
   const page = Number(searchParams.get("page")) || 1;
   const limit = Number(searchParams.get("limit")) || 20;
@@ -100,7 +103,7 @@ export default function AdminUsuariosPage() {
       );
       return;
     }
-    const ok = await confirm({
+    const ok = await confirmAction({
       title: "Desactivar usuario",
       message: `¿Seguro que querés desactivar a ${target.name}? No podrá iniciar sesión hasta que lo vuelvas a activar.`,
       confirmLabel: "Desactivar",
@@ -125,6 +128,7 @@ export default function AdminUsuariosPage() {
   const getRoleName = (roleName: string) => {
     const map: Record<string, string> = {
       administrador: "Admin",
+      "administrador regional": "Admin Regional",
       usuario: "Usuario",
     };
     return map[roleName] || roleName;
@@ -210,14 +214,12 @@ export default function AdminUsuariosPage() {
             />
           </div>
         ) : !data?.data.length ? (
-          <div role="status" className="p-8 text-center text-cream/40 text-sm font-bold">
-            No hay usuarios para mostrar.
-          </div>
+          <EmptyState title="No hay usuarios para mostrar." />
         ) : (
           <div role="table" aria-label="Usuarios">
             <div
               role="row"
-              className="hidden md:grid grid-cols-[1.2fr_1.6fr_0.7fr_0.8fr_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+              className="hidden md:grid grid-cols-[1.2fr_1.6fr_0.7fr_0.8fr_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
             >
               <span role="columnheader">Nombre</span>
               <span role="columnheader">Email</span>
@@ -232,7 +234,7 @@ export default function AdminUsuariosPage() {
                 <div
                   key={user.id}
                   role="row"
-                  className="grid grid-cols-[auto_1fr] md:grid-cols-[1.2fr_1.6fr_0.7fr_0.8fr_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+                  className="grid grid-cols-[auto_1fr] md:grid-cols-[1.2fr_1.6fr_0.7fr_0.8fr_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
                 >
                   <div role="cell" className="flex items-center justify-between gap-2 min-w-0 col-span-2 md:col-span-1">
                     <span className="text-sm font-semibold truncate">
@@ -251,7 +253,7 @@ export default function AdminUsuariosPage() {
                   >
                     {user.email}
                   </div>
-                  <div role="cell">
+                  <div role="cell" className="flex flex-col items-start gap-1 min-w-0">
                     <Badge
                       variant={
                         user.role.name === "administrador"
@@ -261,6 +263,14 @@ export default function AdminUsuariosPage() {
                     >
                       {getRoleName(user.role.name)}
                     </Badge>
+                    {user.role.name === "administrador regional" && user.branch?.name && (
+                      <span
+                        className="text-xs text-cream/70 font-medium truncate max-w-full"
+                        title={`Sucursal: ${user.branch.name}`}
+                      >
+                        {user.branch.name}
+                      </span>
+                    )}
                   </div>
                   <div role="cell" className="hidden md:block">
                     <Badge variant={getStatusVariant(user.isActive)}>

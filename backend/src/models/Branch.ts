@@ -1,6 +1,8 @@
 import { DataTypes, Model } from "sequelize";
 import { sequelize } from "../config/database";
 import { decimalGetter } from "../utils/decimalGetter";
+import type { BranchSchedule } from "./BranchSchedule";
+import type { User } from "./User";
 
 export class Branch extends Model {
   declare id: string;
@@ -14,6 +16,11 @@ export class Branch extends Model {
   declare latitude: number | null;
   declare longitude: number | null;
   declare isActive: boolean;
+  declare regionalAdminId: string | null;
+  /** Asociación `belongsTo` cargada con `include: [{ as: 'regionalAdmin' }]`. */
+  declare regionalAdmin?: User;
+  /** Asociación `hasMany` cargada con `include: [{ as: 'schedules' }]`. */
+  declare schedules?: BranchSchedule[];
   declare readonly createdAt: Date;
   declare readonly updatedAt: Date;
   declare deletedAt: Date | null;
@@ -78,6 +85,14 @@ Branch.init(
       allowNull: false,
       defaultValue: true,
       field: "is_active",
+    },
+    regionalAdminId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      field: "regional_admin_id",
+      references: { model: "usuarios", key: "id" },
+      onUpdate: "CASCADE",
+      onDelete: "SET NULL",
     },
     deletedAt: {
       type: DataTypes.DATE,

@@ -11,6 +11,7 @@ import {
   Role,
   User,
 } from '../models/index';
+import { createTestSettings } from './testSettings';
 
 const BRANCH_A_ID = '11111111-1111-1111-1111-111111111111';
 const BRANCH_B_ID = '22222222-2222-2222-2222-222222222222';
@@ -24,6 +25,7 @@ let sodaId: string;
 describe('Branch Stock Management & Smart Routing Tests', () => {
   beforeAll(async () => {
     await sequelize.sync({ force: true });
+    await createTestSettings();
 
     // 1. Branches:
     // Branch A en Centro (-34.6037, -58.3816)
@@ -301,7 +303,6 @@ describe('Branch Stock Management & Smart Routing Tests', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.data.branchId).toBe(BRANCH_A_ID);
-
       // Verificar que se descontó el stock en Branch A
       const bpPizzaA = await BranchProduct.findOne({
         where: { branchId: BRANCH_A_ID, productId: pizzaId },
@@ -410,7 +411,8 @@ describe('Branch Stock Management & Smart Routing Tests', () => {
       // Cancelar pedido
       const cancelRes = await request(app)
         .patch(`/api/orders/${orderId}/cancel`)
-        .set('Cookie', clientCookie);
+        .set('Cookie', clientCookie)
+        .send({ reason: 'Motivo de cancelación de prueba' });
 
       expect(cancelRes.status).toBe(200);
 

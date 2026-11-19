@@ -44,7 +44,6 @@ const createOrderWith = async (
     productId,
     quantity,
     unitPrice,
-    observations: null,
   });
 
   return order;

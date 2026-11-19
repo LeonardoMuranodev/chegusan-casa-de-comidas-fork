@@ -6,11 +6,13 @@ import Badge from "../../components/ui/Badge";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import Button from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import { InputTextarea } from "../../components/ui/InputTextarea";
 import SectionHeader from "../../components/ui/SectionHeader";
 import { useAuth } from "../../context/AuthContext";
 import { ApiError, getErrorMessage } from "../../services/api";
 import * as authService from "../../services/auth";
+import { getRoleLabel, isGlobalAdmin } from "../../utils/roles";
 import {
   updateProfileSchema,
   type ProfileFormData,
@@ -24,6 +26,7 @@ export default function AdminProfilePage() {
   const {
     register,
     handleSubmit,
+    watch,
     setValue,
     setError,
     reset,
@@ -99,15 +102,20 @@ export default function AdminProfilePage() {
 
   if (!user) return null;
 
-  const roleName = user.rol === "administrador" ? "Admin" : "Usuario";
+  const roleName = getRoleLabel(user.rol);
+  const canManageUsers = isGlobalAdmin(user.rol);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <Breadcrumb
-        items={[
-          { label: "Usuarios", to: "/admin/usuarios" },
-          { label: "Mi perfil" },
-        ]}
+        items={
+          canManageUsers
+            ? [
+                { label: "Usuarios", to: "/admin/usuarios" },
+                { label: "Mi perfil" },
+              ]
+            : [{ label: "Mi perfil" }]
+        }
       />
 
       <div className="bg-cream/5 backdrop-blur-xl border border-cream/13 rounded-20 overflow-hidden">
@@ -220,14 +228,17 @@ export default function AdminProfilePage() {
             error={errors.bio?.message}
           />
 
-          <Input
+          <ImageUploadField
+            id="avatar_url"
             label="URL del avatar"
-            type="url"
-            autoComplete="url"
-            inputMode="url"
-            placeholder="https://ejemplo.com/avatar.jpg"
-            {...register("avatar_url")}
+            scope="avatars"
+            allowEmpty
+            value={watch("avatar_url") ?? ""}
+            onChange={(value) =>
+              setValue("avatar_url", value, { shouldValidate: true })
+            }
             error={errors.avatar_url?.message}
+            placeholder="https://ejemplo.com/avatar.jpg"
           />
 
           <div className="flex gap-3 pt-2">

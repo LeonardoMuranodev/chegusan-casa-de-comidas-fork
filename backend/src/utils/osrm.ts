@@ -1,34 +1,13 @@
 import { logger } from './logger';
+import { buildOsrmConfig, type OsrmConfig } from '../config/env';
+
+export type { OsrmConfig } from '../config/env';
 
 // Config centralizada para no hardcodear el servidor OSRM.
 // Con el servidor público de demo no se toca infra; para self-hosted
 // alcanza con cambiar OSRM_BASE_URL (p.ej. http://osrm:5000).
-export interface OsrmConfig {
-  baseUrl: string;
-  profile: string;
-  timeoutMs: number;
-  enabled: boolean;
-  topCandidates: number;
-  haversineFallbackEnabled: boolean;
-  fallbackSpeedKmh: number;
-}
-
 export function getOsrmConfig(): OsrmConfig {
-  const timeoutRaw = Number.parseInt(process.env.OSRM_TIMEOUT_MS ?? '2000', 10);
-  const topRaw = Number.parseInt(process.env.OSRM_TOP_CANDIDATES ?? '5', 10);
-  const speedRaw = Number.parseFloat(process.env.OSRM_FALLBACK_SPEED_KMH ?? '30');
-  return {
-    baseUrl: (process.env.OSRM_BASE_URL || 'https://router.project-osrm.org').replace(/\/+$/, ''),
-    profile: process.env.OSRM_PROFILE || 'driving',
-    timeoutMs: Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? timeoutRaw : 2000,
-    enabled: (process.env.OSRM_ENABLED ?? 'true').toLowerCase() !== 'false',
-    topCandidates:
-      Number.isFinite(topRaw) && topRaw >= 2 ? topRaw : 5,
-    haversineFallbackEnabled:
-      (process.env.OSRM_HAVERSINE_FALLBACK ?? 'true').toLowerCase() !== 'false',
-    fallbackSpeedKmh:
-      Number.isFinite(speedRaw) && speedRaw > 0 ? speedRaw : 30,
-  };
+  return buildOsrmConfig(process.env);
 }
 
 interface TableResponse {

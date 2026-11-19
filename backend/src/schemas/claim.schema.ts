@@ -48,6 +48,7 @@ export const claimQuerySchema = z.object({
   status: z.string().optional(),
   type: z.string().optional(),
   search: z.string().optional(),
+  branchId: z.string().uuid('El branchId debe ser un uuid válido.').optional(),
   limit: z.coerce.number().min(1).max(100).optional().default(20),
   offset: z.coerce.number().min(0).optional().default(0),
 });

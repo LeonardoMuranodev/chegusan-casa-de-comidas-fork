@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { login, logout, me, refresh, register, forgotPassword, resetPassword, getSocketToken } from '../controllers/auth.controller';
-import { requireAuth, checkDuplicateEmail, verifyLoginCredentials, requireRefreshToken, checkUserExistsById } from '../middlewares/auth.middleware';
+import { requireAuth, checkDuplicateEmail, verifyLoginCredentials, requireRefreshToken, checkUserExistsById, type AuthRequest } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate';
 import { loginSchema, registerSchema, updateProfileSchema, changePasswordSchema } from '../schemas/auth.schema';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -116,7 +116,7 @@ router.get('/socket-token', requireAuth, asyncHandler(getSocketToken));
  *       200:
  *         description: Perfil actualizado exitosamente
  */
-router.patch('/profile', requireAuth, asyncHandler(checkUserExistsById), validate(updateProfileSchema), asyncHandler((req, res) => import('../controllers/auth.controller').then(c => c.updateProfile(req as any, res))));
+router.patch('/profile', requireAuth, asyncHandler(checkUserExistsById), validate(updateProfileSchema), asyncHandler((req, res) => import('../controllers/auth.controller').then(c => c.updateProfile(req as AuthRequest, res))));
 
 /**
  * @swagger
@@ -130,7 +130,7 @@ router.patch('/profile', requireAuth, asyncHandler(checkUserExistsById), validat
  *       200:
  *         description: Contraseña cambiada exitosamente
  */
-router.patch('/password', requireAuth, asyncHandler(checkUserExistsById), validate(changePasswordSchema), asyncHandler((req, res) => import('../controllers/auth.controller').then(c => c.changePassword(req as any, res))));
+router.patch('/password', requireAuth, asyncHandler(checkUserExistsById), validate(changePasswordSchema), asyncHandler((req, res) => import('../controllers/auth.controller').then(c => c.changePassword(req as AuthRequest, res))));
 
 /**
  * @swagger
@@ -144,7 +144,7 @@ router.patch('/password', requireAuth, asyncHandler(checkUserExistsById), valida
  *       200:
  *         description: Cuenta eliminada
  */
-router.delete('/account', requireAuth, asyncHandler(checkUserExistsById), asyncHandler((req, res) => import('../controllers/auth.controller').then(c => c.deleteAccount(req as any, res))));
+router.delete('/account', requireAuth, asyncHandler(checkUserExistsById), asyncHandler((req, res) => import('../controllers/auth.controller').then(c => c.deleteAccount(req as AuthRequest, res))));
 
 /**
  * @swagger

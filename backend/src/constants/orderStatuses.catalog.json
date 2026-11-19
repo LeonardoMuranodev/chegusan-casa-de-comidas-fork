@@ -1,0 +1,113 @@
+{
+  "statuses": [
+    {
+      "name": "Pendiente",
+      "color": "#6B7280",
+      "sortOrder": 0,
+      "isTerminal": false,
+      "isCancellation": false,
+      "countsAsSale": true,
+      "clientCancellable": true,
+      "isInitial": true,
+      "isCompleted": false,
+      "triggersDeliveryEta": false
+    },
+    {
+      "name": "Confirmado",
+      "color": "#3B82F6",
+      "sortOrder": 1,
+      "isTerminal": false,
+      "isCancellation": false,
+      "countsAsSale": true,
+      "clientCancellable": true,
+      "isInitial": false,
+      "isCompleted": false,
+      "triggersDeliveryEta": false
+    },
+    {
+      "name": "En preparación",
+      "color": "#FCD34D",
+      "sortOrder": 2,
+      "isTerminal": false,
+      "isCancellation": false,
+      "countsAsSale": true,
+      "clientCancellable": false,
+      "isInitial": false,
+      "isCompleted": false,
+      "triggersDeliveryEta": false
+    },
+    {
+      "name": "Listo para entregar",
+      "color": "#8B5CF6",
+      "sortOrder": 3,
+      "isTerminal": false,
+      "isCancellation": false,
+      "countsAsSale": true,
+      "clientCancellable": false,
+      "isInitial": false,
+      "isCompleted": false,
+      "triggersDeliveryEta": false
+    },
+    {
+      "name": "Despachado",
+      "color": "#0D9488",
+      "sortOrder": 4,
+      "isTerminal": false,
+      "isCancellation": false,
+      "countsAsSale": true,
+      "clientCancellable": false,
+      "isInitial": false,
+      "isCompleted": false,
+      "triggersDeliveryEta": false
+    },
+    {
+      "name": "En camino",
+      "color": "#6366F1",
+      "sortOrder": 5,
+      "isTerminal": false,
+      "isCancellation": false,
+      "countsAsSale": true,
+      "clientCancellable": false,
+      "isInitial": false,
+      "isCompleted": false,
+      "triggersDeliveryEta": true
+    },
+    {
+      "name": "Entregado",
+      "color": "#10B981",
+      "sortOrder": 6,
+      "isTerminal": true,
+      "isCancellation": false,
+      "countsAsSale": true,
+      "clientCancellable": false,
+      "isInitial": false,
+      "isCompleted": true,
+      "triggersDeliveryEta": false
+    },
+    {
+      "name": "Cancelado",
+      "color": "#F43F5E",
+      "sortOrder": 7,
+      "isTerminal": true,
+      "isCancellation": true,
+      "countsAsSale": false,
+      "clientCancellable": false,
+      "isInitial": false,
+      "isCompleted": false,
+      "triggersDeliveryEta": false
+    }
+  ],
+  "transitions": [
+    ["Pendiente", "Confirmado"],
+    ["Pendiente", "Cancelado"],
+    ["Confirmado", "En preparación"],
+    ["Confirmado", "Cancelado"],
+    ["En preparación", "Listo para entregar"],
+    ["En preparación", "Cancelado"],
+    ["Listo para entregar", "Despachado"],
+    ["Listo para entregar", "Cancelado"],
+    ["Despachado", "En camino"],
+    ["Despachado", "Cancelado"],
+    ["En camino", "Entregado"]
+  ]
+}

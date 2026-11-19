@@ -6,8 +6,7 @@ import bcrypt from 'bcryptjs';
 
 describe('Claim Controller Tests', () => {
   let userCookie: string;
-  let testUserId: string;
-  let testBranchId: string;
+  let branchId: string;
 
   beforeAll(async () => {
     await sequelize.sync({ force: true });
@@ -22,10 +21,10 @@ describe('Claim Controller Tests', () => {
       imageUrl: 'http://test.com/image.png', 
       isActive: true 
     });
-    testBranchId = branch.id;
+    branchId = branch.id;
 
     const hashedPassword = await bcrypt.hash('Password123!', 10);
-    const user = await User.create({
+    await User.create({
       first_name: 'Test',
       last_name: 'User',
       email: 'claimuser@example.com',
@@ -35,7 +34,6 @@ describe('Claim Controller Tests', () => {
       roleId: role.id,
       branchId: branch.id,
     });
-    testUserId = user.id;
 
     // Login to get cookie
     const loginRes = await request(app).post('/api/auth/login').send({
@@ -60,6 +58,7 @@ describe('Claim Controller Tests', () => {
       expect(response.status).toBe(201);
       expect(response.body).toHaveProperty('claim');
       expect(response.body.claim.subject).toBe('Pedido frío');
+      expect(response.body.claim.branchId).toBe(branchId);
     });
 
     it('should fail if missing required fields', async () => {

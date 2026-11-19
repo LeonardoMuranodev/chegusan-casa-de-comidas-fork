@@ -1,35 +1,29 @@
-import { useState } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useOrdersByStatus } from '../../../../services/reports/orders';
-import PeriodSelector, {
-  currentMonth,
-  currentWeek,
-  periodDescription,
-  type ReportPeriod,
-} from '../shared/PeriodSelector';
-import ReportChartShell from '../shared/ReportChartShell';
-
-function truncateName(name: string) {
-  return name.length > 20 ? `${name.slice(0, 20)}…` : name;
-}
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { useOrdersByStatus } from "../../../../services/reports/orders";
+import PeriodSelector, { periodDescription } from "../shared/PeriodSelector";
+import ReportChartShell from "../shared/ReportChartShell";
+import { useReportPeriodParams } from "../shared/useReportPeriodParams";
+import { buildOrdersByStatusRows } from "./ordersChartsShared";
 
 export default function OrdersByStatusChart() {
-  const [period, setPeriod] = useState<ReportPeriod>('month');
-  const [month, setMonth] = useState(currentMonth);
-  const [week, setWeek] = useState(currentWeek);
+  const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
+    useReportPeriodParams();
 
   const { data, isLoading, isError } = useOrdersByStatus({
     period,
-    month: period === 'day' ? undefined : month,
-    week: period === 'week' ? week : undefined,
+    month: period === "day" ? undefined : month,
+    week: period === "week" ? week : undefined,
   });
 
-  const rows = (data?.data ?? []).map((item: any) => ({
-    name: truncateName(item.status),
-    fullName: item.status,
-    count: item.count,
-    percentage: item.percentage,
-  }));
+  const rows = buildOrdersByStatusRows(data?.data);
   const label = periodDescription(period, month, week);
 
   return (
@@ -48,9 +42,9 @@ export default function OrdersByStatusChart() {
           period={period}
           month={month}
           week={week}
-          onPeriodChange={setPeriod}
-          onMonthChange={setMonth}
-          onWeekChange={setWeek}
+          onPeriodChange={onPeriodChange}
+          onMonthChange={onMonthChange}
+          onWeekChange={onWeekChange}
           label="de pedidos por estado"
         />
       </div>
@@ -82,7 +76,7 @@ export default function OrdersByStatusChart() {
             <Tooltip
               cursor={{ fill: 'rgba(255,255,255,0.05)' }}
               contentStyle={{
-                background: '#171717',
+                background: 'var(--color-ink-light)',
                 border: '1px solid rgba(255,255,255,0.15)',
                 borderRadius: 12,
                 color: '#fff',

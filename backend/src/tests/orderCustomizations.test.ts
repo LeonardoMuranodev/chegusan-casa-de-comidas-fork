@@ -3,6 +3,7 @@ import request from 'supertest';
 import { app } from '../index';
 import { sequelize, User, Role, Branch, Category, Product } from '../models/index';
 import bcrypt from 'bcryptjs';
+import { createTestSettings } from './testSettings';
 
 describe('Order Customizations Tests', () => {
   let userCookie: string;
@@ -38,6 +39,7 @@ describe('Order Customizations Tests', () => {
 
   beforeAll(async () => {
     await sequelize.sync({ force: true });
+    await createTestSettings();
 
     const hashedPassword = await bcrypt.hash('Password123!', 10);
     const branch = await Branch.create({
@@ -258,7 +260,7 @@ describe('Order Customizations Tests', () => {
     it('mantene líneas independientes para el mismo producto con configuraciones distintas', async () => {
       const response = await createOrder([
         { productId: burgerId, quantity: 1, optionIds: [grandeOptionId, clasicoOptionId] },
-        { productId: burgerId, quantity: 1, optionIds: [chicoOptionId, pancetaOptionId] },
+        { productId: burgerId, quantity: 1, optionIds: [chicoOptionId, clasicoOptionId, pancetaOptionId] },
       ]);
 
       expect(response.status).toBe(201);
@@ -372,8 +374,12 @@ describe('Order Customizations Tests', () => {
         });
       expect(disable.status).toBe(200);
 
+      const disabledMuzza = (disable.body.data.options as { id: string; name: string }[]).find(
+        (option) => option.name === 'Muzzarella',
+      )!;
+
       const response = await createOrder([
-        { productId: pizzaId, quantity: 1, optionIds: [muzzaOptionId] },
+        { productId: pizzaId, quantity: 1, optionIds: [disabledMuzza.id] },
       ]);
 
       expect(response.status).toBe(400);

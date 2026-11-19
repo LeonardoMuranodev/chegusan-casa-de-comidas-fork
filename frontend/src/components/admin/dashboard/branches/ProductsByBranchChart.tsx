@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useBranchProducts } from "../../../../services/reports/branches";
-import { useBranches } from "../../../../services/branches";
+import { useReportBranchScope } from "../shared/useReportBranchScope";
 import PeriodSelector, {
   currentMonth,
   currentWeek,
@@ -10,16 +10,9 @@ import PeriodSelector, {
 } from "../shared/PeriodSelector";
 import ReportChartShell from "../shared/ReportChartShell";
 import ReportSelect from "../shared/ReportSelect";
+import { truncateName } from "../../../../utils/format";
 
 const PAGE_LIMIT = 8;
-
-function truncateName(name: string) {
-  return name.length > 22 ? `${name.slice(0, 22)}…` : name;
-}
-
-function truncateLine(text: string, max = 20) {
-  return text.length > max ? `${text.slice(0, max)}…` : text;
-}
 
 interface CompareRow {
   branch: string;
@@ -38,22 +31,27 @@ function CompareTick(props: { x?: number | string; y?: number | string; index?: 
   const numY = typeof y === "number" ? y : 0;
   return (
     <text x={numX} y={numY} textAnchor="end" fill="rgba(255,255,255,0.7)" fontSize={11}>
-      <tspan x={numX} dy="-0.35em">{truncateLine(row.branch)}</tspan>
-      <tspan x={numX} dy="1.25em">{truncateLine(row.product)}</tspan>
+      <tspan x={numX} dy="-0.35em">{truncateName(row.branch, 20)}</tspan>
+      <tspan x={numX} dy="1.25em">{truncateName(row.product, 20)}</tspan>
     </text>
   );
 }
 
 export default function ProductsByBranchChart() {
   const [mode, setMode] = useState<"branch" | "compare">("branch");
-  const [branchId, setBranchId] = useState<string>("");
   const [period, setPeriod] = useState<ReportPeriod>("month");
   const [month, setMonth] = useState(currentMonth);
   const [week, setWeek] = useState(currentWeek);
 
-  const { data: branches } = useBranches({ page: 1, limit: 100 });
-  const branchOptions = branches?.data ?? [];
-  const effectiveBranchId = mode === "branch" ? branchId || branchOptions[0]?.id : undefined;
+  const {
+    branches: branchOptions,
+    setBranchId,
+    isRegional,
+    queryBranchId,
+  } = useReportBranchScope();
+  const resolvedMode = isRegional ? "branch" : mode;
+  const effectiveBranchId =
+    resolvedMode === "branch" ? queryBranchId ?? branchOptions[0]?.id : undefined;
 
   const { data, isLoading, isError } = useBranchProducts({
     branchId: effectiveBranchId,
@@ -66,9 +64,9 @@ export default function ProductsByBranchChart() {
 
   const rows = (data?.data ?? []).map((item) => ({
     name:
-      mode === "compare"
+      resolvedMode === "compare"
         ? `${item.branchName} · ${item.productName}`
-        : truncateName(item.productName),
+        : truncateName(item.productName, 22),
     branch: item.branchName,
     product: item.productName,
     unitsSold: item.unitsSold,
@@ -80,7 +78,7 @@ export default function ProductsByBranchChart() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-cream/60">
-          {mode === "branch" ? (
+          {resolvedMode === "branch" ? (
             <>
               Productos más vendidos por unidades en{" "}
               <strong className="text-cream">
@@ -96,34 +94,36 @@ export default function ProductsByBranchChart() {
           )}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="flex items-center gap-1 rounded-full bg-white/10 border-1.5 border-cream/15 p-1"
-            role="group"
-            aria-label="Modo de productos por sucursal"
-          >
-            {(
-              [
-                { id: "branch", label: "Por sucursal" },
-                { id: "compare", label: "Comparativa" },
-              ] as const
-            ).map(({ id, label: modeLabel }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={id === mode}
-                onClick={() => setMode(id)}
-                className={[
-                  "rounded-full px-3 py-1 text-xs font-bold transition-colors",
-                  id === mode
-                    ? "bg-brand text-white shadow"
-                    : "text-cream/70 hover:text-cream hover:bg-white/5",
-                ].join(" ")}
-              >
-                {modeLabel}
-              </button>
-            ))}
-          </div>
-          {mode === "branch" && (
+          {!isRegional && (
+            <div
+              className="flex items-center gap-1 rounded-full bg-white/10 border-1.5 border-cream/15 p-1"
+              role="group"
+              aria-label="Modo de productos por sucursal"
+            >
+              {(
+                [
+                  { id: "branch", label: "Por sucursal" },
+                  { id: "compare", label: "Comparativa" },
+                ] as const
+              ).map(({ id, label: modeLabel }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={id === mode}
+                  onClick={() => setMode(id)}
+                  className={[
+                    "rounded-full px-3 py-1 text-xs font-bold transition-colors",
+                    id === mode
+                      ? "bg-brand text-white shadow"
+                      : "text-cream/70 hover:text-cream hover:bg-white/5",
+                  ].join(" ")}
+                >
+                  {modeLabel}
+                </button>
+              ))}
+            </div>
+          )}
+          {resolvedMode === "branch" && !isRegional && (
             <ReportSelect
               label="Sucursal"
               ariaLabel="Seleccionar sucursal de productos vendidos"
@@ -147,7 +147,7 @@ export default function ProductsByBranchChart() {
         isLoading={isLoading}
         isError={isError}
         isEmpty={rows.length === 0}
-        emptyMessage={`No hay ventas registradas en ${label}${mode === "branch" ? " para esta sucursal." : "."}`}
+        emptyMessage={`No hay ventas registradas en ${label}${resolvedMode === "branch" ? " para esta sucursal." : "."}`}
       >
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 16, left: 8, bottom: 4 }}>
@@ -166,7 +166,7 @@ export default function ProductsByBranchChart() {
               dataKey="name"
               width={100}
               tick={
-                mode === "compare" ? (
+                resolvedMode === "compare" ? (
                   <CompareTick rows={rows} />
                 ) : (
                   { fill: "rgba(255,255,255,0.7)", fontSize: 11 }
@@ -176,7 +176,7 @@ export default function ProductsByBranchChart() {
             <Tooltip
               cursor={{ fill: "rgba(255,255,255,0.05)" }}
               contentStyle={{
-                background: "#171717",
+                background: "var(--color-ink-light)",
                 border: "1px solid rgba(255,255,255,0.15)",
                 borderRadius: 12,
                 color: "#fff",

@@ -1,90 +1,168 @@
-import { useState } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useAvgDeliveryTime } from '../../../../services/reports/orders';
-import PeriodSelector, {
-  currentMonth,
-  currentWeek,
-  periodDescription,
-  type ReportPeriod,
-} from '../shared/PeriodSelector';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  useOrderStatusTimes,
+  type OrderStatusTimesResponse,
+} from '../../../../services/reports/orders';
+import PeriodSelector, { periodDescription } from '../shared/PeriodSelector';
 import ReportChartShell from '../shared/ReportChartShell';
+import { useAuth } from '../../../../context/AuthContext';
+import { isRegionalAdmin } from '../../../../utils/roles';
+import { useReportPeriodParams } from '../shared/useReportPeriodParams';
+import { truncateName } from '../../../../utils/format';
+
+export interface BranchTimingRow {
+  name: string;
+  fullName: string;
+  minutes: number;
+  formatted: string;
+  ordersCount: number;
+  isTotal: boolean;
+}
+
+const TOOLTIP_CONTENT_STYLE = {
+  background: 'var(--color-ink-light)',
+  border: '1px solid rgba(255,255,255,0.15)',
+  borderRadius: 12,
+  color: '#fff',
+  fontSize: 12,
+};
+
+const toMinutes = (seconds: number) => Math.round((seconds / 60) * 10) / 10;
+
+export function buildBranchRows(
+  data: OrderStatusTimesResponse | undefined,
+): BranchTimingRow[] {
+  if (!data) return [];
+
+  return [
+    {
+      name: 'Todas las sucursales',
+      fullName: 'Todas las sucursales',
+      minutes: toMinutes(data.totals.confirmedToDelivered.avgSeconds),
+      formatted: data.totals.confirmedToDelivered.avgFormatted,
+      ordersCount: data.totals.confirmedToDelivered.ordersCount,
+      isTotal: true,
+    },
+    ...data.branches.map((branch) => ({
+      name: truncateName(branch.branchName, 22),
+      fullName: branch.branchName,
+      minutes: toMinutes(branch.confirmedToDelivered.avgSeconds),
+      formatted: branch.confirmedToDelivered.avgFormatted,
+      ordersCount: branch.confirmedToDelivered.ordersCount,
+      isTotal: false,
+    })),
+  ];
+}
+
+function TimingTooltipFormatter(value: number, _name: string, props: { payload?: { formatted?: string } }) {
+  return [props.payload?.formatted ?? `${value} min`, 'Promedio'];
+}
 
 export default function AvgDeliveryTimeChart() {
-  const [period, setPeriod] = useState<ReportPeriod>('month');
-  const [month, setMonth] = useState(currentMonth);
-  const [week, setWeek] = useState(currentWeek);
+  const { user } = useAuth();
+  const isRegional = isRegionalAdmin(user?.rol);
+  const { period, month, week, onPeriodChange, onMonthChange, onWeekChange } =
+    useReportPeriodParams();
 
-  const { data, isLoading, isError } = useAvgDeliveryTime({
+  const { data, isLoading, isError } = useOrderStatusTimes({
     period,
     month: period === 'day' ? undefined : month,
     week: period === 'week' ? week : undefined,
   });
 
+  const branchRows = buildBranchRows(data);
+  const rows = isRegional
+    ? branchRows.filter((row) => !row.isTotal)
+    : branchRows;
   const label = periodDescription(period, month, week);
+  const branchHeight = Math.max(180, rows.length * 42 + 32);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-cream/60">
-          {data && data.ordersCount > 0 ? (
-            <>
-              Tiempo promedio de entrega en <strong className="text-cream">{label}</strong> ({data.ordersCount} pedidos entregados)
-            </>
-          ) : (
-            <>Tiempo promedio de entrega en <strong className="text-cream">{label}</strong>.</>
-          )}
+          Tiempo promedio de entrega {isRegional ? 'en tu sucursal' : 'por sucursal'} en{' '}
+          <strong className="text-cream">{label}</strong>
+          {data ? ` (${data.totals.ordersCount} pedidos entregados).` : '.'}
         </p>
         <PeriodSelector
           period={period}
           month={month}
           week={week}
-          onPeriodChange={setPeriod}
-          onMonthChange={setMonth}
-          onWeekChange={setWeek}
+          onPeriodChange={onPeriodChange}
+          onMonthChange={onMonthChange}
+          onWeekChange={onWeekChange}
           label="de tiempo de entrega"
         />
       </div>
+
       <ReportChartShell
         isLoading={isLoading}
         isError={isError}
-        isEmpty={!data || data.ordersCount === 0}
+        isEmpty={!data || data.totals.ordersCount === 0}
         emptyMessage={`No hay pedidos entregados en ${label}.`}
       >
-        {data && data.ordersCount > 0 && (
-          <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={[{ name: 'Promedio', value: data.avgSeconds }]} layout="vertical" margin={{ top: 4, right: 16, left: 8, bottom: 4 }}>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="rgba(255,255,255,0.08)"
-                horizontal={false}
-              />
-              <XAxis
-                type="number"
-                allowDecimals={false}
-                tick={{ fill: 'rgba(255,255,255,0.55)', fontSize: 11 }}
-                tickFormatter={(value) => String(value)}
-              />
-              <YAxis
-                type="category"
-                dataKey="name"
-                width={120}
-                tick={{ fill: 'rgba(255,255,255,0.7)', fontSize: 11 }}
-              />
-              <Tooltip
-                cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                contentStyle={{
-                  background: '#171717',
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  borderRadius: 12,
-                  color: '#fff',
-                  fontSize: 12,
-                }}
-                labelStyle={{ color: '#fff', fontWeight: 700 }}
-                formatter={(value: any) => (value !== undefined ? [`${Math.floor(value / 60)} min ${value % 60} seg`, 'Tiempo'] : ['', ''])}
-              />
-              <Bar dataKey="value" name="Tiempo" fill="hsl(45 100% 50%)" radius={[0, 6, 6, 0]} maxBarSize={24} />
-            </BarChart>
-          </ResponsiveContainer>
+        {data && (
+          <section className="flex flex-col gap-2">
+            <div>
+              <h3 className="font-display text-base font-bold text-cream">
+                {isRegional
+                  ? 'Confirmado → Entregado'
+                  : 'Confirmado → Entregado por sucursal'}
+              </h3>
+              {!isRegional && (
+                <p className="text-xs text-cream/50">
+                  La comparativa incluye todas las sucursales y el total
+                  ponderado.
+                </p>
+              )}
+            </div>
+            <ResponsiveContainer width="100%" height={branchHeight}>
+              <BarChart
+                data={rows}
+                layout="vertical"
+                margin={{ top: 4, right: 24, left: 8, bottom: 4 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="rgba(255,255,255,0.08)"
+                  horizontal={false}
+                />
+                <XAxis
+                  type="number"
+                  tick={{ fill: 'rgba(255,255,255,0.55)', fontSize: 11 }}
+                  tickFormatter={(value) => `${value} min`}
+                />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={170}
+                  tick={{ fill: 'rgba(255,255,255,0.7)', fontSize: 11 }}
+                />
+                <Tooltip
+                  cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                  contentStyle={TOOLTIP_CONTENT_STYLE}
+                  labelStyle={{ color: '#fff', fontWeight: 700 }}
+                  formatter={TimingTooltipFormatter as never}
+                />
+                <Bar
+                  dataKey="minutes"
+                  name="Promedio"
+                  fill="hsl(45 100% 50%)"
+                  radius={[0, 6, 6, 0]}
+                  maxBarSize={24}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </section>
         )}
       </ReportChartShell>
     </div>

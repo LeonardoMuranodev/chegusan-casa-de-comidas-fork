@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { usePromotionsTopRevenue } from '../../../../services/reports/promotions';
-import { useBranches } from '../../../../services/branches';
-import { formatPrice } from '../../../../utils/format';
+import { useReportBranchScope } from '../shared/useReportBranchScope';
+import { formatCurrency, formatCurrencyShort, truncateName } from '../../../../utils/format';
 import PeriodSelector, {
   currentMonth,
   currentWeek,
@@ -12,29 +12,28 @@ import PeriodSelector, {
 import ReportChartShell from '../shared/ReportChartShell';
 import ReportSelect from '../shared/ReportSelect';
 
-function truncateName(name: string) {
-  return name.length > 20 ? `${name.slice(0, 20)}…` : name;
-}
-
 export default function PromotionsTopRevenueChart() {
   const [period, setPeriod] = useState<ReportPeriod>('month');
   const [month, setMonth] = useState(currentMonth);
   const [week, setWeek] = useState(currentWeek);
-  const [branchId, setBranchId] = useState<string>('');
-
-  const { data: branches } = useBranches({ page: 1, limit: 100 });
-  const branchOptions = branches?.data ?? [];
-  const selectedBranchName = branchOptions.find((b) => b.id === branchId)?.name;
+  const {
+    branches: branchOptions,
+    branchId,
+    setBranchId,
+    isRegional,
+    queryBranchId,
+    branchLabel,
+  } = useReportBranchScope();
 
   const { data, isLoading, isError } = usePromotionsTopRevenue({
-    branchId: branchId || undefined,
+    branchId: queryBranchId,
     period,
     month: period === 'day' ? undefined : month,
     week: period === 'week' ? week : undefined,
   });
 
   const rows = (data?.data ?? []).map((item) => ({
-    name: truncateName(item.name),
+    name: truncateName(item.name, 20),
     fullName: item.name,
     type: item.type,
     ordersCount: item.ordersCount,
@@ -52,7 +51,7 @@ export default function PromotionsTopRevenueChart() {
             <>
               Promociones con mayor facturación en{' '}
               <strong className="text-cream">
-                {selectedBranchName ? `sucursal ${selectedBranchName}` : 'todas las sucursales'}
+                {branchLabel}
               </strong>{' '}
               en <strong className="text-cream">{label}</strong> (sin pedidos cancelados).
             </>
@@ -60,23 +59,25 @@ export default function PromotionsTopRevenueChart() {
             <>
               Promociones con mayor facturación en{' '}
               <strong className="text-cream">
-                {selectedBranchName ? `sucursal ${selectedBranchName}` : 'todas las sucursales'}
+                {branchLabel}
               </strong>{' '}
               en <strong className="text-cream">{label}</strong>.
             </>
           )}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <ReportSelect
-            label="Sucursal"
-            value={branchId}
-            onChange={setBranchId}
-            options={[
-              { value: '', label: 'Todas las sucursales' },
-              ...branchOptions.map((b) => ({ value: b.id, label: b.name })),
-            ]}
-            ariaLabel="Filtrar por sucursal"
-          />
+          {!isRegional && (
+            <ReportSelect
+              label="Sucursal"
+              value={branchId}
+              onChange={setBranchId}
+              options={[
+                { value: '', label: 'Todas las sucursales' },
+                ...branchOptions.map((b) => ({ value: b.id, label: b.name })),
+              ]}
+              ariaLabel="Filtrar por sucursal"
+            />
+          )}
           <PeriodSelector
             period={period}
             month={month}
@@ -104,7 +105,7 @@ export default function PromotionsTopRevenueChart() {
             <XAxis
               type="number"
               tick={{ fill: 'rgba(255,255,255,0.55)', fontSize: 11 }}
-              tickFormatter={(value) => `$${formatPrice(value)}`}
+              tickFormatter={(value) => formatCurrencyShort(value)}
             />
             <YAxis
               type="category"
@@ -115,7 +116,7 @@ export default function PromotionsTopRevenueChart() {
             <Tooltip
               cursor={{ fill: 'rgba(255,255,255,0.05)' }}
               contentStyle={{
-                background: '#171717',
+                background: 'var(--color-ink-light)',
                 border: '1px solid rgba(255,255,255,0.15)',
                 borderRadius: 12,
                 color: '#fff',
@@ -134,11 +135,11 @@ export default function PromotionsTopRevenueChart() {
                 const pedidos = payload?.ordersCount ?? 0;
                 if (name === 'Facturación') {
                   return [
-                    `AR$ ${formatPrice(Number(value))} (Neto: AR$ ${formatPrice(neto)} · Bonificado: AR$ ${formatPrice(desc)} · ${pedidos} pedidos)`,
+                    `${formatCurrency(Number(value))} (Neto: ${formatCurrency(neto)} · Bonificado: ${formatCurrency(desc)} · ${pedidos} pedidos)`,
                     name,
                   ];
                 }
-                return [`AR$ ${formatPrice(Number(value))}`, name];
+                return [formatCurrency(Number(value)), name];
               }}
             />
             <Bar

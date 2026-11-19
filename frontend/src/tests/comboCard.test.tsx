@@ -112,7 +112,7 @@ describe('ComboCard', () => {
 
     const button = screen.getByRole('button', { name: /agregar combo/i });
     expect(button).toBeDisabled();
-    expect(button).toHaveTextContent('Sin stock');
+    expect(button).toHaveTextContent('Combo temporalmente no disponible');
   });
 
   it('si un producto tiene personalizaciones, lleva al detalle', async () => {

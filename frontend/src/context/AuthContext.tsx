@@ -6,6 +6,7 @@ import {
   ReactNode,
 } from "react";
 import { api } from "../services/api";
+import { queryClient } from "../services/queryClient";
 
 const SESSION_STORAGE_KEY = 'chegusan_session'
 
@@ -15,6 +16,8 @@ export interface User {
   last_name?: string;
   email: string;
   rol: string;
+  /** Sucursal asignada al usuario (null si no está atado a una). */
+  branchId?: string | null;
   phone?: string;
   address?: string;
   birth_date?: string;
@@ -67,12 +70,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = (userData: User) => {
+    queryClient.clear();
     setUser(userData);
     setLoading(false);
     localStorage.setItem(SESSION_STORAGE_KEY, 'true');
   };
 
   const logout = () => {
+    queryClient.clear();
     setUser(null);
     localStorage.removeItem(SESSION_STORAGE_KEY);
   };

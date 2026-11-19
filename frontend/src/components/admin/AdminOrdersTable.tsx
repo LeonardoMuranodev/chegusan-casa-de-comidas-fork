@@ -15,10 +15,12 @@ import { useModal } from "../../context/ModalContext";
 import { getErrorMessage } from "../../services/api";
 import type { PedidoEstado } from "../../types/pedido";
 import OrderBadge from "../pedidos/OrderBadge";
+import EmptyState from "../ui/EmptyState";
 import RowActions from "../ui/RowActions";
 import Modal from "../ui/Modal";
 import Checkbox from "../ui/Checkbox";
-import { formatPrice } from "../../utils/format";
+import { formatCurrency, formatDate } from "../../utils/format";
+import { cancellationReasonPrompt } from "../../utils/cancellationReason";
 
 interface ChooserState {
   order: AdminOrderDto;
@@ -52,7 +54,7 @@ export default function AdminOrdersTable({
 }: {
   orders: AdminOrderDto[];
 }) {
-  const { alert } = useModal();
+  const { alert, prompt } = useModal();
   const updateStatus = useUpdateOrderStatus();
   const transitionsMap = useTransitionsMap();
   const advanceTarget = useAdvanceTarget();
@@ -75,7 +77,20 @@ export default function AdminOrdersTable({
   const advance = async (orderId: string, target: string) => {
     if (updateStatus.isPending || busy) return;
     try {
-      await updateStatus.mutateAsync({ id: orderId, status: target });
+      let reason: string | undefined;
+      if (isCancellation(target)) {
+        const prompted = await prompt(
+          cancellationReasonPrompt(String(orderId).slice(0, 8).toUpperCase()),
+        );
+        if (prompted === null) return;
+        reason = prompted;
+      }
+
+      await updateStatus.mutateAsync({
+        id: orderId,
+        status: target,
+        ...(reason ? { reason } : {}),
+      });
       await alert({
         title: "Estado actualizado",
         message: `El pedido pasó a "${target}".`,
@@ -154,8 +169,27 @@ export default function AdminOrdersTable({
     setBusy(true);
     let previous = chooser.order.currentStatus;
     try {
+      const cancellationStep = newStatuses.find((name) => isCancellation(name));
+      let cancellationReason: string | undefined;
+      if (cancellationStep) {
+        const prompted = await prompt(
+          cancellationReasonPrompt(chooser.shortId),
+        );
+        if (prompted === null) {
+          setBusy(false);
+          return;
+        }
+        cancellationReason = prompted;
+      }
+
       for (const next of newStatuses) {
-        await updateStatus.mutateAsync({ id: chooser.order.id, status: next });
+        await updateStatus.mutateAsync({
+          id: chooser.order.id,
+          status: next,
+          ...(cancellationReason && isCancellation(next)
+            ? { reason: cancellationReason }
+            : {}),
+        });
         previous = next;
       }
       setChooser(null);
@@ -178,21 +212,14 @@ export default function AdminOrdersTable({
   };
 
   if (orders.length === 0) {
-    return (
-      <div
-        role="status"
-        className="p-8 text-center text-cream/40 text-sm font-bold"
-      >
-        No hay pedidos para mostrar.
-      </div>
-    );
+    return <EmptyState title="No hay pedidos para mostrar." />;
   }
 
   return (
     <div role="table" aria-label="Pedidos">
       <div
         role="row"
-        className="hidden md:grid grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_auto_auto] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
+        className="hidden md:grid grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_10rem_4rem] gap-2 bg-white/10 backdrop-blur-sm px-5 py-3 text-xs font-bold tracking-widest text-white/85 border-b border-white/10"
       >
         <span role="columnheader">Pedido</span>
         <span role="columnheader">Cliente</span>
@@ -207,14 +234,7 @@ export default function AdminOrdersTable({
       <div className="divide-y divide-white/10">
         {orders.map((order) => {
           const shortId = String(order.id).slice(0, 8).toUpperCase();
-          const fecha = new Date(order.creationDate).toLocaleDateString(
-            "es-AR",
-            {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            },
-          );
+          const fecha = formatDate(order.creationDate);
           const cliente = order.user
             ? `${order.user.first_name} ${order.user.last_name}`
             : "—";
@@ -227,7 +247,7 @@ export default function AdminOrdersTable({
             <div
               key={order.id}
               role="row"
-              className="grid grid-cols-[auto_1fr] md:grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_auto_auto] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center bg-white/10 backdrop-blur-sm hover:bg-white/15 text-white transition-colors"
+              className="grid grid-cols-[auto_1fr] md:grid-cols-[0.9fr_1.2fr_0.9fr_0.8fr_0.7fr_10rem_4rem] gap-x-3 gap-y-2 md:gap-2 px-5 py-4 items-center hover:bg-white/[0.03] text-white transition-colors"
             >
               <div
                 role="cell"
@@ -268,13 +288,13 @@ export default function AdminOrdersTable({
                 role="cell"
                 className="font-body font-semibold tabular-nums text-sm min-w-0 max-md:order-5 max-md:col-start-1"
               >
-                AR$ {formatPrice(Number(order.total))}
+                {formatCurrency(Number(order.total))}
               </div>
               <div
                 role="cell"
-                className="min-w-0 max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end"
+                className="flex items-center min-w-0 overflow-hidden max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end"
               >
-                <OrderBadge estado={order.currentStatus} />
+                <OrderBadge estado={order.currentStatus} className="max-w-full truncate" />
               </div>
               <div
                 role="cell"

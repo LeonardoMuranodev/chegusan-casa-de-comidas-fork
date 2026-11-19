@@ -1,9 +1,77 @@
 const esAR = new Intl.NumberFormat("es-AR");
 
+/** Formatters numéricos cacheados por cantidad de decimales. */
+const esARByPrecision = new Map<number, Intl.NumberFormat>();
+function numberFormatter(maxFractionDigits: number): Intl.NumberFormat {
+  let formatter = esARByPrecision.get(maxFractionDigits);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat("es-AR", {
+      maximumFractionDigits: maxFractionDigits,
+    });
+    esARByPrecision.set(maxFractionDigits, formatter);
+  }
+  return formatter;
+}
+
+const esARDate = new Intl.DateTimeFormat("es-AR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+/**
+ * Símbolo de la moneda del proyecto. Vive acá y no inline en cada vista para
+ * que el día que cambie la moneda se edite un solo archivo.
+ */
+export const CURRENCY_SYMBOL = "AR$";
+
+export function formatDate(value: string | Date | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return esARDate.format(date);
+}
+
+export function formatDateDMY(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  const parts = dateStr.split("-");
+  if (parts.length === 3) {
+    const [year, month, day] = parts;
+    return `${day}/${month}/${year}`;
+  }
+  return dateStr;
+}
+
 export function formatPrice(value: number | string): string {
   const n = typeof value === "string" ? Number(value) : value;
   if (Number.isNaN(n)) return String(value);
   return esAR.format(n);
+}
+
+/** Monto con el símbolo de moneda del proyecto: "AR$ 1.234". */
+export function formatCurrency(value: number | string): string {
+  return `${CURRENCY_SYMBOL} ${formatPrice(value)}`;
+}
+
+/** Monto compacto para ejes de gráficos: "$1.234". */
+export function formatCurrencyShort(value: number | string): string {
+  return `$${formatPrice(value)}`;
+}
+
+/** Número agrupado es-AR con decimales configurables. */
+export function formatNumber(
+  value: number | string,
+  maxFractionDigits = 2,
+): string {
+  const n = typeof value === "string" ? Number(value) : value;
+  if (Number.isNaN(n)) return String(value);
+  return numberFormatter(maxFractionDigits).format(n);
+}
+
+/** Recorta nombres largos para ejes de gráficos, conservando el original aparte. */
+export function truncateName(value: string, maxLength = 20): string {
+  if (value.length <= maxLength) return value;
+  return `${value.slice(0, maxLength).trimEnd()}…`;
 }
 
 export function formatBranchAddress(branch: {

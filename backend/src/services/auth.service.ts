@@ -1,8 +1,11 @@
 import { Branch } from '../models/Branch';
 import { User } from '../models/User';
 import { Role } from '../models/Role';
+import { Op } from 'sequelize';
 import { hashPassword, comparePassword } from '../utils/password';
 import { ApiError } from '../utils/ApiError';
+import type { RegisterInput, UpdateProfileInput } from '../schemas/auth.schema';
+import { deleteImageByUrl } from './imageStorage.service';
 
 const includeRole = { model: Role, as: 'role' };
 
@@ -25,7 +28,9 @@ export const validateCredentials = async (password: string, hash: string) => {
     return await comparePassword(password, hash);
 };
 
-export const createUser = async (userData: any) => {
+export const createUser = async (
+    userData: RegisterInput & { branchId?: string | null },
+) => {
     const hashedPassword = await hashPassword(userData.password);
     const usuarioRole = await Role.findOne({ where: { name: 'usuario' } });
 
@@ -79,16 +84,27 @@ export const createUser = async (userData: any) => {
     return user;
 };
 
-export const updateProfile = async (userId: string, data: any) => {
+export const updateProfile = async (userId: string, data: UpdateProfileInput) => {
     const user = await User.findByPk(userId);
     if (!user) throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.', 404);
+    const previousAvatarUrl = user.avatar_url;
 
-    const updateData = { ...data };
+    // El schema ya filtra estos campos, pero se eliminan por defensa: un
+    // llamador directo no debe poder cambiar rol, sucursal ni contraseña acá.
+    type ProfileUpdatePayload = UpdateProfileInput & {
+        roleId?: string | null;
+        branchId?: string | null;
+        password?: string;
+    };
+    const updateData: ProfileUpdatePayload = { ...data };
     delete updateData.roleId;
     delete updateData.branchId;
     delete updateData.password;
 
     await user.update(updateData);
+    if (updateData.avatar_url !== undefined && updateData.avatar_url !== previousAvatarUrl) {
+        await deleteImageByUrl(previousAvatarUrl);
+    }
     return findUserByIdWithoutPassword(userId);
 };
 
@@ -122,7 +138,6 @@ export const setResetToken = async (email: string, token: string, expiry: Date) 
 };
 
 export const resetPasswordWithToken = async (token: string, newPass: string) => {
-    const { Op } = require('sequelize');
     const user = await User.findOne({
         where: {
             reset_token: token,

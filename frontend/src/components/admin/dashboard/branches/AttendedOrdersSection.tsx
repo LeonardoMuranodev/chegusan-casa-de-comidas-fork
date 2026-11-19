@@ -8,10 +8,7 @@ import PeriodSelector, {
   type ReportPeriod,
 } from "../shared/PeriodSelector";
 import ReportChartShell from "../shared/ReportChartShell";
-
-function truncateName(name: string) {
-  return name.length > 18 ? `${name.slice(0, 18)}…` : name;
-}
+import { truncateName } from "../../../../utils/format";
 
 export default function AttendedOrdersSection() {
   const [period, setPeriod] = useState<ReportPeriod>("month");
@@ -25,7 +22,7 @@ export default function AttendedOrdersSection() {
   });
 
   const rows = (data?.data ?? []).map((item) => ({
-    name: truncateName(item.branchName),
+    name: truncateName(item.branchName, 18),
     fullName: item.branchName,
     attended: item.attendedCount,
   }));
@@ -81,7 +78,7 @@ export default function AttendedOrdersSection() {
             <Tooltip
               cursor={{ fill: "rgba(255,255,255,0.05)" }}
               contentStyle={{
-                background: "#171717",
+                background: "var(--color-ink-light)",
                 border: "1px solid rgba(255,255,255,0.15)",
                 borderRadius: 12,
                 color: "#fff",

@@ -1,22 +1,43 @@
-import { Op } from 'sequelize';
-import { Branch, Role, User } from '../models';
+import { Op, type Transaction } from 'sequelize';
+import { Branch, Role, User, sequelize } from '../models';
 import { CreateUserInput, ListUsersQuery, UpdateUserInput } from '../schemas/user.schema';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResponse } from '../utils/pagination';
 import { findOrThrow } from '../utils/findOrThrow';
 import { hashPassword } from '../utils/password';
+import { deleteImageByUrl } from './imageStorage.service';
 
-const resolveBranchId = async (branchId?: string | null): Promise<string> => {
+const REGIONAL_ROLE_NAME = 'administrador regional';
+
+const resolveBranchId = async (
+  branchId?: string | null,
+  transaction?: Transaction,
+): Promise<string> => {
   if (branchId) {
-    const branch = await Branch.findByPk(branchId, { attributes: ['id', 'isActive'] });
+    const branch = await Branch.findByPk(branchId, {
+      attributes: ['id', 'isActive'],
+      transaction,
+    });
     if (!branch) throw new ApiError('BRANCH_NOT_FOUND', 'La sucursal especificada no existe.', 400);
     if (!branch.isActive) throw new ApiError('BRANCH_INACTIVE', 'La sucursal especificada no está activa.', 400);
     return branchId;
   }
-  const fallback = await Branch.findOne({ where: { isActive: true }, order: [['createdAt', 'ASC']], attributes: ['id'] });
+  const fallback = await Branch.findOne({
+    where: { isActive: true },
+    order: [['createdAt', 'ASC']],
+    attributes: ['id'],
+    transaction,
+  });
   if (!fallback) throw new ApiError('NO_ACTIVE_BRANCH', 'No hay sucursales activas disponibles.', 400);
   return fallback.id;
 };
+
+const branchAlreadyHasRegionalAdmin = () =>
+  new ApiError(
+    'BRANCH_ALREADY_HAS_REGIONAL_ADMIN',
+    'Esta sucursal ya tiene un administrador regional asignado.',
+    409,
+  );
 
 const USER_ATTRIBUTES = [
     'id',
@@ -35,12 +56,14 @@ const USER_ATTRIBUTES = [
 ];
 
 const ROLE_INCLUDE = { model: Role, as: 'role', attributes: ['id', 'name'] };
+const BRANCH_INCLUDE = { model: Branch, as: 'branch', attributes: ['id', 'name'] };
 
-const assertRoleExists = async (roleId: string): Promise<void> => {
-    const role = await Role.findByPk(roleId, { attributes: ['id'] });
+const assertRoleExists = async (roleId: string): Promise<Role> => {
+    const role = await Role.findByPk(roleId, { attributes: ['id', 'name'] });
     if (!role) {
         throw new ApiError('ROLE_NOT_FOUND', 'El rol especificado no existe.', 400);
     }
+    return role;
 };
 
 const assertEmailAvailable = async (email: string, excludeId?: string): Promise<void> => {
@@ -91,7 +114,7 @@ export const listUsers = async (query: ListUsersQuery) => {
     const { rows, count } = await User.findAndCountAll({
         where,
         attributes: USER_ATTRIBUTES,
-        include: [ROLE_INCLUDE],
+        include: [ROLE_INCLUDE, BRANCH_INCLUDE],
         order: [['createdAt', 'DESC']],
         limit,
         offset: (page - 1) * limit,
@@ -101,7 +124,7 @@ export const listUsers = async (query: ListUsersQuery) => {
 };
 
 export const getUserById = async (id: string) => {
-    const user = await User.findByPk(id, { attributes: USER_ATTRIBUTES, include: [ROLE_INCLUDE] });
+    const user = await User.findByPk(id, { attributes: USER_ATTRIBUTES, include: [ROLE_INCLUDE, BRANCH_INCLUDE] });
     if (!user) {
         throw new ApiError('USER_NOT_FOUND', 'Usuario no encontrado.');
     }
@@ -125,11 +148,14 @@ export const getUserById = async (id: string) => {
 };
 
 export const createUser = async (input: CreateUserInput) => {
-    await assertRoleExists(input.roleId);
+    const role = await assertRoleExists(input.roleId);
+    const isRegionalAdmin = role.name === REGIONAL_ROLE_NAME;
+    if (isRegionalAdmin && !input.branchId) {
+        throw new ApiError('BRANCH_REQUIRED', 'Debes especificar una sucursal para el Administrador Regional.', 400);
+    }
     await assertEmailAvailable(input.email);
 
     const password = await hashPassword(input.password);
-    const branchId = await resolveBranchId(input.branchId ?? null);
     // Los datos de dirección no son columnas de usuarios: viven en addresses.
     const {
         street,
@@ -142,42 +168,74 @@ export const createUser = async (input: CreateUserInput) => {
         longitude,
         ...userProfile
     } = input;
-    const user = await User.create({ ...userProfile, branchId, password });
 
-    if (street && number && city && postalCode) {
-        const { Address } = await import('../models/Address');
-        await Address.create({
-            userId: user.id,
-            street,
-            number,
-            city,
-            postalCode,
-            apartment: apartment || null,
-            instructions: instructions || null,
-            latitude: latitude ?? null,
-            longitude: longitude ?? null,
-            isMain: true,
-        });
-    }
+    const user = await sequelize.transaction(async (transaction) => {
+        const branchId = await resolveBranchId(input.branchId ?? null, transaction);
+        if (isRegionalAdmin) {
+            const branch = await Branch.findByPk(branchId, {
+                attributes: ['id', 'regionalAdminId'],
+                transaction,
+            });
+            if (branch?.regionalAdminId) throw branchAlreadyHasRegionalAdmin();
+        }
+
+        const created = await User.create({ ...userProfile, branchId, password }, { transaction });
+
+        if (isRegionalAdmin) {
+            const [updated] = await Branch.update(
+                { regionalAdminId: created.id },
+                {
+                    where: { id: branchId, regionalAdminId: null },
+                    transaction,
+                },
+            );
+            if (updated === 0) throw branchAlreadyHasRegionalAdmin();
+        }
+
+        if (street && number && city && postalCode) {
+            const { Address } = await import('../models/Address');
+            await Address.create({
+                userId: created.id,
+                street,
+                number,
+                city,
+                postalCode,
+                apartment: apartment || null,
+                instructions: instructions || null,
+                latitude: latitude ?? null,
+                longitude: longitude ?? null,
+                isMain: true,
+            }, { transaction });
+        }
+
+        return created;
+    });
 
     return getUserById(user.id);
 };
 
 export const updateUser = async (id: string, input: UpdateUserInput) => {
     const user = await findOrThrow(User, id, 'USER_NOT_FOUND', 'Usuario no encontrado.');
+    const previousAvatarUrl = user.avatar_url;
 
     if (input.email && input.email !== user.email) {
         await assertEmailAvailable(input.email, id);
     }
 
     if (input.roleId) {
-        await assertRoleExists(input.roleId);
+        const role = await assertRoleExists(input.roleId);
         if ((await getRoleId(id)) !== input.roleId && (await isAdmin(id))) {
             await assertNotLastAdmin(id);
+        }
+        if (role.name === REGIONAL_ROLE_NAME && !input.branchId && !user.branchId) {
+            throw new ApiError('BRANCH_REQUIRED', 'Debes especificar una sucursal para el Administrador Regional.', 400);
         }
     }
 
     const data: Record<string, unknown> = { ...input };
+    if (input.branchId !== undefined) {
+        data.branchId = await resolveBranchId(input.branchId);
+    }
     if (data.password && typeof data.password === 'string' && data.password.trim() !== '') {
         data.password = await hashPassword(data.password as string);
     } else {
@@ -193,6 +251,10 @@ export const updateUser = async (id: string, input: UpdateUserInput) => {
     delete data.longitude;
 
     await user.update(data);
+
+    if (input.avatar_url !== undefined && input.avatar_url !== previousAvatarUrl) {
+        await deleteImageByUrl(previousAvatarUrl);
+    }
 
     if (input.street && input.number && input.city && input.postalCode) {
         const { Address } = await import('../models/Address');

@@ -1,3 +1,5 @@
+import { Coupon } from './Coupon';
+import { SystemSetting } from './SystemSetting';
 import { Notification } from './Notification';
 import { sequelize } from '../config/database';
 import { Branch } from './Branch';
@@ -6,6 +8,10 @@ import { BranchSchedule } from './BranchSchedule';
 import { Category } from './Category';
 import { Product } from './Product';
 import { ProductOption } from './ProductOption';
+import { ProductIngredient } from './ProductIngredient';
+import { Ingredient } from './Ingredient';
+import { BranchIngredient } from './BranchIngredient';
+import { OrderDetailIngredient } from './OrderDetailIngredient';
 import { Order } from './Order';
 import { OrderDetail } from './OrderDetail';
 import { OrderDetailCustomization } from './OrderDetailCustomization';
@@ -46,6 +52,45 @@ OrderDetail.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
 Product.hasMany(ProductOption, { foreignKey: 'productId', as: 'options', onDelete: 'CASCADE' });
 ProductOption.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
 
+// ─── Ingredientes y recetas ───────────────────────────────────────────────
+Ingredient.hasMany(BranchIngredient, {
+  foreignKey: 'ingredientId',
+  as: 'branchStocks',
+  onDelete: 'CASCADE',
+});
+BranchIngredient.belongsTo(Ingredient, { foreignKey: 'ingredientId', as: 'ingredient' });
+
+Branch.hasMany(BranchIngredient, {
+  foreignKey: 'branchId',
+  as: 'ingredientStocks',
+  onDelete: 'CASCADE',
+});
+BranchIngredient.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+Product.hasMany(ProductIngredient, {
+  foreignKey: 'productId',
+  as: 'recipe',
+  onDelete: 'CASCADE',
+});
+ProductIngredient.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
+
+Ingredient.hasMany(ProductIngredient, {
+  foreignKey: 'ingredientId',
+  as: 'productRecipes',
+  onDelete: 'RESTRICT',
+});
+ProductIngredient.belongsTo(Ingredient, { foreignKey: 'ingredientId', as: 'ingredient' });
+
+ProductOption.belongsTo(Ingredient, { foreignKey: 'ingredientId', as: 'ingredient' });
+Ingredient.hasMany(ProductOption, { foreignKey: 'ingredientId', as: 'options' });
+
+OrderDetail.hasMany(OrderDetailIngredient, {
+  foreignKey: 'orderDetailId',
+  as: 'ingredientSnapshot',
+  onDelete: 'CASCADE',
+});
+OrderDetailIngredient.belongsTo(OrderDetail, { foreignKey: 'orderDetailId', as: 'orderDetail' });
+
 OrderDetail.hasMany(OrderDetailCustomization, { foreignKey: 'orderDetailId', as: 'customizations' });
 OrderDetailCustomization.belongsTo(OrderDetail, { foreignKey: 'orderDetailId', as: 'orderDetail' });
 
@@ -63,6 +108,9 @@ BranchSchedule.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 Branch.hasMany(User, { foreignKey: 'branchId', as: 'users' });
 User.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 
+Branch.belongsTo(User, { foreignKey: 'regionalAdminId', as: 'regionalAdmin' });
+User.hasMany(Branch, { foreignKey: 'regionalAdminId', as: 'managedBranches' });
+
 Branch.hasMany(Order, { foreignKey: 'branchId', as: 'orders' });
 Order.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 
@@ -73,6 +121,8 @@ Order.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
 User.hasMany(Claim, { foreignKey: 'userId', as: 'claims' });
 Claim.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+Branch.hasMany(Claim, { foreignKey: 'branchId', as: 'claims' });
+Claim.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 
 User.hasMany(Address, { foreignKey: 'userId', as: 'addresses', onDelete: 'CASCADE' });
 Address.belongsTo(User, { foreignKey: 'userId', as: 'user' });
@@ -117,8 +167,18 @@ Product.belongsToMany(Branch, {
 // Relaciones de Notificaciones
 User.hasMany(Notification, { foreignKey: 'userId', as: 'notifications', onDelete: 'CASCADE' });
 Notification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+Branch.hasMany(Notification, { foreignKey: 'branchId', as: 'notifications' });
+Notification.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
+
+// Relaciones de Cupones
+Coupon.hasMany(OrderPromotion, { foreignKey: 'couponId', as: 'orderPromotions' });
+OrderPromotion.belongsTo(Coupon, { foreignKey: 'couponId', as: 'coupon' });
+Branch.hasMany(Coupon, { foreignKey: 'branchId', as: 'coupons' });
+Coupon.belongsTo(Branch, { foreignKey: 'branchId', as: 'branch' });
 
 export {
+  Coupon,
+  SystemSetting,
   Notification,
   sequelize,
   Branch,
@@ -127,6 +187,10 @@ export {
   Category,
   Product,
   ProductOption,
+  ProductIngredient,
+  Ingredient,
+  BranchIngredient,
+  OrderDetailIngredient,
   Order,
   OrderDetail,
   OrderDetailCustomization,

@@ -17,7 +17,6 @@ const baseOrder = {
       id: "detail-1",
       quantity: 2,
       unitPrice: 1000,
-      observations: null,
       product: { id: "product-1", name: "Hamburguesa", price: 1000 },
     },
   ],
@@ -60,5 +59,24 @@ describe("TicketSheet promociones aplicadas", () => {
     expect(
       screen.queryByRole("list", { name: "Promociones aplicadas" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("muestra la observación del pedido", () => {
+    const observations = "Entregar en portería, tocar timbre 3B";
+    render(
+      <TicketSheet
+        order={{ ...baseOrder, observations }}
+        pedidoId={baseOrder.id}
+      />,
+    );
+
+    expect(screen.getByText("OBSERVACIONES")).toBeInTheDocument();
+    expect(screen.getByText(observations)).toBeInTheDocument();
+  });
+
+  it("no muestra observaciones cuando el pedido no tiene", () => {
+    render(<TicketSheet order={baseOrder} pedidoId={baseOrder.id} />);
+
+    expect(screen.queryByText("OBSERVACIONES")).not.toBeInTheDocument();
   });
 });

@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router-dom";
 
 import Button from "../../components/ui/Button";
 import Breadcrumb from "../../components/ui/Breadcrumb";
 import { Input } from "../../components/ui/Input";
+import { ImageUploadField } from "../../components/ui/ImageUploadField";
 import { InputPassword } from "../../components/ui/InputPassword";
 import { InputSelect } from "../../components/ui/InputSelect";
 import { InputTextarea } from "../../components/ui/InputTextarea";
@@ -13,8 +14,9 @@ import InputToggle from "../../components/ui/InputToggle";
 import SectionHeader from "../../components/ui/SectionHeader";
 import AddressFields from "../../components/AddressFields";
 import AddressMapField from "../../components/map/AddressMapField";
-import { ApiError, getErrorMessage } from "../../services/api";
+import { getApiError, getErrorMessage } from "../../services/api";
 import { useCreateUser, useRoles } from "../../services/admin";
+import { useBranches } from "../../services/branches";
 
 import { createSchema, type CreateFormData } from "../../schemas/adminUsuario.schemas";
 
@@ -23,6 +25,11 @@ export default function AdminUsuarioFormPage() {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const { data: roles } = useRoles();
+  const { data: branchesData } = useBranches({
+    limit: 100,
+    isActive: true,
+    withoutRegionalAdmin: true,
+  });
   const createUser = useCreateUser();
 
   const {
@@ -46,25 +53,43 @@ export default function AdminUsuarioFormPage() {
     },
   });
 
+  const selectedRoleId = watch("roleId");
+  const selectedRole = roles?.find((r) => r.id === selectedRoleId);
+  const isRegionalAdmin = selectedRole?.name?.toLowerCase() === "administrador regional";
+
   const onSubmit = async (data: CreateFormData) => {
     setServerError(null);
 
+    if (isRegionalAdmin && (!data.branchId || data.branchId.trim() === "")) {
+      setError("branchId", {
+        type: "manual",
+        message: "Debes seleccionar una sucursal para el Administrador Regional.",
+      });
+      return;
+    }
+
     try {
+      const payload = {
+        ...data,
+        branchId: isRegionalAdmin ? data.branchId : undefined,
+      };
       await createUser.mutateAsync(
-        data as Parameters<typeof createUser.mutateAsync>[0],
+        payload as Parameters<typeof createUser.mutateAsync>[0],
       );
       navigate("/admin/usuarios");
-    } catch (err: any) {
-      if (err instanceof ApiError) {
-        if (err.code === "VALIDATION_ERROR" && err.issues) {
-          err.issues.forEach((issue: any) => {
-            const fieldMap: Record<string, string> = {
+    } catch (err) {
+      const apiError = getApiError(err);
+      if (apiError) {
+        if (apiError.code === "VALIDATION_ERROR" && apiError.issues) {
+          apiError.issues.forEach((issue) => {
+            const fieldMap: Record<string, FieldPath<CreateFormData>> = {
               first_name: "first_name",
               last_name: "last_name",
               phone: "phone",
               email: "email",
               password: "password",
               roleId: "roleId",
+              branchId: "branchId",
               street: "street",
               number: "number",
               city: "city",
@@ -75,18 +100,25 @@ export default function AdminUsuarioFormPage() {
               bio: "bio",
               avatar_url: "avatar_url",
             };
-            const targetField = fieldMap[issue.field] || issue.field;
-            setError(targetField as any, {
+            const targetField =
+              fieldMap[issue.field] ?? (issue.field as FieldPath<CreateFormData>);
+            setError(targetField, {
               type: "server",
               message: issue.message,
             });
           });
           setServerError("Por favor, revisa los campos marcados en rojo.");
-        } else if (err.code === "EMAIL_ALREADY_EXISTS") {
-          setError("email", { type: "server", message: err.message });
+        } else if (apiError.code === "EMAIL_ALREADY_EXISTS") {
+          setError("email", { type: "server", message: apiError.message });
+          setServerError("Por favor, revisa los campos marcados en rojo.");
+        } else if (apiError.code === "BRANCH_REQUIRED") {
+          setError("branchId", { type: "server", message: apiError.message });
+          setServerError("Por favor, revisa los campos marcados en rojo.");
+        } else if (apiError.code === "BRANCH_ALREADY_HAS_REGIONAL_ADMIN") {
+          setError("branchId", { type: "server", message: apiError.message });
           setServerError("Por favor, revisa los campos marcados en rojo.");
         } else {
-          setServerError(err.message);
+          setServerError(apiError.message);
         }
       } else {
         setServerError(getErrorMessage(err));
@@ -187,19 +219,58 @@ export default function AdminUsuarioFormPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+          <div
+            className={`grid grid-cols-1 ${
+              isRegionalAdmin ? "md:grid-cols-3" : "md:grid-cols-2"
+            } gap-4 items-start`}
+          >
             <InputSelect
               label="Rol"
               required
               value={watch("roleId") ?? ""}
-              onChange={(value) => setValue("roleId", value, { shouldValidate: true })}
+              onChange={(value) => {
+                setValue("roleId", value, { shouldValidate: true });
+                const r = roles?.find((item) => item.id === value);
+                if (r?.name?.toLowerCase() !== "administrador regional") {
+                  setValue("branchId", null, { shouldValidate: false });
+                }
+              }}
               options={
-                roles?.map((role) => ({ value: role.id, label: role.name })) || []
+                roles?.map((role) => ({
+                  value: role.id,
+                  label:
+                    role.name.toLowerCase() === "administrador regional"
+                      ? "Administrador Regional"
+                      : role.name.charAt(0).toUpperCase() + role.name.slice(1),
+                })) || []
               }
               placeholder="Seleccionar rol"
               size="md"
               error={errors.roleId?.message as string}
             />
+
+            {isRegionalAdmin && (
+              <InputSelect
+                label="Sucursal asignada *"
+                required
+                value={watch("branchId") ?? ""}
+                onChange={(value) =>
+                  setValue("branchId", value, { shouldValidate: true })
+                }
+                options={
+                  branchesData?.data
+                    .filter((b) => !b.regionalAdminId)
+                    .map((b) => ({
+                      value: b.id,
+                      label: b.name,
+                    })) || []
+                }
+                placeholder="Seleccionar sucursal"
+                size="md"
+                error={errors.branchId?.message as string}
+              />
+            )}
+
             <Input
               label="Fecha de nacimiento *"
               type="date"
@@ -235,14 +306,17 @@ export default function AdminUsuarioFormPage() {
             error={errors.bio?.message as string}
           />
 
-          <Input
+          <ImageUploadField
+            id="avatar_url"
             label="URL del avatar"
-            type="url"
-            autoComplete="url"
-            inputMode="url"
-            placeholder="https://ejemplo.com/avatar.jpg"
-            {...register("avatar_url")}
+            scope="avatars"
+            allowEmpty
+            value={watch("avatar_url") ?? ""}
+            onChange={(value) =>
+              setValue("avatar_url", value, { shouldValidate: true })
+            }
             error={errors.avatar_url?.message}
+            placeholder="https://ejemplo.com/avatar.jpg"
           />
 
           <div className="flex items-center justify-between bg-black border-1.5 border-white/20 rounded-full px-4 py-3">
@@ -254,9 +328,9 @@ export default function AdminUsuarioFormPage() {
             </label>
             <InputToggle
               id="toggle-activo"
-              checked={Boolean(watch("isActive" as any))}
+              checked={Boolean(watch("isActive"))}
               onChange={() =>
-                setValue("isActive" as any, !watch("isActive" as any), {
+                setValue("isActive", !watch("isActive"), {
                   shouldValidate: true,
                 })
               }
