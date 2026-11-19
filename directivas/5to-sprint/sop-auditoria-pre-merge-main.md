@@ -37,3 +37,4 @@ Realizar una revisión exhaustiva, estricta y multidimensional de toda la aplica
 - No introducir breaking changes en la lógica de negocio ni en la API pública.
 - No comitear secretos ni tokens de Supabase/JWT en el repositorio público.
 - Registrar cualquier corrección y mantener la directiva actualizada.
+
